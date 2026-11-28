@@ -1,6 +1,7 @@
 import { productEdition, fortuneProduct } from '../domain/fortune-products.js';
 import { productPath } from './product-path.js';
-import { tr } from '../i18n/runtime.js';
+import { entryQuestions } from '../domain/product-entry.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
 import { esc } from './util.js';
 
 // 무료 본문을 읽은 뒤 이어 볼 한 권. 상품 가격·목차는 판매 화면과 같은 기준을 쓴다.
@@ -10,6 +11,11 @@ export function premiumEntry(page, ctx) {
   if (!page.tool && !['/tti/', '/saju/', '/guides/'].includes(page.section)) return '';
   const id = /compatibility/.test(page.path) ? 'compatibility' : 'bundle';
   const p = productEdition(fortuneProduct(id), ctx.today.y + 1);
+  if (!isEnglish() && ['/today/', '/tomorrow/'].includes(page.path)) {
+    const entry = Object.entries(entryQuestions).map(([area, question]) => `<aside class="daily-product-link" data-reading-offer="${area}" data-commerce-list="reading_footer" data-commerce-item="${id}">
+      <p>${question}</p><a data-commerce-select href="${productPath(id, ctx.cfg.paidReadings)}#sample-annual-${area}">신년운세 예시 읽기</a> <small>내 운세 3종 · ${p.price}원</small></aside>`).join('');
+    return `<template data-premium-result>${entry}</template>`;
+  }
   const chapters = id === 'bundle' ? p.chapters : [p.chapters[0], p.chapters[1], p.chapters.find(c => c.id === 'closing')].filter(Boolean);
   const card = `<section class="premium-entry" aria-labelledby="premium-entry-title" data-commerce-list="reading_footer" data-commerce-item="${id}">
     <div><p class="eyebrow">${tr('프리미엄 운세', 'Premium report in Korean')}</p><h2 id="premium-entry-title">${tr('내 이야기로 더 깊이 읽어보세요', 'Continue with your own birth chart')}</h2><p>${tr(p.description, 'Explore a detailed Korean reading based on your birth details, with practical guidance and an offline copy.')}</p></div>

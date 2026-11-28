@@ -39,3 +39,7 @@
   :root { color-scheme:light;--bg:#fff;--paper:#fff;--sunk:#f1e8e1;--ink:#352e2b;--ink-2:#685c55;--line:#ded0c5;--accent:#79513e;--accent-soft:#f3e5d9; }
   .download-report { max-width:none;padding:0;font-size:12pt; }.reading-toc { display:none; }.reading-fold::details-content { display:block;content-visibility:visible; }.reading-fold>* { display:block!important; }.reading-fold { break-inside:auto; }.reading-chapter h2,.reading-chapter h3 { break-after:avoid; }.reading-table-wrap { overflow:visible; }.reading-table { font-size:10pt; }
 }
+
+.reading-closeup { margin-block: 1.4rem; }
+.reading-closeup .reading-fold-body { max-width: 45rem; line-height: 1.8; }
+.reading-closeup h4 { margin: 1.15rem 0 .3rem; }

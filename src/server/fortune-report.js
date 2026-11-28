@@ -1,5 +1,5 @@
 import { READINGS as readings } from '../content/tojeong-readings.js';
-import { buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate } from '../engine/index.js';
+import { buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
 import { calculateTojeong } from '../domain/tojeong.js';
 import { yearView } from '../client/views.js';
 import { birthDateError } from '../domain/birth-input.js';
@@ -7,6 +7,7 @@ import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
 import { bundleReadings, fortuneProduct } from '../domain/fortune-products.js';
 import { tojeongPremium, lifetimePremium, compatibilityPremium, reportDocument } from './premium-report.js';
+import { annualPassages, lifetimePassages, pairPassages, tojeongPassages, paidPassages } from './reading-passages.js';
 import { withLanguage } from '../i18n/runtime.js';
 
 export class PurchaseError extends Error {
@@ -57,13 +58,14 @@ export function createFortuneReport(input, today = todayKST()) {
       }
       return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세 3종 묶음 · ${targetYear}년 신년운세 포함`, summary, reports };
     }
-    let targetYear = null, title, summary, body;
+    let targetYear = null, title, summary, body, passages;
     if (product.id === 'tojeong') {
       targetYear = input.targetYear;
       if (![today.y, today.y + 1].includes(targetYear)) throw new PurchaseError('올해 또는 내년을 선택해 주세요.');
       const r = calculateTojeong(people[0], targetYear), reading = readings[r.code];
       title = `${people[0].name || '나'}의 ${targetYear}년 토정비결`;
       summary = reading.interpretation || reading.chongun.split(/(?<=[.!?])\s+/)[0];
+      passages = tojeongPassages(r, reading);
       body = tojeongPremium(r, reading);
     } else {
       const charts = people.map(p => buildChart(engineInput(p)));
@@ -73,21 +75,25 @@ export function createFortuneReport(input, today = todayKST()) {
         const annual = year(charts[0], targetYear);
         title = `${people[0].name || '나'}의 ${targetYear}년 신년운세`;
         summary = annual.overall.headline;
-        body = yearView(annual, yearMonths(charts[0], targetYear), today, { detailed: true, offline: true });
+        const months = yearMonths(charts[0], targetYear, { areaReadings: true });
+        passages = annualPassages(annual, months);
+        body = yearView(annual, months, today, { detailed: true, offline: true });
       } else if (product.id === 'lifetime') {
         const r = lifetime(charts[0], today);
         title = `${people[0].name || '나'}의 평생 사주`;
         summary = r.dayMaster.summary;
+        passages = lifetimePassages(r, today, charts[0]);
         body = lifetimePremium(r, charts[0], people[0], today);
       } else {
         const r = compat(charts[0], charts[1], today);
-        title = `${people[0].name || '나'}와 ${people[1].name || '상대'}의 궁합`;
+        title = `${josa(people[0].name || '나', '과/와')} ${people[1].name || '상대'}의 궁합`;
         summary = r.headline;
+        passages = pairPassages(r, ...charts);
         body = compatibilityPremium(r, charts[0], charts[1], people, today);
       }
     }
     const normalized = { productId: product.id, people, targetYear };
-    const html = reportDocument(title, body, isoDate(today), product.id);
-    return { product, normalized, title, summary, html };
+    const html = reportDocument(title, paidPassages(passages) + body, isoDate(today), product.id);
+    return { product, normalized, title, summary, html, passages };
   });
 }

@@ -45,7 +45,15 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}) {
   const share = next.querySelector('.result-share + .hint');
   out.replaceChildren(...next.childNodes);
   const premium = document.querySelector('template[data-premium-result]');
-  if (premium) out.append(premium.content.cloneNode(true));
+  if (premium) {
+    const content = premium.content.cloneNode(true);
+    for (const offer of content.querySelectorAll('[data-reading-offer]')) {
+      const section = out.querySelector('#reading-' + offer.dataset.readingOffer);
+      if (section) section.append(offer);
+      else offer.remove();
+    }
+    out.append(content);
+  }
   // 계산기 밖에 두어 고정 입력 폼이 배너를 가리지 않게 한다. 재계산에는 iframe을 이동하지 않는다.
   const tool = out.parentElement;
   if (ad && share && tool.nextElementSibling !== ad) tool.after(ad);

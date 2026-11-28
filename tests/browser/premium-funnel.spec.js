@@ -102,18 +102,18 @@ test('모바일 상품 목록은 읽을 크기의 목차와 넓은 구매 버튼
     expect(await pay.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
-test('개인 무료 결과를 계산한 뒤에만 프리미엄 박스를 제공한다', async ({ page }) => {
+test('개인 무료 결과를 계산한 뒤에만 분야별 예시 링크를 제공한다', async ({ page }) => {
   await page.goto('/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('.premium-entry')).toHaveCount(0);
+  await expect(page.locator('[data-reading-offer]')).toHaveCount(0);
   await page.locator('#a-y').fill('1990');
   await page.locator('#a-m').selectOption('5');
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="F"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  await expect(page.locator('#result .premium-entry')).toHaveCount(1);
+  await expect(page.locator('#result [data-reading-offer]')).toHaveCount(3);
   await expect(page.locator('#reading-summary')).toBeInViewport();
-  await page.locator('.premium-entry [data-commerce-select]').scrollIntoViewIfNeeded();
+  await page.locator('[data-reading-offer="love"] [data-commerce-select]').scrollIntoViewIfNeeded();
   await expect.poll(() => events(page, 'view_item_list')).toHaveLength(1);
 });
 for (const product of ['tojeong', 'lifetime', 'compatibility', 'annual']) test(`${product}: 미리보기·결제 시도·PG 전달·오류는 별개이고 매출을 만들지 않는다`, async ({ page }) => {
@@ -270,4 +270,46 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   await expect(page.locator('[data-purchase-error]')).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0].postDataJSON()).toMatchObject({ targetYear: year, people: [{ name: '최근', y: 1992 }], privacyConsent: true, purchaseConsent: true });
+});
+
+for (const width of [320, 390, 1280]) test(`${width}px: 가상 예시 열람 중에도 가격과 구매 입력이 연결된다`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+  await page.goto('/shop/bundle/');
+  const disclosure = page.locator('[data-product-samples]');
+  const buy = page.getByRole('link', { name: '내 운세 3종 구매하기 · 990원', exact: true });
+  await expect(disclosure).not.toHaveAttribute('open');
+  await expect(buy).toBeInViewport();
+  await disclosure.locator('summary').click();
+  await expect(disclosure.locator('.sample-caption')).toContainText('가상 인물');
+  await disclosure.locator('select').selectOption('annual-money');
+  await expect(disclosure.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
+  await disclosure.getByRole('button', { name: '운세 예시 닫기' }).scrollIntoViewIfNeeded();
+  await expect(buy).toBeInViewport();
+  await buy.click();
+  await expect(page).toHaveURL(/#report-start$/);
+  await expect(disclosure).not.toHaveAttribute('open');
+  await expect(page.locator('#report-start')).toBeFocused();
+  expect(await events(page, 'product_sample_view')).toHaveLength(2);
+  expect(await events(page, 'begin_checkout')).toHaveLength(0);
+  expect(await events(page, 'payment_attempt')).toHaveLength(0);
+});
+
+test('무료 개인 분야에서 같은 상품 발췌를 열고 출생 정보 입력으로 이어간다', async ({ page }) => {
+  await page.goto('/tomorrow/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#a-y').fill('1990');
+  await page.locator('#a-m').selectOption('5');
+  await page.locator('#a-d').selectOption('17');
+  await page.locator('[name="a-gender"][value="M"]').check();
+  await page.locator('#tool form button[type="submit"]').first().click();
+  for (const key of ['career', 'money', 'love']) {
+    const link = page.locator(`#reading-${key} [data-commerce-select]`);
+    await expect(link).toHaveAttribute('href', '/shop/bundle/#sample-annual-' + key);
+  }
+  await page.locator('#reading-love [data-commerce-select]').click();
+  await expect(page.locator('[data-sample-choice]')).toHaveValue('annual-love');
+  await expect(page.locator('[data-sample-passage="annual-love"]')).toBeVisible();
+  await expect(page.getByText('가상 인물 예시 열람 중')).toBeInViewport();
+  await page.getByRole('link', { name: '내 운세 3종 구매하기 · 990원', exact: true }).click();
+  await expect(page.locator('#report-start')).toBeFocused();
 });

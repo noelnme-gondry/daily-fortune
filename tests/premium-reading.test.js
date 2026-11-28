@@ -103,3 +103,78 @@ test('토정 144괘의 월별 행동은 해당 달 원문의 표현에만 연결
   assert.equal(new Set(choices.slice(0, 3).map(choice => choice.action)).size, 3);
   assert.ok(choices.slice(3).every(choice => choice === null));
 });
+
+test('가상 사례의 발췌는 같은 입력으로 구매한 문단과 일치하며 해가 바뀌면 다시 계산한다', async () => {
+  const { productSamples } = await import('../src/site/product-samples.js');
+  const { passageBody } = await import('../src/server/reading-passages.js');
+  const { fortuneProduct } = await import('../src/domain/fortune-products.js');
+  const first = { ...person, name: '가상 인물', time: '14:30', noTime: false };
+  const second = { ...first, name: '가상 상대', gender: 'F', y: 1994, m: 9, d: 12, time: '10:00' };
+  for (const date of [today, { y: 2027, m: 1, d: 1 }]) {
+    for (const productId of ['tojeong', 'annual', 'lifetime', 'compatibility']) {
+      const order = createFortuneReport({ productId, privacyConsent: true, targetYear: date.y + 1,
+        people: productId === 'compatibility' ? [first, second] : [first] }, date);
+      const storefront = productSamples(fortuneProduct(productId === 'compatibility' ? productId : 'bundle'), date);
+      if (productId === 'compatibility') assert.equal(order.title, '가상 인물과 가상 상대의 궁합');
+      const excerpts = order.passages.filter(p => storefront.includes(`data-sample-passage="${p.id}"`));
+      assert.ok(excerpts.length > 0);
+      for (const p of excerpts) {
+        assert.ok(storefront.includes(passageBody(p)));
+        assert.ok(order.html.includes(passageBody(p)));
+      }
+    }
+  }
+});
+
+test('144괘의 분기 발췌는 서로 다른 두 음력 달의 실제 연속 원문을 인용한다', async () => {
+  const { tojeongPassages } = await import('../src/server/reading-passages.js');
+  for (const [code, reading] of Object.entries(readings)) {
+    const passages = tojeongPassages({ code, targetYear: 2027 }, reading);
+    for (const [i, passage] of passages.entries()) {
+      const month = Number(passage.title.match(/음력 (\d+)월/)[1]);
+      const [otherTitle, excerpt] = passage.sections[1];
+      const otherMonth = Number(otherTitle.match(/음력 (\d+)월/)[1]);
+      for (const m of [month, otherMonth]) assert.equal(Math.floor((m - 1) / 3), i);
+      assert.notEqual(month, otherMonth);
+      assert.ok(reading.months[month].includes(passage.intro.match(/“(.+)”$/s)[1]));
+      assert.ok(reading.months[otherMonth].includes(excerpt.slice(1, -1)));
+    }
+  }
+});
+
+test('세 해의 일과 돈은 각각의 실제 연간 해설을 함께 제공한다', async () => {
+  const { year } = await import('../src/engine/index.js');
+  const r = createFortuneReport(input('lifetime'), today);
+  const c = buildChart(person);
+  const { sections } = r.passages.find(p => p.id === 'lifetime-years');
+  for (const [i, [, work, money]] of sections.entries()) {
+    const { cats } = year(c, today.y + i);
+    assert.equal(work, '일 · ' + cats.find(c => c.key === 'career').text);
+    assert.equal(money, '돈 · ' + cats.find(c => c.key === 'money').text);
+  }
+});
+
+test('같은 점수의 달과 연초·연말의 최고점에서 실제로 있는 이웃 달만 비교한다', async () => {
+  const { annualPassages } = await import('../src/server/reading-passages.js');
+  const area = { name: '금전운', key: 'money', score: 61, text: '연간 풀이' };
+  const annual = { year: 2027, cats: [area] };
+  const sample = scores => annualPassages(annual, scores.map((score, index) => ({
+    m: index + 1, cats: [{ ...area, score, text: (index + 1) + '월 풀이' }],
+  })))[0];
+  const tied = sample([80, 80, ...Array(10).fill(50)]).sections;
+  assert.match(tied[0][0], /1월·2월/);
+  assert.match(tied[2][1], /2월에도/);
+  assert.doesNotMatch(tied[2][1], /0월/);
+  const last = sample([...Array(11).fill(50), 80]).sections[2][1];
+  assert.match(last, /11월 50점에서 12월 80점/);
+  assert.doesNotMatch(last, /13월/);
+  assert.equal(sample(Array(12).fill(64)).sections.length, 1);
+});
+
+test('두 사람의 순서를 바꾸면 각자 상대를 보는 십신도 자리를 바꾼다', () => {
+  const report = people => createFortuneReport({ ...input('compatibility'), people }, today);
+  const basis = r => r.passages.find(p => p.id === 'compatibility-personality').sections[0].slice(1);
+  const first = report([person, partner]), second = report([partner, person]);
+  assert.deepEqual(basis(first), basis(second).reverse());
+  assert.match(first.passages.find(p => p.id === 'compatibility-family').sections[0][2], /출생 시각/);
+});

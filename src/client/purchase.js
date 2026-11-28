@@ -1,3 +1,4 @@
+import { wireProductSamples } from './product-samples.js';
 import { bundleReadings } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
@@ -48,6 +49,7 @@ async function payOrder(id, method, productId) {
   }
 }
 async function mountProduct(root) {
+  wireProductSamples(root);
   const id = root.dataset.fortuneProduct;
   const pair = id === 'compatibility';
   const slots = pair ? ['a', 'b'] : ['a'];
