@@ -108,18 +108,14 @@ export function iljuPage(n, ctx) {
   const ctrl = (STEM_EL[p.s] + 3) % 5;
   const bad = { s: ctrl * 2 + (p.s % 2), b: (p.b + 6) % 12 };
   const symbol = `${STEM_COLOR[p.s]} ${animalName(p.b)}`;
-  const spouseM = ['정재', '편재'].includes(tg), spouseF = ['정관', '편관'].includes(tg);
   const love = [T.spousePalace[tg]];
-  if (spouseM) love.push(`${siteText("남성에게는 배우자 자리(일지)에 아내의 별인 ")}${displayJosa(tg, '이/가')}${siteText(" 앉아 있어 배우자 인연이 뚜렷한 편입니다.")}`);
-  if (spouseF) love.push(`${siteText("여성에게는 배우자 자리(일지)에 남편의 별인 ")}${displayJosa(tg, '이/가')}${siteText(" 앉아 있어 배우자 인연이 뚜렷한 편입니다.")}`);
-  if (stage === '목욕') love.push(siteText('일지가 목욕지라 감수성과 매력이 커서 이성의 관심을 자주 받습니다.'));
+  if (stage === '목욕') love.push(tr('목욕은 낯선 환경과 감각에 민감해지는 장면을 빗댄 이름입니다. 여기서는 마음을 표현할 때의 분위기를 읽습니다.', 'Bath is a traditional image of heightened sensitivity in unfamiliar surroundings. Here it adds context to how affection is expressed.'));
   const y = ctx.today.y;
   const dates = [y, y + 1].map((yy) => `<p><b>${yy}${siteText("년:")}</b> ${datesOf(p, yy).map((o) => `${o.m}/${o.d}`).join(', ')}</p>`).join('');
   const lead = `${name}(${hz}${siteText("日柱)는 천간 ")}${displayJosa(stemName(p.s), '과/와')}${siteText(" 지지 ")}${displayJosa(brName(p.b), '이/가')}${siteText(" 만난 일주로, ")}"${ILJU_TAG[n]}"${siteText("으로 상징됩니다. 일지에 ")}${displayJosa(tg, '을/를')}${siteText(" 깔고 있고 12운성으로는 ")}${siteValue(stage)}${siteText("에 해당합니다. ")}${GANJI_REL[rel]}`;
   const faq = [
-    { q: `${name}${siteText("의 성격은 어떤가요?")}`, a: perspective.personality },
-    { q: `${name}${siteText("에게 맞는 직업은 무엇인가요?")}`, a: perspective.work },
-    { q: `${name}${siteText("의 연애와 결혼 스타일은?")}`, a: T.spousePalace[tg] },
+    { q: tr(`같은 ${name}인데도 풀이가 달라지는 이유는 무엇인가요?`, `Why can two people with the ${name} receive different readings?`),
+      a: tr(`${name}인 두 사람은 태어난 날의 ${hz} 두 글자가 같습니다. 태어난 달이 다르면 같은 일간도 계절에서 얻는 힘이 달라지고, 시각을 알면 시주의 두 글자도 함께 읽습니다. 두 사람의 만세력에서 먼저 월주를 나란히 보세요.`, `Two people with this day pillar share the characters ${hz}. A different birth month changes the seasonal context of the Day Master. A known birth time also contributes an hour pillar. Compare the two month pillars first.`) },
     { q: `${displayJosa(name, '과/와')}${siteText(" 잘 맞는 일주는?")}`, a: `${iljuName(best)}(${pillarH(best)})${tr("는 천간합·육합 관계, ", " has a stem/branch combination relationship; ")}${iljuName(bad)}(${pillarH(bad)})${tr("는 극·충 관계로 분류합니다. 전통적인 글자 관계이며 실제 두 사람의 관계를 판정하지 않습니다.", " has a control/clash relationship. These are traditional character relationships, not verdicts on a real couple.")}` },
     { q: `${siteText("내 일주가 ")}${name}${siteText("인지 어떻게 알 수 있나요?")}`, a: `${siteText("일주는 태어난 날짜의 간지로 정해지며 띠와 상관이 없습니다. ")}${SITE.name}${siteText(" 만세력에 생년월일을 넣으면 바로 확인할 수 있습니다.")}` },
   ];
@@ -214,11 +210,12 @@ export function sipsinPage(i, ctx) {
     const brs = [...Array(12).keys()].filter((b) => tenGod(dm, BR_MAIN[b]) === t);
     return `<tr><th scope="row">${stemDisplay(dm)}${tr('', ' ')}${elementName(STEM_EL[dm])}(${STEM_H[dm]})</th><td>${stemDisplay(st)}(${STEM_H[st]})</td><td>${brs.map((b) => `${branchName(b)}(${BR_H[b]})`).join(', ')}</td></tr>`;
   }).join('');
+  const examples = [0, 1].map(dm => [...Array(10).keys()].find(stem => tenGod(dm, stem) === t));
   const faq = [
-    { q: `${displayJosa(t, '이란/란')}${siteText(" 무엇인가요?")}`, a: d.summary },
-    { q: `${siteText("사주에 ")}${displayJosa(t, '이/가')}${siteText(" 많으면 어떤가요?")}`, a: d.many },
-    { q: `${siteText("사주에 ")}${displayJosa(t, '이/가')}${siteText(" 없으면 어떤가요?")}`, a: d.none },
-    { q: `${siteText("운에서 ")}${displayJosa(t, '이/가')}${siteText(" 들어오면?")}`, a: d.luck },
+    { q: tr(`갑 일간과 을 일간에서 ${siteValue(t)}에 해당하는 천간은 같나요?`, `Does the same stem represent ${siteValue(t)} for Gap and Eul?`),
+      a: tr(`갑 일간에서는 ${stemDisplay(examples[0])}(${STEM_H[examples[0]]}), 을 일간에서는 ${stemDisplay(examples[1])}(${STEM_H[examples[1]]})입니다. 갑과 을은 모두 목에 속하지만 음양이 달라 표에서 찾는 상대 글자도 달라집니다.`, `For Gap, look for ${stemDisplay(examples[0])} (${STEM_H[examples[0]]}). For Eul, look for ${stemDisplay(examples[1])} (${STEM_H[examples[1]]}). Both Day Masters are Wood, but opposite polarity changes the matching stem.`) },
+    { q: tr('보이는 천간에 없으면 원국에도 없는 건가요?', 'What if the relationship is missing among the visible stems?'),
+      a: tr('지지 안에 든 천간인 지장간에서도 같은 십신이 나올 수 있습니다. 이 표의 지지 칸은 대표 글자인 정기만 대조합니다. 나머지 지장간은 만세력에서 따로 확인할 수 있습니다.', 'Check the stems hidden inside each branch as well. The branch column here uses only its principal hidden stem. The natal chart shows the other hidden stems separately.') },
   ];
   return articlePage(ctx, {
     path: `/saju/sipsin/${TG_SLUG[i]}/`, h1: `${siteValue(t)}(${TG_H[i]}${siteText(")의 뜻")}`, eyebrow: siteText('십신'),
@@ -249,9 +246,10 @@ export function ohaengPage(e, ctx) {
   const O = OHAENG[e];
   const nm = `${elementName(e)}(${EL_H[e]})`;
   const faq = [
-    { q: `${siteText("사주에 ")}${elementName(e)}${siteText(" 기운이 많으면?")}`, a: E.excess },
-    { q: `${siteText("사주에 ")}${elementName(e)}${siteText(" 기운이 없거나 부족하면?")}`, a: E.lack },
-    { q: `${elementName(e)}${siteText(" 기운을 보충하는 방법은?")}`, a: `${O.supplement}${siteText(" 등이 ")}${elementName(e)}${siteText(" 기운을 북돋습니다. 행운의 색은 ")}${E.color.join('·')}${siteText(", 숫자는 ")}${E.number.join('·')}${siteText(", 방향은 ")}${E.dir}${siteText("입니다.")}` },
+    { q: tr(`${elementName(e)}에 속하는 천간 둘은 어떻게 구분하나요?`, `How do the two ${elementName(e)} stems differ?`),
+      a: tr(`${stemDisplay(e * 2)}(${STEM_H[e * 2]})는 양, ${stemDisplay(e * 2 + 1)}(${STEM_H[e * 2 + 1]})는 음입니다. 오행은 모두 ${elementName(e)}에 속하지만 십신을 찾을 때는 음양까지 구분합니다.`, `${stemDisplay(e * 2)} (${STEM_H[e * 2]}) is yang and ${stemDisplay(e * 2 + 1)} (${STEM_H[e * 2 + 1]}) is yin. Both belong to ${elementName(e)}, but polarity also matters when identifying a Ten God.`) },
+    { q: tr('오행 개수와 용신은 어떻게 다르게 읽나요?', 'How does an element count differ from a useful element?'),
+      a: tr('개수는 원국에 어떤 글자가 몇 번 나오는지를 보여 줍니다. 용신을 찾을 때는 태어난 달과 일간을 돕거나 소모하는 관계도 봅니다. 개수가 가장 적다는 이유만으로 용신이 정해지지는 않습니다.', 'A count tells you how often an element occurs. Finding the useful element also considers the birth month and the relationships that support or drain the Day Master. A low count alone cannot settle that question.') },
   ];
   return articlePage(ctx, {
     path: `/saju/ohaeng/${EL_SLUG[e]}/`, h1: `${nm}${siteText(" 오행의 성격과 보완법")}`, eyebrow: siteText('오행'),
@@ -292,11 +290,17 @@ export function sinsalIndex(ctx) {
 }
 export function sinsalPage(i, ctx) {
   const s = SINSAL[i];
+  const reference = {
+    branch: tr('먼저 자신의 년지나 일지가 속한 세 글자 무리를 찾으세요. 그 행 오른쪽의 지지가 원국에 있는지 확인하면 됩니다.', 'Find the group containing your year or day branch, then check the chart for the matching branch in that row.'),
+    stem: tr('일주 위의 글자인 일간에서 출발합니다. 표에서 내 일간의 행을 찾고, 오른쪽에 적힌 지지가 원국에 있는지 대조하세요.', 'Start with the stem at the top of the day pillar. Read across its row to find the target branch in your chart.'),
+    pillar: tr('표의 두 글자는 한 쌍으로 읽습니다. 천간과 지지가 서로 다른 기둥에 하나씩 있으면 그 간지 조합이 성립하지 않습니다.', 'Read each listed stem and branch as a pair. Finding one in one pillar and the other in a different pillar does not form that pair.'),
+    year: tr('태어난 해의 지지를 표 왼쪽에서 찾습니다. 오른쪽 두 칸이 그 띠에서 홍란과 천희로 보는 지지입니다.', 'Find your birth-year branch in the first column. The other two columns give its Red Matchmaker and Heavenly Joy branches.'),
+    relation: tr('이 표는 두 지지의 짝을 봅니다. 원국에 한 글자가 있을 때 반대편 글자도 있는지 확인하세요. 읽는 방향을 바꿔도 같은 짝입니다.', 'Read the branches in pairs. Once you find one in your chart, look for its partner. Reversing the order gives the same pairing.'),
+  }[s.kind];
   const faq = [
-    { q: `${displayJosa(s.name, '이란/란')}${siteText(" 무엇인가요?")}`, a: s.summary },
-    { q: `${siteValue(s.name)}${siteText(" 찾는 법은?")}`, a: s.how },
-    { q: `${displayJosa(s.name, '이/가')}${siteText(" 있으면 나쁜가요?")}`, a: `${s.meaning} ${s.caution}` },
-    { q: `${siteText("운에서 ")}${displayJosa(s.name, '이/가')}${siteText(" 들어오면?")}`, a: s.luck },
+    { q: tr(`${siteValue(s.name)} 조견표는 어디서 시작하나요?`, `Where do I start when checking ${siteValue(s.name)}?`), a: reference },
+    { q: tr('출생 시각을 모르면 어디까지 확인할 수 있나요?', 'How far can I check with an unknown birth time?'),
+      a: tr('년·월·일 세 기둥에 보이는 조합까지 확인합니다. 필요한 글자 하나가 시주에 있을 수도 있으므로, 세 기둥에서 찾지 못하면 시주까지 없다고 결론 내릴 수 없습니다.', 'Check the three available pillars. A missing hour pillar can contain a relevant character, so an absent match in the visible chart leaves that part unresolved.') },
   ];
   return articlePage(ctx, {
     path: `/saju/sinsal/${s.slug}/`, h1: `${siteValue(s.name)}(${s.hanja})`, eyebrow: siteText('신살'),
@@ -313,7 +317,8 @@ export function unseong(ctx) {
   const head = `<tr><th scope="col">${siteText("일간＼지지")}</th>${BR_H.map((b, i) => `<th scope="col">${branchName(i)}(${b})</th>`).join('')}</tr>`;
   const rows = [...Array(10).keys()].map((s) => `<tr><th scope="row">${stemDisplay(s)}(${STEM_H[s]})</th>${[...Array(12).keys()].map((b) => `<td>${siteValue(stageOf(s, b))}</td>`).join('')}</tr>`).join('');
   const faq = [
-    { q: siteText('12운성이란 무엇인가요?'), a: siteText('12운성(十二運星)은 일간의 기운이 각 지지에서 얼마나 강한지를 사람의 일생에 빗대어 장생·목욕·관대·건록·제왕·쇠·병·사·묘·절·태·양의 12단계로 나눈 것입니다.') },
+    { q: tr('같은 자(子)인데 왜 운성이 다른가요?', 'Why can the same Zi branch have two different stages?'),
+      a: tr(`갑 일간에서 자는 ${stageOf(0, 0)}, 을 일간에서 자는 ${stageOf(1, 0)}입니다. 같은 지지라도 기준 일간이 바뀌면 결과가 달라집니다. 표에서 갑과 을의 두 행을 골라 자 열을 비교해 보세요.`, `Zi is ${siteValue(stageOf(0, 0))} for Gap but ${siteValue(stageOf(1, 0))} for Eul. Compare the first two rows of the Zi column to see how the Day Master changes the stage.`) },
     { q: siteText('12운성은 어떻게 찾나요?'), a: siteText('양간(갑·병·무·경·임)은 장생 자리에서 순서대로 나아가고, 음간(을·정·기·신·계)은 장생 자리에서 거꾸로 돌아갑니다. 아래 표에서 일간과 지지가 만나는 칸을 보면 됩니다.') },
     { q: siteText('제왕이 가장 좋은 운성인가요?'), a: siteText('제왕은 기운이 가장 강한 단계일 뿐, 좋고 나쁨은 사주 전체의 균형에 달려 있습니다. 신약한 사주에게는 강한 운성이, 신강한 사주에게는 오히려 약한 운성이 도움이 되기도 합니다.') },
   ];
@@ -321,7 +326,7 @@ export function unseong(ctx) {
     path: '/saju/12unseong/', h1: siteText('12운성 표와 뜻'), eyebrow: siteText('사주 백과'), title: siteText('12운성 표 — 장생부터 양까지 뜻과 찾는 법'),
     description: siteText('12운성(장생·목욕·관대·건록·제왕·쇠·병·사·묘·절·태·양)의 뜻과 일간별 12운성 조견표를 정리했습니다.'),
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('12운성'), '/saju/12unseong/']],
-    lead: faq[0].a,
+    lead: siteText('12운성(十二運星)은 일간의 기운이 각 지지에서 얼마나 강한지를 사람의 일생에 빗대어 장생·목욕·관대·건록·제왕·쇠·병·사·묘·절·태·양의 12단계로 나눈 것입니다.'),
     content: `<section class="prose"><h2>${siteText("12단계의 뜻")}</h2><dl class="dl">${STAGES.map((st, i) => `<dt>${siteValue(st)}(${STAGES_H[i]})</dt><dd>${STAGE_INFO[st]}</dd>`).join('')}</dl></section>
       <section class="prose"><h2>${siteText("12운성 조견표")}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('12운성 조견표', 'Twelve life stages reference')}"><table class="grid-table small"><thead>${head}</thead><tbody>${rows}</tbody></table></div></section>`,
     faq,
@@ -360,6 +365,8 @@ export function guide(ctx) {
 export function iljuRanking(ctx) {
   const rows = RANK.ilju.map((x, n) => ({ n, p: sexagenary(n), mean: x.mean })).sort((a, b) => b.mean - a.mean || a.n - b.n);
   const avg = RANK.four.avgTotal;
+  const ranks = new Map();
+  rows.forEach((r, i) => { if (!ranks.has(r.mean)) ranks.set(r.mean, i + 1); });
   const top = rows.slice(0, 3), bottom = rows.slice(-3);
   const why = (r) => {
     const p = r.p, hz = pillarH(p), out = [];
@@ -384,7 +391,7 @@ export function iljuRanking(ctx) {
     description: `${siteText("60갑자 일주별 평균 사주 점수 순위. 1위 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점)부터 60위까지, 518,400가지 사주를 같은 규칙으로 계산한 결과와 이유를 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주 랭킹'), '/saju/ilju-ranking/']],
     lead: `${siteText("60일주 랭킹은 가능한 모든 사주 518,400가지를 같은 규칙으로 점수화한 뒤 일주별 평균을 비교한 순위입니다. 1위는 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점), 2위는 ")}${iljuName(top[1].p)}(${top[1].mean}${siteText("점), 3위는 ")}${iljuName(top[2].p)}(${top[2].mean}${siteText("점)이며 전체 평균은 ")}${avg}${siteText("점입니다.")}`,
-    content: `<div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td class="num">${i + 1}</td><th scope="row"><a href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
+    content: `<p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
       <section class="prose"><h2>${siteText("점수 계산 기준")}</h2><p>${siteText("오행 균형(25점), 일간 강약의 중화(20점), 용신·희신의 힘(15점), 천을귀인·문창·식신 등 길신(15점), 지지의 합(15점)을 더하고 충·형·원진을 뺍니다. 일주 하나만으로는 사주가 정해지지 않으므로, 같은 일주의 모든 조합을 평균했습니다.")}</p>
       <p class="cta"><a class="btn" href="/saju-ranking/">${siteText("내 사주는 518,400가지 중 몇 위?")}</a></p></section>`,
     faq,

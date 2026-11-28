@@ -158,8 +158,9 @@ export function pairPassages(r, a, b) {
   const comparison = { id: 'compatibility-overview', label: '두 사람 궁합 · 비교', title: '둘이 편한 부분과 조율할 부분',
     intro: high.score === low.score ? `다섯 분야 모두 ${high.score}점입니다. 분야 간 우열은 없지만, 각 점수에 쓰인 두 사람의 글자는 서로 다릅니다.`
       : `종합은 ${r.total}점입니다. ${namesAt(high.score)}(${high.score}점)에서 가장 높고 ${namesAt(low.score)}(${low.score}점)에서 가장 낮습니다.`,
-    sections: high.score === low.score ? [['서로를 보는 자리', ...shared.personality]]
-      : [['둘이 함께 읽을 대목', different], [`${high.name}에서 본 두 사람`, shared[high.key][0]], [`${low.name}에서 본 두 사람`, shared[low.key][0]]] };
+    sections: high.score === low.score
+      ? [['어디부터 읽을까요?', '결정을 같이 내릴 때의 차이가 궁금하면 성격을, 한 말을 서로 다르게 받아들인 적이 있다면 소통을 먼저 펼쳐 보세요.']]
+      : [['둘이 함께 읽을 대목', different], ['나머지 분야의 위치', ranked.filter(area => area.score !== high.score && area.score !== low.score).map(area => `${area.name} ${area.score}점`).join(' · ') || '나머지 분야도 위의 두 점수 중 하나로 묶입니다. 같은 점수라도 아래에서 분야마다 다른 근거를 볼 수 있습니다.']] };
   const fields = ranked.map(area => {
     const [title, note] = pairNotes[area.key];
     return { id: 'compatibility-' + area.key, label: '두 사람 궁합 · ' + area.name, title,

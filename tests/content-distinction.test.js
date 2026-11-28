@@ -36,3 +36,31 @@ test('60일주 비교는 기존 엔진의 같은 일간·다른 일지와 같은
     if (prefix) assert.doesNotMatch(html.match(/<main[\s\S]*?<\/main>/)[0].replace(/data-[\w-]+="[^"]*"/g, ''), /[가-힣]/);
   }
 });
+
+test('같은 평균은 같은 순위이며 순위는 앞선 일주 수에 1을 더한 값이다', () => {
+  for (const prefix of ['', '/en']) {
+    const html = site.page(prefix + '/saju/ilju-ranking/').body;
+    const rows = [...html.matchAll(/<tr><td class="num">(\d+)<\/td><th scope="row">.*?<\/th><td class="num">([\d.]+)/g)].map(m => m.slice(1).map(Number));
+    assert.equal(rows.length, 60);
+    for (const [rank, score] of rows) assert.equal(rank, 1 + rows.filter(row => row[1] > score).length);
+  }
+});
+
+test('만세력은 월주가 바뀌는 절입에만 두 월주를 표시하고 띠 궁합 144조합 모두 해석을 제공한다', () => {
+  for (const prefix of ['', '/en']) {
+    const calendar = site.page(prefix + '/manseryeok/2026/2/').body;
+    assert.equal([...calendar.matchAll(/\p{Script=Han}{2} → \p{Script=Han}{2}/gu)].length, 1);
+    assert.match(calendar, /己丑 → 庚寅/);
+    const pairs = site.page(prefix + '/tti/compatibility/').body.split(/<section class="prose" id="tti-[^"]+">/).slice(1);
+    assert.equal(pairs.length, 12);
+    for (const pair of pairs) {
+      const table = pair.split('</details>')[0];
+      assert.equal([...table.matchAll(/<tr><th scope="row">[^<]+<\/th><td>[^<]+<\/td><td class="num">\d+<\/td><td>[^<]{25,}<\/td><\/tr>/g)].length, 12);
+    }
+  }
+});
+
+test('삼재가 끝난 다음 해에도 다음 세 해를 모두 안내한다', () => {
+  const later = createSite({site: 'https://fortune.example', assets: {}, now: Date.UTC(2028, 6, 1)});
+  assert.match(later.page('/tti/2028/sheep/').body, /2037·2038·2039/);
+});

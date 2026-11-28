@@ -69,3 +69,14 @@ test('새 해설의 한영 대응과 새로고침 결과가 일치한다', () =>
     assert.deepEqual(ttiDay(t, START), before);
   }
 });
+
+test('같은 띠의 열두 달은 앞달 대비 점수 안내를 빼도 서로 다른 해설을 준다', () => {
+  for (const lang of ['ko', 'en']) withLanguage(lang, () => {
+    for (const y of [2026, 2027]) for (let sign = 0; sign < 12; sign++) {
+      for (const birthYear of [null, ...ttiYear(sign, y).cohorts.map(c => c.birthYear)]) {
+        const texts = ttiMonths(sign, y, birthYear).map(m => m.text.replace(/ \d+월(?:보다 움직이기|과 같은 속도).*$/, ''));
+        assert.equal(new Set(texts).size, 12, [lang, sign, y, birthYear].join('/'));
+      }
+    }
+  });
+});

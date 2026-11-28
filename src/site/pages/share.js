@@ -104,9 +104,9 @@ export function sharePage(q, ctx) {
   const card = q ? parseShare(q) : null;
   if (card?.kind === 'year' && !ctx.paths.has(card.tool)) card.tool = '/year/';
   const generic = !card;
-  const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: siteText('친구가 보낸 운세 결과'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
+  const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
   const title = generic ? siteText('공유된 운세 결과') : `${c.kicker} — ${c.big}`;
-  const desc = generic ? siteText('친구가 공유한 사주 운세 결과입니다. 내 생년월일시로 나의 운세도 확인해 보세요.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
+  const desc = generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
   const others = [['/life-story/', siteText('사주로 본 내 인생은?')], ['/saju-ranking/', siteText('내 사주 랭킹')], ['/today/', siteText('오늘의 운세')], ['/tojeong/', tr('토정비결 · 990원', 'Tojeong · KRW 990')], ['/compatibility/', siteText('사주 궁합')]].filter(([h]) => h !== c.tool).slice(0, 4);
   const descriptions = new Map(Object.values(TOOLS).map(t => [t.path, t.lead.split(/(?<=[.!?])\s+/)[0]]));
   descriptions.set('/tojeong/', TOJEONG.description);
@@ -120,7 +120,7 @@ export function sharePage(q, ctx) {
         <p class="sc-big">${esc(c.big)}${c.hz ? ` <span class="hz">${esc(c.hz)}</span>` : ''}</p>
         <h1 class="sc-title">${esc(c.title)}</h1>
         ${c.lines.length ? `<dl class="sc-lines">${c.lines.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-        <p class="sc-foot">${esc(c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
+        <p class="sc-foot">${esc(generic ? desc : c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
       </article>
       <div class="share-cta">
         <a class="btn" href="${c.tool}" data-ga-cta="share_landing">${generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>

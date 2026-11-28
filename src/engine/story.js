@@ -103,8 +103,9 @@ export function lifeStory(c, today) {
       .sort((x, y) => x.y - y.y).map((e) => ({ ...e, kind: isEnglish() ? ({ '결혼·인연': 'Marriage & relationships', '자녀': 'Children', '이동·변화': 'Travel & change' })[e.kind] : e.kind, past: e.y < today.y }));
     const dSeg = segs.filter((s) => s.daeun && overlap(a0, a1, s.from, s.to) >= 5).map((s) => tr(`${pillarLabel(s.p).slice(0, 2)} 대운(${s.from}세~)`, `${pillarLabel(s.p)} cycle (from age ${s.from})`));
     const meta = STAGES[sk];
+    const chapterBasis = sk === 'late' && !c.pillars.hour ? tr('출생 시각을 몰라 이 장의 바탕은 일주로 읽었습니다. 여기에 이 나이 구간의 대운을 겹쳐 캐릭터를 정했습니다.', 'With the birth time unknown, this chapter uses the day pillar as its base and combines it with the major cycles for these ages.') : meta.root;
     const story = [
-      `${meta.root} ${STAGE_BAND[sk][band]}`,
+      `${chapterBasis} ${STAGE_BAND[sk][band]}`,
       tr(`제${index + 1}장, ${CHAPTERS[index]}. 이야기 속 당신은 "${adj} ${name}"입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${adj} ${name}". ${job.desc}`),
       isEnglish() ? `${dSeg.length ? `Major luck cycles in this chapter: ${dSeg.join(', ')}. ` : ''}The strongest theme is ${term(tg)} (${T.tgKeyword[tg]}).` : dSeg.length ? `이 시기를 지나는 대운은 ${dSeg.join(', ')}이며, 가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.` : `가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.`,
     ].join(' ');
