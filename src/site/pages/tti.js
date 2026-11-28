@@ -136,11 +136,14 @@ export function compat(ctx) {
   const rows = ANIMAL.map((a, i) => `<tr><th scope="row"><a href="#tti-${ANIMAL_SLUG[i]}">${siteValue(a)}</a></th>${ANIMAL.map((_, j) => { const r = ttiCompat(i, j); return `<td class="hm" style="--s:${r.score}" title="${siteValue(a)}${siteText("띠·")}${animalName(j)}${siteText("띠 ")}${r.score}${siteText("점")}">${r.score}</td>`; }).join('')}</tr>`).join('');
   const sections = ANIMAL.map((a, i) => {
     const m = ttiMatches(i);
+    const usedPractices = new Set();
+    const examples = new Map();
     const pairRows = ANIMAL.map((_, j) => {
-      const pair = ttiCompat(i, j);
-      return `<tr><th scope="row">${animalName(j)}</th><td>${siteValue(pair.rel)}</td><td class="num">${pair.score}</td><td>${esc(pair.text)}</td></tr>`;
+      const pair = ttiCompat(i, j, usedPractices);
+      if (!examples.has(pair.rel)) examples.set(pair.rel, pair.reading);
+      return `<tr><th scope="row">${animalName(j)}</th><td>${siteValue(pair.rel)}</td><td class="num">${pair.score}</td><td>${esc(pair.basis)} ${esc(pair.practice)}</td></tr>`;
     }).join('');
-    return `<section class="prose" id="tti-${ANIMAL_SLUG[i]}"><h2>${siteValue(a)}${siteText("띠 궁합")}</h2><p><b>${siteText("잘 맞는 띠:")}</b> ${m.good.map(g => animalName(g.tti)).join(', ')} · <b>${siteText("조심할 띠:")}</b> ${m.bad.map(g => animalName(g.tti)).join(', ')}</p><details><summary>${tr(`${a}띠와 열두 띠의 관계 풀이`, `Read all twelve pairings for ${animalName(i)}`)}</summary><div class="table-wrap"><table class="grid-table"><caption>${tr(`${a}띠 기준 조합별 해석`, `Pairings from the perspective of ${animalName(i)}`)}</caption><thead><tr><th scope="col">${tr('상대 띠','Other sign')}</th><th scope="col">${tr('지지 관계','Branch relationship')}</th><th scope="col">${siteText('점수')}</th><th scope="col">${tr('관계 풀이','Interpretation')}</th></tr></thead><tbody>${pairRows}</tbody></table></div></details></section>`;
+    return `<section class="prose" id="tti-${ANIMAL_SLUG[i]}"><h2>${siteValue(a)}${siteText("띠 궁합")}</h2><p><b>${siteText("잘 맞는 띠:")}</b> ${m.good.map(g => animalName(g.tti)).join(', ')} · <b>${siteText("조심할 띠:")}</b> ${m.bad.map(g => animalName(g.tti)).join(', ')}</p><details><summary>${tr(`${a}띠와 열두 띠의 관계 풀이`, `Read all twelve pairings for ${animalName(i)}`)}</summary><div class="table-wrap"><table class="grid-table"><caption>${tr(`${a}띠 기준 조합별 해석`, `Pairings from the perspective of ${animalName(i)}`)}</caption><thead><tr><th scope="col">${tr('상대 띠','Other sign')}</th><th scope="col">${tr('지지 관계','Branch relationship')}</th><th scope="col">${siteText('점수')}</th><th scope="col">${tr('관계 풀이','Interpretation')}</th></tr></thead><tbody>${pairRows}</tbody></table></div><details><summary>${tr('지지 관계별 풀이 예시', 'Worked examples by branch relationship')}</summary><dl>${[...examples].map(([rel, reading]) => `<dt>${siteValue(rel)}</dt><dd>${esc(reading)}</dd>`).join('')}</dl></details></details></section>`;
   }).join('');
   const page = {
     path: '/tti/compatibility/', title: c.title, h1: c.h1, description: siteText('12띠 띠 궁합표. 쥐띠부터 돼지띠까지 모든 조합의 궁합 점수와 육합·삼합(잘 맞는 띠), 충·원진·형(조심할 띠)을 정리했습니다.'),

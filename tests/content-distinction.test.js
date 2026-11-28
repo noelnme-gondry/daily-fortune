@@ -64,3 +64,12 @@ test('삼재가 끝난 다음 해에도 다음 세 해를 모두 안내한다', 
   const later = createSite({site: 'https://fortune.example', assets: {}, now: Date.UTC(2028, 6, 1)});
   assert.match(later.page('/tti/2028/sheep/').body, /2037·2038·2039/);
 });
+
+test('백호·괴강의 조견표는 원국 엔진과 같은 일주 기준을 쓰고 생시 미상도 구분한다', () => {
+  for (const slug of ['baekho', 'gwegang']) {
+    const ko = site.page('/saju/sinsal/' + slug + '/').body;
+    assert.match(ko, /시주는 판정에 쓰지 않습니다/);
+    assert.doesNotMatch(ko, /일주 또는 기둥/);
+    assert.match(site.page('/en/saju/sinsal/' + slug + '/').body, /hour pillar is not used/);
+  }
+});

@@ -291,16 +291,18 @@ export function sinsalIndex(ctx) {
 export function sinsalPage(i, ctx) {
   const s = SINSAL[i];
   const reference = {
-    branch: tr('먼저 자신의 년지나 일지가 속한 세 글자 무리를 찾으세요. 그 행 오른쪽의 지지가 원국에 있는지 확인하면 됩니다.', 'Find the group containing your year or day branch, then check the chart for the matching branch in that row.'),
+    branch: tr('먼저 자신의 년지나 일지가 속한 세 글자 무리를 찾으세요. 그 행 오른쪽의 지지를 월·일·시지와 대조하세요. 이 사이트에서는 기준으로 사용한 년지 자체에 별을 붙이지 않습니다.', 'Find the group containing your year or day branch, then check the month, day and available hour branches for a match. This service does not assign the star to the year branch itself.'),
     stem: tr('일주 위의 글자인 일간에서 출발합니다. 표에서 내 일간의 행을 찾고, 오른쪽에 적힌 지지가 원국에 있는지 대조하세요.', 'Start with the stem at the top of the day pillar. Read across its row to find the target branch in your chart.'),
-    pillar: tr('표의 두 글자는 한 쌍으로 읽습니다. 천간과 지지가 서로 다른 기둥에 하나씩 있으면 그 간지 조합이 성립하지 않습니다.', 'Read each listed stem and branch as a pair. Finding one in one pillar and the other in a different pillar does not form that pair.'),
+    pillar: tr('태어난 날의 천간과 지지를 한 쌍으로 읽으세요. 이 사이트는 일주가 목록의 조합과 일치할 때 표시합니다.', 'Read the stem and branch of the day pillar together. This service marks the symbol when that pair matches a listed day pillar.'),
     year: tr('태어난 해의 지지를 표 왼쪽에서 찾습니다. 오른쪽 두 칸이 그 띠에서 홍란과 천희로 보는 지지입니다.', 'Find your birth-year branch in the first column. The other two columns give its Red Matchmaker and Heavenly Joy branches.'),
     relation: tr('이 표는 두 지지의 짝을 봅니다. 원국에 한 글자가 있을 때 반대편 글자도 있는지 확인하세요. 읽는 방향을 바꿔도 같은 짝입니다.', 'Read the branches in pairs. Once you find one in your chart, look for its partner. Reversing the order gives the same pairing.'),
   }[s.kind];
   const faq = [
     { q: tr(`${siteValue(s.name)} 조견표는 어디서 시작하나요?`, `Where do I start when checking ${siteValue(s.name)}?`), a: reference },
     { q: tr('출생 시각을 모르면 어디까지 확인할 수 있나요?', 'How far can I check with an unknown birth time?'),
-      a: tr('년·월·일 세 기둥에 보이는 조합까지 확인합니다. 필요한 글자 하나가 시주에 있을 수도 있으므로, 세 기둥에서 찾지 못하면 시주까지 없다고 결론 내릴 수 없습니다.', 'Check the three available pillars. A missing hour pillar can contain a relevant character, so an absent match in the visible chart leaves that part unresolved.') },
+      a: s.kind === 'pillar' ? tr('시주는 판정에 쓰지 않습니다. 생시 미상은 입력한 날짜의 정오를 기준으로 일주를 구합니다. 실제 출생 시각이 밤의 날짜 경계에 걸렸다면 일주부터 다시 확인하세요.', 'The hour pillar is not used to find this symbol. With the birth time unknown, the day pillar uses noon on the entered date. Check the day pillar again if the actual birth was near the late-night day boundary.')
+        : s.kind === 'year' ? tr('년지가 정해지면 홍란과 천희에 해당하는 두 지지를 찾을 수 있습니다. 입춘 당일에는 실제 출생 시각이 절입 전인지 후인지에 따라 년지가 달라질 수 있습니다.', 'Once the year branch is known, it gives both target branches. On the date of Ipchun, a birth before or after the exact solar term can change that reference branch.')
+        : tr('년·월·일 세 기둥에 보이는 조합까지 확인합니다. 필요한 글자 하나가 시주에 있을 수도 있으므로, 세 기둥에서 찾지 못하면 시주까지 없다고 결론 내릴 수 없습니다.', 'Check the three available pillars. A missing hour pillar can contain a relevant character, so an absent match in the visible chart leaves that part unresolved.') },
   ];
   return articlePage(ctx, {
     path: `/saju/sinsal/${s.slug}/`, h1: `${siteValue(s.name)}(${s.hanja})`, eyebrow: siteText('신살'),
