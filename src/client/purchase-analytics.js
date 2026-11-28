@@ -37,14 +37,14 @@ const listViews = new Set();
 let stops = [], listening = false;
 function listParams(card) {
   const product = fortuneProduct(card.dataset.commerceItem), list = card.dataset.commerceList;
-  return product && listIds.includes(list) ? { commerce_version: '5', item_list_id: list, items: [{ ...item(product), item_list_id: list }] } : null;
+  return product && listIds.includes(list) ? { commerce_version: '5', item_list_id: list, ...(card.dataset.readingOffer ? { reading_area: card.dataset.readingOffer } : {}), items: [{ ...item(product), item_list_id: list }] } : null;
 }
 export function initCommerceLists() {
   stops.forEach(stop => stop?.());
   stops = [];
   for (const card of document.querySelectorAll('[data-commerce-item]')) {
     const params = listParams(card), cta = card.querySelector('[data-commerce-select]');
-    if (params && cta) stops.push(observeView(cta, 'view_item_list', listViews, params, `${location.pathname}:${params.item_list_id}:${card.dataset.commerceItem}`));
+    if (params && cta) stops.push(observeView(cta, 'view_item_list', listViews, params, `${location.pathname}:${params.item_list_id}:${card.dataset.commerceItem}:${card.dataset.readingOffer || ''}`));
   }
   if (listening) return;
   listening = true;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { READING_CHAPTERS, READING_TOPICS, topicEvidence, monthPractices, readingSentences, ELEMENT_PRACTICE, TEN_GOD_PRACTICE, COMPAT_PRACTICE } from '../domain/premium-reading.js';
 import { lifeEventDetails } from '../domain/life-event-detail.js';
 import { chartCard } from '../client/views.js';
-import { STEM_EL, pillarLabel } from '../engine/core.js';
+import { STEM_EL, josa, pillarLabel } from '../engine/core.js';
 import { year } from '../engine/fortune.js';
 import { compatReasons } from '../engine/compat.js';
 import T from '../content/text.js';
@@ -83,7 +83,7 @@ export function lifetimePremium(r, c, person, today) {
     { title: '애정과 가까운 관계', lines: r.love, action: '인연에 관한 표현을 실제 상대의 성격으로 단정하기보다, 내가 편안한 관계에서 기대하는 것을 살펴보세요. 중요한 기대는 구체적인 말로 전해 보는 편이 좋습니다.', question: '함께 있을 때 지키고 싶은 거리와 나누고 싶은 시간은 어느 정도인가요?' },
     { title: '몸과 마음의 생활 리듬', lines: r.health, action: '일정이 몰리는 때와 쉴 수 있는 때를 함께 적어 보세요. 오행으로 몸 상태를 판단하지 말고 실제 피로와 생활 여건을 기준으로 리듬을 조절해 보세요.', question: '무리하지 않고 지속할 수 있는 하루의 습관은 무엇인가요?' },
   ];
-  const cycles = r.daeun.map(d => fold(`${d.startYear}년부터 · ${d.pillarText} 대운${d.current ? ' (현재)' : ''}`, `${d.age}세부터 · ${d.keyword} · 종합 ${d.score}점`, p(`${d.tgS}은 ${T.tgMeaning[d.tgS]}, ${d.tgB}은 ${T.tgMeaning[d.tgB]}으로 해석합니다. 이 시기의 키워드는 ‘${d.keyword}’이며, 계산상 상대적으로 두드러지는 분야는 ${d.best}입니다.`) + p('대운은 긴 배경을 읽는 단위입니다. 이 기간 안에서도 해마다 흐름이 다르므로, 점수 하나로 중요한 결정의 날짜를 정하지 않고 아래 연도별 해설과 함께 살펴보세요.') + exercise(TEN_GOD_PRACTICE[d.tgB], '이 시기의 주제와 내 현재 역할 사이에 닮은 점은 무엇인가요?'), d.current)).join('');
+  const cycles = r.daeun.map(d => fold(`${d.startYear}년부터 · ${d.pillarText} 대운${d.current ? ' (현재)' : ''}`, `${d.age}세부터 · ${d.keyword} · 종합 ${d.score}점`, p(`${josa(d.tgS, '은/는')} ‘${T.tgMeaning[d.tgS]}’, ${josa(d.tgB, '은/는')} ‘${T.tgMeaning[d.tgB]}’이라는 뜻으로 해석합니다. 이 시기의 키워드는 ‘${d.keyword}’이며, 계산상 상대적으로 두드러지는 분야는 ${d.best}입니다.`) + p(TEN_GOD_PRACTICE[d.tgB]), d.current)).join('');
   const events = lifeEventDetails(c, r.events).map(group => `<article class="reading-event-group"><h3>${group.name}</h3>${group.items.length ? group.items.map(item => fold(`${item.y}년 · ${item.badge}`, `${item.age}세 · ${item.why}`, p(item.summary) + p(item.selection) + (item.reasons.length ? `<dl class="reading-terms">${item.reasons.map(reason => `<div><dt>${esc(reason.term)}</dt><dd>${esc(reason.text)}</dd></div>`).join('')}</dl>` : '') + `<dl class="reading-score-list">${item.scores.map(s => `<div><dt>${s.name}</dt><dd>${s.score}점 · ${s.label}</dd></div>`).join('')}</dl>` + (item.timeNote ? `<p class="hint">${esc(item.timeNote)}</p>` : ''))).join('') : p('비교하는 15년 안에서 이 항목의 선정 기준에 해당하는 해가 없습니다. 실제 사건의 가능성이 없다는 뜻은 아닙니다.')}</article>`).join('');
   return chapter('lifetime', 'nature', `<p class="reading-intro">${esc(dm.title)} · ${esc(dm.image)}</p>${prose(dm.summary)}<div class="reading-duo"><div><h3>타고난 강점</h3>${list(dm.strengths)}</div><div><h3>다듬을 점</h3>${list(dm.weaknesses)}</div></div>${p(dm.advice)}${exercise(nature.text, nature.question)}`)
     + chapter('lifetime', 'balance', elementTable([c], [person.name || '나']) + p(r.strength.text) + r.elements.excess.map(p).join('') + r.elements.lack.map(p).join('') + p(`이 모델이 고른 균형 보완 오행은 ${balance.name}입니다. 생활에 비춰 볼 주제는 ‘${balance.focus}’입니다. 특정 색이나 물건으로 운이 바뀐다는 뜻은 아닙니다.`) + exercise(balance.text, balance.question))

@@ -348,7 +348,7 @@ export function year(c, y, which = 'this') {
   return r;
 }
 const firstTwo = (s) => s.split(/(?<=\.)\s+/).slice(0, 2).join(' ');
-export function yearMonths(c, y) {
+export function yearMonths(c, y, { areaReadings = false } = {}) {
   const out = [];
   for (let m = 1; m <= 12; m++) {
     const mp = monthPillar({ y, m, d: 15 });
@@ -361,7 +361,9 @@ export function yearMonths(c, y) {
     const top = ranked[0], low = ranked[ranked.length - 1];
     out.push({
       m, pillar: mp, pillarText: pillarLabel(mp), tgS: mEv.tgS, tgB: mEv.tgB, score: sc.overall,
-      cats: CATS.map((cat, i) => ({ key: cat, name: T.catName[cat], score: sc.cats[i] })),
+      cats: CATS.map((cat, i) => ({ key: cat, name: T.catName[cat], score: sc.cats[i],
+        ...(areaReadings ? { text: catText(c, cat, comb.acc[i], sc.cats[i], tr(`${m}월은`, `In month ${m}`), key) } : {}),
+      })),
       headline: headline(sc, tr('달', 'Month')),
       text: firstTwo(catText(c, top[0], comb.acc[top[2]], top[1], tr(`${m}월은`, `In month ${m}`), key)),
       best: { name: T.catName[top[0]], score: top[1] },

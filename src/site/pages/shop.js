@@ -2,6 +2,7 @@ import { FORTUNE_PRODUCTS, fortuneProduct, productEdition } from '../../domain/f
 import { personFields } from '../birth-form.js';
 import { esc } from '../util.js';
 import { isEnglish } from '../../i18n/runtime.js';
+import { productSamples } from '../product-samples.js';
 import { productPath } from '../product-path.js';
 
 
@@ -37,7 +38,7 @@ export function productPage(id, ctx, year) {
     return `<details open data-purchase-person="${slot}"><summary><strong>${label}</strong> <span data-person-caption></span></summary>
       ${personFields(slot, p.people === 2 ? label : null)}</details>`;
   }).join('');
-  const checkout = `<div class="shop-purchase-grid" id="report-start"><section>
+  const checkout = `<div class="shop-purchase-grid" id="report-start" tabindex="-1"><section>
     <form class="pform card" id="purchase-form" novalidate inert>
       <h2>누구의 운세를 볼까요?</h2>${yearField}${people}
       <button class="btn" type="submit">운세보기</button>
@@ -56,7 +57,7 @@ export function productPage(id, ctx, year) {
       </details>
     </section>
     <p role="status" class="purchase-status" data-purchase-status></p><p role="alert" class="form-error" data-purchase-error hidden></p></section>`;
-  return shell(pagePath, `${p.name} 990원`, `<div data-fortune-product="${p.id}"${bundle ? ` data-reading-year="${annualYear}"` : ''}><header class="shop-product-head"><div><a href="/shop/">운세 상품</a><h1>${p.name}</h1><p class="lead">${p.description}</p>${bundle ? `<p>${annualYear}년 신년운세는 한국 시간으로 ${annualYear}년 1월 1일부터 무료로 볼 수 있습니다.</p>` : ''}<p>출생 정보를 입력하면 바로 결제하거나 무료로 한 줄을 미리 읽을 수 있습니다. 아래 목차의 전체 풀이와 파일은 결제 후 제공됩니다. 구독·자동 갱신은 없습니다.</p></div><div class="shop-price"><strong>990<span>원</span></strong><p>단건 결제 · 다운로드 포함</p></div></header><details class="shop-contents"><summary>전체 풀이 목차 보기</summary>${contentsBoard(p)}</details>${checkout}<aside class="shop-order-summary card box"><h2>이 상품에 담긴 이야기</h2><ul>${p.includes.map(s => `<li>${esc(s)}</li>`).join('')}</ul><p><b>990원</b> / ${p.people === 2 ? '두 사람 한 쌍' : '한 사람'}${bundle ? ' · 풀이 3종' : ''}</p><p>상세 풀이와 운세 다운로드를 함께 제공합니다.</p><p class="hint">구매 보관함은 같은 브라우저에서 이용합니다. 쿠키를 지우거나 기기를 바꾸면 주문을 불러올 수 없으니 운세 파일도 저장해 주세요.</p><p class="hint">운세는 전통 해석을 참고하는 콘텐츠이며 미래의 사건이나 결과를 보장하지 않습니다.</p></aside></div></div>`);
+  return shell(pagePath, `${p.name} 990원`, `<div data-fortune-product="${p.id}"${bundle ? ` data-reading-year="${annualYear}"` : ''}><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">${bundle ? p.description : '두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.'}</p></div></header>${productSamples(p, ctx.today)}<details class="shop-contents"><summary>전체 풀이 목차 보기</summary>${contentsBoard(p)}</details>${checkout}<aside class="shop-order-summary card box"><h2>이 상품에 담긴 이야기</h2><ul>${p.includes.map(s => `<li>${esc(s)}</li>`).join('')}</ul><p><b>990원</b> / ${p.people === 2 ? '두 사람 한 쌍' : '한 사람'}${bundle ? ' · 풀이 3종' : ''}</p><p>상세 풀이와 운세 다운로드를 함께 제공합니다. 구독·자동 갱신은 없습니다.</p>${bundle ? `<p>${annualYear}년 신년운세는 한국 시간으로 ${annualYear}년 1월 1일부터 무료로 볼 수 있습니다.</p>` : ''}<p class="hint">구매 보관함은 같은 브라우저에서 이용합니다. 쿠키를 지우거나 기기를 바꾸면 주문을 불러올 수 없으니 운세 파일도 저장해 주세요.</p><p class="hint">운세는 전통 해석을 참고하는 콘텐츠이며 미래의 사건이나 결과를 보장하지 않습니다.</p></aside></div></div>`);
 }
 export function ordersPage() {
   if (isEnglish()) return englishShop('/shop/orders/', 'Purchased reports');

@@ -75,7 +75,9 @@ for (const lang of ['ko', 'en']) {
       await calculate(page, `${prefix}${path}`);
       const color = withLanguage(lang, () => report().lucky.color);
       await expect(page.locator('#result > .reading-overview > .lucky')).toHaveCount(1);
-      await expect(page.locator('#result > .result-action-group + .premium-entry + .lucky-banner:last-child')).toHaveCount(1);
+      const dailyOffers = lang === 'ko' && ['/today/', '/tomorrow/'].includes(path);
+      const beforeBanner = dailyOffers ? '.result-action-group' : '.result-action-group + .premium-entry';
+      await expect(page.locator(`#result > ${beforeBanner} + .lucky-banner:last-child`)).toHaveCount(1);
       await expect(page.locator('#result .lucky > div:first-child b')).toHaveText(color);
       await expect(page.locator('#result [data-lucky-banner-slot]')).toHaveAttribute('data-lucky-banner-slot', EL_SLUG[withLanguage(lang, () => report().lucky.el)]);
       await expect(page.locator('#tool + .partner-ad')).toHaveCount(1);
