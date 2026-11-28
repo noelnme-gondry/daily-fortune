@@ -1,6 +1,7 @@
+import { READING_ACTIONS } from '../content/reading-actions.js';
 import { ZODIAC_MONTH } from '../content/zodiac-outlook.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
-import { term, animalName } from '../i18n/terms.js';
+import { term, animalName, elementName } from '../i18n/terms.js';
 // 띠별 운세: 해·날의 간지와 띠(년지)의 관계만으로 계산하는 대중용 운세. 개인 사주보다 단순하지만 같은 규칙으로 결정론적이다.
 import T from '../content/text.js';
 import TT from '../content/tti.js';
@@ -19,6 +20,7 @@ const ELEM_W = [2, -2, 4, -5, 6];
 const COHORT_W = { '비견': 0, '겁재': -3, '식신': 4, '상관': -1, '편재': 3, '정재': 4, '편관': -4, '정관': 3, '편인': -2, '정인': 4 };
 const SAMJAE_NAME = ['들삼재', '눌삼재', '날삼재'];
 const SAMJAE_W = [-5, -8, -4];
+const MONTH_TOPIC = { social: ['대인운', 'Relationships'], career: ['업무운', 'Work'], move: ['이동운', 'Travel'], money: ['재물운', 'Money'], study: ['학업운', 'Study'] };
 
 // 같은 해석 근거를 가진 띠끼리는 활용 장면을 순서대로 배정한다.
 // 띠 이름만 바꾸거나 점수에 임의 가산점을 넣어 차이를 만들지 않는다.
@@ -159,13 +161,30 @@ export function ttiMonths(tti, y, birthYear = null) {
   const cohort = birthYear === null ? null : annual.cohorts.find((c) => c.birthYear === birthYear);
   if (birthYear !== null && !cohort) throw new RangeError(tr('해당 띠의 출생 연도를 선택해 주세요.', 'Select a birth year that belongs to this zodiac sign.'));
   const adjustment = cohort ? COHORT_W[cohort.tg] : 0;
+  const seenFocus = new Set();
+  const usedScenes = new Set();
+  const usedPractices = new Set();
   const months = Array.from({ length: 12 }, (_, i) => {
     const m = i + 1, mp = monthPillar({ y, m, d: 15 });
     const rel = relKey(mp.b, tti), e = elRel(BR_EL[tti], BR_EL[mp.b]);
     const score = clamp(Math.round(annual.score * 0.35 + (60 + REL_W[rel] + ELEM_W[e]) * 0.65 + adjustment), 22, 97);
-    const text = isEnglish()
-      ? zodiacReading({ rel, e, score, cycle: y * 12 + m, offset: sceneOffset(tti, mp), identity: `zodiac-month|${birthYear ?? 'all'}` }).text
-      : ZODIAC_MONTH[zodiacFocus(rel, e)][score >= 60 ? 0 : 1];
+    const focus = zodiacFocus(rel, e);
+    const context = { cycle: y * 12 + m, offset: sceneOffset(tti, mp), identity: `zodiac-month|${birthYear ?? 'all'}` };
+    let text;
+    if (!seenFocus.has(focus)) {
+      text = isEnglish() ? zodiacReading({ rel, e, score, ...context }).text : ZODIAC_MONTH[focus][score >= 60 ? 0 : 1];
+    } else {
+      let action = readingAction(focus, score, context);
+      for (let step = 1; usedScenes.has(action.id) && step < READING_ACTIONS[focus].length; step++) {
+        action = readingAction(focus, score, { ...context, offset: context.offset + step });
+      }
+      usedScenes.add(action.id);
+      const scene = action.id === 'money-receipt' && score < 60
+        ? tr('기다리던 정산이 늦어지면 쓸 돈의 순서도 달라질 수 있어요.', 'If a payment is late, the order in which you cover expenses may change.')
+        : action.text;
+      text = `${tr(...MONTH_TOPIC[focus])} · ${scene} ${periodPractice(action.id, context.identity + '|' + context.cycle, usedPractices)}`;
+    }
+    seenFocus.add(focus);
     return { m, score, pillarText: pillarLabel(mp), rel, text };
   });
   if (!isEnglish()) {
@@ -178,14 +197,24 @@ export function ttiMonths(tti, y, birthYear = null) {
   return months;
 }
 
-export function ttiCompat(a, b) {
+export function ttiCompat(a, b, usedPractices) {
   const rel = relKey(a, b);
   const e = elRel(BR_EL[a], BR_EL[b]);
   const base = { '합': 90, '삼합': 86, '같음': 70, '없음': 72, '충': 46, '원진': 48, '형': 53, '해': 58, '파': 60 }[rel];
   const adj = [0, 3, -2, -2, 3][e];
-  const topic = { '충': 'social-agreement', '형': 'social-roles', '원진': 'social-reply', '해': 'social-boundary', '파': 'social-request' }[rel] || 'social-credit';
-  const practice = periodPractice(topic, [Math.min(a, b), Math.max(a, b), rel].join('|'));
-  return { a, b, rel, score: clamp(base + adj, 30, 97), text: fill(TT.compat[rel], { a: animalName(a), b: animalName(b) }) + (isEnglish() ? ' ' + practice : '') };
+  const topic = { '충': 'social-agreement', '형': 'social-roles', '원진': 'social-reply', '해': 'social-boundary', '파': 'social-request' }[rel]
+    || (rel === '없음' ? ['social-request', 'social-reply', 'social-boundary'] : ['social-credit', 'social-roles', 'social-agreement']);
+  const practice = periodPractice(topic, [Math.min(a, b), Math.max(a, b), rel].join('|'), usedPractices);
+  const source = e === 3 || e === 4 ? b : a;
+  const target = source === a ? b : a;
+  const sign = n => tr(`${animalName(n)}띠의 ${elementName(BR_EL[n])}`, `${animalName(n)}’s ${elementName(BR_EL[n])}`);
+  const basis = e === 0
+    ? tr(`두 띠의 지지 오행은 모두 ${elementName(BR_EL[a])}입니다. 지지 관계의 기본 점수 ${base}점이 그대로 적용됩니다.`, `Both branches have the ${elementName(BR_EL[a])} element, so the base relationship score of ${base} is unchanged.`)
+    : e === 1 || e === 4
+      ? tr(`${sign(source)} 기운이 ${sign(target)} 기운을 북돋는 상생입니다. 기본 ${base}점에 ${adj}점을 더합니다.`, `${sign(source)} nourishes ${sign(target)}, adding ${adj} points to the base score of ${base}.`)
+      : tr(`${sign(source)} 기운이 ${sign(target)} 기운을 누르는 상극입니다. 기본 ${base}점에서 ${-adj}점을 뺍니다.`, `${sign(source)} restrains ${sign(target)}, subtracting ${-adj} points from the base score of ${base}.`);
+  const reading = fill(TT.compat[rel], { a: animalName(a), b: animalName(b) });
+  return { a, b, rel, score: clamp(base + adj, 30, 97), text: reading + (isEnglish() ? ' ' + practice : ''), reading, basis, practice };
 }
 // 띠별로 잘 맞는 띠(육합·삼합)와 조심할 띠(충·원진·형)
 export function ttiMatches(tti) {

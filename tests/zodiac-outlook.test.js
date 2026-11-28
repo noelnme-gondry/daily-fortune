@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ttiDay, ttiYear, ttiMonths, addDays } from '../src/engine/index.js';
+import { ttiDay, ttiYear, ttiMonths, ttiCompat, addDays } from '../src/engine/index.js';
 import { zodiacOutlook, zodiacYearSummary } from '../src/domain/zodiac-outlook.js';
 import { withLanguage } from '../src/i18n/runtime.js';
 
@@ -68,4 +68,33 @@ test('새 해설의 한영 대응과 새로고침 결과가 일치한다', () =>
     assert.doesNotMatch(en.text, /[가-힣]/);
     assert.deepEqual(ttiDay(t, START), before);
   }
+});
+
+test('같은 띠의 열두 달은 앞달 대비 점수 안내를 빼도 서로 다른 해설을 준다', () => {
+  for (const lang of ['ko', 'en']) withLanguage(lang, () => {
+    for (const y of [2026, 2027]) for (let sign = 0; sign < 12; sign++) {
+      for (const birthYear of [null, ...ttiYear(sign, y).cohorts.map(c => c.birthYear)]) {
+        const texts = ttiMonths(sign, y, birthYear).map(m => m.text.replace(/ \d+월(?:보다 움직이기|과 같은 속도).*$/, ''));
+        assert.equal(new Set(texts).size, 12, [lang, sign, y, birthYear].join('/'));
+      }
+    }
+  });
+});
+
+test('띠 궁합의 각 조합은 실제 오행 보정과 점수에 맞는 해설을 제공한다', () => {
+  for (const lang of ['ko', 'en']) withLanguage(lang, () => {
+    for (let a = 0; a < 12; a++) {
+      const used = new Set();
+      const rows = Array.from({ length: 12 }, (_, b) => ttiCompat(a, b, used));
+      for (const row of rows) {
+        const nums = row.basis.match(/\d+/g).map(Number);
+        if (nums.length === 1) assert.equal(nums[0], row.score);
+        else {
+          const base = Math.max(...nums), adjustment = Math.min(...nums);
+          assert.equal(/북돋는|nourishes/.test(row.basis) ? base + adjustment : base - adjustment, row.score);
+        }
+      }
+      assert.equal(new Set(rows.map(r => r.practice)).size, 12);
+    }
+  });
 });

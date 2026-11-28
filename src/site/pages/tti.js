@@ -67,15 +67,15 @@ export function animalYear(t, y, ctx) {
   const r = ttiYear(t, y);
   const m = ttiMatches(t);
   const sjYears = [];
-  for (let yr = y - 1; yr <= y + 12 && sjYears.length < 3; yr++) if (samjaeBranches(t).includes(yearPillar(yr).b) && yr >= y - 2) sjYears.push(yr);
+  for (let yr = y + 1; yr <= y + 12 && sjYears.length < 3; yr++) if (samjaeBranches(t).includes(yearPillar(yr).b)) sjYears.push(yr);
   const name = tr(`${y}년 ${r.animal}띠 운세`, `${y} ${siteValue(r.animal)} Fortune`);
   const cohorts = r.cohorts.slice().reverse();
   const exampleYears = cohorts.filter(c => c.age >= 18 && c.age <= 85).slice(0, 5).map(c => c.birthYear);
   const cohortTable = `<details><summary>${tr('출생 연도별 점수 비교', 'Compare scores by birth year')}</summary><table class="grid-table"><caption>${tr(`${name} · 출생 연도별 비교`, `${name} by birth year`)}</caption><thead><tr><th scope="col">${siteText('출생 연도')}</th><th scope="col">${siteText('간지')}</th><th scope="col">${siteText('점수')}</th></tr></thead><tbody>${cohorts.map(c => `<tr><th scope="row">${c.birthYear}</th><td>${c.pillarText}</td><td>${c.score}</td></tr>`).join('')}</tbody></table></details>`;
   const faq = [
-    { q: `${name}${siteText("는 어떤가요?")}`, a: r.summary },
+    { q: tr('출생 연도를 고르면 어떤 내용이 달라지나요?', 'What changes when I choose my birth year?'), a: tr('같은 띠는 태어난 해의 지지가 같습니다. 12년 뒤에는 지지는 같아도 천간이 달라져요. 출생 연도 선택에서 두 세대의 연간 점수와 열두 달의 흐름을 비교할 수 있습니다. 위의 분야별 풀이는 같은 띠가 함께 읽는 내용입니다.', 'People born twelve years apart share a year branch but have different year stems. Change the birth year to compare the annual score and the twelve monthly scores for two generations. The area readings above apply to the whole sign.') },
     { q: `${y}${siteText("년 ")}${siteValue(r.animal)}${siteText("띠에게 좋은 달은?")}`, a: r.goodMonths.length ? `${r.goodMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ')}${siteText("은 월지가 ")}${siteValue(r.animal)}${siteText("띠와 합을 이루어 일이 잘 풀립니다.")}${r.cautionMonths.length ? ` ${r.cautionMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ')}${siteText("은 충·형·원진이 들어 조심하는 편이 좋습니다.")}` : ''}` : `${y}${siteText("년에는 특별히 합이 드는 달이 없어 꾸준함이 가장 큰 무기입니다.")}` },
-    { q: `${siteValue(r.animal)}${siteText("띠는 ")}${y}${siteText("년에 삼재인가요?")}`, a: r.samjae ? `${siteText("네. ")}${y}${siteText("년은 ")}${siteValue(r.animal)}${siteText("띠의 ")}${siteValue(r.samjae.name)}${siteText("입니다. ")}${TT.samjae[r.samjae.idx]}` : `${siteText("아닙니다. ")}${siteValue(r.animal)}${siteText("띠의 다음 삼재는 ")}${sjYears.filter((x) => x > y).slice(0, 3).join('·')}${siteText("년입니다.")}` },
+    { q: `${siteValue(r.animal)}${siteText("띠는 ")}${y}${siteText("년에 삼재인가요?")}`, a: r.samjae ? `${siteText("네. ")}${y}${siteText("년은 ")}${siteValue(r.animal)}${siteText("띠의 ")}${siteValue(r.samjae.name)}${siteText("입니다. ")}${TT.samjae[r.samjae.idx]}` : `${siteText("아닙니다. ")}${siteValue(r.animal)}${siteText("띠의 다음 삼재는 ")}${sjYears.join('·')}${siteText("년입니다.")}` },
     { q: `${siteValue(r.animal)}${siteText("띠와 잘 맞는 띠는?")}`, a: `${m.good.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)})`).join(', ')}${siteText("와 잘 맞고, ")}${m.bad.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)})`).join(', ')}${siteText("와는 서로 맞추는 노력이 필요합니다.")}` },
   ];
   const page = {
@@ -136,8 +136,14 @@ export function compat(ctx) {
   const rows = ANIMAL.map((a, i) => `<tr><th scope="row"><a href="#tti-${ANIMAL_SLUG[i]}">${siteValue(a)}</a></th>${ANIMAL.map((_, j) => { const r = ttiCompat(i, j); return `<td class="hm" style="--s:${r.score}" title="${siteValue(a)}${siteText("띠·")}${animalName(j)}${siteText("띠 ")}${r.score}${siteText("점")}">${r.score}</td>`; }).join('')}</tr>`).join('');
   const sections = ANIMAL.map((a, i) => {
     const m = ttiMatches(i);
-    const lines = [...m.good, ...m.bad].map((g) => ttiCompat(i, g.tti));
-    return `<section class="prose" id="tti-${ANIMAL_SLUG[i]}"><h2>${siteValue(a)}${siteText("띠 궁합")}</h2><p><b>${siteText("잘 맞는 띠:")}</b> ${m.good.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)}, ${ttiCompat(i, g.tti).score}${siteText("점)")}`).join(', ')} · <b>${siteText("조심할 띠:")}</b> ${m.bad.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)}, ${ttiCompat(i, g.tti).score}${siteText("점)")}`).join(', ')}</p><ul>${lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></section>`;
+    const usedPractices = new Set();
+    const examples = new Map();
+    const pairRows = ANIMAL.map((_, j) => {
+      const pair = ttiCompat(i, j, usedPractices);
+      if (!examples.has(pair.rel)) examples.set(pair.rel, pair.reading);
+      return `<tr><th scope="row">${animalName(j)}</th><td>${siteValue(pair.rel)}</td><td class="num">${pair.score}</td><td>${esc(pair.basis)} ${esc(pair.practice)}</td></tr>`;
+    }).join('');
+    return `<section class="prose" id="tti-${ANIMAL_SLUG[i]}"><h2>${siteValue(a)}${siteText("띠 궁합")}</h2><p><b>${siteText("잘 맞는 띠:")}</b> ${m.good.map(g => animalName(g.tti)).join(', ')} · <b>${siteText("조심할 띠:")}</b> ${m.bad.map(g => animalName(g.tti)).join(', ')}</p><details><summary>${tr(`${a}띠와 열두 띠의 관계 풀이`, `Read all twelve pairings for ${animalName(i)}`)}</summary><div class="table-wrap"><table class="grid-table"><caption>${tr(`${a}띠 기준 조합별 해석`, `Pairings from the perspective of ${animalName(i)}`)}</caption><thead><tr><th scope="col">${tr('상대 띠','Other sign')}</th><th scope="col">${tr('지지 관계','Branch relationship')}</th><th scope="col">${siteText('점수')}</th><th scope="col">${tr('관계 풀이','Interpretation')}</th></tr></thead><tbody>${pairRows}</tbody></table></div><details><summary>${tr('지지 관계별 풀이 예시', 'Worked examples by branch relationship')}</summary><dl>${[...examples].map(([rel, reading]) => `<dt>${siteValue(rel)}</dt><dd>${esc(reading)}</dd>`).join('')}</dl></details></details></section>`;
   }).join('');
   const page = {
     path: '/tti/compatibility/', title: c.title, h1: c.h1, description: siteText('12띠 띠 궁합표. 쥐띠부터 돼지띠까지 모든 조합의 궁합 점수와 육합·삼합(잘 맞는 띠), 충·원진·형(조심할 띠)을 정리했습니다.'),
