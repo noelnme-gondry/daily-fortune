@@ -272,14 +272,15 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   expect(calls[0].postDataJSON()).toMatchObject({ targetYear: year, people: [{ name: '최근', y: 1992 }], privacyConsent: true, purchaseConsent: true });
 });
 
-for (const width of [320, 390, 1280]) test(`${width}px: 가상 예시 열람 중에도 가격과 구매 입력이 연결된다`, async ({ page }) => {
+for (const width of [320, 390, 1280]) test(`${width}px: 구매 이동 버튼은 가상 예시를 읽는 동안에만 고정되고 구매 입력으로 이어진다`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
   await page.goto('/shop/bundle/');
   const disclosure = page.locator('[data-product-samples]');
-  const buy = page.getByRole('link', { name: '내 운세 3종 구매하기 · 990원', exact: true });
+  const buy = page.getByRole('link', { name: '내 운세 3종 구매하기', exact: true });
   await expect(disclosure).not.toHaveAttribute('open');
-  await expect(buy).toBeInViewport();
+  await expect(buy).toBeHidden();
   await disclosure.locator('summary').click();
+  await expect(buy).toBeInViewport();
   await expect(disclosure.locator('.sample-caption')).toContainText('가상 인물');
   await disclosure.locator('select').selectOption('annual-money');
   await expect(disclosure.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
@@ -310,6 +311,6 @@ test('무료 개인 분야에서 같은 상품 발췌를 열고 출생 정보 �
   await expect(page.locator('[data-sample-choice]')).toHaveValue('annual-love');
   await expect(page.locator('[data-sample-passage="annual-love"]')).toBeVisible();
   await expect(page.getByText('가상 인물 예시 열람 중')).toBeInViewport();
-  await page.getByRole('link', { name: '내 운세 3종 구매하기 · 990원', exact: true }).click();
+  await page.getByRole('link', { name: '내 운세 3종 구매하기', exact: true }).click();
   await expect(page.locator('#report-start')).toBeFocused();
 });

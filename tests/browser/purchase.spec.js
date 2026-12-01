@@ -29,7 +29,7 @@ test('홈 상품군은 두 개이고 각각 990원 단건 구매 경로로 연�
   for (const id of ['bundle', 'compatibility']) await expect(page.locator(`.home-purchases a[href="/shop/${id}/"]`)).toBeVisible();
   await page.locator('.home-purchases a[href="/shop/bundle/"]').click();
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('.shop-price')).toContainText('990');
+  await expect(page.locator('.shop-order-summary')).toContainText('990원');
 });
 for (const product of ['bundle', 'compatibility']) test(`${product}: 정보 입력에서 서버 미리보기·주문 확인까지, 결제 미설정 시 구매 차단`, async ({ page }) => {
   await page.goto(`/shop/${product}/`);

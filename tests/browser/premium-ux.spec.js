@@ -137,7 +137,7 @@ for (const path of ['/tojeong/', '/lifetime/', '/compatibility/']) test(`${path}
   await page.goto(path);
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#tool-form,#tojeong-form')).toHaveCount(0);
-  await expect(page.locator('.shop-price')).toContainText('990');
+  await expect(page.locator('.shop-order-summary')).toContainText('990원');
   await page.locator('#a-y').fill('1990'); await page.locator('#a-m').selectOption('5'); await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="F"]').check();
   if (path === '/compatibility/') {
