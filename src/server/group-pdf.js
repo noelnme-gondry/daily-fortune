@@ -56,9 +56,11 @@ async function personPdf(page, member) {
   return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
 }
 
+const safeName = name => name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
+
+// Chromium은 메모리를 많이 쓰므로 동시에 두 출력까지만 연다.
 let active = 0;
-export async function sendGroupZip(order, res) {
-  if (!order.members) throw new PurchaseError('단체 주문의 명단에서 이용해 주세요.', 404);
+async function withPrintPage(task) {
   if (active >= 2) throw new PurchaseError('다른 명단을 출력 중입니다. 잠시 후 다시 다운로드해 주세요.', 503);
   active++;
   let browser;
@@ -67,23 +69,42 @@ export async function sendGroupZip(order, res) {
     const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
     await page.route('**/*', fontRoute);
     await page.emulateMedia({ media:'print' });
+    return await task(page);
+  } finally {
+    try { await browser?.close(); } finally { active--; }
+  }
+}
+
+// entries: [{ index, name }], load(index): 저장된 사람별 풀이. 사람마다 PDF 한 개를 순번 이름으로 담는다.
+export async function sendGroupZip({ id, entries, load }, res) {
+  if (!entries?.length) throw new PurchaseError('먼저 운세를 볼 사람을 등록해 주세요.', 404);
+  await withPrintPage(async page => {
     const chunks = [];
     const archive = new Zip((err, data) => { if (err) throw err; chunks.push(data); });
     async function* files() {
-      for (const [i, member] of order.members.entries()) {
+      for (const entry of entries) {
         if (res.destroyed) return;
-        const pdf = await personPdf(page, member);
-        const name = member.name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
-        const entry = new ZipPassThrough(`${i + 1}. ${name}.pdf`);
-        archive.add(entry); entry.push(pdf, true);
+        const pdf = await personPdf(page, await load(entry.index));
+        const file = new ZipPassThrough(`${entry.index}. ${safeName(entry.name)}.pdf`);
+        archive.add(file); file.push(pdf, true);
         yield* chunks.splice(0);
       }
       archive.end();
       yield* chunks;
     }
-    res.attachment('fortune-bundle-' + order.id.slice(-8) + '.zip');
+    const range = entries.length === 1 ? `${entries[0].index}` : `${entries[0].index}-${entries.at(-1).index}`;
+    res.attachment(`fortune-bundle-${id.slice(-8)}-${range}.zip`);
     await pipeline(Readable.from(files()), res);
-  } finally {
-    try { await browser?.close(); } finally { active--; }
-  }
+  });
+}
+
+export async function sendMemberPdf(member, res) {
+  await withPrintPage(async page => {
+    const pdf = await personPdf(page, member);
+    // 한글만 든 기본 filename은 '?'로 바뀌어 Chromium이 무시한다. 영문 대체 이름과 UTF-8 이름을 함께 보낸다.
+    const name = `${member.index}. ${safeName(member.name)} 운세 3종.pdf`;
+    const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    res.set('Content-Disposition', `attachment; filename="fortune-person-${member.index}.pdf"; filename*=UTF-8''${encoded}`);
+    res.type('application/pdf').send(pdf);
+  });
 }

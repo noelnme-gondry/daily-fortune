@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { strToU8, zipSync } from 'fflate';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000001';
 const methods = ['card', 'naverpayCard', 'kakaopay'];
@@ -89,8 +90,9 @@ for (const method of methods) test(`${method}: 선택한 결제수단이 서버 
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await fillPerson(page, 'a');
   await page.getByRole('button', { name: '운세보기', exact: true }).click();
-  await expect(page.getByLabel('결제수단', { exact: true }).locator('option')).toHaveCount(3);
-  await page.getByLabel('결제수단', { exact: true }).selectOption(method);
+  const select = page.locator('[data-purchase-review]').getByLabel('결제수단', { exact: true });
+  await expect(select.locator('option')).toHaveCount(3);
+  await select.selectOption(method);
   const button = page.getByRole('button', { name: '동의하고 990원 결제하기', exact: true });
   await expect(button).toBeEnabled();
   const requested = page.waitForRequest(r => r.url().endsWith(`/orders/${orderId}/payment`));
@@ -113,37 +115,118 @@ test('미결제 주문도 설정된 간편결제만 표시하고 다른 수단�
   await expect(select).toBeEnabled();
 });
 
-test('묶음 수량을 바꾸면 총액·명단·결제 요청이 함께 바뀐다', async ({ page }) => {
+test('묶음 2명 이상은 수량만 고르고 출생 정보 없이 바로 결제한다', async ({ page }) => {
   await mockCheckout(page);
   const requests = [];
   await page.route('**/api/commerce/orders', route => {
     requests.push(route.request().postDataJSON());
-    return route.fulfill({json:{id:orderId,status:'PENDING',amount:15840}});
+    return route.fulfill({ json: { id: orderId, status: 'PENDING', amount: 15840 } });
   });
-  await page.route('**/api/commerce/orders/*/payment', route => route.fulfill({json:{amount:15840,method:'card',orderId,goodsName:'내 운세 3종 묶음 · 20명'}}));
+  await page.route('**/api/commerce/orders/*/payment', route => route.fulfill({ json: { amount: 15840, method: route.request().postDataJSON().method, orderId, goodsName: '내 운세 3종 묶음 · 20명' } }));
   await page.goto('/shop/bundle/');
-  const quantity = page.getByRole('spinbutton',{name:'구매 수량 (명)'});
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  const quantity = page.getByRole('spinbutton', { name: '구매 수량 (명)' });
   await expect(quantity).toHaveValue('1');
-  await page.getByRole('button',{name:'수량 늘리기'}).click();
+  await expect(page.locator('[data-purchase-person="a"]')).toBeVisible();
+  await page.getByRole('button', { name: '수량 늘리기' }).click();
   await expect(quantity).toHaveValue('2');
-  await page.getByRole('button',{name:'수량 줄이기'}).click();
-  await expect(page.getByLabel('참가자 명단')).toBeHidden();
-  for (const [q,total] of [[19,'18,810'],[21,'16,632'],[30,'23,760'],[20,'15,840']]) {
+  await expect(page.locator('[data-purchase-person="a"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: '동의하고 1,980원 결제하기' })).toBeVisible();
+  await expect(page.locator('[data-bundle-checkout]')).toContainText('선택권 2개');
+  await page.getByRole('button', { name: '수량 줄이기' }).click();
+  await expect(page.getByRole('button', { name: '운세보기', exact: true })).toBeVisible();
+  for (const [q, total] of [[19, '18,810'], [21, '16,632'], [30, '23,760'], [20, '15,840']]) {
     await quantity.fill(String(q));
-    await expect(page.locator('[data-quantity-price]')).toContainText(total+'원');
+    await expect(page.locator('[data-quantity-price]')).toContainText(total + '원');
   }
-  await page.getByLabel('참가자 명단').fill('참가자,1990-02-31,양력,남,모름');
-  await expect(page.locator('[data-roster-errors]')).toContainText('1행');
-  await page.getByRole('button',{name:'운세보기',exact:true}).click();
+  await quantity.fill('101');
+  await page.locator('[data-purchase-submit]').click();
+  await expect(page.locator('[data-purchase-error]')).toContainText('1~100명');
+  expect(requests).toHaveLength(0);
+  await quantity.fill('20');
+  await page.locator('[data-bundle-checkout]').getByLabel('결제수단', { exact: true }).selectOption('kakaopay');
+  await page.getByRole('button', { name: '동의하고 15,840원 결제하기' }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toMatchObject({ productId: 'bundle', quantity: 20, purchaseConsent: true });
+  expect(requests[0].people).toBeUndefined();
+  await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method: 'kakaopay', amount: 15840, orderId });
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
-  const roster=Array.from({length:20},(_,i)=>`참가자${i+1},1990-05-17,양력,여,묘시`).join('\n');
-  await page.getByLabel('명단 파일').setInputFiles({name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from(roster)});
-  await expect(page.locator('[data-roster-count]')).toContainText('정상 20명 · 오류 0행');
-  await page.getByRole('button',{name:'운세보기',exact:true}).click();
-  await expect(page.locator('[data-purchase-details]')).toContainText('참가자20');
-  await page.getByRole('button',{name:'동의하고 15,840원 결제하기'}).click();
-  await expect.poll(()=>requests.length).toBe(1);
-  expect(requests[0].quantity).toBe(20);
-  expect(requests[0].people).toHaveLength(20);
-  await expect.poll(()=>page.evaluate(()=>window.__nicepayRequested?.amount)).toBe(15840);
+});
+
+function xlsx(rows) {
+  const cell = (v, c, r) => `<c r="${String.fromCharCode(65 + c)}${r}" t="inlineStr"><is><t>${v}</t></is></c>`;
+  return Buffer.from(zipSync({
+    'xl/workbook.xml': strToU8('<workbook xmlns:r="r"><sheets><sheet name="명단" r:id="rId1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
+    'xl/worksheets/sheet1.xml': strToU8(`<worksheet><sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => cell(v, c, r + 1)).join('')}</row>`).join('')}</sheetData></worksheet>`),
+  }));
+}
+test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 파일을 올리면 그 인원의 PDF를 내려받는다', async ({ page }) => {
+  const order = { id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 3, remaining: 3, members: [], title: '내 운세 3종 묶음 · 3명', amount: 2970, targetYear: 2027, mode: 'sandbox' };
+  const posted = [];
+  await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: order }));
+  await page.route(`**/api/commerce/orders/${orderId}/members`, route => {
+    const { people, privacyConsent } = route.request().postDataJSON();
+    posted.push(people);
+    if (!privacyConsent || people.length > order.remaining) return route.fulfill({ status: 409, json: { message: '남은 선택권을 확인해 주세요.' } });
+    const added = people.map((p, i) => ({ index: order.members.length + i + 1, name: p.name }));
+    order.members = [...order.members, ...added]; order.remaining -= added.length;
+    return route.fulfill({ status: 201, json: { added, quantity: 3, remaining: order.remaining } });
+  });
+  await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ko"><main><h1>엄마의 평생 사주</h1></main></html>' }));
+  const zips = [];
+  await page.route(`**/api/commerce/orders/${orderId}/pdf-zip*`, route => { zips.push(new URL(route.request().url()).search); return route.fulfill({ contentType: 'application/zip', headers: { 'content-disposition': 'attachment; filename="fortune-bundle.zip"' }, body: Buffer.from(zipSync({ '2. 아빠.pdf': strToU8('%PDF-') })) }); });
+
+  await page.goto(`/shop/result/?orderId=${orderId}`);
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('3');
+  await expect(page.locator('[data-purchase-report]')).toBeHidden();
+  await expect(page.getByRole('link', { name: '엑셀 템플릿 받기' })).toHaveAttribute('href', '/api/commerce/roster-template.xlsx');
+  const template = await page.request.get('/api/commerce/roster-template.xlsx');
+  expect(template.headers()['content-disposition']).toContain('xlsx');
+
+  // 한 사람 입력: 이름이 없으면 등록하지 않는다.
+  await fillPerson(page, 'r');
+  await page.getByRole('button', { name: '선택권 1개 쓰고 운세 열기' }).click();
+  await expect(page.locator('[data-purchase-error]')).toContainText('이름을 입력');
+  expect(posted).toHaveLength(0);
+  await page.locator('#r-name').fill('엄마');
+  await page.getByRole('button', { name: '선택권 1개 쓰고 운세 열기' }).click();
+  await expect(page).toHaveURL(/member=1/);
+  expect(posted[0]).toEqual([expect.objectContaining({ name: '엄마', y: 1990, m: 5, d: 17, gender: 'F' })]);
+  await expect(page.locator('[data-purchase-result-title]')).toHaveText('1. 엄마의 운세 3종');
+  await expect(page.frameLocator('[data-purchase-report]').getByRole('heading', { name: '엄마의 평생 사주' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '엄마 PDF 다운로드' })).toHaveAttribute('href', `/api/commerce/orders/${orderId}/members/1/pdf`);
+  await page.getByRole('link', { name: '← 선택권 2개 남음 · 다른 사람 등록하기' }).click();
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('2');
+
+  // 명단 파일: 예시 줄은 빼고, 남은 선택권보다 많으면 막는다.
+  const header = ['이름', '생년월일', '양력/음력', '윤달(선택)', '성별', '태어난 시각'];
+  const example = ['예시) 김하늘', '1990-05-17', '양력', '', '여', '14:30'];
+  const rows = [['아빠', '1960-01-02', '양력', '', '남', '모름'], ['동생', '1994-03-09', '음력', '', '여', '묘시'], ['넷째', '1999-09-09', '양력', '', '남', '07:10']];
+  await page.getByLabel('작성한 명단 파일 (.xlsx, .csv)').setInputFiles({ name: '명단.xlsx', mimeType: 'application/octet-stream', buffer: xlsx([header, example, ...rows]) });
+  await expect(page.locator('[data-credit-file-status]')).toContainText('등록할 사람 3명 · 오류 0줄 · 예시 1줄 제외 · 남은 선택권 2개');
+  await expect(page.locator('[data-credit-file-errors]')).toContainText('1명 많습니다');
+  await expect(page.locator('[data-credit-upload]')).toBeDisabled();
+  await page.getByLabel('작성한 명단 파일 (.xlsx, .csv)').setInputFiles({ name: '명단.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + [header, example, ...rows.slice(0, 2)].map(r => r.join(',')).join('\r\n')) });
+  const upload = page.getByRole('button', { name: '2명 등록하고 PDF 만들기 (선택권 2개 사용)' });
+  await expect(upload).toBeEnabled();
+  await expect(page.locator('[data-credit-preview] li')).toHaveText([/^아빠 · 양력 1960\.1\.2 · 남 · 시간 모름$/, /^동생 · 음력 1994\.3\.9 · 여/]);
+  const download = page.waitForEvent('download');
+  await upload.click();
+  expect((await download).suggestedFilename()).toBe('fortune-bundle.zip');
+  expect(posted[1].map(p => p.name)).toEqual(['아빠', '동생']);
+  expect(zips).toEqual(['?from=2&to=3']);
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('0');
+  await expect(page.locator('[data-credit-actions]')).toBeHidden();
+  await expect(page.locator('[data-credit-members] li')).toHaveCount(3);
+  await expect(page.getByRole('link', { name: '전체 3명 PDF 다운로드 (ZIP)' })).toHaveAttribute('href', `/api/commerce/orders/${orderId}/pdf-zip`);
+  await expect(page.getByRole('link', { name: '방금 등록한 2명 PDF 다운로드 (ZIP)' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('구매 보관함은 선택권 주문의 남은 수량과 등록 화면을 보여 준다', async ({ page }) => {
+  await page.route('**/api/commerce/orders', route => route.fulfill({ json: [{ id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 20, used: 3, remaining: 17, title: '내 운세 3종 묶음 · 20명', amount: 15840 }] }));
+  await page.goto('/shop/orders/');
+  await expect(page.locator('.purchase-order')).toContainText('남은 선택권 17개 · 20개 중 3개 사용');
+  await expect(page.getByRole('link', { name: '사람 등록·PDF 받기' })).toHaveAttribute('href', `/shop/result/?orderId=${orderId}`);
 });

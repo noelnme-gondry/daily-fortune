@@ -24,3 +24,13 @@ BEGIN
       ADD CONSTRAINT orders_amount_positive CHECK (amount > 0);
   END IF;
 END $$;
+
+-- 선택권 묶음: 결제 후 등록한 사람별 3종 풀이. 주문 원문(record)은 결제 이후 바꾸지 않는다.
+CREATE TABLE IF NOT EXISTS fortune_commerce.order_members (
+  order_id TEXT NOT NULL REFERENCES fortune_commerce.orders (id),
+  position INTEGER NOT NULL CHECK (position > 0),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 12),
+  content TEXT NOT NULL,
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (order_id, position)
+);

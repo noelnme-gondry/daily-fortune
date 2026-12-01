@@ -50,6 +50,25 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
           RETURNING id`, [order.id, order.owner, order.fingerprint, order.mode, order.clientId, order.status, order.amount, order.createdAt, order.tid || null, JSON.stringify(order)]);
         if (!result.rows.length) throw new PurchaseError('기존 주문의 구매 대상과 소유권을 변경할 수 없습니다.', 409);
       },
+      async members(id) {
+        if (!validId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
+        const result = await executor.query('SELECT position, name, created_at FROM fortune_commerce.order_members WHERE order_id = $1 ORDER BY position', [id]);
+        return result.rows.map(row => ({ index: row.position, name: row.name, createdAt: Number(row.created_at) }));
+      },
+      async member(id, index) {
+        if (!validId(id) || !Number.isSafeInteger(index)) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
+        const result = await executor.query('SELECT position, name, content FROM fortune_commerce.order_members WHERE order_id = $1 AND position = $2', [id, index]);
+        if (!result.rows.length) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
+        return { index: result.rows[0].position, name: result.rows[0].name, content: result.rows[0].content };
+      },
+      // 한 문장으로 모두 저장하거나 하나도 저장하지 않는다. 같은 순번의 중복 등록은 기본 키가 막는다.
+      async addMembers(id, start, members, createdAt) {
+        if (!validId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
+        await executor.query(`INSERT INTO fortune_commerce.order_members (order_id, position, name, content, created_at)
+          SELECT $1, start + ordinality, item.name, item.content, $5::bigint
+          FROM (SELECT $2::int AS start) s, unnest($3::text[], $4::text[]) WITH ORDINALITY AS item(name, content, ordinality)`,
+        [id, start, members.map(m => m.name), members.map(m => m.content), createdAt]);
+      },
     };
   }
   async function run(method, ...args) {
@@ -60,6 +79,8 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
     get: id => run('get', id),
     own: owner => run('own', owner),
     put: order => run('put', order),
+    members: id => run('members', id),
+    member: (id, index) => run('member', id, index),
     async withLock(key, operation) {
       await ready();
       let client, held = false, discard;
