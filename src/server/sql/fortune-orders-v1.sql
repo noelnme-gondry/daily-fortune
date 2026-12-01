@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS fortune_commerce.orders (
   mode TEXT NOT NULL CHECK (mode IN ('sandbox', 'live')),
   client_id TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('PENDING', 'PAID', 'CANCELLED', 'REVIEW')),
-  amount INTEGER NOT NULL CHECK (amount = 990),
+  amount INTEGER NOT NULL CONSTRAINT orders_amount_positive CHECK (amount > 0),
   created_at BIGINT NOT NULL,
   tid TEXT,
   record JSONB NOT NULL CHECK (jsonb_typeof(record) = 'object'),
@@ -15,3 +15,12 @@ CREATE TABLE IF NOT EXISTS fortune_commerce.orders (
 );
 CREATE INDEX IF NOT EXISTS orders_owner_created_idx ON fortune_commerce.orders (owner_hash, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS orders_shop_tid_idx ON fortune_commerce.orders (mode, client_id, tid) WHERE tid IS NOT NULL;
+
+-- 초기 배포에서 단건 금액만 허용하던 제약을 기존 주문을 보존하면서 교체한다.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'fortune_commerce.orders'::regclass AND conname = 'orders_amount_check') THEN
+    ALTER TABLE fortune_commerce.orders DROP CONSTRAINT orders_amount_check,
+      ADD CONSTRAINT orders_amount_positive CHECK (amount > 0);
+  END IF;
+END $$;
