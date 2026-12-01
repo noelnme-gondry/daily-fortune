@@ -10,9 +10,9 @@ import {
 } from './core.js';
 import { yearPillar, monthPillar, dayPillar } from './calendar.js';
 import { bandOf } from './fortune.js';
-import { readingAction, readingCycle, zodiacReading, zodiacDayReading, zodiacDayScene, zodiacFocus, zodiacRelationText, zodiacElementText } from '../domain/reading.js';
+import { readingAction, readingCycle, zodiacReading, zodiacDayReading, zodiacFocus, zodiacRelationText, zodiacElementText } from '../domain/reading.js';
 import { periodPractice } from '../domain/period-practice.js';
-import { practiceCalendar } from '../domain/practice-calendar.js';
+import { zodiacDayCalendar } from '../domain/zodiac-day-calendar.js';
 import { zodiacCategoryOutlook, zodiacYearSummary } from '../domain/zodiac-outlook.js';
 
 const REL_W = { '합': 14, '삼합': 10, '같음': -3, '없음': 0, '충': -14, '형': -8, '원진': -8, '해': -5, '파': -4 };
@@ -102,41 +102,31 @@ export function ttiYear(tti, y) {
   };
 }
 
-function ttiDayState(tti, dp, mp) {
+function ttiDayState(tti, dp) {
   const rel = relKey(dp.b, tti);
   const e = elRel(BR_EL[tti], BR_EL[dp.b]);
   const es = elRel(BR_EL[tti], STEM_EL[dp.s]);
-  const mrel = relKey(mp.b, tti);
-  const score = clamp(Math.round(60 + REL_W[rel] * 0.95 + ELEM_W[e] * 0.9 + ELEM_W[es] * 0.5 + REL_W[mrel] * 0.25), 22, 97);
-  return { rel, e, es, score };
+  return { rel, e, es, focus: zodiacFocus(rel, e, es) };
 }
 
-function dailySignScenes(dp, mp, cycle) {
-  const counts = new Map();
-  return Array.from({ length: 12 }, (_, sign) => {
-    const state = ttiDayState(sign, dp, mp);
-    const focus = zodiacFocus(state.rel, state.e, state.es);
-    const offset = counts.get(focus) || 0;
-    counts.set(focus, offset + 1);
-    return { ...state, focus, selection: zodiacDayScene(focus, cycle, offset) };
-  });
-}
-
-const signPractices = practiceCalendar(cycle => {
-  const date = fromUTC(cycle * DAY_MS);
-  return dailySignScenes(dayPillar(date), monthPillar(date), cycle).map(({ selection }) => selection.scene[3]);
+const signReadings = zodiacDayCalendar(cycle => {
+  const pillar = dayPillar(fromUTC(cycle * DAY_MS));
+  return Array.from({ length: 12 }, (_, sign) => ttiDayState(sign, pillar));
 });
 
 export function ttiDay(tti, o) {
   const cycle = readingCycle(o);
-  const { rel, e, es, score, focus, selection } = dailySignScenes(dayPillar(o), monthPillar(o), cycle)[tti];
-  const practice = signPractices(cycle)[tti];
+  const dp = dayPillar(o);
+  const { rel, e, es, focus } = ttiDayState(tti, dp);
+  const mrel = relKey(monthPillar(o).b, tti);
+  const score = clamp(Math.round(60 + REL_W[rel] * 0.95 + ELEM_W[e] * 0.9 + ELEM_W[es] * 0.5 + REL_W[mrel] * 0.25), 22, 97);
+  const { theme, reading } = signReadings(cycle)[tti];
   const key = `ttid${tti}|${o.y}-${o.m}-${o.d}`;
   const a = animalName(tti);
   const band = bandOf(score);
-  const { text, headline, outlook, advice, caution } = zodiacDayReading(focus, score, selection, practice);
+  const copy = zodiacDayReading(focus, score, reading);
   const E = T.element[(BR_EL[tti] + 4) % 5];
-  return { tti, animal: a, score, band, rel, focus, detailContext: { theme: selection.scene[6], branch: e, stem: es, cycle }, headline, outlook, advice, behavior: practice[2], caution, text, color: pick(E.color, key + 'c'), number: pick(E.number, key + 'n') };
+  return { tti, animal: a, score, band, rel, focus, detailContext: { theme, branch: e, stem: es, dayBranch: dp.b, cycle }, ...copy, behavior: reading.id, color: pick(E.color, key + 'c'), number: pick(E.number, key + 'n') };
 }
 
 // 일별 총점과 같은 요인을 상세 화면에 그대로 공개한다.

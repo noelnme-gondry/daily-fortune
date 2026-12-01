@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "currentRelease": "71d9340e8e32afb9bedc89a361b6c7b4bb0deb4745ebf4b4b835517a8ba30b79",
+  "currentRelease": "ac9c3e0f0e9088f724c9d0c862ad9437f4254cdfd94218e761d454952d60ab3e",
   "activeRelease": "03474e14681e2de60e537a9bb781bcec50440e92d2807625fde07ad86f5803de",
   "releases": [
     {
@@ -10867,6 +10867,317 @@
         "assets/tti-client-tXMEeBQR.js",
         "assets/util-jzOo5at5.js"
       ]
+    },
+    {
+      "id": "ac9c3e0f0e9088f724c9d0c862ad9437f4254cdfd94218e761d454952d60ab3e",
+      "preparedAt": "2026-12-01T10:29:50.231Z",
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z",
+      "retiredAt": null,
+      "sourceRevision": "5972eafe26e7265fabb0fbaa837d18d8b53f812f",
+      "provenance": "local release preparation",
+      "manifest": {
+        "_birth-form-B-VqIFAQ.js": {
+          "file": "assets/birth-form-B-VqIFAQ.js",
+          "name": "birth-form",
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-C0g7AK7U.js",
+            "_terms-DYfagvyn.js"
+          ]
+        },
+        "_birth-input-C0g7AK7U.js": {
+          "file": "assets/birth-input-C0g7AK7U.js",
+          "name": "birth-input",
+          "imports": [
+            "src/client/main.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "_korean-lunar-NK9q0LnC.js": {
+          "file": "assets/korean-lunar-NK9q0LnC.js",
+          "name": "korean-lunar"
+        },
+        "_lunar-Cyjw6xOv.js": {
+          "file": "assets/lunar-Cyjw6xOv.js",
+          "name": "lunar"
+        },
+        "_rank-5So-h70W.js": {
+          "file": "assets/rank-5So-h70W.js",
+          "name": "rank",
+          "imports": [
+            "src/client/main.js",
+            "_terms-DYfagvyn.js",
+            "_birth-input-C0g7AK7U.js",
+            "_story-CNOhel-H.js",
+            "_birth-form-B-VqIFAQ.js"
+          ]
+        },
+        "_ranking-pagination-c3Uhj-3Z.js": {
+          "file": "assets/ranking-pagination-c3Uhj-3Z.js",
+          "name": "ranking-pagination",
+          "imports": [
+            "src/client/main.js",
+            "_util-CCvOkYYV.js"
+          ]
+        },
+        "_reading-preferences-C5pFpqbf.js": {
+          "file": "assets/reading-preferences-C5pFpqbf.js",
+          "name": "reading-preferences",
+          "imports": [
+            "src/client/main.js",
+            "_story-CNOhel-H.js"
+          ]
+        },
+        "_story-CNOhel-H.js": {
+          "file": "assets/story-CNOhel-H.js",
+          "name": "story",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_terms-DYfagvyn.js": {
+          "file": "assets/terms-DYfagvyn.js",
+          "name": "terms",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_tool-Dl-kE-yC.js": {
+          "file": "assets/tool-Dl-kE-yC.js",
+          "name": "tool",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-C0g7AK7U.js",
+            "_birth-form-B-VqIFAQ.js",
+            "_rank-5So-h70W.js",
+            "_terms-DYfagvyn.js",
+            "src/client/profile.js",
+            "_reading-preferences-C5pFpqbf.js",
+            "_util-CCvOkYYV.js"
+          ],
+          "dynamicImports": [
+            "src/client/rank-tool.js",
+            "src/client/story-tool.js",
+            "src/client/compat-tool.js",
+            "src/client/life-tool.js"
+          ]
+        },
+        "_util-CCvOkYYV.js": {
+          "file": "assets/util-CCvOkYYV.js",
+          "name": "util",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/card.js": {
+          "file": "assets/card-Bz4_sLk_.js",
+          "name": "card",
+          "src": "src/client/card.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/compat-tool.js": {
+          "file": "assets/compat-tool-Do8fUK0R.js",
+          "name": "compat-tool",
+          "src": "src/client/compat-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_terms-DYfagvyn.js",
+            "_tool-Dl-kE-yC.js",
+            "_rank-5So-h70W.js",
+            "_util-CCvOkYYV.js",
+            "_birth-input-C0g7AK7U.js",
+            "_ranking-pagination-c3Uhj-3Z.js",
+            "_birth-form-B-VqIFAQ.js",
+            "src/client/profile.js",
+            "_reading-preferences-C5pFpqbf.js",
+            "_story-CNOhel-H.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/client/life-tool.js": {
+          "file": "assets/life-tool-CmfDPYUC.js",
+          "name": "life-tool",
+          "src": "src/client/life-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_tool-Dl-kE-yC.js",
+            "_terms-DYfagvyn.js",
+            "_rank-5So-h70W.js",
+            "_util-CCvOkYYV.js",
+            "_birth-input-C0g7AK7U.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_birth-form-B-VqIFAQ.js",
+            "src/client/profile.js",
+            "_reading-preferences-C5pFpqbf.js",
+            "_story-CNOhel-H.js"
+          ]
+        },
+        "src/client/main.js": {
+          "file": "assets/main-DfmPW05Q.js",
+          "name": "main",
+          "src": "src/client/main.js",
+          "isEntry": true,
+          "dynamicImports": [
+            "src/client/card.js",
+            "src/client/tti-client.js",
+            "src/client/profile.js",
+            "src/client/profile-manager.js",
+            "src/client/purchase.js",
+            "src/client/tti-client.js",
+            "src/client/tojeong-client.js",
+            "_tool-Dl-kE-yC.js"
+          ]
+        },
+        "src/client/profile-manager.js": {
+          "file": "assets/profile-manager-C5q3MwY5.js",
+          "name": "profile-manager",
+          "src": "src/client/profile-manager.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_util-CCvOkYYV.js",
+            "_birth-form-B-VqIFAQ.js",
+            "_birth-input-C0g7AK7U.js",
+            "_rank-5So-h70W.js",
+            "src/client/profile.js",
+            "_terms-DYfagvyn.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_story-CNOhel-H.js"
+          ]
+        },
+        "src/client/profile.js": {
+          "file": "assets/profile-iGRyHD5E.js",
+          "name": "profile",
+          "src": "src/client/profile.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/purchase.js": {
+          "file": "assets/purchase-RVsr8czp.js",
+          "name": "purchase",
+          "src": "src/client/purchase.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-C0g7AK7U.js",
+            "_birth-form-B-VqIFAQ.js",
+            "src/client/profile.js",
+            "_util-CCvOkYYV.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_terms-DYfagvyn.js"
+          ]
+        },
+        "src/client/rank-tool.js": {
+          "file": "assets/rank-tool-CsRTA_u5.js",
+          "name": "rank-tool",
+          "src": "src/client/rank-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_tool-Dl-kE-yC.js",
+            "_rank-5So-h70W.js",
+            "_util-CCvOkYYV.js",
+            "_terms-DYfagvyn.js",
+            "_birth-form-B-VqIFAQ.js",
+            "_ranking-pagination-c3Uhj-3Z.js",
+            "_birth-input-C0g7AK7U.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "src/client/profile.js",
+            "_reading-preferences-C5pFpqbf.js",
+            "_story-CNOhel-H.js"
+          ]
+        },
+        "src/client/story-tool.js": {
+          "file": "assets/story-tool-DDjrj9xw.js",
+          "name": "story-tool",
+          "src": "src/client/story-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_util-CCvOkYYV.js",
+            "_terms-DYfagvyn.js",
+            "_story-CNOhel-H.js",
+            "_rank-5So-h70W.js",
+            "_birth-input-C0g7AK7U.js",
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_birth-form-B-VqIFAQ.js"
+          ]
+        },
+        "src/client/tojeong-client.js": {
+          "file": "assets/tojeong-client-JO4zCTL2.js",
+          "name": "tojeong-client",
+          "src": "src/client/tojeong-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_korean-lunar-NK9q0LnC.js",
+            "src/client/main.js",
+            "_util-CCvOkYYV.js",
+            "_reading-preferences-C5pFpqbf.js",
+            "src/client/profile.js",
+            "_birth-input-C0g7AK7U.js",
+            "_story-CNOhel-H.js",
+            "_lunar-Cyjw6xOv.js"
+          ]
+        },
+        "src/client/tti-client.js": {
+          "file": "assets/tti-client-Cz-eT-AJ.js",
+          "name": "tti-client",
+          "src": "src/client/tti-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_util-CCvOkYYV.js",
+            "_terms-DYfagvyn.js",
+            "src/client/profile.js"
+          ]
+        },
+        "src/styles/main.css": {
+          "file": "assets/style-DvFGxMw3.css",
+          "src": "src/styles/main.css",
+          "isEntry": true
+        }
+      },
+      "files": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/card-Bz4_sLk_.js",
+        "assets/compat-matches.worker-AOBI1xYY.js",
+        "assets/compat-tool-Do8fUK0R.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/life-tool-CmfDPYUC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/profile-manager-C5q3MwY5.js",
+        "assets/purchase-RVsr8czp.js",
+        "assets/rank-5So-h70W.js",
+        "assets/rank-tool-CsRTA_u5.js",
+        "assets/ranking-pagination-c3Uhj-3Z.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/story-tool-DDjrj9xw.js",
+        "assets/style-DvFGxMw3.css",
+        "assets/terms-DYfagvyn.js",
+        "assets/tojeong-client-JO4zCTL2.js",
+        "assets/tool-Dl-kE-yC.js",
+        "assets/tti-client-Cz-eT-AJ.js",
+        "assets/util-CCvOkYYV.js"
+      ]
     }
   ],
   "assets": {
@@ -10922,7 +11233,7 @@
       "bytes": 18137,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-11-28T18:40:03.575Z"
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
     },
     "assets/life-tool-LoEXFxTk.js": {
       "sha256": "1bfad007c17ef9c61459a07eef3556ce80b923badec7a56cffb6d18e7919a5b3",
@@ -10947,7 +11258,7 @@
       "bytes": 307789,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-11-28T18:40:03.575Z"
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
     },
     "assets/main-DS2wYslW.js": {
       "sha256": "bb6716966c071e96b13c52661bfdb53ad65a71a760b00d6d34ff1ec22ccc8467",
@@ -17394,7 +17705,7 @@
       "bytes": 495071,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-11-28T18:40:03.575Z"
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
     },
     "assets/compat-tool-Co2Q6jAt.js": {
       "sha256": "70a6d5f3676bab3a12471b56930cf77dc2ee093387d2d9d6af426b6623ff6dde",
@@ -19945,7 +20256,7 @@
       "bytes": 100600,
       "mime": "text/css",
       "references": [],
-      "lastReferencedAt": "2026-11-28T18:40:03.575Z"
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
     },
     "assets/terms-Bl4UaVZe.js": {
       "sha256": "6729315f6910066bbd84a07deca3956fe2b953a923ed3a7e7fed39b7172075e7",
@@ -20306,6 +20617,296 @@
         "assets/main-CR9kq1CW.js"
       ],
       "lastReferencedAt": "2026-11-28T18:40:03.575Z"
+    },
+    "assets/birth-form-B-VqIFAQ.js": {
+      "sha256": "042cd9dc6079500e0aa835f17500e46e5768540ce611076e122bd2b9e8a62ae6",
+      "bytes": 9347,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/terms-DYfagvyn.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/birth-input-C0g7AK7U.js": {
+      "sha256": "6643502c66b52e06781f28b2e3dff83a9baa8b6c7e8b3e1cc72e9228c31c5e98",
+      "bytes": 4410,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/card-Bz4_sLk_.js": {
+      "sha256": "88f4ef45a6b5c46f5fccd77c039d684986989be844ac83d7d54126f1401519a5",
+      "bytes": 2705,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/compat-tool-Do8fUK0R.js": {
+      "sha256": "d8cfc82a3adcfdecc4cb0b22f90ebd2b37061fa99eae8dde8efa19249bb20870",
+      "bytes": 13340,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/compat-matches.worker-AOBI1xYY.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/rank-5So-h70W.js",
+        "assets/ranking-pagination-c3Uhj-3Z.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/tool-Dl-kE-yC.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/life-tool-CmfDPYUC.js": {
+      "sha256": "2d2efef773298a73407eabe10697f5814705a01b97110aa1e95668f97ede17f6",
+      "bytes": 17467,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/rank-5So-h70W.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/tool-Dl-kE-yC.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/main-DfmPW05Q.js": {
+      "sha256": "86ab5ef73cd848f8a15f011e5c2162955c3f9ab0e6b5e5d644f4d3e8365df9e7",
+      "bytes": 113381,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/card-Bz4_sLk_.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/profile-manager-C5q3MwY5.js",
+        "assets/purchase-RVsr8czp.js",
+        "assets/rank-5So-h70W.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/tojeong-client-JO4zCTL2.js",
+        "assets/tool-Dl-kE-yC.js",
+        "assets/tti-client-Cz-eT-AJ.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/profile-iGRyHD5E.js": {
+      "sha256": "46f7de9c3d32c0ebf2ab2070de373db0438c92341bcb8ab8993b7fabf25e507f",
+      "bytes": 5965,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/profile-manager-C5q3MwY5.js": {
+      "sha256": "755980ec24d075bca4989cc04014a0b7d44108aa968afaaa5858cce0b206d592",
+      "bytes": 10990,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/rank-5So-h70W.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/purchase-RVsr8czp.js": {
+      "sha256": "978422ed74d4699fb61a1ee5deb76095ebc6102f0faf2f6a32918fda17deca07",
+      "bytes": 12561,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/rank-5So-h70W.js": {
+      "sha256": "29e3231f159560579fbf7b75ba2b5648fcc81cacf83e3e39dd163ab6d671b198",
+      "bytes": 409039,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/rank-tool-CsRTA_u5.js": {
+      "sha256": "4b0b6c0d258b7582d787dca985d4d3a3b7486428d543f2c75a42b13d7045a28c",
+      "bytes": 176074,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/rank-5So-h70W.js",
+        "assets/ranking-pagination-c3Uhj-3Z.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/tool-Dl-kE-yC.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/ranking-pagination-c3Uhj-3Z.js": {
+      "sha256": "846f6d38de95ce2aa213772d98a66e727966e3197cc3699324acf9b33c3c6b7b",
+      "bytes": 1693,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/reading-preferences-C5pFpqbf.js": {
+      "sha256": "bc52800fedc1def5f22ecd64b79f0b33b307631e665fc992372cb21df8d603df",
+      "bytes": 3055,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js",
+        "assets/story-CNOhel-H.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/story-CNOhel-H.js": {
+      "sha256": "80e1958b96d8f8b0de63fc4e6286c5f40e0c2220fe2d28474f301667df3fc60a",
+      "bytes": 18166,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/story-tool-DDjrj9xw.js": {
+      "sha256": "147e69bc99f912514a2e13e52b5bc3d0c6684c9226f04b0a57f29648a299bf42",
+      "bytes": 10576,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/rank-5So-h70W.js",
+        "assets/story-CNOhel-H.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/terms-DYfagvyn.js": {
+      "sha256": "d9046dfb799535e5e53ff636b2f2530d27483b7fa50380ee48155e779404c9cc",
+      "bytes": 3694,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/tojeong-client-JO4zCTL2.js": {
+      "sha256": "a98f35b1af051959663abd6b1effb2151c890ca133a403220e350584e0ffd312",
+      "bytes": 22291,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/tool-Dl-kE-yC.js": {
+      "sha256": "f9c5484e1548fa3df8dd3967b6df4515c879a7807a4d7323593935445f47135c",
+      "bytes": 275906,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-B-VqIFAQ.js",
+        "assets/birth-input-C0g7AK7U.js",
+        "assets/compat-tool-Do8fUK0R.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/life-tool-CmfDPYUC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/rank-5So-h70W.js",
+        "assets/rank-tool-CsRTA_u5.js",
+        "assets/ranking-pagination-c3Uhj-3Z.js",
+        "assets/reading-preferences-C5pFpqbf.js",
+        "assets/story-CNOhel-H.js",
+        "assets/story-tool-DDjrj9xw.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/tti-client-Cz-eT-AJ.js": {
+      "sha256": "88eb1e9a08d4c745f37ef8888125eb03451b0291792975feb957045dc63d1760",
+      "bytes": 1510,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js",
+        "assets/profile-iGRyHD5E.js",
+        "assets/terms-DYfagvyn.js",
+        "assets/util-CCvOkYYV.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+    },
+    "assets/util-CCvOkYYV.js": {
+      "sha256": "0e3efba4aa47a021c65d79e24e6b46dac0f029f443bf2f324f86026e5f444d8c",
+      "bytes": 1423,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-DfmPW05Q.js"
+      ],
+      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
     }
   }
 }
