@@ -188,8 +188,8 @@ test('같은 행동의 표현 두 개는 하나로 세고 실제 정산과 사�
   assert.equal(brief[0][2], brief[1][2]);
   for (const lang of ['ko', 'en']) withLanguage(lang, () => {
     const get = d => ttiDay(0, { y: 2026, m: 1, d });
-    assert.equal(get(7).behavior, 'reconcile-receipts');
-    assert.equal(get(19).behavior, 'agree-budget-ceiling');
+    assert.equal(get(31).behavior, 'reconcile-receipts');
+    assert.equal(get(7).behavior, 'agree-budget-ceiling');
   });
 });
 
