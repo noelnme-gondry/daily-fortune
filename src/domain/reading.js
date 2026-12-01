@@ -1,11 +1,11 @@
 import { hash, toUTC, DAY_MS, josa } from '../engine/core.js';
-import { isEnglish, tr } from '../i18n/runtime.js';
+import { tr } from '../i18n/runtime.js';
 import { READING_ACTIONS, SHORT_READING_LABELS, ZODIAC_RELATION, ELEMENT_THEME } from '../content/reading-actions.js';
 import { READING_HEADLINES } from '../content/reading-headlines.js';
 import { LEGACY_READING_LABELS, LEGACY_READING_HEADLINES } from '../content/reading-share-legacy.js';
 import { periodPractice } from './period-practice.js';
 import { zodiacOutlook } from './zodiac-outlook.js';
-import { ZODIAC_DAY_SCENES, ZODIAC_DAY_TOPICS } from '../content/zodiac-day-scenes.js';
+import { ZODIAC_DAY_TOPICS } from '../content/zodiac-day-scenes.js';
 
 const localized = (pair) => tr(...pair);
 const FACTOR_THEME = {
@@ -103,22 +103,12 @@ export function zodiacElementText(e, es) {
     : tr(`지지의 오행은 ${branch}, 천간의 오행은 ${josa(stem, "을/를")} 함께 살피게 합니다.`, `The branch element emphasizes ${branch}, alongside ${stem} from the stem element.`);
 }
 
-export function zodiacDayScene(focus, cycle, offset) {
-  const scenes = ZODIAC_DAY_SCENES[focus];
-  // 같은 일진이 60일 뒤 돌아올 때에도 같은 장면으로 돌아가지 않게 한 칸 더 옮긴다.
-  const position = cycle + Math.floor(cycle / 60) + offset;
-  const scene = scenes[((position % scenes.length) + scenes.length) % scenes.length];
-  return { scene, position, count: scenes.length };
-}
-
-export function zodiacDayReading(focus, score, { scene, position, count }, practice) {
-  const [headlines, favorable, careful, , watch, alternate] = scene;
-  const turn = Math.floor(position / count);
-  const headline = localized(headlines[((turn % headlines.length) + headlines.length) % headlines.length]);
-  const beat = !isEnglish() && turn % 2 !== 0 ? alternate[score >= 60 ? 0 : 1] : localized(score >= 60 ? favorable : careful);
+export function zodiacDayReading(focus, score, reading) {
+  const headline = localized(reading.headline);
+  const beat = localized(score >= 60 ? reading.favorable : reading.careful);
   const outlook = `${localized(ZODIAC_DAY_TOPICS[focus])} · ${beat}`;
-  const advice = localized(practice), caution = localized(watch);
-  return { headline, outlook, advice, caution, text: `${outlook} ${advice} ${caution}` };
+  const advice = localized(reading.advice), caution = localized(reading.caution);
+  return { headline, outlook, outlookBody: beat, advice, caution, text: `${outlook} ${advice} ${caution}` };
 }
 
 export function zodiacReading({ rel, e, es, score, cycle, offset = 0, headlineOffset = 0, identity = '' }) {

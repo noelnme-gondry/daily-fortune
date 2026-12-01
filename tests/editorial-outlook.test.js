@@ -21,7 +21,8 @@ test('주간 첫 문장은 종합 요일 흐름을 반영하고 띠별 조언은
   assert.match(reportHead(report, ''), /주말보다 주초/);
   assert.match(report.overall.text, /최고점은 월요일/);
   const rabbit = ttiDay(3, date);
-  assert.match(rabbit.outlook, /함께|둘이/);
+  assert.match(rabbit.outlook, /다음 사람/);
+  assert.match(rabbit.advice, /이어받을 사람/);
   assert.doesNotMatch(rabbit.text, /물건|자리.*옮기/);
 });
 
