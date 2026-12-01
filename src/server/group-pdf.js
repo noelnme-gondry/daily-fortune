@@ -1,0 +1,89 @@
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { Zip, ZipPassThrough } from 'fflate';
+import { chromium } from 'playwright-core';
+import { memberReports } from './group-order.js';
+import { bundleReadings } from '../domain/fortune-products.js';
+import { PurchaseError } from './fortune-report.js';
+
+const require = createRequire(import.meta.url);
+const assetOrigin = 'https://fortune-print.invalid';
+const fonts = ['gowun-batang/400', 'gowun-batang/700', 'gowun-dodum/400'];
+const printStyle = `
+  @page { size:A4; margin:15mm 16mm 17mm; @bottom-right { content:counter(page); font:9pt 'Gowun Dodum',sans-serif; } }
+  html, body { background:white; }
+  .download-report { line-height:1.7; } .download-report + .download-report { break-before:page; }
+  .reading-cover { padding-bottom:16px; } .reading-chapter { padding-block:24px; }
+  .download-report :is(h1,h2,h3,h4,summary,dt) { break-after:avoid-page; }
+  .reading-footer,.download-report tr,.download-report .mcard,.download-report .report-head,.download-report .reading-exercise { break-inside:avoid; }
+  .reading-footer { margin-top:12px; } .chart-card,.chart-body { display:block; }
+  .chart-head,.chart-start { margin-bottom:12px; }
+  .chart-body .pillar-table-wrap { overflow:visible; break-inside:avoid; }
+  .chart-body .meta { margin:14px 0; break-inside:avoid; } .download-report .box:has(>.chart-svg) { break-inside:avoid; }
+`;
+
+async function openBrowser() {
+  if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH });
+  if (process.platform !== 'linux') return chromium.launch();
+  const { default: binary } = await import('@sparticuz/chromium');
+  return chromium.launch({ args:binary.args, executablePath:await binary.executablePath() });
+}
+
+async function fontRoute(route) {
+  const url = new URL(route.request().url());
+  if (url.origin !== assetOrigin || !/^\/(gowun-batang|gowun-dodum)\/(400\.css|700\.css|files\/[\w.-]+\.woff2?)$/.test(url.pathname)) return route.abort();
+  const file = require.resolve('@fontsource' + url.pathname);
+  return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
+}
+
+async function personPdf(page, member) {
+  const reports = memberReports(member);
+  const ids = bundleReadings.map(part => part.id);
+  const first = reports[ids[0]];
+  const style = first.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const books = ids.map(id => reports[id].match(/<main\b[\s\S]*?<\/main>/)[0]);
+  await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세 3종 묶음</title>${fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
+  await page.evaluate(async ids => {
+    document.querySelectorAll('main').forEach((book, i) => {
+      for (const el of book.querySelectorAll('[id]')) el.id = ids[i] + '-' + el.id;
+      for (const a of book.querySelectorAll('a[href^="#"]')) a.setAttribute('href', '#' + ids[i] + '-' + a.hash.slice(1));
+      for (const detail of book.querySelectorAll('details')) detail.open = true;
+    });
+    await document.fonts.ready;
+  }, ids);
+  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+}
+
+let active = 0;
+export async function sendGroupZip(order, res) {
+  if (!order.members) throw new PurchaseError('단체 주문의 명단에서 이용해 주세요.', 404);
+  if (active >= 2) throw new PurchaseError('다른 명단을 출력 중입니다. 잠시 후 다시 다운로드해 주세요.', 503);
+  active++;
+  let browser;
+  try {
+    browser = await openBrowser();
+    const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
+    await page.route('**/*', fontRoute);
+    await page.emulateMedia({ media:'print' });
+    const chunks = [];
+    const archive = new Zip((err, data) => { if (err) throw err; chunks.push(data); });
+    async function* files() {
+      for (const [i, member] of order.members.entries()) {
+        if (res.destroyed) return;
+        const pdf = await personPdf(page, member);
+        const name = member.name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
+        const entry = new ZipPassThrough(`${i + 1}. ${name}.pdf`);
+        archive.add(entry); entry.push(pdf, true);
+        yield* chunks.splice(0);
+      }
+      archive.end();
+      yield* chunks;
+    }
+    res.attachment('fortune-bundle-' + order.id.slice(-8) + '.zip');
+    await pipeline(Readable.from(files()), res);
+  } finally {
+    try { await browser?.close(); } finally { active--; }
+  }
+}

@@ -112,3 +112,38 @@ test('미결제 주문도 설정된 간편결제만 표시하고 다른 수단�
   await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method: 'kakaopay', amount: 990, orderId });
   await expect(select).toBeEnabled();
 });
+
+test('묶음 수량을 바꾸면 총액·명단·결제 요청이 함께 바뀐다', async ({ page }) => {
+  await mockCheckout(page);
+  const requests = [];
+  await page.route('**/api/commerce/orders', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{id:orderId,status:'PENDING',amount:15840}});
+  });
+  await page.route('**/api/commerce/orders/*/payment', route => route.fulfill({json:{amount:15840,method:'card',orderId,goodsName:'내 운세 3종 묶음 · 20명'}}));
+  await page.goto('/shop/bundle/');
+  const quantity = page.getByRole('spinbutton',{name:'구매 수량 (명)'});
+  await expect(quantity).toHaveValue('1');
+  await page.getByRole('button',{name:'수량 늘리기'}).click();
+  await expect(quantity).toHaveValue('2');
+  await page.getByRole('button',{name:'수량 줄이기'}).click();
+  await expect(page.getByLabel('참가자 명단')).toBeHidden();
+  for (const [q,total] of [[19,'18,810'],[21,'16,632'],[30,'23,760'],[20,'15,840']]) {
+    await quantity.fill(String(q));
+    await expect(page.locator('[data-quantity-price]')).toContainText(total+'원');
+  }
+  await page.getByLabel('참가자 명단').fill('참가자,1990-02-31,양력,남,모름');
+  await expect(page.locator('[data-roster-errors]')).toContainText('1행');
+  await page.getByRole('button',{name:'운세보기',exact:true}).click();
+  await expect(page.locator('[data-purchase-review]')).toBeHidden();
+  const roster=Array.from({length:20},(_,i)=>`참가자${i+1},1990-05-17,양력,여,묘시`).join('\n');
+  await page.getByLabel('명단 파일').setInputFiles({name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from(roster)});
+  await expect(page.locator('[data-roster-count]')).toContainText('정상 20명 · 오류 0행');
+  await page.getByRole('button',{name:'운세보기',exact:true}).click();
+  await expect(page.locator('[data-purchase-details]')).toContainText('참가자20');
+  await page.getByRole('button',{name:'동의하고 15,840원 결제하기'}).click();
+  await expect.poll(()=>requests.length).toBe(1);
+  expect(requests[0].quantity).toBe(20);
+  expect(requests[0].people).toHaveLength(20);
+  await expect.poll(()=>page.evaluate(()=>window.__nicepayRequested?.amount)).toBe(15840);
+});

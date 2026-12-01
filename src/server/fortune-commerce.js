@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createFortuneReport, PurchaseError } from './fortune-report.js';
 import { presentStoredReport, REPORT_CSP } from './premium-report.js';
+import { buildOrderReport, memberReports } from './group-order.js';
 import { nicepayConfig, createNicepayGateway, sha256, matchesSignature, verifyNicepayPayment } from './nicepay.js';
 import { createPostgresOrderStore } from './postgres-orders.js';
 
@@ -37,7 +38,7 @@ function requireSaleProduct(input) {
 }
 const retiredAnnual = (o, now) => o.productId === 'annual' && o.targetYear <= todayKST(now).y;
 const expiredBundle = (order, now) => order.productId === 'bundle' && order.targetYear !== todayKST(now).y + 1;
-const publicOrder = (o, time = Date.now()) => ({ id: o.id, productId: o.productId, targetYear: o.targetYear, freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, status: o.status, mode: o.mode, createdAt: o.createdAt, canPay: !retiredAnnual(o, time) && !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000 });
+const publicOrder = (o, time = Date.now()) => ({ id: o.id, productId: o.productId, targetYear: o.targetYear, freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, quantity: o.quantity ?? 1, status: o.status, mode: o.mode, createdAt: o.createdAt, canPay: !retiredAnnual(o, time) && !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000 });
 
 export function createCommerceService({ config, store, gateway, now = Date.now }) {
   const locks = new Map();
@@ -64,13 +65,13 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       ready();
       if (input.purchaseConsent !== true) throw new PurchaseError('상품과 단건 결제 금액을 확인해 주세요.');
       requireSaleProduct(input);
-      const report = createFortuneReport(input, todayKST(now()));
+      const { report, price } = await buildOrderReport(input, todayKST(now()));
       const fingerprint = sha256(JSON.stringify(report.normalized));
       return lock(`owner:${owner}`, async db => {
         const existing = (await db.own(owner)).find(o => o.fingerprint === fingerprint && o.mode === config.mode && o.clientId === config.clientId && (o.status === 'PAID' || (o.status === 'PENDING' && now() - o.createdAt < 24 * 60 * 60 * 1000)));
         if (existing) return existing;
         const state = randomBytes(32).toString('hex');
-        const order = { id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear, amount: report.product.price, title: report.title, ...(report.reports ? { reports: report.reports } : { html: report.html }), fingerprint, state, status: 'PENDING', createdAt: now(), mode: config.mode, clientId: config.clientId, consentVersion: ['2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16' };
+        const order = { id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear, amount: price.total, title: report.title, ...(report.members ? { members: report.members, quantity: price.quantity } : report.reports ? { reports: report.reports } : { html: report.html }), fingerprint, state, status: 'PENDING', createdAt: now(), mode: config.mode, clientId: config.clientId, consentVersion: ['2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16' };
         await db.put(order);
         return order;
       });
@@ -123,7 +124,7 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       return lock(id, async db => {
         const order = await refresh(await owned(id, owner, db), db);
         if (full && order.status !== 'PAID') throw new PurchaseError('결제 승인 후 상세 풀이와 다운로드를 이용할 수 있습니다.', 402);
-        return full ? order : publicOrder(order, now());
+        return full ? order : { ...publicOrder(order, now()), ...(order.status === 'PAID' && order.members ? { names: order.members.map(m => m.name) } : {}) };
       });
     },
     async payment(id, owner, method = 'card') {
@@ -133,7 +134,7 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       if (expiredBundle(o, now())) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 새 묶음을 선택해 주세요.', 409);
       if (retiredAnnual(o, now())) throw new PurchaseError('해당 연도의 상세 운세는 이제 무료입니다.', 409);
       if (o.status !== 'PENDING' || o.tid || now() - o.createdAt > 24 * 60 * 60 * 1000) throw new PurchaseError('구매 보관함에서 주문 상태를 확인해 주세요.', 409);
-      return { clientId: config.clientId, method, orderId: o.id, amount: o.amount, goodsName: productEdition(fortuneProduct(o.productId), o.targetYear).name, returnUrl: `${config.origin}/api/commerce/nicepay/return?state=${o.state}` };
+      return { clientId: config.clientId, method, orderId: o.id, amount: o.amount, goodsName: o.members ? o.title : productEdition(fortuneProduct(o.productId), o.targetYear).name, returnUrl: `${config.origin}/api/commerce/nicepay/return?state=${o.state}` };
     },
   };
 }
@@ -176,12 +177,19 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
     res.json({ enabled, mode: config.mode, methods: config.methods || ['card'] });
   });
   router.post('/preview', (req, res, next) => {
-    try { requireSaleProduct(req.body); const r = createFortuneReport(req.body); res.json({ productId: r.product.id, title: r.title, summary: r.summary, amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear }); } catch (e) { next(e); }
+    try { requireSaleProduct(req.body); if (req.body.quantity !== undefined && req.body.quantity !== 1) throw new PurchaseError('미리보기는 한 사람의 운세에서 이용할 수 있습니다.'); const r = createFortuneReport(req.body); res.json({ productId: r.product.id, title: r.title, summary: r.summary, amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear }); } catch (e) { next(e); }
   });
   router.post('/orders', async (req, res, next) => { try { const order = await service.create(req.body, req.fortuneOwner); res.status(201).json(publicOrder(order)); } catch (e) { next(e); } });
   router.get('/orders', async (req, res, next) => { try { res.json(await service.list(req.fortuneOwner)); } catch (e) { next(e); } });
   router.get('/orders/:id', async (req, res, next) => { try { res.json(await service.get(req.params.id, req.fortuneOwner)); } catch (e) { next(e); } });
   router.post('/orders/:id/payment', async (req, res, next) => { try { res.json(await service.payment(req.params.id, req.fortuneOwner, req.body?.method)); } catch (e) { next(e); } });
+  router.get('/orders/:id/pdf-zip', async (req, res, next) => {
+    try {
+      const order = await service.get(req.params.id, req.fortuneOwner, true);
+      const { sendGroupZip } = await import('./group-pdf.js');
+      await sendGroupZip(order, res);
+    } catch (err) { if (!res.destroyed && !res.headersSent) next(err); }
+  });
   router.get('/orders/:id/report', async (req, res, next) => {
     try {
       const o = await service.get(req.params.id, req.fortuneOwner, true);
@@ -190,7 +198,10 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       const reading = req.query.reading ?? (o.productId === 'bundle' ? bundleReadings[0].id : o.productId);
       const bundled = o.productId === 'bundle';
       if (bundled ? !bundleReadings.some(r => r.id === reading) : reading !== o.productId) throw new PurchaseError('이 주문에 포함된 풀이를 선택해 주세요.', 404);
-      const selected = bundled ? { ...o, productId: reading, html: o.reports[reading] } : o;
+      const member = req.query.member === undefined ? 1 : Number(req.query.member);
+      if (!Number.isInteger(member) || member < 1 || member > (o.quantity ?? 1)) throw new PurchaseError('구매한 명단에서 사람을 선택해 주세요.', 404);
+      const reports = o.members ? memberReports(o.members[member - 1]) : o.reports;
+      const selected = bundled ? { productId: reading, html: reports[reading] } : o;
       if (req.query.download === '1') res.attachment(`fortune-${reading}-${o.id.slice(-8)}.html`);
       res.type('html').send(presentStoredReport(selected));
     } catch (e) { next(e); }

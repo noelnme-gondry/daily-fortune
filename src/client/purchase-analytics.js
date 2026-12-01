@@ -1,10 +1,10 @@
 import { track } from './analytics.js';
-import { fortuneProduct } from '../domain/fortune-products.js';
+import { fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
 import { observeView } from './view-tracking.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 
 const sent = new Set();
-const item = product => ({ item_id: product.id, item_name: product.name, item_category: '프리미엄 운세', price: product.price, quantity: 1 });
+const item = (product, quantity = 1, unit = product.price) => ({ item_id: product.id, item_name: product.name, item_category: '프리미엄 운세', price: unit, quantity });
 // 실제 판매 화면의 상품을 기준으로 기존 상세 주소도 같은 묶음으로 집계한다.
 export function trackShopPage(path = location.pathname) {
   const base = path.replace(/^\/en(?=\/)/, '');
@@ -15,11 +15,12 @@ export function trackShopPage(path = location.pathname) {
   const year = Number(page.dataset.readingYear);
   return track(`view_${id}`, { commerce_version: '5', ...(year ? { reading_year: year } : {}) });
 }
-export function trackCommerceStep(event, productId, method) {
+export function trackCommerceStep(event, productId, method, quantity = 1) {
   const product = fortuneProduct(productId);
+  const quote = purchasePrice(product, quantity);
   const paymentType = NICEPAY_PAYMENT_METHODS.find(m => m.id === method)?.id;
-  if (product && ['view_item', 'checkout_input_start', 'checkout_subject_confirm', 'begin_checkout', 'payment_attempt', 'add_payment_info'].includes(event)) track(event, {
-    commerce_version: '5', currency: product.currency, value: product.price, items: [item(product)], ...(paymentType ? { payment_type: paymentType } : {}),
+  if (quote && ['view_item', 'checkout_input_start', 'checkout_subject_confirm', 'begin_checkout', 'payment_attempt', 'add_payment_info'].includes(event)) track(event, {
+    commerce_version: '5', currency: product.currency, value: quote.total, items: [item(product, quote.quantity, quote.unit)], ...(paymentType ? { payment_type: paymentType } : {}),
   });
 }
 export function trackCheckoutError(productId, stage, errorCode) {
@@ -58,12 +59,13 @@ export function initCommerceLists() {
 // 보고서 권한 재검증 후 호출한다. 테스트 주문·미결제·개인화 제목은 매출에 보내지 않는다.
 export function trackPurchase(order) {
   const product = fortuneProduct(order.productId);
-  if (order.mode !== 'live' || order.status !== 'PAID' || !product || order.amount !== product.price || !/^fortune_[a-f0-9-]{36}$/.test(order.id)) return false;
+  const quote = purchasePrice(product, order.quantity);
+  if (order.mode !== 'live' || order.status !== 'PAID' || !quote || order.amount !== quote.total || !/^fortune_[a-f0-9-]{36}$/.test(order.id)) return false;
   const key = `myod:purchase:${order.id}`;
   if (sent.has(key)) return false;
   try { if (localStorage.getItem(key) === 'sent') return false; } catch { /* GA4 transaction_id 중복 방지와 메모리 기록을 사용한다. */ }
   const version = product.id === 'bundle' || product.id === 'compatibility' ? '5' : '4';
-  if (!track('purchase', { commerce_version: version, transaction_id: order.id, currency: product.currency, value: order.amount, items: [item(product)] })) return false;
+  if (!track('purchase', { commerce_version: version, transaction_id: order.id, currency: product.currency, value: order.amount, items: [item(product, quote.quantity, quote.unit)] })) return false;
   sent.add(key);
   // 매출과 통화는 표준 purchase 한 건에서만 집계한다.
   track(`purchase_${product.id}`, {

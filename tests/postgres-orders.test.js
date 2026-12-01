@@ -60,6 +60,20 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     const loaded = await second.get(order.id); assert.deepEqual(loaded, order); assert.match(loaded.reports.lifetime, /DB 검증/);
     assert.deepEqual(await second.own('someone-else'), []);
   });
+  await t.test('기존 990원 DB에서 단체 주문으로 전환하고 PG 요청·재시도 금액을 보존한다', async () => {
+    await db.exec('ALTER TABLE fortune_commerce.orders DROP CONSTRAINT orders_amount_positive, ADD CONSTRAINT orders_amount_check CHECK (amount = 990)');
+    const migrated = createPostgresOrderStore('', { pool });
+    const groups = createCommerceService({ config, store:migrated, gateway:{} });
+    const people = Array.from({length:20}, (_, i) => ({...input.people[0], name:'참여자'+(i+1)}));
+    const payload = {...input, quantity:20, people, amount:1};
+    const group = await groups.create(payload, 'group-owner');
+    assert.equal((await migrated.get(order.id)).amount, 990);
+    assert.equal(group.amount,15840);
+    assert.equal((await groups.payment(group.id,'group-owner')).amount,15840);
+    assert.equal((await groups.create(payload,'group-owner')).id,group.id);
+    await assert.rejects(groups.get(group.id,'group-owner',true),e=>e.status===402);
+    await assert.rejects(groups.get(group.id,'other-owner',true),e=>e.status===404);
+  });
   await t.test('승인 이전·타인 접근 차단과 재전송 승인 멱등성', async () => {
     await assert.rejects(one.get(order.id, 'owner-db', true), e => e.status === 402);
     await assert.rejects(one.get(order.id, 'not-owner', true), e => e.status === 404);

@@ -1481,3 +1481,9 @@ body:has(dialog[open]) { overflow: hidden; }
   [data-fortune-product] .shop-product-head { margin-block: .7rem .5rem; }
   .sample-purchase-bar { text-align: left; }
 }
+
+.purchase-quantity { display:flex; gap:8px; align-items:center; }
+.purchase-quantity .input { width:6rem; text-align:center; }
+.purchase-quantity .sbtn { min-width:44px; min-height:44px; font-size:20px; }
+[data-bundle-roster] textarea { width:100%; resize:vertical; }
+[data-roster-errors] { color:var(--ink); }

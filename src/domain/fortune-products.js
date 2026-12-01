@@ -17,3 +17,15 @@ export function productEdition(product, targetYear) {
 export const fortuneProduct = id => products.find(p => p.id === id) || null;
 export const FORTUNE_PRODUCTS = Object.freeze(products.filter(p => p.id === 'bundle' || p.id === 'compatibility'));
 export const bundleReadings = fortuneProduct('bundle').chapters;
+
+export const BUNDLE_DISCOUNT_FROM = 20;
+export const BUNDLE_DISCOUNT_PERCENT = 20;
+
+export function purchasePrice(product, quantity = 1) {
+  if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || (quantity !== 1 && product.id !== 'bundle')) return null;
+  const discount = product.id === 'bundle' && quantity >= BUNDLE_DISCOUNT_FROM ? BUNDLE_DISCOUNT_PERCENT : 0;
+  const unit = product.price * (100 - discount) / 100;
+  const total = unit * quantity;
+  // PostgreSQL stores the approved KRW amount as an INTEGER.
+  return total <= 2147483647 ? { quantity, unit, total, discount } : null;
+}
