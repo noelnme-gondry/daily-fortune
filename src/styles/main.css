@@ -1472,11 +1472,11 @@ body:has(dialog[open]) { overflow: hidden; }
 .daily-product-link p { margin: 0 0 .25rem; font-weight: 700; }
 .daily-product-link a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 .daily-product-link small { margin-inline-start: .4rem; color: var(--ink-2); }
-.sample-purchase-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .9rem; }
-.sample-mode-label { display: none; font-size: .88rem; }
-.shop-samples:has(.sample-disclosure[open]) .sample-mode-label { display: inline; }
+/* 구매 입력은 예시 바로 아래에 있다. 긴 예시를 읽는 동안에만 상단에 고정해 구매로 돌아갈 수 있게 한다. */
+.sample-purchase-bar { display: none; align-items: center; flex-wrap: wrap; gap: .3rem .9rem; }
+.shop-samples:has(.sample-disclosure[open]) .sample-purchase-bar { display: flex; }
+.sample-mode-label { font-size: .88rem; }
 .sample-birth { font-size: .9rem; color: var(--ink-2); }
-.shop-samples:has(.sample-disclosure[open]) .sample-terms { display: none; }
 @media (max-width: 640px) {
   [data-fortune-product] .shop-product-head { margin-block: .7rem .5rem; }
   .sample-purchase-bar { text-align: left; }
