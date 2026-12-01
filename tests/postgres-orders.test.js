@@ -52,7 +52,7 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
   await t.test('스키마 초기화 재시도에도 Library 데이터를 보존한다', async () => {
     await Promise.all([store.ready(), second.ready()]);
     assert.deepEqual((await db.query('SELECT value FROM public.library_marker')).rows, [{ value: 'keep' }]);
-    assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname='fortune_commerce'")).rows[0].n, 3);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname='fortune_commerce'")).rows[0].n, 4);
   });
   await t.test('두 서비스의 중복 주문과 JSONB 운세 파일 보존', async () => {
     const orders = await Promise.all([one.create(input, 'owner-db'), two.create(input, 'owner-db')]);
@@ -60,12 +60,11 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     const loaded = await second.get(order.id); assert.deepEqual(loaded, order); assert.match(loaded.reports.lifetime, /DB 검증/);
     assert.deepEqual(await second.own('someone-else'), []);
   });
-  await t.test('기존 990원 DB에서 단체 주문으로 전환하고 PG 요청·재시도 금액을 보존한다', async () => {
+  await t.test('기존 990원 DB에서 선택권 주문으로 전환하고 사람별 풀이를 별도 표에 원자적으로 저장한다', async () => {
     await db.exec('ALTER TABLE fortune_commerce.orders DROP CONSTRAINT orders_amount_positive, ADD CONSTRAINT orders_amount_check CHECK (amount = 990)');
     const migrated = createPostgresOrderStore('', { pool });
     const groups = createCommerceService({ config, store:migrated, gateway:{} });
-    const people = Array.from({length:20}, (_, i) => ({...input.people[0], name:'참여자'+(i+1)}));
-    const payload = {...input, quantity:20, people, amount:1};
+    const payload = { productId:'bundle', targetYear:input.targetYear, quantity:20, purchaseConsent:true };
     const group = await groups.create(payload, 'group-owner');
     assert.equal((await migrated.get(order.id)).amount, 990);
     assert.equal(group.amount,15840);
@@ -73,6 +72,16 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     assert.equal((await groups.create(payload,'group-owner')).id,group.id);
     await assert.rejects(groups.get(group.id,'group-owner',true),e=>e.status===402);
     await assert.rejects(groups.get(group.id,'other-owner',true),e=>e.status===404);
+    await migrated.put({ ...group, status:'PAID', tid:'PG_GROUP_TID' });
+    const people = [1, 2].map(i => ({ ...input.people[0], name:'참여자'+i }));
+    assert.deepEqual((await groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true })).remaining, 18);
+    assert.deepEqual((await second.members(group.id)).map(m => [m.index, m.name]), [[1,'참여자1'],[2,'참여자2']]);
+    assert.match((await second.member(group.id, 2)).content, /^[A-Za-z0-9+/]+=*$/);
+    // 같은 순번을 다시 쓰면 한 행도 저장하지 않는다.
+    await assert.rejects(migrated.withLock(group.id, scoped => scoped.addMembers(group.id, 1, [{ name:'새 사람', content:'x' }, { name:'중복', content:'x' }], Date.now())), e => e.status === 409);
+    assert.equal((await second.members(group.id)).length, 2);
+    await assert.rejects(second.member(group.id, 3), e => e.status === 404);
+    assert.equal((await migrated.get(group.id)).members, undefined, '주문 원문에 풀이를 넣지 않는다');
   });
   await t.test('승인 이전·타인 접근 차단과 재전송 승인 멱등성', async () => {
     await assert.rejects(one.get(order.id, 'owner-db', true), e => e.status === 402);

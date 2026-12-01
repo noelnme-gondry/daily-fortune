@@ -20,9 +20,11 @@ export const bundleReadings = fortuneProduct('bundle').chapters;
 
 export const BUNDLE_DISCOUNT_FROM = 20;
 export const BUNDLE_DISCOUNT_PERCENT = 20;
+// 한 주문에서 만들 수 있는 선택권 수. 명단 PDF를 한 번에 출력할 수 있는 범위로 제한한다.
+export const BUNDLE_MAX_QUANTITY = 100;
 
 export function purchasePrice(product, quantity = 1) {
-  if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || (quantity !== 1 && product.id !== 'bundle')) return null;
+  if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || (quantity !== 1 && product.id !== 'bundle') || quantity > BUNDLE_MAX_QUANTITY) return null;
   const discount = product.id === 'bundle' && quantity >= BUNDLE_DISCOUNT_FROM ? BUNDLE_DISCOUNT_PERCENT : 0;
   const unit = product.price * (100 - discount) / 100;
   const total = unit * quantity;

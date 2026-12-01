@@ -1,28 +1,42 @@
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { setImmediate as yieldToServer } from 'node:timers/promises';
-import { fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
+import { todayKST } from '../engine/core.js';
+import { BUNDLE_MAX_QUANTITY, fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
 import { createFortuneReport, PurchaseError } from './fortune-report.js';
 
+// 2명 이상 묶음은 결제 시점에 대상 없이 선택권만 만든다. 풀이는 결제 후 사람을 등록할 때 생성한다.
 export async function buildOrderReport(input, today) {
   const price = purchasePrice(fortuneProduct(input.productId), input.quantity);
-  if (!price) throw new PurchaseError('구매 수량을 확인해 주세요.');
-  if (price.quantity === 1) return { report:createFortuneReport(input, today), price };
-  if (!Array.isArray(input.people) || input.people.length !== price.quantity) throw new PurchaseError('구매 수량과 명단 인원이 일치해야 합니다.');
-  const members = [], people = [];
-  let report;
-  for (const [index, person] of input.people.entries()) {
+  if (!price) throw new PurchaseError(`구매 수량은 1~${BUNDLE_MAX_QUANTITY}명으로 선택해 주세요.`);
+  if (price.quantity === 1) return { report: createFortuneReport(input, today), price };
+  const targetYear = input.targetYear;
+  if (targetYear !== today.y + 1) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
+  const tojeongYear = input.tojeongYear ?? targetYear;
+  if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
+  const product = fortuneProduct('bundle');
+  return { price, report: { product, credits: true, title: `${product.name} · ${price.quantity}명`, normalized: { productId: product.id, quantity: price.quantity, targetYear, tojeongYear } } };
+}
+
+// 구매 당시 판매한 연도의 풀이를 유지한다. 해가 바뀐 뒤 등록해도 같은 신년운세 연도로 만든다.
+const redemptionDay = (order, today) => today.y + 1 === order.targetYear ? today : todayKST(order.createdAt);
+
+export async function buildMemberReports(order, people, today) {
+  if (!Array.isArray(people) || people.length < 1) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');
+  const day = redemptionDay(order, today);
+  const members = [];
+  for (const [index, person] of people.entries()) {
+    let report;
     try {
       if (typeof person?.name !== 'string' || !person.name.trim() || person.name.trim().length > 12) throw new PurchaseError('이름은 1~12자로 입력해 주세요.');
-      report = createFortuneReport({ ...input, people:[person] }, today);
+      report = createFortuneReport({ productId: 'bundle', people: [person], targetYear: order.targetYear, tojeongYear: order.tojeongYear, privacyConsent: true }, day);
     } catch (error) {
-      if (error instanceof PurchaseError) throw new PurchaseError(`${index + 1}번째 사람 · ${error.message}`, error.status);
+      if (error instanceof PurchaseError) throw new PurchaseError(people.length > 1 ? `${index + 1}번째 사람 · ${error.message}` : error.message, error.status);
       throw error;
     }
-    people.push(report.normalized.people[0]);
-    members.push({ name:people.at(-1).name, content:gzipSync(JSON.stringify(report.reports)).toString('base64') });
+    members.push({ name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64') });
     await yieldToServer();
   }
-  return { price, report:{ product:report.product, title:`내 운세 3종 묶음 · ${price.quantity}명`, normalized:{ ...report.normalized, people }, members } };
+  return members;
 }
 
 export function memberReports(member) {

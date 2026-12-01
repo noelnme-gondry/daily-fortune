@@ -1,4 +1,4 @@
-import { BUNDLE_DISCOUNT_FROM, BUNDLE_DISCOUNT_PERCENT, FORTUNE_PRODUCTS, fortuneProduct, productEdition } from '../../domain/fortune-products.js';
+import { BUNDLE_DISCOUNT_FROM, BUNDLE_DISCOUNT_PERCENT, BUNDLE_MAX_QUANTITY, FORTUNE_PRODUCTS, fortuneProduct, productEdition } from '../../domain/fortune-products.js';
 import { personFields } from '../birth-form.js';
 import { esc } from '../util.js';
 import { isEnglish } from '../../i18n/runtime.js';
@@ -23,7 +23,7 @@ const shell = (path, title, body) => ({ path, title, description: `${title}. 상
 
 export function shopPage(ctx) {
   if (isEnglish()) return englishShop('/shop/', 'Fortune bundle and compatibility');
-  return shell('/shop/', '프리미엄 운세 상품', `<header class="shop-hero"><h1>프리미엄 운세 상품</h1><div><p class="lead">내 운세 세 가지를 한 번에 읽거나, 두 사람의 궁합을 따로 볼 수 있어요.</p><p class="shop-promise">상품별 990원 · 단건 결제 · 운세 다운로드 포함</p></div></header>${productCards(ctx, 'shop_catalog')}<section class="shop-guide"><h2>구매는 이렇게 이어져요</h2><ol><li>상품을 고르고 출생 정보를 입력해요. 무료 미리보기도 볼 수 있어요.</li><li>구매 수량과 총액을 확인하고 나이스페이에서 결제해요.</li><li>상세 풀이를 읽고 운세 파일을 다운로드해요.</li></ol><p>구독이나 자동 갱신은 없습니다. 묶음 한 건은 한 사람의 토정비결·평생 사주·내년 신년운세를 모두 엽니다. 궁합 한 건은 두 사람 한 쌍의 풀이입니다.</p><p>운세 파일은 HTML 형식입니다. 저장한 파일을 브라우저에서 열거나 인쇄 메뉴에서 PDF로 보관할 수 있습니다.</p></section>`);
+  return shell('/shop/', '프리미엄 운세 상품', `<header class="shop-hero"><h1>프리미엄 운세 상품</h1><div><p class="lead">내 운세 세 가지를 한 번에 읽거나, 두 사람의 궁합을 따로 볼 수 있어요.</p><p class="shop-promise">상품별 990원 · 단건 결제 · 운세 다운로드 포함</p></div></header>${productCards(ctx, 'shop_catalog')}<section class="shop-guide"><h2>구매는 이렇게 이어져요</h2><ol><li>상품을 고르고 출생 정보를 입력해요. 무료 미리보기도 볼 수 있어요.</li><li>구매 수량과 총액을 확인하고 나이스페이에서 결제해요.</li><li>상세 풀이를 읽고 운세 파일을 다운로드해요.</li></ol><p>여러 사람의 묶음은 인원수만큼 먼저 결제하고, 결제 후 한 사람씩 입력하거나 엑셀 명단을 올려 사람마다 PDF로 받을 수 있어요.</p><p>구독이나 자동 갱신은 없습니다. 묶음 한 건은 한 사람의 토정비결·평생 사주·내년 신년운세를 모두 엽니다. 궁합 한 건은 두 사람 한 쌍의 풀이입니다.</p><p>운세 파일은 HTML 형식입니다. 저장한 파일을 브라우저에서 열거나 인쇄 메뉴에서 PDF로 보관할 수 있습니다.</p></section>`);
 }
 export function productPage(id, ctx, year) {
   const p = productEdition(fortuneProduct(id), year);
@@ -33,15 +33,15 @@ export function productPage(id, ctx, year) {
   if (isEnglish()) return englishShop(pagePath, p.nameEn, p, bundle ? annualYear : null);
   const yearField = bundle ? `<div class="field"><label for="purchase-year">토정비결을 볼 해</label><select class="input" id="purchase-year">${[ctx.today.y, ctx.today.y + 1].map(y => `<option value="${y}"${y === (year ?? annualYear) ? ' selected' : ''}>${y}년</option>`).join('')}</select></div><p class="hint">토정비결은 선택한 해의 음력 열두 달을 풀이합니다. 신년운세는 ${annualYear}년 기준입니다.</p>` : '';
   const quantityField = bundle ? `<div class="field"><label for="purchase-quantity">구매 수량 (명)</label>
-    <div class="purchase-quantity"><button type="button" class="sbtn" data-quantity-decrease aria-label="수량 줄이기" disabled>−</button><input class="input" type="number" id="purchase-quantity" min="1" step="1" value="1" inputmode="numeric" aria-describedby="purchase-discount"><button type="button" class="sbtn" data-quantity-increase aria-label="수량 늘리기">+</button></div>
-    <p class="hint" id="purchase-discount">한 번에 ${BUNDLE_DISCOUNT_FROM}명 이상 구매하면 전체 수량에 ${BUNDLE_DISCOUNT_PERCENT}% 할인이 적용됩니다.</p><strong data-quantity-price aria-live="polite">1명 × ${p.price}원 = ${p.price}원</strong></div>` : '';
-  const rosterField = bundle ? `<div data-bundle-roster hidden><div class="field"><label for="purchase-roster">참가자 명단</label>
-    <p id="roster-guide">엑셀에서 아래 순서로 열을 복사해 붙여넣거나 UTF-8 CSV를 올려 주세요. 한 줄에 한 사람씩 입력합니다.</p>
-    <p class="hint">이름 / 생년월일 / 양력·음력 / 윤달 여부(선택) / 성별 / 출생 시각</p>
-    <textarea class="input" id="purchase-roster" rows="6" aria-describedby="roster-guide" placeholder="김하늘,1990-05-17,양력,,여,묘시"></textarea>
-    <p class="hint">시각은 모름, 14:30, 묘시 중 한 형식으로 입력하세요. 윤달 여부는 비워 두고, 평달과 윤달이 모두 가능한 음력 날짜만 구분해 주세요.</p></div>
-    <div class="field"><label for="roster-file">명단 파일</label><input type="file" id="roster-file" accept=".csv,.tsv,.txt"></div>
-    <p role="status" data-roster-count></p><ul data-roster-errors></ul></div>` : '';
+    <div class="purchase-quantity"><button type="button" class="sbtn" data-quantity-decrease aria-label="수량 줄이기" disabled>−</button><input class="input" type="number" id="purchase-quantity" min="1" max="${BUNDLE_MAX_QUANTITY}" step="1" value="1" inputmode="numeric" aria-describedby="purchase-discount"><button type="button" class="sbtn" data-quantity-increase aria-label="수량 늘리기">+</button></div>
+    <p class="hint" id="purchase-discount">2명 이상은 먼저 결제하고, 결제 후에 한 사람씩 입력하거나 명단 파일로 등록해요. ${BUNDLE_DISCOUNT_FROM}명 이상이면 전체 수량에 ${BUNDLE_DISCOUNT_PERCENT}% 할인이 적용됩니다.</p><strong data-quantity-price aria-live="polite">1명 × ${p.price}원 = ${p.price}원</strong></div>` : '';
+  // 2명 이상: 대상 입력 없이 선택권을 결제한다. 결제 후 구매 보관함에서 사람을 등록한다.
+  const bulkCheckout = bundle ? `<div class="bundle-checkout" data-bundle-checkout hidden>
+    <p data-bundle-credits-note>결제하면 선택권이 생겨요. 한 사람을 등록할 때마다 선택권이 1개씩 줄어듭니다.</p>
+    <ul class="bundle-checkout-steps"><li>한 사람씩 출생 정보를 입력하면 바로 3종 풀이가 열려요.</li><li>엑셀 명단 템플릿을 채워 올리면 사람마다 PDF를 만들어 한 번에 내려받아요.</li></ul>
+    <div class="field purchase-method"><label for="bundle-method">결제수단</label><select class="input" id="bundle-method" disabled></select></div>
+    <p class="hint">결제에 동의하면 주문을 보관합니다. 출생 정보는 결제 후 사람을 등록할 때 서버에서 처리합니다. 사용하지 않은 선택권은 구매 보관함에 남아 있습니다. <a href="/privacy/#fortune-purchase">개인정보 처리 안내</a></p>
+  </div>` : '';
   const people = Array.from({ length: p.people }, (_, i) => {
     const slot = i ? 'b' : 'a';
     const label = p.people === 2 ? (i ? '상대' : '나') : '운세 볼 사람';
@@ -50,8 +50,8 @@ export function productPage(id, ctx, year) {
   }).join('');
   const checkout = `<div class="shop-purchase-grid" id="report-start" tabindex="-1"><section>
     <form class="pform card" id="purchase-form" novalidate inert>
-      <h2>누구의 운세를 볼까요?</h2>${quantityField}${yearField}${people}${rosterField}
-      <button class="btn" type="submit">운세보기</button>
+      <h2>누구의 운세를 볼까요?</h2>${quantityField}${yearField}${people}${bulkCheckout}
+      <button class="btn" type="submit" data-purchase-submit>운세보기</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
       <h2 id="purchase-title">${p.name}</h2>
@@ -73,7 +73,36 @@ export function ordersPage() {
   if (isEnglish()) return englishShop('/shop/orders/', 'Purchased reports');
   return shell('/shop/orders/', '구매 보관함', `<header class="shop-product-head"><div><h1>구매 보관함</h1><p class="lead">구매한 운세를 이어 읽고 파일로 보관하세요.</p></div></header><p class="hint">이 브라우저의 구매 내역을 표시합니다. 쿠키를 삭제하거나 다른 기기를 사용하면 내역을 불러올 수 없습니다.</p><div data-purchase-orders aria-live="polite"><p>주문을 불러오는 중입니다.</p></div><p role="alert" class="form-error" data-purchase-error hidden></p>`);
 }
+// 선택권 묶음: 결제 후 사람을 한 명씩 또는 명단 파일로 등록하고 PDF를 받는다.
+const creditSection = () => `<section class="bundle-credits" data-bundle-credits hidden>
+  <div class="card box credit-summary"><p class="credit-count"><span>남은 선택권</span><strong data-credits-remaining>0</strong><span>개</span></p><p data-credits-used></p></div>
+  <div class="credit-actions" data-credit-actions>
+    <form class="pform card" id="credit-form" novalidate>
+      <h2>한 사람씩 입력하기</h2>
+      <p class="hint">등록하면 선택권 1개를 쓰고 그 사람의 토정비결·평생 사주·신년운세가 바로 열립니다. 등록한 정보는 바꿀 수 없으니 확인해 주세요.</p>
+      ${personFields('r', null, { requiredName: true })}
+      <button class="btn" type="submit" data-credit-submit>선택권 1개 쓰고 운세 열기</button>
+    </form>
+    <section class="card box credit-upload" aria-labelledby="credit-upload-title">
+      <h2 id="credit-upload-title">명단 파일로 한 번에 받기</h2>
+      <ol><li>예시 템플릿을 내려받아 한 줄에 한 사람씩 적어요. 예시 줄은 지우지 않아도 등록되지 않아요.</li><li>작성한 파일을 올리면 등록할 이름과 오류를 먼저 보여드려요.</li><li>등록하면 사람마다 PDF를 만들어 ZIP 파일로 내려받아요.</li></ol>
+      <p class="credit-templates"><a class="sbtn" href="/api/commerce/roster-template.xlsx" download>엑셀 템플릿 받기</a><a class="sbtn" href="/api/commerce/roster-template.csv" download>CSV 템플릿 받기</a></p>
+      <div class="field"><label for="credit-file">작성한 명단 파일 (.xlsx, .csv)</label><input type="file" id="credit-file" accept=".xlsx,.csv,.tsv,.txt"></div>
+      <p role="status" data-credit-file-status></p>
+      <ul class="credit-errors" data-credit-file-errors></ul>
+      <ol class="credit-preview" data-credit-preview hidden></ol>
+      <button class="btn" type="button" data-credit-upload disabled>명단 등록하고 PDF 만들기</button>
+    </section>
+  </div>
+  <p role="status" class="purchase-status" data-credit-status></p>
+  <p class="credit-batch" data-credit-batch hidden><a class="btn" data-credit-batch-zip>방금 등록한 사람 PDF 다운로드 (ZIP)</a></p>
+  <section class="card box credit-members" data-credit-members-section hidden>
+    <h2>등록한 사람</h2>
+    <ol data-credit-members></ol>
+    <a class="btn ghost" data-credit-zip>전체 PDF 다운로드 (ZIP)</a>
+  </section>
+</section>`;
 export function resultPage() {
   if (isEnglish()) return englishShop('/shop/result/', 'Your purchased reading');
-  return shell('/shop/result/', '구매한 운세', `<section data-purchase-result><header class="shop-product-head"><div><p data-purchase-result-status>결제 상태를 확인하는 중입니다.</p><h1 data-purchase-result-title>구매한 운세</h1></div><a class="btn" data-purchase-download hidden>운세 다운로드</a></header><p data-purchase-result-note>승인이 확인되면 상세 풀이와 다운로드가 열립니다.</p><p role="alert" class="form-error" data-purchase-error hidden></p><iframe class="purchase-report" title="구매한 상세 운세" data-purchase-report sandbox="allow-same-origin" hidden></iframe></section>`);
+  return shell('/shop/result/', '구매한 운세', `<section data-purchase-result><header class="shop-product-head"><div><p data-purchase-result-status>결제 상태를 확인하는 중입니다.</p><h1 data-purchase-result-title>구매한 운세</h1></div><a class="btn" data-purchase-download hidden>운세 다운로드</a></header><p data-purchase-result-note>승인이 확인되면 상세 풀이와 다운로드가 열립니다.</p><p role="alert" class="form-error" data-purchase-error hidden></p>${creditSection()}<iframe class="purchase-report" title="구매한 상세 운세" data-purchase-report sandbox="allow-same-origin" hidden></iframe></section>`);
 }
