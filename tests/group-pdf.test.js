@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { buildMemberReports } from '../src/server/group-order.js';
 import { sendGroupZip, sendMemberPdf } from '../src/server/group-pdf.js';
@@ -39,7 +40,27 @@ test('배포용 Linux Chromium으로 등록한 사람별 운세책을 순번 PDF
   assert.equal(Buffer.from(await one.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
 });
 
-test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개로 받는다', { skip: process.platform !== 'linux', timeout: 120000 }, async t => {
+// 압축된 객체 묶음까지 풀어 PDF 안의 글꼴 이름을 읽는다.
+function pdfText(pdf) {
+  const parts = [pdf.toString('latin1')];
+  for (let at = pdf.indexOf('stream'); at !== -1; at = pdf.indexOf('stream', at + 6)) {
+    const start = at + (pdf[at + 6] === 0x0d ? 8 : 7), end = pdf.indexOf('endstream', start);
+    if (end === -1) break;
+    try { parts.push(inflateSync(pdf.subarray(start, end)).toString('latin1')); } catch { /* 글꼴·그림 같은 다른 압축 */ }
+    at = end;
+  }
+  return parts.join('\n');
+}
+
+test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개로 받는다', { skip: process.platform !== 'linux', timeout: 240000 }, async t => {
+  // 배포 서버처럼 시스템 글꼴이 하나도 없어도 글자(한글·한자)가 PDF에 들어가야 한다.
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(tmpdir() + '/no-fonts-');
+  writeFileSync(dir + '/fonts.conf', `<?xml version="1.0"?><fontconfig><dir>${dir}/none</dir><cachedir>${dir}/cache</cachedir></fontconfig>`);
+  const savedFontconfig = process.env.FONTCONFIG_FILE;
+  process.env.FONTCONFIG_FILE = dir + '/fonts.conf';
+  t.after(() => { if (savedFontconfig === undefined) delete process.env.FONTCONFIG_FILE; else process.env.FONTCONFIG_FILE = savedFontconfig; });
   const { createFortuneReport } = await import('../src/server/fortune-report.js');
   const { sendOrderPdf } = await import('../src/server/group-pdf.js');
   const { presentStoredReport } = await import('../src/server/premium-report.js');
@@ -50,16 +71,24 @@ test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개�
   const legacy = Object.fromEntries(['tojeong', 'lifetime', 'annual'].map(id => [id, createFortuneReport({ productId: id, people: [me], targetYear: id === 'tojeong' ? 2026 : 2027, privacyConsent: true }, today).html]));
   const orders = { book: { title: book.title, reports: book.reports }, legacy: { title: '예전 묶음', reports: legacy }, pair: { title: pair.title, productId: 'compatibility', html: pair.html } };
   const app = express();
+  let exportError;
   app.get('/:kind', async (req, res) => {
     const order = orders[req.params.kind];
-    try { await sendOrderPdf(order, order.reports ? null : presentStoredReport(order), res); } catch (err) { res.destroy(err); }
+    try { await sendOrderPdf(order, order.reports ? null : presentStoredReport(order), res); } catch (err) { exportError = err; res.destroy(err); }
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   for (const kind of Object.keys(orders)) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/${kind}`);
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/${kind}`).catch(err => { throw exportError || err; });
     assert.equal(res.headers.get('content-type'), 'application/pdf', kind);
-    assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString(), '%PDF-', kind);
+    const pdf = Buffer.from(await res.arrayBuffer());
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-', kind);
+    const embedded = new Set(pdfText(pdf).match(/\/(?:BaseFont|FontName)\s*\/[A-Z]{6}\+[\w-]+/g)?.map(name => name.split('+')[1].split('-')[0]));
+    assert.ok(embedded.has('GowunDodum'), `${kind}: 한글 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
+    if (kind !== 'pair') assert.ok(embedded.has('NotoSerifKR'), `${kind}: 한자 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
   }
+  // 동시에 두 개보다 많이 받아도 거절하지 않고 차례로 만든다.
+  const together = await Promise.all(['pair', 'pair', 'pair'].map(kind => fetch(`http://127.0.0.1:${server.address().port}/${kind}`).catch(err => { throw exportError || err; })));
+  for (const res of together) assert.equal(res.headers.get('content-type'), 'application/pdf');
 });
