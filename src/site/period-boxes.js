@@ -1,4 +1,5 @@
 import { weekdayName } from '../i18n/terms.js';
+import { tr } from '../i18n/runtime.js';
 import { siteText, siteValue, displayPillar } from './copy.js';
 import { esc, tip } from './util.js';
 import { TIPS } from '../content/tips.js';
@@ -8,6 +9,10 @@ function nextTerm(o) {
   const terms = [...solarTerms(o.y), ...solarTerms(o.y + 1)];
   return terms.find((t) => toUTC(t.date) >= toUTC(o));
 }
+export function monthCalendarLink({ y, m }) {
+  return `<a href="/manseryeok/${y}/${m}/">${tr(`${y}년 ${m}월 날짜별 일진 보기`, `Daily pillars for ${y}-${String(m).padStart(2, '0')}`)}</a>`;
+}
+
 export function dayBox(o, label) {
   const dp = dayPillar(o), mp = monthPillar(o), yp = yearPillarOfDate(o);
   const nt = nextTerm(o);
@@ -19,6 +24,7 @@ export function dayBox(o, label) {
       <div><dt>${siteText("세차 ")}${tip(TIPS.seCha, siteText('세차 설명'))}</dt><dd><span class="hz">${pillarH(yp)}</span> ${displayPillar(yp)}${siteText("년")}</dd></div>
       ${nt ? `<div><dt>${siteText("다음 절기 ")}${tip(TIPS.term, siteText('절기 설명'))}</dt><dd>${siteValue(nt.name)} ${nt.date.m}/${nt.date.d} ${nt.time}</dd></div>` : ''}
     </dl>
+    <p class="note">${monthCalendarLink(o)}</p>
   </section>`;
 }
 export function weekBox(o) {

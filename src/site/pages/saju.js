@@ -15,6 +15,7 @@ import { hero } from './tools.js';
 import { adSlot } from '../layout.js';
 import RANK from '../../content/rank-table.js';
 import { iljuPerspective } from '../ilju-reading.js';
+import { ILJU_EXAMPLES } from '../../content/ilju-examples.js';
 
 const article = (ctx, page, extra = {}) => ({
   '@type': 'Article', headline: page.h1 || page.title, description: page.description, inLanguage: siteText('ko-KR'),
@@ -120,6 +121,7 @@ export function iljuPage(n, ctx) {
     { q: `${siteText("내 일주가 ")}${name}${siteText("인지 어떻게 알 수 있나요?")}`, a: `${siteText("일주는 태어난 날짜의 간지로 정해지며 띠와 상관이 없습니다. ")}${SITE.name}${siteText(" 만세력에 생년월일을 넣으면 바로 확인할 수 있습니다.")}` },
   ];
   const prev = sexagenary((n + 59) % 60), next = sexagenary((n + 1) % 60);
+  const example = isEnglish() ? null : ILJU_EXAMPLES[iljuSlug(p)];
   const content = `
     ${factTable([
       [siteText('60갑자 순서'), `${n + 1}${siteText("번째")}`],
@@ -132,6 +134,7 @@ export function iljuPage(n, ctx) {
       [siteText('관련 신살'), ss.length ? ss.map(([t, h]) => `<a href="${h}">${siteValue(t)}</a>`).join(', ') : '없음'],
     ], `${name}${siteText(" 핵심 정리")}`)}
     ${perspective.comparison}
+    ${example ? `<section class="prose" data-ilju-example><h2>${esc(example.title)}</h2>${example.paragraphs.map(text => `<p>${esc(text)}</p>`).join('')}</section>` : ''}
     <section class="prose"><h2>${name}${siteText("의 성격")}</h2><p>${esc(perspective.personality)}</p><p>${dm.summary}</p><p>${BRANCH_TG_NOTE[tg]}</p><p>${STAGE_NOTE[stage]}</p><p>${GANJI_REL[rel]}</p>
       <div class="pros"><div><h3>${siteText("강점")}</h3><ul>${dm.strengths.map((s) => `<li>${s}</li>`).join('')}<li>${SIPSIN[tg].keywords.slice(0, 2).join('·')}${siteText("의 기질")}</li></ul></div><div><h3>${siteText("다듬을 점")}</h3><ul>${dm.weaknesses.map((s) => `<li>${s}</li>`).join('')}</ul></div></div></section>
     <section class="prose"><h2>${name}${siteText("의 연애와 결혼")}</h2>${love.map((t) => `<p>${siteValue(t)}</p>`).join('')}</section>

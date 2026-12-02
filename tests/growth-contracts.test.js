@@ -36,6 +36,34 @@ test('본문 수정일·JSON-LD·article·sitemap이 일치하며 편집한 백�
   assert.equal(contentModified('/en/tti/2027/rat/'), '2026-11-29');
   assert.equal(app.page('/today/').modified, '2026-10-20');
 });
+test('편집한 한국어 일주에만 새 해석 사례가 표시되고 운세책 수정일은 사이트맵에 반영된다', () => {
+  const app = site('2026-12-02T12:00:00+09:00');
+  for (const slug of ['gisa', 'eulsa', 'imsin']) {
+    const path = `/saju/ilju/${slug}/`;
+    assert.match(app.render(path), /data-ilju-example/);
+    assert.doesNotMatch(app.render(`/en${path}`), /data-ilju-example/);
+    assert.equal(app.page(path).modified, '2026-12-02');
+    assert.equal(app.page(`/en${path}`).modified, '2026-11-29');
+  }
+  for (const slug of ['gimi', 'gapin', 'gyesa']) {
+    const path = `/saju/ilju/${slug}/`;
+    assert.doesNotMatch(app.render(path), /data-ilju-example/);
+    assert.equal(app.page(path).modified, '2026-11-29');
+  }
+  assert.match(app.sitemap(), /<loc>https:\/\/makeyourownday-fortune\.com\/shop\/bundle\/<\/loc><lastmod>2026-12-02<\/lastmod>/);
+});
+
+test('연말 홈·오늘·내일 일진 링크는 표시한 날짜의 월별 만세력으로 연결된다', () => {
+  const app = site('2026-12-31T23:59:00+09:00');
+  for (const prefix of ['', '/en']) {
+    for (const [path, date] of [['/', '2026/12'], ['/today/', '2026/12'], ['/tomorrow/', '2027/1']]) {
+      const calendar = `${prefix}/manseryeok/${date}/`;
+      assert.ok(app.render(`${prefix}${path}`).includes(`href="${calendar}"`), path);
+      assert.ok(app.has(calendar), calendar);
+    }
+  }
+});
+
 test('도구별 다음 행동은 기존 도구 정의에서 파생되고 KR/EN에 같은 주소를 사용한다', () => {
   const today = { y: 2026, m: 10, d: 20 };
   for (const lang of ['ko', 'en']) withLanguage(lang, () => {
