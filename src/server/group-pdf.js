@@ -37,12 +37,32 @@ async function openBrowser() {
   return chromium.launch({ args:binary.args, executablePath, env:{ ...process.env, FONTCONFIG_FILE:join(tmpdir(), 'fonts', 'fonts.conf') } });
 }
 
+// Chromium 안에서 멈춘 단계는 스스로 끝나지 않는다(글꼴 대기·PDF 출력에는 시간 제한이 없다).
+// 정해진 시간 안에 끝나지 않으면 오류로 바꿔, 브라우저를 새로 띄워 다시 시도하게 하고 다운로드가 끝없이 걸려 있지 않게 한다.
+function within(promise, ms, stage) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      console.error(`[pdf] ${stage} did not finish within ${ms / 1000}s`);
+      reject(new PurchaseError('PDF를 만드는 데 시간이 오래 걸리고 있습니다. 잠시 후 다시 다운로드해 주세요.', 503));
+    }, ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+// 늦게라도 뜬 브라우저는 닫아, 시간 제한에 걸린 실행이 메모리를 붙잡고 남지 않게 한다.
+async function launchBrowser() {
+  const launching = openBrowser();
+  try { return await within(launching, 90000, 'launch'); }
+  catch (err) { launching.then(browser => browser.close()).catch(() => {}); throw err; }
+}
+
 // 웹 글꼴이 하나도 적용되지 않았으면 빈 PDF를 보내지 않고 다시 시도하도록 알린다.
 async function fontsReady(page) {
-  const loaded = await page.evaluate(async () => {
+  const loaded = await within(page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
-  });
+  }), 30000, 'fonts');
   if (!loaded.some(family => /Gowun/.test(family))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
 }
 
@@ -62,12 +82,14 @@ async function fontRoute(route) {
   return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
 }
 
+const printPdf = page => within(page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true }), 90000, 'print');
+
 // 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
 async function bookPdf(page, html) {
   const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks);
   await page.setContent(local);
   await fontsReady(page);
-  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+  return printPdf(page);
 }
 
 // 한 편짜리 풀이(궁합 등): 저장본을 인쇄하며 접힌 내용을 모두 펼친다.
@@ -76,7 +98,7 @@ async function singlePdf(page, html) {
   await page.setContent(local);
   await page.evaluate(() => { for (const detail of document.querySelectorAll('details')) detail.open = true; });
   await fontsReady(page);
-  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+  return printPdf(page);
 }
 
 async function personPdf(page, member) {
@@ -98,7 +120,7 @@ async function reportsPdf(page, reports) {
     });
   }, ids);
   await fontsReady(page);
-  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+  return printPdf(page);
 }
 
 const safeName = name => name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
@@ -126,7 +148,7 @@ async function withPrinter(res, task) {
   if (res.destroyed) { releasePrintSlot(); return; }
   let browser;
   async function newPage() {
-    if (!browser?.isConnected()) { await browser?.close().catch(() => {}); browser = await openBrowser(); }
+    if (!browser?.isConnected()) { await browser?.close().catch(() => {}); browser = await launchBrowser(); }
     const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
     await page.route('**/*', fontRoute);
     await page.emulateMedia({ media:'print' });
