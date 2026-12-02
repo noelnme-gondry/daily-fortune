@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, tenGod, STEM_EL, BR_EL, josa, pillarLabel } from '../engine/core.js';
 import { natalProfile, lifeCycles, yearBook, ROLE_KO } from '../engine/book.js';
+import { lunarOf } from '../engine/calendar.js';
 import { esc } from '../site/util.js';
 import {
   DAY_MASTER, STRENGTH, BASIS_TEXT, SEASON_TEXT, GYEOK, ELEMENT, METHOD_TEXT, SEASON_YONG, WEALTH, SPOUSE_PALACE, HEALTH,
@@ -49,7 +50,7 @@ function toc(cycles, y, tojeong) {
     <li><a href="#part-1"><b>1</b><span>타고난 나</span></a><ol>${item('nature', '성격과 기질')}${item('structure', '사주의 구조', '강약·격국·나를 돕는 기운')}${item('work', '일과 적성')}${item('wealth', '재물')}${item('love', '연애와 결혼')}${item('health', '건강')}</ol></li>
     <li><a href="#part-2"><b>2</b><span>인생 흐름</span></a><ol>${item('life-graph', '평생 운 그래프')}${cycles.map(d => item(`cycle-${d.startYear}`, `${d.age}~${d.ageTo}세 · ${d.pillarText} 대운`, `${verdictOf(d.score).label}${d.current ? ' · 지금' : ''}`)).join('')}</ol></li>
     <li><a href="#part-3"><b>3</b><span>${y}년 운세</span></a><ol>${item('year-summary', '한눈에 보는 한 해')}${item('year-areas', '분야별 운')}${item('year-months', '열두 달 운세')}</ol></li>
-    ${tojeong ? `<li><a href="#part-4"><b>4</b><span>${tojeong.year}년 토정비결</span></a><ol>${item('tojeong-year', `${tojeong.code}괘 · 한 해의 운`)}${item('tojeong-months', '음력 열두 달')}</ol></li>` : ''}
+    ${tojeong ? `<li><a href="#part-4"><b>4</b><span>${tojeong.year}년 토정비결</span></a><ol>${item('tojeong-together', '사주와 토정비결 함께 읽기')}${item('tojeong-year', `${tojeong.code}괘 · 토정비결로 본 한 해`)}${item('tojeong-months', '음력 열두 달')}</ol></li>` : ''}
   </ol></nav>`;
 }
 
@@ -142,12 +143,43 @@ function partYear(c, yb) {
     + section('year-months', '열두 달 운세', `<div class="book-months">${months}</div>`, '3-3');
 }
 
-function partTojeong(tj) {
+// 사주(양력 달)와 토정비결(음력 달)을 같은 달끼리 겹쳐 읽는다. 양력 15일이 속한 음력 달을 짝으로 삼는다.
+const sajuTone = score => score >= 62 ? 'good' : score < 48 ? 'low' : 'mid';
+const TOGETHER = {
+  'good-good': ['sure-good', '확실히 좋은 달', '두 풀이가 모두 좋습니다. 중요한 계약, 시작, 고백처럼 미뤄 둔 일을 이때 하세요.'],
+  'low-low': ['sure-low', '확실히 조심할 달', '두 풀이가 모두 조심하라고 합니다. 큰 결정과 지출은 미루고 건강과 말을 챙기세요.'],
+  'good-low': ['mixed', '움직이되 조심할 달', '사주로는 힘이 실리지만 토정비결은 조심하라고 합니다. 일은 진행하되 돈과 말은 한 번 더 확인하세요.'],
+  'low-good': ['mixed', '기회는 있는 달', '사주로는 부담이 있지만 토정비결은 기회가 있다고 합니다. 들어오는 기회는 잡되 무리하게 벌이지는 마세요.'],
+  'good-mid': ['good', '대체로 좋은 달', '사주로 힘이 실리는 달입니다. 계획한 일을 밀고 나가세요.'],
+  'mid-good': ['good', '대체로 좋은 달', '토정비결로 기회가 보이는 달입니다. 작은 일부터 시작해 보세요.'],
+  'low-mid': ['low', '대체로 조심할 달', '사주로 부담이 있는 달입니다. 속도를 늦추고 지키는 데 집중하세요.'],
+  'mid-low': ['low', '대체로 조심할 달', '토정비결이 조심하라고 하는 달입니다. 새로 벌이기보다 하던 일을 지키세요.'],
+  'mid-mid': ['mid', '무난한 달', '큰 기복이 없는 달입니다. 하던 일을 꾸준히 이어 가세요.'],
+};
+function togetherSection(yb, tj) {
+  if (tj.year !== yb.y) return section('tojeong-together', '사주와 토정비결 함께 읽기', p(`토정비결은 ${tj.year}년 기준이고 운세는 ${yb.y}년 기준이라 달끼리 겹쳐 보지 않습니다. 한 해의 판단은 3부의 사주 운세를 기준으로 삼으세요.`), '4-1');
+  const rows = yb.months.map(m => {
+    const lunar = lunarOf({ y: yb.y, m: m.m, d: 15 });
+    const t = lunar && lunar.y === tj.year ? tj.months[lunar.m - 1] : null;
+    const s = sajuTone(m.score);
+    const [cls, label, text] = t ? TOGETHER[`${s}-${t.tone}`] : [s === 'good' ? 'good' : s, s === 'good' ? '좋은 달' : s === 'low' ? '조심할 달' : '무난한 달', '토정비결은 지난해 괘의 끝자락(설 이전)이라 사주만으로 봅니다.'];
+    return { m: m.m, score: m.score, s, t, lunar, cls, label, text };
+  });
+  const sure = rows.filter(r => r.cls === 'sure-good').map(r => r.m + '월'), care = rows.filter(r => r.cls === 'sure-low').map(r => r.m + '월');
+  const st = sajuTone(yb.overall);
+  const lead = st === tj.tone ? `사주와 토정비결이 같은 방향을 가리킵니다. ${st === 'good' ? '두 풀이 모두 밝은 한 해라 자신 있게 움직여도 좋습니다.' : st === 'low' ? '두 풀이 모두 조심하라고 하니 지키는 한 해로 삼으세요.' : '두 풀이 모두 좋고 나쁨이 섞여 있어, 달마다 강약을 조절하면 됩니다.'}`
+    : st === 'low' || (st === 'mid' && tj.tone === 'good') ? `사주(${yb.overall}점)는 속도를 조절하라고 하고, 토정비결(${tj.code}괘)은 ${tj.label}입니다. 한 해의 기준은 내 태어난 시까지 반영한 사주로 삼고, 토정비결은 “그 안에서도 기회는 온다”는 뜻으로 읽으세요.`
+    : `사주(${yb.overall}점)는 힘이 실리는 해인데 토정비결(${tj.code}괘)은 ${tj.label}입니다. 기준은 사주로 삼되, 토정비결이 조심하라는 달에는 한 번 더 확인하고 움직이세요.`;
+  return section('tojeong-together', '사주와 토정비결 함께 읽기', `${p('사주와 토정비결은 계산하는 방법이 다른 두 풀이라 결과가 다를 수 있습니다. 사주는 태어난 연·월·일·시 여덟 글자로 나만의 흐름을 보고, 토정비결은 음력 생일과 나이로 144괘 가운데 하나를 뽑아 봅니다. 그래서 이 책은 사주를 기준으로 삼고, 토정비결은 함께 참고하는 풀이로 둡니다.')}<p class="book-lead">${esc(lead)}</p>${sure.length || care.length ? `<p class="book-peaks"><span>두 풀이가 모두 좋은 달 <b>${sure.join(' · ') || '없음'}</b></span><span>두 풀이가 모두 조심인 달 <b>${care.join(' · ') || '없음'}</b></span></p>` : ''}<table class="book-table book-together"><thead><tr><th>달(양력)</th><th>사주</th><th>토정비결</th><th>함께 읽으면</th></tr></thead><tbody>${rows.map(r => `<tr class="is-${r.cls}"><td>${r.m}월</td><td>${r.score}점 · ${r.s === 'good' ? '좋음' : r.s === 'low' ? '조심' : '보통'}</td><td>${r.t ? `음력 ${r.lunar.m}월 · ${r.t.tone === 'good' ? '좋음' : r.t.tone === 'low' ? '조심' : '보통'}` : '—'}</td><td><b>${esc(r.label)}</b><span>${esc(r.text)}</span></td></tr>`).join('')}</tbody></table>`, '4-1');
+}
+
+function partTojeong(tj, yb) {
   if (!tj) return '';
   const months = tj.months.map(m => `<article class="book-month is-${m.tone}"><header><h4>음력 ${m.m}월</h4><b>${m.label}</b></header><p>${esc(m.line)}</p></article>`).join('');
-  return partHead(4, `${tj.year}년 토정비결`, '조선의 토정 이지함이 지었다고 전하는 토정비결로 본 한 해입니다. 태어난 음력 날짜와 나이로 괘를 뽑고, 그 괘의 옛 풀이를 오늘의 말로 옮겼습니다.')
-    + section('tojeong-year', `${tj.code}괘 · 한 해의 운`, `<div class="book-year-head"><div><b>${tj.code}</b><span>괘</span></div><div>${tj.phrase ? `<p class="book-lead">“${esc(tj.phrase)}”</p>` : ''}<span class="book-badge is-${tj.tone}">${esc(tj.label)}</span></div></div>${tj.summary.map(p).join('')}${tj.themes.length ? `<dl class="book-facts">${tj.themes.map(t => `<div><dt>${esc(t.name)}</dt><dd>${esc(t.text)}</dd></div>`).join('')}</dl>` : ''}<p class="book-note">괘 계산: (세는나이 ${tj.values.age} + 태세수 ${tj.values.taese}) ÷ 8 → 상괘 ${tj.upper}, (생월 날수 ${tj.values.monthDays} + 월건수 ${tj.values.wolgeon}) ÷ 6 → 중괘 ${tj.middle}, (생일 ${tj.values.birthDay} + 일진수 ${tj.values.iljin}) ÷ 3 → 하괘 ${tj.lower}. 음력 기준이며 풀이 기간은 ${tj.period}입니다.</p>`, '4-1')
-    + section('tojeong-months', '음력 열두 달', `<div class="book-months">${months}</div>`, '4-2');
+  return partHead(4, `${tj.year}년 토정비결`, '조선의 토정 이지함이 지었다고 전하는 토정비결로 본 한 해입니다. 태어난 음력 날짜와 나이로 괘를 뽑고, 그 괘의 옛 풀이를 오늘의 말로 옮겼습니다. 3부의 사주 운세와 함께 참고하는 풀이입니다.')
+    + togetherSection(yb, tj)
+    + section('tojeong-year', `${tj.code}괘 · 토정비결로 본 한 해`, `<div class="book-year-head"><div><b>${tj.code}</b><span>괘</span></div><div>${tj.phrase ? `<p class="book-lead">“${esc(tj.phrase)}”</p>` : ''}<span class="book-badge is-${tj.tone}">${esc(tj.label)}</span></div></div>${tj.summary.map(p).join('')}${tj.themes.length ? `<dl class="book-facts">${tj.themes.map(t => `<div><dt>${esc(t.name)}</dt><dd>${esc(t.text)}</dd></div>`).join('')}</dl>` : ''}<p class="book-note">괘 계산: (세는나이 ${tj.values.age} + 태세수 ${tj.values.taese}) ÷ 8 → 상괘 ${tj.upper}, (생월 날수 ${tj.values.monthDays} + 월건수 ${tj.values.wolgeon}) ÷ 6 → 중괘 ${tj.middle}, (생일 ${tj.values.birthDay} + 일진수 ${tj.values.iljin}) ÷ 3 → 하괘 ${tj.lower}. 음력 기준이며 풀이 기간은 ${tj.period}입니다.</p>`, '4-2')
+    + section('tojeong-months', '음력 열두 달', `<div class="book-months">${months}</div>`, '4-3');
 }
 
 export function bundleBook({ chart: c, person, today, targetYear, tojeong }) {
@@ -156,7 +188,7 @@ export function bundleBook({ chart: c, person, today, targetYear, tojeong }) {
   const yb = yearBook(c, targetYear);
   const name = person.name || '나';
   const body = cover(c, person, profile, targetYear, today, tojeong) + toc(cycles, targetYear, tojeong)
-    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong)}</div>` : ''}`
+    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
     + '<footer class="book-footer"><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${targetYear}년`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;

@@ -106,7 +106,8 @@ export function tojeongPlain(r, reading) {
   // 한 해의 판정은 총운의 방향을 크게, 달별 좋고 나쁨의 차이를 함께 본다.
   const yearTone = toneOf(chongun.score);
   const point = good - low + (yearTone === 'good' ? 3 : yearTone === 'low' ? -3 : 0);
-  const [tone, label] = point >= 4 ? ['good', '좋은 해'] : point <= -2 ? ['low', '조심할 해'] : ['mid', '무난한 해'];
+  // 한 해의 판정은 사주(운세책 3부)가 기준이다. 토정비결은 괘의 밝기로만 말한다.
+  const [tone, label] = point >= 4 ? ['good', '밝은 괘'] : point <= -2 ? ['low', '어두운 괘'] : ['mid', '좋고 나쁨이 섞인 괘'];
   const outline = { good: '한 해의 큰 운(총운)은 밝은 편입니다.', mid: '한 해의 큰 운(총운)은 좋고 나쁨이 섞여 있습니다.', low: '한 해의 큰 운(총운)은 어두운 편이라 지키는 데 힘써야 합니다.' }[yearTone];
   const half = (from, to) => months.slice(from, to).reduce((s, m) => s + (m.tone === 'good' ? 1 : m.tone === 'low' ? -1 : 0), 0);
   const first = half(0, 6), second = half(6, 12);

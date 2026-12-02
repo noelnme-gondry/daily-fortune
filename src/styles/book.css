@@ -144,6 +144,14 @@ blockquote { margin: 16px 0; padding: 14px 18px; border-left: 3px solid var(--go
 .book-month.is-mid { background: #fbf8f0; } .book-month.is-mid .book-month-verdict { color: var(--mid); }
 .book-month.is-low { background: var(--low-soft); } .book-month.is-low .book-month-verdict { color: var(--low); }
 
+.book-together { table-layout: fixed; }
+.book-together th:nth-child(1) { width: 64px; } .book-together th:nth-child(2) { width: 92px; } .book-together th:nth-child(3) { width: 104px; }
+.book-together td { vertical-align: top; }
+.book-together td:last-child b { display: block; } .book-together td:last-child span { display: block; font-size: 13px; color: var(--ink-2); }
+.book-together tr.is-sure-good td { background: var(--best-soft); } .book-together tr.is-sure-good b { color: var(--best); }
+.book-together tr.is-sure-low td { background: var(--low-soft); } .book-together tr.is-sure-low b { color: var(--low); }
+.book-together tr.is-good b { color: var(--good); } .book-together tr.is-low b { color: var(--low); } .book-together tr.is-mixed b { color: var(--mid); }
+@media print { .book-together tr { break-inside: avoid; } .book-together td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } #tojeong-year { break-before: page; } }
 .book-footer { padding: 32px 48px 48px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); }
 
 @media (max-width: 640px) {

@@ -3,7 +3,7 @@ import { todayKST } from '../../src/engine/core.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000011';
 
-test('운세책 목차 네 파트는 넓은 화면에서 한 행, 좁은 화면에서 네 행으로 정렬된다', async ({ page }) => {
+test('운세책 목차 네 파트는 상품 페이지에서 넓으면 한 행·좁으면 네 행, 상품 카드에서는 2×2로 정렬된다', async ({ page }) => {
   for (const path of ['/shop/', '/shop/bundle/']) {
     await page.goto(path);
     if (path === '/shop/bundle/') await page.locator('.shop-contents summary').click();
@@ -15,8 +15,9 @@ test('운세책 목차 네 파트는 넓은 화면에서 한 행, 좁은 화면�
         return { x, y, width, height };
       }));
       expect(cells).toHaveLength(4);
-      expect(new Set(cells.map(c => c.y)).size).toBe(width > 760 ? 1 : 4);
-      expect(new Set(cells.map(c => c.x)).size).toBe(width > 760 ? 4 : 1);
+      const compact = path === '/shop/';
+      expect(new Set(cells.map(c => c.y)).size).toBe(compact ? 2 : width > 760 ? 1 : 4);
+      expect(new Set(cells.map(c => c.x)).size).toBe(compact ? 2 : width > 760 ? 4 : 1);
       expect(Math.max(...cells.map(c => c.width)) - Math.min(...cells.map(c => c.width))).toBeLessThan(1);
       if (width > 760) expect(new Set(cells.map(c => c.height)).size).toBe(1);
     }
@@ -56,7 +57,7 @@ for (const width of [320, 390, 768, 1440]) test(`${width}px: 콘텐츠의 목차
     await page.goto(path);
     const card = page.locator('.premium-entry'), link = card.locator('[data-commerce-select]');
     await expect(card).toHaveCount(1);
-    await expect(card.locator('li')).toHaveCount(3);
+    await expect(card.locator('li')).toHaveCount(product === 'bundle' ? 4 : 3);
     await expect(link).toHaveAttribute('href', `${path.startsWith('/en/') ? '/en' : ''}/${product === 'bundle' ? 'shop/bundle' : product}/`);
     expect(await events(page, 'view_item_list')).toHaveLength(0);
     await link.scrollIntoViewIfNeeded();
