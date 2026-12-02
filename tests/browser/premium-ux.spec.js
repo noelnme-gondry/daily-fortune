@@ -194,7 +194,8 @@ test('평생·궁합 공개 예시에서 현재 언어의 상품 이용 단계�
       await page.locator('#public-example [data-ga-cta="public_example"]').click();
       const target = page.locator(':target');
       await expect(target).toBeInViewport();
-      await expect(target.locator(lang ? '[data-set-language="ko"]' : '#purchase-form')).toBeVisible();
+      // 평생 사주는 무료 맛보기 계산기, 궁합은 구매 화면으로 돌아간다.
+      await expect(target.locator(product === 'lifetime' ? '#tool-form' : lang ? '[data-set-language="ko"]' : '#purchase-form')).toBeVisible();
     }
   }
 });

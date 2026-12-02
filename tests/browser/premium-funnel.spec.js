@@ -188,8 +188,14 @@ for (const [width, product, saved] of [[375, 'bundle', false], [1280, 'bundle', 
         for (const y of [1990, 1991]) await save(y === 1990 ? 'a' : 'b', { name: String(y), gender: 'F', calendar: 'solar', y, m: 5, d: 17, noTime: true });
       });
     }
-    await page.locator('[data-premium-menu]').click();
-    await page.locator(`[data-commerce-item="${product}"] [data-commerce-select]`).click();
+    if (width < 760) {
+      // 좁은 화면은 한 줄 헤더: 전체 메뉴 창의 프리미엄 묶음에서 상품을 고른다.
+      await page.locator('[data-dialog="site-menu"]').click();
+      await page.locator(`#site-menu a[href="${product === 'bundle' ? '/shop/bundle/' : '/compatibility/'}"]`).click();
+    } else {
+      await page.locator('[data-premium-menu]').click();
+      await page.locator(`[data-commerce-item="${product}"] [data-commerce-select]`).click();
+    }
     await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
     const slots = product === 'compatibility' ? ['a', 'b'] : ['a'];
     for (const [i, who] of slots.entries()) {
@@ -257,7 +263,7 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   });
   const calls = [];
   page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/api/commerce/')) calls.push(request); });
-  await page.goto('/tojeong/');
+  await page.goto('/shop/bundle/');
   await expect(page.locator('[data-purchase-person="a"] > summary')).toContainText('최근');
   await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-details]')).toContainText('1992.3.17');
