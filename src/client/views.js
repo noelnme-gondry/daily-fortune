@@ -76,10 +76,10 @@ export function readingAreaLinks(cats, scope = 'reading') {
 function dailyCategories(cats, id) {
   return `<section class="daily-cats" aria-labelledby="${id}-title"><div class="daily-intro"><h2 id="${id}-title">${tr('일곱 분야의 운세', 'Seven areas of your reading')}</h2></div>
     ${cats.map(cat => `<article class="daily-cat card" id="${id}-${cat.key}" tabindex="-1" aria-labelledby="${id}-${cat.key}-title"><header class="daily-cat-head"><h3 class="daily-cat-name" id="${id}-${cat.key}-title">${esc(cat.name)}</h3><b class="num">${cat.score}${tr('점', ' points')}</b>${band(cat.score)}</header>
-      <div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
+      ${cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}<p class="daily-action" data-daily-action><b>이렇게 하세요</b> ${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
       <div class="daily-aspects"><section><h4>${tr('이렇게 드러날 수 있어요', 'How it may show up')}</h4><p data-daily-opportunity>${esc(cat.reading.opportunity)}</p></section><section><h4>${tr('치우치기 쉬운 쪽', 'When the balance tips')}</h4><p data-daily-caution>${esc(cat.reading.caution)}</p></section></div>
       <p class="daily-action" data-daily-action>${esc(cat.reading.action)}</p>
-      <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>
+      <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>`}
     </article>`).join('')}</section>`;
 }
 export function luckyRow(l) {

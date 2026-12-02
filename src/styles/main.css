@@ -1530,3 +1530,12 @@ body:has(dialog[open]) { overflow: hidden; }
 .shop-more details > summary:hover { border-color: var(--accent); }
 .shop-more details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shop-more details[open] > summary { margin-bottom: 16px; }
+
+/* 무료 일간 풀이(한국어): 결론 → 이유 → 할 일 → 전날 비교 */
+.daily-reading-body.is-plain { display: grid; gap: 10px; }
+.daily-reading-body.is-plain p { margin: 0; }
+.daily-reading-body.is-plain .daily-outlook { font-weight: 700; font-size: 1.05em; }
+.daily-reading-body.is-plain .daily-reason { color: var(--ink-2); }
+.daily-reading-body.is-plain .daily-action { padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); }
+.daily-reading-body.is-plain .daily-action b { margin-right: 6px; color: var(--accent); }
+.daily-reading-body.is-plain .daily-change { font-size: 14px; color: var(--ink-2); }

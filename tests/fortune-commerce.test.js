@@ -229,7 +229,7 @@ test('실제 API: 외부 POST 콜백은 구매자 쿠키를 바꾸지 않으며 
   const callback = await request(app, `/nicepay/return?state=${order.state}`, { method: 'POST', form: true, external: true, body: { ...f.auth, orderId: id } });
   assert.equal(callback.status, 303); assert.equal(callback.headers['set-cookie'], undefined); assert.equal(callback.headers.location, `/shop/result/?orderId=${id}`);
   const download = await request(app, `/orders/${id}/report?download=1`, { cookie });
-  assert.equal(download.status, 200); assert.match(download.headers['content-disposition'], /attachment; filename="fortune-book-/); assert.match(download.text, /<!doctype html>/); assert.match(download.headers['content-security-policy'], /sandbox/);
+  assert.equal(download.status, 200); assert.equal(download.headers['content-disposition'], undefined, '구매한 풀이는 화면 보기만 제공하고 파일은 PDF로 받는다'); assert.match(download.text, /<!doctype html>/); assert.match(download.headers['content-security-policy'], /sandbox/);
   // 운세책 한 권: 표지·목차와 네 파트, 목차의 모든 링크가 책 안의 위치로 이어진다
   for (const marker of ['cover', 'toc', 'part-1', 'part-2', 'part-3', 'part-4', 'tojeong-months']) assert.ok(download.text.includes(`id="${marker}"`), marker);
   for (const [, anchor] of download.text.matchAll(/<a href="#([^"]+)"/g)) assert.ok(download.text.includes(`id="${anchor}"`), anchor);

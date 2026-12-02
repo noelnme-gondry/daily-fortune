@@ -272,12 +272,13 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       await sendGroupZip({ id: order.id, entries: all.slice(from - 1, to), load: index => service.member(order, index) }, res);
     } catch (err) { if (!res.destroyed && !res.headersSent) next(err); }
   });
+  // 구매한 풀이는 PDF로만 내려받는다. 여러 사람 주문은 사람별 PDF와 ZIP을 쓴다.
   router.get('/orders/:id/pdf', async (req, res, next) => {
     try {
       const order = await service.get(req.params.id, req.fortuneOwner, true);
-      if (!order.reports?.book) throw new PurchaseError('이 주문은 PDF 운세책을 제공하지 않습니다. 풀이 화면에서 파일을 내려받아 주세요.', 404);
-      const { sendBookPdf } = await import('./group-pdf.js');
-      await sendBookPdf(order.reports.book, order.title.replace(/의 운세책.*$/, ''), res);
+      if (order.members || order.credits) throw new PurchaseError('여러 사람 주문은 사람별 PDF나 전체 ZIP으로 받아 주세요.', 404);
+      const { sendOrderPdf } = await import('./group-pdf.js');
+      await sendOrderPdf(order, order.reports ? null : presentStoredReport(order), res);
     } catch (err) { if (!res.destroyed && !res.headersSent) next(err); }
   });
   router.get('/orders/:id/members/:index/pdf', async (req, res, next) => {
@@ -301,7 +302,6 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       const reading = bundled && reports?.book ? 'book' : req.query.reading ?? (bundled ? LEGACY_BUNDLE_READINGS[0].id : o.productId);
       if (bundled ? !(reading === 'book' || LEGACY_BUNDLE_READINGS.some(r => r.id === reading)) : reading !== o.productId) throw new PurchaseError('이 주문에 포함된 풀이를 선택해 주세요.', 404);
       const selected = bundled ? { productId: reading, html: reports[reading] } : o;
-      if (req.query.download === '1') res.attachment(`fortune-${reading}-${o.id.slice(-8)}${o.members || o.credits ? '-' + member : ''}.html`);
       res.type('html').send(presentStoredReport(selected));
     } catch (e) { next(e); }
   });

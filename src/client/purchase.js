@@ -267,8 +267,7 @@ async function mountResult() {
     $('[data-purchase-result-title]').textContent = `${who.index}. ${who.name}의 운세책`;
     const back = document.createElement('a'); back.className = 'sbtn'; back.href = `?orderId=${encodeURIComponent(id)}`;
     back.textContent = order.remaining > 0 ? `← 선택권 ${order.remaining}개 남음 · 다른 사람 등록하기` : '← 등록한 사람 목록';
-    const pdf = document.createElement('a'); pdf.className = 'btn ghost'; pdf.href = `/api/commerce/orders/${encodeURIComponent(id)}/members/${viewing}/pdf`; pdf.textContent = `${who.name} PDF 다운로드`;
-    const bar = document.createElement('div'); bar.className = 'credit-member-bar'; bar.append(back, pdf);
+    const bar = document.createElement('div'); bar.className = 'credit-member-bar'; bar.append(back);
     $('[data-purchase-report]').before(bar);
     memberParam = '&member=' + viewing;
   }
@@ -282,14 +281,7 @@ async function mountResult() {
     html = await response.text();
   } catch (e) { trackCheckoutError(order.productId, 'report_load', errorCode(e)); throw e; }
   const book = html.includes('data-book-version=');
-  if (order.productId === 'bundle' && book) {
-    // 운세책 한 권: 목차는 책 안에 있다. 한 사람 주문은 PDF도 함께 받는다.
-    $('[data-purchase-download]').textContent = '운세책 파일(HTML) 다운로드';
-    if (!order.members) {
-      const pdf = document.createElement('a'); pdf.className = 'btn'; pdf.href = `/api/commerce/orders/${encodeURIComponent(id)}/pdf`; pdf.textContent = 'PDF로 받기';
-      $('[data-purchase-download]').after(pdf);
-    }
-  } else if (order.productId === 'bundle') {
+  if (order.productId === 'bundle' && !book) {
     // 예전 묶음 주문: 세 풀이를 따로 연다.
     const nav = document.createElement('nav');
     nav.className = 'reading-entry';
@@ -302,7 +294,6 @@ async function mountResult() {
       nav.append(link);
     }
     $('[data-purchase-report]').before(nav);
-    $('[data-purchase-download]').textContent = `${legacyReading.id === 'annual' ? order.targetYear + '년 신년운세' : legacyReading.title} 다운로드`;
   }
   const frame = $('[data-purchase-report]');
   trackPurchase(order);
@@ -334,9 +325,14 @@ async function mountResult() {
     window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
   }, { once: true });
   frame.srcdoc = html; frame.hidden = false;
-  const download = $('[data-purchase-download]'); download.href = `${url}${url.includes('?') ? '&' : '?'}download=1`; download.hidden = false;
+  // 내려받기는 PDF 하나: 여러 사람 주문은 그 사람의 PDF, 나머지는 주문 전체 PDF
+  const download = $('[data-purchase-download]');
+  const viewingMember = memberParam && Number(memberParam.split('=')[1]);
+  download.href = viewingMember ? `/api/commerce/orders/${encodeURIComponent(id)}/members/${viewingMember}/pdf` : `/api/commerce/orders/${encodeURIComponent(id)}/pdf`;
+  download.textContent = viewingMember ? `${order.members.find(m => m.index === viewingMember).name} PDF 받기` : 'PDF 받기';
+  download.hidden = false;
   $('[data-purchase-result-status]').textContent = '구매가 완료되었습니다.';
-  $('[data-purchase-result-note]').textContent = '목차에서 읽고 싶은 이야기를 골라보세요. 운세 파일을 저장하면 인터넷 없이도 이어 읽을 수 있습니다.';
+  $('[data-purchase-result-note]').textContent = '목차에서 읽고 싶은 이야기를 골라보세요. PDF로 받아 두면 인터넷 없이도 이어 읽을 수 있습니다.';
 }
 export async function mountPurchase() {
   try {

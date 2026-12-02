@@ -1,12 +1,10 @@
-import { TOMORROW_CONTEXT } from '../content/daily-outlook.js';
-import { periodOutlook } from '../content/period-outlook.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, stemName, branchName, elementName, weekdayName } from '../i18n/terms.js';
 // 기간 운세: 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 관계를 7개 분야 점수와 해설로 바꾼다.
 import T from '../content/text.js';
 import {
   STEM_H, BR_H, EL_H, STEM_EL, BR_EL, BR_MAIN, STAGES, STAGE_W,
-  fromUTC, DAY_MS, pick, fill, josa, clamp, addDays, dow, daysIn, fmtDate, fmtShort,
+  fromUTC, DAY_MS, pick, fill, josa, clamp, hash, addDays, dow, daysIn, fmtDate, fmtShort,
   tenGod, stageOf, branchRels, stemHe, stemChung, pillarLabel, brHours,
 } from './core.js';
 import { dayPillar, monthPillar, yearPillar, yearPillarOfDate, lunarText } from './calendar.js';
@@ -14,6 +12,8 @@ import { daeunAt } from './chart.js';
 import { readingAction, readingCycle, readingHeadline, dayChangeText, weekRhythm } from '../domain/reading.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { practiceCalendar } from '../domain/practice-calendar.js';
+import { plainReading, plainText } from '../domain/plain-reading.js';
+import { weekPrefix } from '../content/plain-reading.js';
 import { personalPractices, dailyOverview, dailyReading } from '../domain/daily-reading.js';
 
 export const CATS = ['career', 'money', 'love', 'move', 'health', 'social', 'study'];
@@ -123,7 +123,17 @@ function topFactors(c, cat, m) {
   const pos = find(1, false), neg = find(-1, false);
   return { pos, neg, posG: pos ? null : find(1, true), negG: neg ? null : find(-1, true) };
 }
+// 한국어 풀이의 기간 이름: '1월은'·'이번 달은' → 달, '내년에는'·'2027년에는' → 해
+const unitOf = P => /월은$|달은$/.test(P) ? '달' : /년에는$|내년|올해/.test(P) ? '해' : /주는$/.test(P) ? '한 주' : '날';
+// 점수대에 맞는 요인을 먼저: 좋은 점수는 도운 요인, 낮은 점수는 부담된 요인. 반대쪽은 크게 작용할 때만 덧붙인다.
+function plainFactors(factors, score) {
+  const { pos, neg, posG, negG } = factors;
+  const main = score >= 60 ? pos || posG : neg || negG || (score >= 45 ? pos || posG : null);
+  const other = main && main[1] > 0 ? neg : pos;
+  return { main, counter: other && Math.abs(other[1]) > 0.6 ? other : null };
+}
 export function catText(c, cat, m, score, P, key, used) {
+  if (!isEnglish()) return plainText(plainReading(cat, score, { ...plainFactors(topFactors(c, cat, m), score), unit: unitOf(P), seed: hash(key + cat) }));
   const band = bandOf(score);
   const C = T.cat[cat];
   // 보조 문장(다만/그래도)은 같은 요인이 한 리포트 안에서 두 번까지만 나오게 한다
@@ -200,6 +210,18 @@ function buildReport(c, comb, kind, ctx) {
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
     if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used) };
+    if (!isEnglish()) {
+      // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
+      const factors = plainFactors(topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]), sc.cats[i]);
+      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat) });
+      if (kind === 'day') {
+        const change = dayChangeText(sc.cats[i], ctx.previous.cats[i]);
+        const reading = { outlook: plain.conclusion, reason: plain.reason, action: plain.action, change, text: [plainText(plain), change].join(' ') };
+        return { ...base, focus: plain.title, reading, text: reading.text };
+      }
+      const rhythm = weekRhythm(ctx.days, i);
+      return { ...base, focus: weekPrefix(plain.band, rhythm.kind) + plain.title, text: [rhythm.text, plainText(plain)].join(' ') };
+    }
     // 일간 해설은 매일 달라지는 일진의 요인을 먼저 읽는다. 월·년 배경에 가려지지 않게 한다.
     const factors = topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]);
     const { pos, neg } = factors;
@@ -233,24 +255,32 @@ function buildReport(c, comb, kind, ctx) {
   }
   const top = ranked[0], low = ranked[ranked.length - 1];
   lines.push(tr(`${top.name}(${top.score}점)이 가장 돋보이고, ${josa(`${low.name}(${low.score}점)`, '은/는')} 한 번 더 살피는 편이 좋습니다.`, `${top.name} (${top.score}) stands out most, while ${low.name} (${low.score}) deserves extra attention.`));
-  const focus = sc.overall >= 58 ? top : low;
+  let focus = sc.overall >= 58 ? top : low;
+  if (shortPeriod && !isEnglish()) {
+    // 한국어 일간·주간 제목: 점수 차이가 8점 이내인 상위(또는 하위) 세 분야까지 날짜에 따라 번갈아 내세운다.
+    const side = sc.overall >= 58 ? ranked : ranked.slice().reverse();
+    const close = side.slice(0, 3).filter(cat => Math.abs(cat.score - side[0].score) <= 8);
+    focus = close[(ctx.cycle ?? 0) % close.length];
+  }
   const title = shortPeriod
-    ? ctx.days ? readingHeadline(focus.focus, weekRhythm(ctx.days).kind) : focus.focus
+    ? ctx.days && isEnglish() ? readingHeadline(focus.focus, weekRhythm(ctx.days).kind) : focus.focus
     : headline(sc, ctx.unit);
   const overall = { score: sc.overall, headline: title, text: lines.join(' ') };
   if (!isEnglish() && kind === 'day') {
-    overall.outlook = focus.reading.outlook;
+    overall.outlook = [focus.reading.outlook, focus.reading.reason].filter(Boolean).join(' ');
     if (ctx.which === 'tomorrow') {
       const previous = ctx.previous.cats[CATS.indexOf(focus.key)];
       const difference = focus.score - previous;
-      const direction = difference >= 8 ? '오늘보다 한결 여유가 생기는 흐름이에요.'
-        : difference <= -8 ? '오늘보다 조금 더 마음을 쓰게 될 수 있어요.' : '';
-      const context = TOMORROW_CONTEXT[focus.key][focus.score >= 60 ? 0 : 1];
-      const opening = direction && `내일 ${josa(focus.name, '은/는')} ${direction}`;
-      overall.outlook = [opening, focus.reading.outlook, context].filter(Boolean).join(' ');
+      const opening = difference >= 8 ? `내일 ${josa(focus.name, '은/는')} 오늘보다 좋아집니다.` : difference <= -8 ? `내일 ${josa(focus.name, '은/는')} 오늘보다 조심해야 합니다.` : '';
+      overall.outlook = [opening, focus.reading.outlook, focus.reading.reason].filter(Boolean).join(' ');
     }
   }
-  else if (!isEnglish()) overall.outlook = periodOutlook(kind, ranked, ctx.days && weekRhythm(ctx.days).kind, ctx.label);
+  else if (!isEnglish() && kind === 'week') {
+    // 주간: 한 주의 요일 흐름을 먼저 말하고, 대표 분야의 결론을 잇는다.
+    const flow = { rising: '주초보다 주말로 갈수록 기운이 좋아집니다.', falling: '주말보다 주초에 기운이 좋습니다.', steady: '요일마다 기운의 차이가 크지 않습니다.' }[weekRhythm(ctx.days).kind] || '';
+    overall.outlook = [flow, focus.text.split(/(?<=[.!?])\s+/).find(line => /한 주입니다\.$/.test(line))].filter(Boolean).join(' ');
+  }
+  else if (!isEnglish()) overall.outlook = focus.text.split(/(?<=[.!?])\s+/).find(line => /입니다\.$/.test(line) && !/점수가 높습니다|최고점/.test(line)) || focus.text.split(/(?<=[.!?])\s+/)[0];
   else if (kind === 'day') overall.outlook = `${dailyOverview(bandOf(sc.overall))} ${lines.at(-1)}`;
   return {
     kind, key: ctx.key, label: ctx.label,
@@ -365,7 +395,9 @@ export function yearMonths(c, y, { areaReadings = false } = {}) {
         ...(areaReadings ? { text: catText(c, cat, comb.acc[i], sc.cats[i], tr(`${m}월은`, `In month ${m}`), key) } : {}),
       })),
       headline: headline(sc, tr('달', 'Month')),
-      text: firstTwo(catText(c, top[0], comb.acc[top[2]], top[1], tr(`${m}월은`, `In month ${m}`), key)),
+      // 한국어: 가장 좋은 분야의 결론·이유·할 일에 가장 약한 분야의 결론을 덧붙인다.
+      text: isEnglish() ? firstTwo(catText(c, top[0], comb.acc[top[2]], top[1], tr(`${m}월은`, `In month ${m}`), key))
+        : [catText(c, top[0], comb.acc[top[2]], top[1], `${m}월은`, key), low[1] < 50 ? `다만 ${T.catName[low[0]]}(${low[1]}점)은 조심하세요. ${catText(c, low[0], comb.acc[low[2]], low[1], `${m}월은`, key).split(/(?<=[.!?])\s+/)[0]}` : ''].filter(Boolean).join(' '),
       best: { name: T.catName[top[0]], score: top[1] },
       worst: low[1] < 50 ? { name: T.catName[low[0]], score: low[1] } : null,
     });

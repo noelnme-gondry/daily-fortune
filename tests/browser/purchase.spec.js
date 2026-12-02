@@ -59,16 +59,19 @@ test('누락·존재하지 않는 날짜는 대상 확정 전에 안내한다', 
   await expect(page.locator('[data-purchase-error]')).toContainText('없습니다');
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
 });
-test('모의 승인: 서버가 돌려준 파일만 결과에 표시하고 동일 파일을 다운로드한다', async ({ page }) => {
+test('모의 승인: 서버가 돌려준 풀이만 결과에 표시하고 PDF로 내려받는다', async ({ page }) => {
   const html = '<!doctype html><html lang="ko"><title>구매 운세</title><h1>검증된 상세 풀이</h1><p>음력 12월 풀이</p></html>';
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PAID', title: '구매 운세', amount: 990 } }));
-  await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ status: 200, contentType: 'text/html', headers: route.request().url().includes('download=1') ? { 'content-disposition': 'attachment; filename="fortune-test.html"' } : {}, body: html }));
+  await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await page.route(`**/api/commerce/orders/${orderId}/pdf`, route => route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="fortune-test.pdf"' }, body: '%PDF-1.4' }));
   await page.goto(`/shop/result/?orderId=${orderId}`);
   await expect(page.locator('[data-purchase-result-status]')).toContainText('구매가 완료');
   await expect(page.frameLocator('[data-purchase-report]').getByRole('heading', { name: '검증된 상세 풀이' })).toBeVisible();
+  await expect(page.locator('[data-purchase-download]')).toHaveText('PDF 받기');
   const downloaded = page.waitForEvent('download'); await page.locator('[data-purchase-download]').click();
-  expect((await downloaded).suggestedFilename()).toBe('fortune-test.html');
+  expect((await downloaded).suggestedFilename()).toBe('fortune-test.pdf');
 });
+
 test('미승인 주문에는 상세 풀이와 다운로드 버튼을 열지 않는다', async ({ page }) => {
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PENDING', title: '승인 대기', amount: 990, canPay: false } }));
   await page.goto(`/shop/result/?orderId=${orderId}`);

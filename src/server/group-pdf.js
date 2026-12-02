@@ -46,8 +46,19 @@ async function bookPdf(page, html) {
   return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
 }
 
+// 한 편짜리 풀이(궁합 등): 저장본을 인쇄하며 접힌 내용을 모두 펼친다.
+async function singlePdf(page, html) {
+  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')).replace('</style>', `\n${printStyle}</style>`);
+  await page.setContent(local);
+  await page.evaluate(async () => { for (const detail of document.querySelectorAll('details')) detail.open = true; await document.fonts.ready; });
+  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+}
+
 async function personPdf(page, member) {
-  const reports = memberReports(member);
+  return reportsPdf(page, memberReports(member));
+}
+// 운세책(book) 또는 예전 묶음의 세 풀이(tojeong·lifetime·annual)를 한 PDF로
+async function reportsPdf(page, reports) {
   if (reports.book) return bookPdf(page, reports.book);
   const ids = LEGACY_BUNDLE_READINGS.map(part => part.id);
   const first = reports[ids[0]];
@@ -107,11 +118,11 @@ export async function sendGroupZip({ id, entries, load }, res) {
   });
 }
 
-// 한 사람 주문의 운세책 PDF (선택권 주문이 아닌 단건 구매)
-export async function sendBookPdf(html, personName, res) {
+// 단건 주문의 PDF: 운세책, 예전 묶음(세 풀이), 궁합 같은 한 편짜리 풀이 모두 PDF로 받는다.
+export async function sendOrderPdf(order, html, res) {
   await withPrintPage(async page => {
-    const pdf = await bookPdf(page, html);
-    const name = `${safeName(personName || '나')} 운세책.pdf`;
+    const pdf = order.reports ? await reportsPdf(page, order.reports) : await singlePdf(page, html);
+    const name = `${safeName(order.title.replace(/ · .*$/, ''))}.pdf`;
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-book.pdf"; filename*=UTF-8''${encoded}`);
     res.type('application/pdf').send(pdf);

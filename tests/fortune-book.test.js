@@ -57,3 +57,42 @@ test('원국 구조: 득령·득지·득세와 격국을 내고, 뿌리 없이 �
   const book = withLanguage('ko', () => bundleBook({ chart: follow, person: { name: '종격' }, today, targetYear: 2027, tojeong: null }));
   assert.match(book.html, /종격/);
 });
+
+// 받침에 맞지 않는 조사를 찾는다: 한자 괄호 뒤 조사와 자주 쓰는 명사 뒤 조사
+function josaErrors(text) {
+  const errors = [];
+  const hasFinal = ch => (ch.charCodeAt(0) - 0xac00) % 28 !== 0;
+  for (const [, ch, particle] of text.matchAll(/([가-힣])\([^)가-힣]+\)(이|가|을|를|은|는|과|와)(?=[\s.,·])/g)) {
+    const needsFinal = ['이', '을', '은', '과'].includes(particle);
+    if (hasFinal(ch) !== needsFinal) errors.push(`${ch}(…)${particle}`);
+  }
+  const wrong = /(?:^|[\s,·(])(혀|피부|귀|아내|화|수|토|겁재|정재|편재|비|가지)(이|을|은|과)(?=[\s.,])|(?:^|[\s,·(])(입술|힘줄|남편|금|목|눈|정관|편관)(가|를|는|와)(?=[\s.,])/g;
+  for (const match of text.matchAll(wrong)) errors.push(match[0].trim());
+  return errors;
+}
+
+test('운세책과 무료 운세 문장에 받침과 맞지 않는 조사가 없다', async () => {
+  const { day, year } = await import('../src/engine/fortune.js');
+  const { lifetime } = await import('../src/engine/lifetime.js');
+  const people = [
+    { name: '홍길동', y: 1990, m: 10, d: 10, calendar: 'solar', gender: 'M', noTime: true },
+    { name: '혀', y: 1991, m: 7, d: 21, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '09:15' },
+    { name: '수', y: 1960, m: 1, d: 2, calendar: 'solar', gender: 'M', noTime: true },
+    { name: '하늘', y: 1985, m: 11, d: 2, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '07:30' },
+    { name: '바다', y: 1998, m: 3, d: 8, calendar: 'solar', gender: 'M', timeMode: 'exact', time: '22:10' },
+    { name: '나무', y: 1975, m: 4, d: 30, calendar: 'solar', gender: 'F', noTime: true },
+  ];
+  const strip = html => html.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ');
+  for (const person of people) {
+    const book = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true }, today);
+    assert.deepEqual(josaErrors(strip(book.reports.book)), [], person.name);
+    withLanguage('ko', () => {
+      const c = buildChart(person);
+      const texts = [JSON.stringify(lifetime(c, today)), JSON.stringify(year(c, 2027, 'next'))];
+      for (let d = 1; d <= 60; d++) texts.push(JSON.stringify(day(c, { y: 2027, m: 1 + Math.floor((d - 1) / 30), d: 1 + ((d - 1) % 28) })));
+      assert.deepEqual(josaErrors(texts.join(' ')), [], person.name);
+    });
+  }
+  // 검사기 자체 확인: 실제로 있었던 실수 세 가지를 모두 잡는다.
+  assert.deepEqual(josaErrors('혀이 약해지기 화(火)이 뜻하는 남편를 뜻하는'), ['화(…)이', '혀이', '남편를']);
+});
