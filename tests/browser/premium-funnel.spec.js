@@ -33,8 +33,9 @@ test.beforeEach(async ({ context, page }) => {
   });
   await page.route('**/api/commerce/config', route => route.fulfill({ json: { enabled: true, mode: 'sandbox', methods: ['card'] } }));
 });
-async function preview(page, product = 'lifetime') {
-  await page.goto(product === 'annual' ? `/year/${todayKST().y + 1}/premium/` : `/${product}/`);
+// /tojeong/·/lifetime/은 무료 맛보기 계산기이므로 운세책 구매는 /shop/bundle/에서 연다.
+async function preview(page, product = 'bundle') {
+  await page.goto(product === 'annual' ? `/year/${todayKST().y + 1}/premium/` : product === 'compatibility' ? '/compatibility/' : '/shop/bundle/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   for (const who of product === 'compatibility' ? ['a', 'b'] : ['a']) {
     const panel = page.locator(`[data-purchase-person="${who}"]`);
@@ -45,7 +46,7 @@ async function preview(page, product = 'lifetime') {
     await page.locator(`#${who}-d`).selectOption('17');
     await page.locator(`[name="${who}-gender"][value="F"]`).check();
   }
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await page.locator('[data-preview-options] summary').click();
   await page.locator('[data-preview-request]').click();
   await expect(page.locator('[data-preview-summary]')).not.toBeEmpty();
@@ -103,7 +104,7 @@ test('모바일 상품 목록은 읽을 크기의 목차와 넓은 구매 버튼
     expect(await pay.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
-test('개인 무료 결과를 계산한 뒤에만 분야별 예시 링크를 제공한다', async ({ page }) => {
+test('개인 무료 결과를 계산한 뒤에만 결과 위쪽에 운세책 안내를 한 번 제공한다', async ({ page }) => {
   await page.goto('/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-reading-offer]')).toHaveCount(0);
@@ -112,12 +113,12 @@ test('개인 무료 결과를 계산한 뒤에만 분야별 예시 링크를 제
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="F"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  await expect(page.locator('#result [data-reading-offer]')).toHaveCount(3);
+  await expect(page.locator('#result [data-reading-offer]')).toHaveCount(1);
   await expect(page.locator('#reading-summary')).toBeInViewport();
-  await page.locator('[data-reading-offer="love"] [data-commerce-select]').scrollIntoViewIfNeeded();
+  await page.locator('[data-reading-offer="top"] [data-commerce-select]').scrollIntoViewIfNeeded();
   await expect.poll(() => events(page, 'view_item_list')).toHaveLength(1);
 });
-for (const product of ['tojeong', 'lifetime', 'compatibility', 'annual']) test(`${product}: 미리보기·결제 시도·PG 전달·오류는 별개이고 매출을 만들지 않는다`, async ({ page }) => {
+for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: 미리보기·결제 시도·PG 전달·오류는 별개이고 매출을 만들지 않는다`, async ({ page }) => {
   await page.route('**/api/commerce/orders', route => route.fulfill({ json: { id: orderId, status: 'PENDING' } }));
   await page.route(`**/api/commerce/orders/${orderId}/payment`, route => route.fulfill({ json: { orderId, method: 'card', amount: 990 } }));
   await preview(page, product);
@@ -203,7 +204,7 @@ for (const [width, product, saved] of [[375, 'bundle', false], [1280, 'bundle', 
       await expect(page.locator(`#${who}-y`)).toHaveValue(String(1990 + i));
     }
     await expect(page.locator('[data-purchase-pay]')).toBeHidden();
-    await page.getByRole('button', { name: '운세보기', exact: true }).click();
+    await page.getByRole('button', { name: /주문 내용 확인/ }).click();
     await expect(page.locator('[data-purchase-details] dd').first()).toContainText('1990');
     if (slots.length === 2) await expect(page.locator('[data-purchase-details] dd').nth(1)).toContainText('1991');
     await page.route('**/api/commerce/orders', route => {
@@ -232,7 +233,7 @@ test('입력을 고치면 이전 미리보기와 구매 확인을 지우고 잘�
   await expect(page.locator('[data-purchase-pay]')).toBeHidden();
   let orders = 0;
   page.on('request', request => { if (request.url().endsWith('/api/commerce/orders')) orders++; });
-  await page.getByRole('button', { name: '운세보기' }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-error]')).toContainText('생년월일');
   expect(await events(page, 'purchase_error')).toMatchObject([{ checkout_stage: 'input', error_code: 'invalid_input' }]);
   expect(orders).toBe(0);
@@ -258,12 +259,12 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/api/commerce/')) calls.push(request); });
   await page.goto('/tojeong/');
   await expect(page.locator('[data-purchase-person="a"] > summary')).toContainText('최근');
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-details]')).toContainText('1992.3.17');
   await page.getByRole('button', { name: '대상 수정' }).click();
   const year = todayKST().y + 1;
   await page.locator('#purchase-year').selectOption(String(year));
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-details]')).toContainText(year + '년');
   expect(calls).toHaveLength(0);
   await page.route('**/api/commerce/orders', route => route.fulfill({status: 503, json: {message: '모의 중단'}}));
@@ -296,7 +297,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 구매 이동 버튼은 
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
 });
 
-test('무료 개인 분야에서 같은 상품 발췌를 열고 출생 정보 입력으로 이어간다', async ({ page }) => {
+test('무료 결과 위쪽의 운세책 안내는 실제 운세책 미리보기가 있는 상품 화면으로 이어진다', async ({ page }) => {
   await page.goto('/tomorrow/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
   await page.locator('#a-y').fill('1990');
@@ -304,14 +305,10 @@ test('무료 개인 분야에서 같은 상품 발췌를 열고 출생 정보 �
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool form button[type="submit"]').first().click();
-  for (const key of ['career', 'money', 'love']) {
-    const link = page.locator(`#reading-${key} [data-commerce-select]`);
-    await expect(link).toHaveAttribute('href', '/shop/bundle/#sample-annual-' + key);
-  }
-  await page.locator('#reading-love [data-commerce-select]').click();
-  await expect(page.locator('[data-sample-choice]')).toHaveValue('annual-love');
-  await expect(page.locator('[data-sample-passage="annual-love"]')).toBeVisible();
-  await expect(page.getByText('가상 인물 예시 열람 중')).toBeInViewport();
-  await page.getByRole('link', { name: '내 운세책 구매하기', exact: true }).click();
-  await expect(page.locator('#report-start')).toBeFocused();
+  const link = page.locator('#result [data-reading-offer="top"] [data-commerce-select]');
+  await expect(link).toHaveAttribute('href', '/shop/bundle/');
+  await expect(page.locator('#result [data-reading-offer]')).toHaveCount(1);
+  await link.click();
+  await expect(page).toHaveURL(url => url.pathname === '/shop/bundle/');
+  await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');
 });
