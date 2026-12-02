@@ -198,7 +198,7 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
   expect(posted[0]).toEqual([expect.objectContaining({ name: '엄마', y: 1990, m: 5, d: 17, gender: 'F' })]);
   await expect(page.locator('[data-purchase-result-title]')).toHaveText('1. 엄마의 운세책');
   await expect(page.frameLocator('[data-purchase-report]').getByRole('heading', { name: '엄마의 평생 사주' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '엄마 PDF 다운로드' })).toHaveAttribute('href', `/api/commerce/orders/${orderId}/members/1/pdf`);
+  await expect(page.getByRole('link', { name: '엄마 PDF 받기' })).toHaveAttribute('href', `/api/commerce/orders/${orderId}/members/1/pdf`);
   await page.getByRole('link', { name: '← 선택권 2개 남음 · 다른 사람 등록하기' }).click();
   await expect(page.locator('[data-credits-remaining]')).toHaveText('2');
 
