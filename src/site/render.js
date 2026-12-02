@@ -22,7 +22,7 @@ import { config } from './config.js';
 import { withLanguage } from '../i18n/runtime.js';
 import { languagePath } from './locale.js';
 import { CONTENT_BASE_DATE, LATEST_CONTENT_DATE, contentModified, retainedYears } from './content-revisions.js';
-import { tr } from '../i18n/runtime.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { READING_GUIDES } from '../content/reading-guides.js';
 import { guidesHub, readingGuide } from './pages/guides.js';
 
@@ -62,9 +62,18 @@ function routeTable(ctx) {
       body: product.body + (id === 'lifetime' ? lifetimeExample(c.today, 'report-start') : id === 'compatibility' ? compatibilityExample(c.today, 'report-start') : tojeongYearReference(year)),
     };
   };
-  add('/tojeong/', ctx.cfg.paidReadings ? paidPage('tojeong') : tojeongPage, { p: 0.9 });
-  for (const yr of years.filter(yr => yr !== y)) add(`/tojeong/${yr}/`, ctx.cfg.paidReadings && yr >= y ? paidPage('tojeong', yr) : (c) => tojeongPage(c, yr), { p: 0.8 });
-  add('/lifetime/', ctx.cfg.paidReadings ? paidPage('lifetime') : tools.lifetime, { p: 0.9 });
+  // 판매 모드에서도 올해·내년 토정비결은 무료 맛보기(내 괘·총운·음력 1월) 계산기를 연다.
+  add('/tojeong/', tojeongPage, { p: 0.9 });
+  for (const yr of years.filter(yr => yr !== y)) add(`/tojeong/${yr}/`, (c) => tojeongPage(c, yr), { p: 0.8 });
+  // 판매 모드: 평생 사주는 기질·오행·지금 대운까지 무료로 보여 주고 나머지는 운세책으로 잇는다.
+  const lifetimePreview = (c) => {
+    const page = tools.lifetime(c, { preview: true });
+    if (isEnglish()) return page;
+    return { ...page,
+      title: '평생 사주 무료 보기 — 타고난 기질과 지금의 대운',
+      description: '생년월일시로 타고난 기질, 오행의 균형, 지금 지나는 10년 대운을 무료로 봅니다. 재물·애정·건강과 평생 대운 풀이는 990원 운세책 PDF에 담겨 있습니다.' };
+  };
+  add('/lifetime/', ctx.cfg.paidReadings ? lifetimePreview : tools.lifetime, { p: 0.9 });
   add('/compatibility/', ctx.cfg.paidReadings ? paidPage('compatibility') : tools.compatibility, { p: 0.9 });
   add('/life-story/', tools.story, { p: 0.9 });
   add('/saju-ranking/', tools.rank, { p: 0.9 });

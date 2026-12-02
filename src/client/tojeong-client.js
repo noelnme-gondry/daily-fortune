@@ -79,7 +79,7 @@ export async function mountTojeong(root) {
     try {
       const r = await reading(result.code);
       if (token !== latest) return false;
-      renderResultWithPartnerAd(out, readingControls({ chart: false }) + tojeongView(result, r, p.name) + resultShareHtml(), { tool: 'tojeong', calc_origin: source, reading_date: isoDate(todayKST()) });
+      renderResultWithPartnerAd(out, readingControls({ chart: false }) + tojeongView(result, r, p.name, { preview: root.dataset.preview === '1' }) + resultShareHtml(), { tool: 'tojeong', calc_origin: source, reading_date: isoDate(todayKST()) });
       applyReadingPreferences(out);
       wireShare(out.querySelector('.result-share'), shareFor(result, r, p.name));
       field('error').hidden = true;

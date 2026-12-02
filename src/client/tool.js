@@ -199,7 +199,7 @@ export async function mount(root) {
     else if (mode === 'week') { res = week(ca, today); html += weekView(res, today); }
     else if (mode === 'month') { res = month(ca, today.y, today.m); html += monthView(res, today); }
     else if (mode === 'year') { res = year(ca, yr); html += yearView(res, yearMonths(ca, yr), today, { detailed: root.dataset.annualTier === 'full' }); }
-    else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today); }
+    else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
     else if (mode === 'compatibility') { res = compatTool.compat(ca, cb, today); html += compatTool.compatView(res, ca, cb, today); }
     else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca); }
     else if (mode === 'story') { res = storyTool.lifeStory(ca, today); html += storyTool.storyView(res, ca); }
@@ -224,6 +224,9 @@ export async function mount(root) {
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
     renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate });
+    // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
+    const saveRow = out.querySelector('.result-actions'), summaryBox = out.querySelector('[data-result-summary]');
+    if (saveRow && summaryBox && summaryBox.parentElement === out) { saveRow.classList.add('is-top'); summaryBox.after(saveRow); }
     const banner = out.querySelector('.lucky-banner');
     if (banner) {
       out.append(banner);

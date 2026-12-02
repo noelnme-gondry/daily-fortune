@@ -1539,3 +1539,19 @@ body:has(dialog[open]) { overflow: hidden; }
 .daily-reading-body.is-plain .daily-action { padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); }
 .daily-reading-body.is-plain .daily-action b { margin-right: 6px; color: var(--accent); }
 .daily-reading-body.is-plain .daily-change { font-size: 14px; color: var(--ink-2); }
+
+/* 상품 페이지: 실제 운세책 미리보기 */
+.book-preview { margin: 0 0 1rem; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--paper); }
+.book-preview figcaption { display: grid; gap: .25rem; padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
+.book-preview figcaption span { color: var(--muted); font-size: .92rem; }
+.book-preview figcaption a { justify-self: start; font-size: .92rem; }
+.book-preview iframe { display: block; width: 100%; height: min(72vh, 640px); border: 0; background: #fff; }
+
+/* 무료 맛보기의 잠긴 부분 */
+.life-locked-list { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 .8rem; padding: 0; list-style: none; }
+.life-locked-list li { padding: .3rem .65rem; border: 1px dashed var(--line); border-radius: 999px; color: var(--muted); font-size: .9rem; }
+.tojeong-months button:disabled { opacity: .45; cursor: not-allowed; }
+.tojeong-locked { margin: .75rem 0 0; color: var(--muted); }
+.daily-product-link.is-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.daily-product-link.is-top p { margin: 0; font-weight: 400; }
+.result-actions.is-top { margin: 0 0 .75rem; }

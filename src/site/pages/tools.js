@@ -29,7 +29,7 @@ const HINT = () => `<div class="storage-options"><label class="check"><input typ
 export function toolBlock(mode, ctx, extra = {}) {
   const pair = mode === 'compatibility';
   const home = mode === 'home';
-  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year <= ctx.today.y ? 'full' : 'preview'}"` : ''}`;
+  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.preview ? ' data-preview="1"' : ''}${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year <= ctx.today.y ? 'full' : 'preview'}"` : ''}`;
   const label = { today: siteText('오늘의 운세 보기'), tomorrow: siteText('내일의 운세 보기'), week: siteText('이번 주 운세 보기'), month: siteText('이달의 운세 보기'), year: `${extra.year}${siteText("년 운세 보기")}`, lifetime: siteText('평생 운세 보기'), compatibility: siteText('궁합 보기'), manseryeok: siteText('사주 원국 계산'), story: siteText('내 인생 캐릭터 보기'), rank: siteText('내 사주 순위 보기'), home: siteText('오늘의 운세 보기') }[mode];
   const form = pair
     ? `<form class="pform card pair-form" id="tool-form" novalidate><h2 class="form-title">${siteText("두 사람의 사주 입력")}</h2><div class="pair-grid">${personFields('a', siteText('나'))}${personFields('b', siteText('상대'))}</div><div class="form-actions"><button class="btn" type="submit">${label}</button></div>${HINT()}</form>`
@@ -119,7 +119,7 @@ export function tomorrow(ctx) {
 }
 export const week = (ctx) => toolPage('week', ctx, { top: weekBox(ctx.today), example: periodExample('week', ctx.today) });
 export const month = (ctx) => toolPage('month', ctx, { top: monthBox(ctx.today), example: periodExample('month', ctx.today) });
-export const lifetime = (ctx) => toolPage('lifetime', ctx, { example: lifetimeExample(ctx.today) });
+export const lifetime = (ctx, opts = {}) => toolPage('lifetime', ctx, { example: lifetimeExample(ctx.today), ...opts });
 export const compatibility = (ctx) => toolPage('compatibility', ctx, {
   example: compatibilityExample(ctx.today),
   after: `<section class="prose"><h2>${siteText("띠 궁합만 빠르게 보고 싶다면")}</h2><p>${tr('태어난 해의 지지만 비교하는', 'For a comparison of birth-year branches, see the')} <a href="/tti/compatibility/">${siteText("띠 궁합표")}</a>. ${tr('전체 사주 궁합과 비교 범위가 다르며, 어느 쪽도 관계의 성공률을 뜻하지 않습니다.', 'Its scope differs from a full-chart comparison. Neither measures relationship success rates.')}</p></section>`,

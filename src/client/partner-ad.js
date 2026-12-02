@@ -48,6 +48,10 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}) {
   if (premium) {
     const content = premium.content.cloneNode(true);
     for (const offer of content.querySelectorAll('[data-reading-offer]')) {
+      if (offer.dataset.readingOffer === 'top') {
+        if (summary && out.contains(summary)) summary.after(offer); else out.prepend(offer);
+        continue;
+      }
       const section = out.querySelector('#reading-' + offer.dataset.readingOffer);
       if (section) section.append(offer);
       else offer.remove();

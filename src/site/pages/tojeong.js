@@ -71,7 +71,7 @@ export function tojeongReferencePage(ctx, year) {
   };
 }
 
-function legacyTojeongPage(ctx, year) {
+function legacyTojeongPage(ctx, year, { preview = false } = {}) {
   const y = year ?? ctx.today.y, path = tojeongPath(ctx, y), next = y > ctx.today.y;
   const { ganji } = tojeongYearTable(y);
   const title = next ? tr(`[무료] ${y}년 토정비결 — 내년 총운과 12개월 월별 풀이 미리 보기`, `${y} Tojeong — preview next year and all 12 lunar months`) : tr(TOJEONG.title.replace('] ', `] ${y}년 `), `${y} ${TOJEONG.title}`);
@@ -79,17 +79,20 @@ function legacyTojeongPage(ctx, year) {
     ? tr(`${y}년 ${ko(ganji)}년 토정비결을 미리 확인하세요. 생년월일로 144괘 중 나의 괘를 구해 내년 총운과 음력 1~12월 풀이를 보여 드리고, ${y}년 작괘 기준표도 함께 싣습니다.`, `Preview your ${y} (${ganji}) Tojeong reading. Your birth date selects one of 144 readings with next year’s annual outlook and all 12 lunar months, alongside the ${y} calculation reference.`)
     : tr(`${y}년 ${ko(ganji)}년 ${TOJEONG.description}`, `${y} (${ganji}). ${TOJEONG.description}`);
   const faq = TOJEONG.faq;
+  const previewTitle = tr(`${y}년 토정비결 무료 — 내 괘와 한 해 총운`, `${y} Tojeong — your reading and annual outlook`);
+  const previewDescription = tr(`생년월일로 144괘 중 내 괘와 ${y}년 총운, 음력 1월 풀이를 무료로 봅니다. 열두 달 전체 풀이는 990원 운세책 PDF에 담겨 있습니다.`, `Find your reading among 144 and the ${y} outlook for free. All twelve months are in the KRW 990 fortune book.`);
   return {
-    path, title, description, section: '/tojeong/', share: false,
+    path, title: preview ? previewTitle : title, description: preview ? previewDescription : description, section: '/tojeong/', share: false,
     supplement: yearGuide(y, ctx, path),
     crumbs: next ? [[tr('무료 토정비결', 'Free Tojeong reading'), '/tojeong/'], [tr(`${y}년 토정비결`, `${y} Tojeong`), path]] : [[tr('무료 토정비결', 'Free Tojeong reading'), path]],
     ld: [faqLd(faq), { '@type': 'WebApplication', name: `${SITE.name} ${next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1}`, description, url: `${ctx.site}${path}`, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: tr('ko-KR', 'en'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } }],
     body: `${hero(next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1, TOJEONG.lead, FREE_ACCESS.summary)}
       <nav class="tojeong-years" aria-label="${tr('토정비결 연도 선택', 'Select a Tojeong year')}">${[ctx.today.y, ctx.today.y + 1].map((yr) => `<a class="btn ${yr === y ? '' : 'ghost'}" href="${tojeongPath(ctx, yr)}"${yr === y ? ' aria-current="page"' : ''}>${tr(`${yr}년`, `${yr}`)} · ${yr === ctx.today.y ? tr('올해', 'This year') : tr('내년', 'Next year')}</a>`).join('')}</nav>
-      <section class="tojeong-layout" id="tojeong-tool" data-year="${y}" aria-label="${tr('토정비결 계산기', 'Tojeong calculator')}">
+      <section class="tojeong-layout" id="tojeong-tool" data-year="${y}"${preview ? ' data-preview="1"' : ''} aria-label="${tr('토정비결 계산기', 'Tojeong calculator')}">
         ${birthForm(ctx)}
         <div id="tojeong-result" class="tojeong-result" aria-live="polite"><section class="card tojeong-empty"><p class="eyebrow">${tr(`${y}년의 이야기`, `Your story for ${y}`)}</p><h2>${tr('총운부터 열두 달의 흐름까지', 'An annual outlook and twelve lunar months')}</h2><p>${tr('내 생일로 상괘·중괘·하괘를 구하면, 나에게 해당하는 한 해의 풀이가 펼쳐집니다.', 'Your birth date determines the upper, middle, and lower numbers that select your reading for the year.')}</p><ul><li>${tr('한 해를 아우르는 총운', 'An outlook for the whole year')}</li><li>${tr('음력 1~12월의 기회와 주의할 점', 'Opportunities and cautions for lunar months 1–12')}</li><li>${tr('내 괘가 나온 계산 근거', 'The calculation behind your reading')}</li></ul><p class="hint">${esc(TOJEONG.readingNote)}</p><noscript><p>${tr('계산하려면 자바스크립트를 켜 주세요.', 'Enable JavaScript to calculate your reading.')}</p></noscript></section></div>
       </section>
+      ${preview ? previewOffer(y) : ''}
       ${tojeongYearReference(y)}
       <div class="info-panels">${disclosure('tojeong-method', tr('토정비결 계산 방법', 'How Tojeong is calculated'), `<section class="prose"><h2>${tr('144괘는 어떻게 구하나요?', 'How are the 144 combinations calculated?')}</h2><ol><li>${tr('음력 출생 연도로 세는나이를 구하고 보는 해의 태세수를 더해 8로 나눈 나머지를 상괘로 씁니다.', 'Calculate traditional counting age from the lunar birth year, add the target year’s year value, and divide by 8. The remainder gives the upper number.')}</li><li>${tr('보는 해의 음력 생월 날수(29일 또는 30일)에 월건수를 더해 6으로 나눈 나머지를 중괘로 씁니다.', 'Add the month value to the number of days (29 or 30) in the lunar birth month of the target year, then divide by 6. The remainder gives the middle number.')}</li><li>${tr('음력 생일에 보는 해 해당 생일의 일진수를 더해 3으로 나눈 나머지를 하괘로 씁니다.', 'Add the day value for the birthday in the target year to the lunar birthday number, then divide by 3. The remainder gives the lower number.')}</li></ol><p>${tr('나머지가 0이면 각각 8·6·3으로 바꾸며, 조합은 8×6×3=144가지입니다.', 'A remainder of 0 becomes 8, 6, or 3 respectively. This gives 8 × 6 × 3 = 144 combinations.')}</p><p>${esc(TOJEONG.convention)}</p><p>${tr('계산법 출처:', 'Calculation reference:')} <a href="${TOJEONG.encyclopedia}" target="_blank" rel="noopener">${tr('한국민족문화대백과사전 · 토정비결', 'Encyclopedia of Korean Culture · Tojeong Bigyeol')}</a></p></section>`)}
       ${disclosure('tojeong-faq', tr('자주 묻는 질문', 'Frequently asked questions'), faqBlock(faq), 'help')}
@@ -98,6 +101,11 @@ function legacyTojeongPage(ctx, year) {
 }
 
 // 명시적인 이전 버전 복구 설정에서만 기존 무료 계산기를 유지한다.
+// 판매 모드의 올해·내년은 계산기를 맛보기로 열고(총운·음력 1월), 지난 해는 계산 자료만 남긴다.
 export function tojeongPage(ctx, year) {
-  return ctx.cfg?.paidReadings ? tojeongReferencePage(ctx, year) : legacyTojeongPage(ctx, year);
+  if (!ctx.cfg?.paidReadings) return legacyTojeongPage(ctx, year);
+  const y = year ?? ctx.today.y;
+  return y >= ctx.today.y ? legacyTojeongPage(ctx, year, { preview: true }) : tojeongReferencePage(ctx, year);
 }
+
+const previewOffer = (y) => `<section class="card box tojeong-offer" data-tojeong-offer><p class="eyebrow">${tr('열두 달 전체 풀이', 'All twelve months')}</p><h2>${tr(`${y}년 음력 2월부터 12월까지는 운세책에서`, `Months 2–12 are in the fortune book`)}</h2><p>${tr('달마다 할 일과 조심할 일, 사주와 토정비결을 함께 읽는 풀이까지 타고난 사주·인생 흐름·내년 운세와 함께 PDF 한 권으로 받습니다. 990원, 한 번 결제.', 'The fortune book PDF includes all months with your chart, life cycles and next year. KRW 990, one-time payment.')}</p><a class="btn" href="/shop/bundle/" data-commerce-select>${tr('990원 운세책 보기', 'View the KRW 990 book')}</a></section>`;

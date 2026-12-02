@@ -34,7 +34,8 @@ export function productSamples(product, today) {
   const buy = product.people === 2 ? '두 사람 궁합 구매하기' : '내 운세책 구매하기';
   const subjects = product.people === 2 ? [example, partner] : [example];
   const inputs = subjects.map(p => `양력 ${p.y}년 ${p.m}월 ${p.d}일 ${p.time}`).join(' / ');
-  return `<section class="shop-samples" aria-label="구매와 예시">
+  const book = product.id === 'bundle' ? `<figure class="book-preview"><figcaption><b>실제 운세책 미리보기</b><span>가상 인물(양력 1990년 5월 17일 14:30)로 만든 운세책입니다. 결제하면 내 정보로 같은 구성의 PDF를 받습니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="가상 인물의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>` : '';
+  return `<section class="shop-samples" aria-label="구매와 예시">${book}
     <div class="sample-purchase-bar"><a class="btn" data-start-purchase href="#report-start">${buy}</a><span class="sample-mode-label">가상 인물 예시 열람 중</span></div>
     <details class="sample-disclosure" data-product-samples><summary>${title} 읽기</summary>
       <div class="sample-book"><p class="sample-caption">구매 전 예시 · ${product.people === 2 ? '가상 인물 두 사람' : '가상 인물 한 사람'}의 출생 정보로 계산한 발췌입니다.</p><p class="sample-birth">예시 생년월일 · ${inputs}</p>
