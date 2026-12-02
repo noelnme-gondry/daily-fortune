@@ -13359,7 +13359,7 @@
     {
       "id": "dcb0e4360b9f5bab0f382e9949ef572442c1e46e5611ccc4648144b2c50ee4d2",
       "preparedAt": "2026-12-02T13:04:32.740Z",
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z",
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z",
       "retiredAt": null,
       "sourceRevision": "9cfafbb8d28392f5156def0111fab5ef559b387a",
       "provenance": "local release preparation",
@@ -13666,6 +13666,202 @@
         "assets/tti-client-Cl8nDKjb.js",
         "assets/util-CH9SqypO.js"
       ]
+    },
+    {
+      "id": "94cea00d93aea98a2b6f97d27e544582611fb6fb98623815b09ff7c817606dd1",
+      "preparedAt": "2026-12-02T13:09:02.505Z",
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z",
+      "retiredAt": null,
+      "sourceRevision": "00268e88a7ba7a4e3b4cbb54a98b3a8a2e64550b",
+      "provenance": "rebuild for 2026-10-14 URLs observed in Google Search Console",
+      "manifest": {
+        "_korean-lunar-NK9q0LnC.js": {
+          "file": "assets/korean-lunar-NK9q0LnC.js",
+          "name": "korean-lunar"
+        },
+        "_lunar-Cyjw6xOv.js": {
+          "file": "assets/lunar-Cyjw6xOv.js",
+          "name": "lunar"
+        },
+        "_profile-D9nYAhi6.js": {
+          "file": "assets/profile-D9nYAhi6.js",
+          "name": "profile"
+        },
+        "_share-codec-CRzfWQg3.js": {
+          "file": "assets/share-codec-CRzfWQg3.js",
+          "name": "share-codec"
+        },
+        "src/client/card.js": {
+          "file": "assets/card-BZ7LgO7X.js",
+          "name": "card",
+          "src": "src/client/card.js",
+          "isDynamicEntry": true
+        },
+        "src/client/main.js": {
+          "file": "assets/main-CW9e2pL_.js",
+          "name": "main",
+          "src": "src/client/main.js",
+          "isEntry": true,
+          "dynamicImports": [
+            "src/client/card.js",
+            "src/client/tti-client.js",
+            "src/client/tti-client.js",
+            "src/client/tojeong-client.js",
+            "src/client/tool.js"
+          ]
+        },
+        "src/client/tojeong-client.js": {
+          "file": "assets/tojeong-client-C-lstlIb.js",
+          "name": "tojeong-client",
+          "src": "src/client/tojeong-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_korean-lunar-NK9q0LnC.js",
+            "_profile-D9nYAhi6.js",
+            "src/client/main.js",
+            "_share-codec-CRzfWQg3.js"
+          ]
+        },
+        "src/client/tool.js": {
+          "file": "assets/tool-CC6NsTmJ.js",
+          "name": "tool",
+          "src": "src/client/tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_share-codec-CRzfWQg3.js",
+            "_profile-D9nYAhi6.js",
+            "src/client/main.js"
+          ]
+        },
+        "src/client/tti-client.js": {
+          "file": "assets/tti-client-BC7hVtrQ.js",
+          "name": "tti-client",
+          "src": "src/client/tti-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_profile-D9nYAhi6.js"
+          ]
+        },
+        "src/styles/main.css": {
+          "file": "assets/style-BauojuMT.css",
+          "src": "src/styles/main.css",
+          "isEntry": true
+        }
+      },
+      "files": [
+        "assets/card-BZ7LgO7X.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-CW9e2pL_.js",
+        "assets/profile-D9nYAhi6.js",
+        "assets/share-codec-CRzfWQg3.js",
+        "assets/style-BauojuMT.css",
+        "assets/tojeong-client-C-lstlIb.js",
+        "assets/tool-CC6NsTmJ.js",
+        "assets/tti-client-BC7hVtrQ.js"
+      ]
+    },
+    {
+      "id": "aaef147bcc7773e0e7739dc6c01595f44202d902a065db438139b7d38339733d",
+      "preparedAt": "2026-12-02T13:09:02.679Z",
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z",
+      "retiredAt": null,
+      "sourceRevision": "d0c95a646fbfd357871fd8efa82a9f05d5fce062",
+      "provenance": "rebuild for 2026-10-14 URLs observed in Google Search Console",
+      "manifest": {
+        "_korean-lunar-NK9q0LnC.js": {
+          "file": "assets/korean-lunar-NK9q0LnC.js",
+          "name": "korean-lunar"
+        },
+        "_lunar-Cyjw6xOv.js": {
+          "file": "assets/lunar-Cyjw6xOv.js",
+          "name": "lunar"
+        },
+        "_profile-CN-jQi6N.js": {
+          "file": "assets/profile-CN-jQi6N.js",
+          "name": "profile"
+        },
+        "_share-codec-CRzfWQg3.js": {
+          "file": "assets/share-codec-CRzfWQg3.js",
+          "name": "share-codec"
+        },
+        "src/client/card.js": {
+          "file": "assets/card-C2G0YmLS.js",
+          "name": "card",
+          "src": "src/client/card.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/main.js": {
+          "file": "assets/main-ClcpkiqC.js",
+          "name": "main",
+          "src": "src/client/main.js",
+          "isEntry": true,
+          "dynamicImports": [
+            "src/client/card.js",
+            "src/client/tti-client.js",
+            "src/client/tti-client.js",
+            "src/client/tojeong-client.js",
+            "src/client/tool.js"
+          ]
+        },
+        "src/client/tojeong-client.js": {
+          "file": "assets/tojeong-client-DceD9Gsb.js",
+          "name": "tojeong-client",
+          "src": "src/client/tojeong-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_korean-lunar-NK9q0LnC.js",
+            "_profile-CN-jQi6N.js",
+            "src/client/main.js",
+            "_share-codec-CRzfWQg3.js"
+          ]
+        },
+        "src/client/tool.js": {
+          "file": "assets/tool-DhIlYH_L.js",
+          "name": "tool",
+          "src": "src/client/tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_lunar-Cyjw6xOv.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_share-codec-CRzfWQg3.js",
+            "_profile-CN-jQi6N.js",
+            "src/client/main.js"
+          ]
+        },
+        "src/client/tti-client.js": {
+          "file": "assets/tti-client-DkS9fQ5V.js",
+          "name": "tti-client",
+          "src": "src/client/tti-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_profile-CN-jQi6N.js"
+          ]
+        },
+        "src/styles/main.css": {
+          "file": "assets/style-CrOnEyhS.css",
+          "src": "src/styles/main.css",
+          "isEntry": true
+        }
+      },
+      "files": [
+        "assets/card-C2G0YmLS.js",
+        "assets/compat-matches.worker-DLRTtuH-.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-ClcpkiqC.js",
+        "assets/profile-CN-jQi6N.js",
+        "assets/share-codec-CRzfWQg3.js",
+        "assets/style-CrOnEyhS.css",
+        "assets/tojeong-client-DceD9Gsb.js",
+        "assets/tool-DhIlYH_L.js",
+        "assets/tti-client-DkS9fQ5V.js"
+      ]
     }
   ],
   "assets": {
@@ -13721,7 +13917,7 @@
       "bytes": 18137,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/life-tool-LoEXFxTk.js": {
       "sha256": "1bfad007c17ef9c61459a07eef3556ce80b923badec7a56cffb6d18e7919a5b3",
@@ -13746,7 +13942,7 @@
       "bytes": 307789,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-12-01T10:29:50.231Z"
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
     },
     "assets/main-DS2wYslW.js": {
       "sha256": "bb6716966c071e96b13c52661bfdb53ad65a71a760b00d6d34ff1ec22ccc8467",
@@ -23474,7 +23670,7 @@
       "bytes": 307797,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/main-CBgz4Sua.js": {
       "sha256": "37a33c0b6c2f033348d0ebe2f82d3413acd397cd66c53407bc068101ff01477e",
@@ -24047,7 +24243,7 @@
       "bytes": 496780,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/compat-tool-DO7AuuWK.js": {
       "sha256": "2b08cd1864172d30d5c881c199c26f0c31c12b506a9911a96afa04e196f5175a",
@@ -24540,7 +24736,7 @@
       "bytes": 104218,
       "mime": "text/css",
       "references": [],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/terms-n25hI6iS.js": {
       "sha256": "97332f29625840a162d2e6d75cd18b1d6a3eb00934d487202a785fca2b694ac6",
@@ -24911,7 +25107,7 @@
         "assets/main-Br9EBGs5.js",
         "assets/terms-Dt8wMIk2.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/card-CHKIWTTQ.js": {
       "sha256": "f9b69acaf7db12d3fa945da5139d829f61cd10d6a72ef277d2444e74e709f6cd",
@@ -24920,7 +25116,7 @@
       "references": [
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/compat-tool-Dhi7Wvzt.js": {
       "sha256": "c0b18706e3ac723a4749902c5db893cb8f520f10740be701bf68674b1cdbe377",
@@ -24942,7 +25138,7 @@
         "assets/tool-uy4lIqYy.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/life-tool-CWJAm8OZ.js": {
       "sha256": "4ce5a06a9596f241473936c1ea58a96f7f6856d84b39783b7b75d442acd77b0e",
@@ -24962,7 +25158,7 @@
         "assets/tool-uy4lIqYy.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/lunar-choice-3vP-yxy6.js": {
       "sha256": "bc3865df9dc285bdbc877b3fb9c500e2d32599a788cb37f63ee9f313feb749c8",
@@ -24973,7 +25169,7 @@
         "assets/lunar-CxJbRGtF.js",
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/main-Br9EBGs5.js": {
       "sha256": "34f2d2315c7630712ce3549457cfe0efa6a1501ebb04cef43088b672bcc8b4d0",
@@ -24997,7 +25193,7 @@
         "assets/tti-client-Cl8nDKjb.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/profile-7xBu6xUt.js": {
       "sha256": "38c49aa312666a53a08ec83a8513378fa23151f697c219d62c15b39dc970bb45",
@@ -25006,7 +25202,7 @@
       "references": [
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/profile-manager-DmXT3Eeh.js": {
       "sha256": "f366996d6340915fbb099877bdb06eb83ca5e39033e0f7298cc70af14c7dcd86",
@@ -25024,7 +25220,7 @@
         "assets/terms-Dt8wMIk2.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/purchase-BAQVKENP.js": {
       "sha256": "8b1ebbd15329674e51fe03ab2956798ddd15b8b636a050ddb11a2ee7a0a74024",
@@ -25040,7 +25236,7 @@
         "assets/terms-Dt8wMIk2.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/rank-DgZTkXdT.js": {
       "sha256": "71cd7456abc4f9c8a522665994ba9c5274b1158ce51b9c5770bf12ce1fbf0709",
@@ -25053,7 +25249,7 @@
         "assets/story-Dsh7B0kp.js",
         "assets/terms-Dt8wMIk2.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/rank-tool-B216FJha.js": {
       "sha256": "f397c5b1254d4e6080610efa3739b9b8e20b741696162035a46dff9385774054",
@@ -25074,7 +25270,7 @@
         "assets/tool-uy4lIqYy.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/ranking-pagination-CLHCiisA.js": {
       "sha256": "5cc2d143fe04f7f4f30cacde4711933bdc3a9500c94768295e31b10a87879fb3",
@@ -25084,7 +25280,7 @@
         "assets/main-Br9EBGs5.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/reading-preferences-BgXt86CT.js": {
       "sha256": "3946a56f01e1661b2a154af4a1a7d69319ccc095aec3b43f0f482f44024add8d",
@@ -25094,7 +25290,7 @@
         "assets/main-Br9EBGs5.js",
         "assets/story-Dsh7B0kp.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/story-Dsh7B0kp.js": {
       "sha256": "6e6b2dc3eaf6e0c518cd030acd64b400d6abce3953708d070f4e0aa69ba9db62",
@@ -25103,7 +25299,7 @@
       "references": [
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/story-tool-CHPF3QPm.js": {
       "sha256": "a511711c40652b5426320720648c54e73796fd49d18f73fc15de24676d3683b3",
@@ -25120,7 +25316,7 @@
         "assets/terms-Dt8wMIk2.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/terms-Dt8wMIk2.js": {
       "sha256": "1b74525f456ac8ee3609c4f83c9f459c33b008ae420bc4ff3f2a151ddae8400e",
@@ -25129,7 +25325,7 @@
       "references": [
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/tojeong-client-C58gq15E.js": {
       "sha256": "5d11e70b230d10602a9a2668d2098dcc3e426359dabda7bd005418bd1e0ace8d",
@@ -25145,7 +25341,7 @@
         "assets/story-Dsh7B0kp.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/tool-uy4lIqYy.js": {
       "sha256": "f364aefaa0d49506ff19aa146162ce3059bcd44627d81cf09e97087220a5b54d",
@@ -25169,7 +25365,7 @@
         "assets/terms-Dt8wMIk2.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/tti-client-Cl8nDKjb.js": {
       "sha256": "65baf3342cf97254dcb34f5410e7eaffcf91dded91b7a61bd672bee916da2d5b",
@@ -25181,7 +25377,7 @@
         "assets/terms-Dt8wMIk2.js",
         "assets/util-CH9SqypO.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
     },
     "assets/util-CH9SqypO.js": {
       "sha256": "772725ec30afa47a2631ae69c3b7a7db1d721e674d7a4135004e2a0d4cb24d03",
@@ -25190,7 +25386,166 @@
       "references": [
         "assets/main-Br9EBGs5.js"
       ],
-      "lastReferencedAt": "2026-12-02T13:04:32.740Z"
+      "lastReferencedAt": "2026-12-02T13:09:11.934Z"
+    },
+    "assets/card-BZ7LgO7X.js": {
+      "sha256": "8842d2343df0fcb6607b55d40b5bb251bc04fe7e50427fd99a7af3b6ebe25df8",
+      "bytes": 2486,
+      "mime": "text/javascript",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/main-CW9e2pL_.js": {
+      "sha256": "8f3f3c5aa0feb5c07d65e525e10dc392aa56b1c2353173192b789082a0efc585",
+      "bytes": 18651,
+      "mime": "text/javascript",
+      "references": [
+        "assets/card-BZ7LgO7X.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/profile-D9nYAhi6.js",
+        "assets/share-codec-CRzfWQg3.js",
+        "assets/tojeong-client-C-lstlIb.js",
+        "assets/tool-CC6NsTmJ.js",
+        "assets/tti-client-BC7hVtrQ.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/profile-D9nYAhi6.js": {
+      "sha256": "d1980387af1bd19b37cde8a13ccc6ecd5125b6ef932fcd2c826ed18b1d51eb6b",
+      "bytes": 3012,
+      "mime": "text/javascript",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/share-codec-CRzfWQg3.js": {
+      "sha256": "8e8fa14335292b7bc8d9413b898cc373c967c7f04b7c89e60fa25021862c30c5",
+      "bytes": 10746,
+      "mime": "text/javascript",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/style-BauojuMT.css": {
+      "sha256": "221bbc814cc2fbd1c24e5b15b525207096b890303ceaf07f8da461afa1aaeb00",
+      "bytes": 51513,
+      "mime": "text/css",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/tojeong-client-C-lstlIb.js": {
+      "sha256": "2f2d909907416cd8640b2336bfd35984d8161ce2beef5c45af2baa019b174758",
+      "bytes": 11197,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/main-CW9e2pL_.js",
+        "assets/profile-D9nYAhi6.js",
+        "assets/share-codec-CRzfWQg3.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/tool-CC6NsTmJ.js": {
+      "sha256": "bf2661d6509ab272b564f8c44a14ad75ec2eef9e8f883d13a86a09ebe1b93212",
+      "bytes": 192520,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-CW9e2pL_.js",
+        "assets/profile-D9nYAhi6.js",
+        "assets/share-codec-CRzfWQg3.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/tti-client-BC7hVtrQ.js": {
+      "sha256": "4f2f2f6b4ea38399addda975ee129c2a2be6e98b4351b53b4a85a424253bba0c",
+      "bytes": 1113,
+      "mime": "text/javascript",
+      "references": [
+        "assets/profile-D9nYAhi6.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.505Z"
+    },
+    "assets/card-C2G0YmLS.js": {
+      "sha256": "0f6010ba684ed3afe572f956add52e3710bf40574507729f4096a016888f46e0",
+      "bytes": 2423,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-ClcpkiqC.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/compat-matches.worker-DLRTtuH-.js": {
+      "sha256": "387c5d2cc35add96587e628019326427d7a555d0f0c68c3596a0256052b93d32",
+      "bytes": 339759,
+      "mime": "text/javascript",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/main-ClcpkiqC.js": {
+      "sha256": "3fdbcbbde03153657482fbead1d891ef6dca408f13b11178d8142a606b9accfb",
+      "bytes": 18646,
+      "mime": "text/javascript",
+      "references": [
+        "assets/card-C2G0YmLS.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/profile-CN-jQi6N.js",
+        "assets/share-codec-CRzfWQg3.js",
+        "assets/tojeong-client-DceD9Gsb.js",
+        "assets/tool-DhIlYH_L.js",
+        "assets/tti-client-DkS9fQ5V.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/profile-CN-jQi6N.js": {
+      "sha256": "f406ac3e1792684300aff8469bbfd0080048fbf8c381c5b4b74e9d7a3427cc52",
+      "bytes": 2815,
+      "mime": "text/javascript",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/style-CrOnEyhS.css": {
+      "sha256": "f5eb849bd10840e5ee2995635947148d7b67e801e284ae0299f45b8f2243f6e8",
+      "bytes": 56487,
+      "mime": "text/css",
+      "references": [],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/tojeong-client-DceD9Gsb.js": {
+      "sha256": "4eb673e7be75f80acfb7c5c43833e240f626124856eaa550128c0d273c695e7c",
+      "bytes": 11028,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/main-ClcpkiqC.js",
+        "assets/profile-CN-jQi6N.js",
+        "assets/share-codec-CRzfWQg3.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/tool-DhIlYH_L.js": {
+      "sha256": "2e6597cea04c1267f5721a9531f6ce0380c4fb4b7631ed312c9905c38feed7bd",
+      "bytes": 476943,
+      "mime": "text/javascript",
+      "references": [
+        "assets/compat-matches.worker-DLRTtuH-.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-Cyjw6xOv.js",
+        "assets/main-ClcpkiqC.js",
+        "assets/profile-CN-jQi6N.js",
+        "assets/share-codec-CRzfWQg3.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
+    },
+    "assets/tti-client-DkS9fQ5V.js": {
+      "sha256": "63779d5aa2776cad8669b21ef22e4a6251ed910c6ee87fa18f4ec397e27b94ea",
+      "bytes": 1113,
+      "mime": "text/javascript",
+      "references": [
+        "assets/profile-CN-jQi6N.js"
+      ],
+      "lastReferencedAt": "2026-12-02T13:09:02.679Z"
     }
   }
 }
