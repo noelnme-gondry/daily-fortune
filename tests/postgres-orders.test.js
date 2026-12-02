@@ -57,7 +57,7 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
   await t.test('두 서비스의 중복 주문과 JSONB 운세 파일 보존', async () => {
     const orders = await Promise.all([one.create(input, 'owner-db'), two.create(input, 'owner-db')]);
     order = orders[0]; assert.equal(orders[0].id, orders[1].id);
-    const loaded = await second.get(order.id); assert.deepEqual(loaded, order); assert.match(loaded.reports.lifetime, /DB 검증/);
+    const loaded = await second.get(order.id); assert.deepEqual(loaded, order); assert.match(loaded.reports.book, /DB 검증의 운세/);
     assert.deepEqual(await second.own('someone-else'), []);
   });
   await t.test('기존 990원 DB에서 선택권 주문으로 전환하고 사람별 풀이를 별도 표에 원자적으로 저장한다', async () => {
@@ -90,7 +90,7 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     const auth = { orderId: order.id, tid: 'PG_TEST_TID', amount: '990', clientId: config.clientId, authToken: 'test-auth', authResultCode: '0000' };
     auth.signature = sha256(`${auth.authToken}${auth.clientId}${auth.amount}${config.secretKey}`);
     await Promise.all([one.callback(auth, order.state), two.callback(auth, order.state)]);
-    assert.equal(approvals, 1); assert.equal((await two.get(order.id, 'owner-db', true)).reports.lifetime, order.reports.lifetime);
+    assert.equal(approvals, 1); assert.equal((await two.get(order.id, 'owner-db', true)).reports.book, order.reports.book);
   });
   await t.test('소유자·보고서 원문 변경 및 같은 상점의 거래번호 중복을 거절한다', async () => {
     const paid = await store.get(order.id);

@@ -2,7 +2,7 @@ import { READING_CHAPTERS } from './premium-reading.js';
 // 가격·구매 단위·실제 목차의 단일 기준. 요청 본문의 가격은 사용하지 않는다.
 const products = Object.freeze([
   ...[
-    { id: 'bundle', name: '내 운세 3종 묶음', nameEn: 'Three-reading fortune bundle', people: 1, description: '한 사람의 토정비결, 평생 사주, 내년 신년운세를 990원에 한 번에 읽어보세요.' },
+    { id: 'bundle', name: '내 운세책', nameEn: 'Personal fortune book', people: 1, description: '타고난 나, 평생의 인생 흐름, 내년 운세, 토정비결을 990원에 한 권으로 읽어보세요.' },
     { id: 'tojeong', name: '토정비결', nameEn: 'Tojeong', people: 1, description: '한 해의 흐름을 읽고, 내 생활에 맞게 준비하는 시간' },
     { id: 'lifetime', name: '평생 사주', nameEn: 'Lifetime saju', people: 1, description: '타고난 성향을 이해하고, 앞으로의 흐름을 살펴보세요' },
     { id: 'compatibility', name: '궁합', nameEn: 'Compatibility', people: 2, description: '두 사람의 차이를 이해하고, 함께 지낼 방법을 찾아보세요' },
@@ -17,6 +17,8 @@ export function productEdition(product, targetYear) {
 export const fortuneProduct = id => products.find(p => p.id === id) || null;
 export const FORTUNE_PRODUCTS = Object.freeze(products.filter(p => p.id === 'bundle' || p.id === 'compatibility'));
 export const bundleReadings = fortuneProduct('bundle').chapters;
+// 예전 묶음 주문(세 풀이를 따로 저장)의 풀이 순서
+export const LEGACY_BUNDLE_READINGS = READING_CHAPTERS.bundleLegacy;
 
 export const BUNDLE_DISCOUNT_FROM = 20;
 export const BUNDLE_DISCOUNT_PERCENT = 20;
