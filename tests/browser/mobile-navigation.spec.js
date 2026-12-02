@@ -40,9 +40,10 @@ test.describe('터치 메뉴', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 760 } });
   test('영문 하위 링크가 화면 안에 열리고 탭으로 이동한다', async ({ page }) => {
     await page.goto('/en/today/');
-    const group = page.locator('.nav-group').nth(2);
-    await group.locator('.nav-toggle').tap();
-    const link = group.locator('.nav-links a').last();
+    // 좁은 화면은 한 줄 헤더라 분류 메뉴 대신 전체 메뉴 창에서 고른다.
+    await page.locator('[data-dialog="site-menu"]').tap();
+    const link = page.locator('#site-menu a[href="/en/tti/compatibility/"]');
+    await link.scrollIntoViewIfNeeded();
     await expect(link).toBeInViewport({ ratio: 1 });
     await link.tap();
     await expect(page).toHaveURL(/\/en\/tti\/compatibility\/$/);
