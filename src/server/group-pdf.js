@@ -103,11 +103,22 @@ async function reportsPdf(page, reports) {
 
 const safeName = name => name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
 
-// Chromium은 메모리를 많이 쓰므로 동시에 두 출력까지만 연다.
+// Chromium은 메모리를 많이 쓰므로 동시에 두 출력까지만 연다. 그 이상은 줄을 세워 기다리게 하고,
+// 줄이 너무 길 때만 잠시 후 다시 받으라고 알린다(앞 출력의 브라우저가 닫히는 동안 바로 거절하지 않도록).
+const MAX_ACTIVE = 2, MAX_WAITING = 6;
 let active = 0;
+const waiting = [];
+async function acquirePrintSlot() {
+  if (active < MAX_ACTIVE) { active++; return; }
+  if (waiting.length >= MAX_WAITING) throw new PurchaseError('PDF를 만드는 사람이 많습니다. 잠시 후 다시 다운로드해 주세요.', 503);
+  await new Promise(resolve => waiting.push(resolve));
+}
+function releasePrintSlot() {
+  const next = waiting.shift();
+  if (next) next(); else active--;
+}
 async function withPrintPage(task) {
-  if (active >= 2) throw new PurchaseError('다른 명단을 출력 중입니다. 잠시 후 다시 다운로드해 주세요.', 503);
-  active++;
+  await acquirePrintSlot();
   let browser;
   try {
     browser = await openBrowser();
@@ -116,7 +127,7 @@ async function withPrintPage(task) {
     await page.emulateMedia({ media:'print' });
     return await task(page);
   } finally {
-    try { await browser?.close(); } finally { active--; }
+    try { await browser?.close(); } finally { releasePrintSlot(); }
   }
 }
 
