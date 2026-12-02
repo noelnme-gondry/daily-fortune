@@ -103,9 +103,10 @@ async function reportsPdf(page, reports) {
 
 const safeName = name => name.replace(/[\\/:"*?<>|\p{Cc}]/gu, '_');
 
-// Chromium은 메모리를 많이 쓰므로 동시에 두 출력까지만 연다. 그 이상은 줄을 세워 기다리게 하고,
-// 줄이 너무 길 때만 잠시 후 다시 받으라고 알린다(앞 출력의 브라우저가 닫히는 동안 바로 거절하지 않도록).
-const MAX_ACTIVE = 2, MAX_WAITING = 6;
+// Chromium 한 개가 운세책을 찍는 동안 1GB 가까이 쓴다. 서버 메모리를 넘으면 서버가 통째로 재시작되어
+// 받던 다운로드가 끊기고 다음 다운로드도 실패하므로, 기본은 한 번에 한 건만 만들고 나머지는 줄을 세운다.
+// 줄이 너무 길 때만 잠시 후 다시 받으라고 알린다. 메모리가 넉넉하면 PDF_CONCURRENCY로 늘린다.
+const MAX_ACTIVE = Math.max(1, Number(process.env.PDF_CONCURRENCY) || 1), MAX_WAITING = 8;
 let active = 0;
 const waiting = [];
 async function acquirePrintSlot() {
@@ -117,15 +118,37 @@ function releasePrintSlot() {
   const next = waiting.shift();
   if (next) next(); else active--;
 }
-async function withPrintPage(task) {
+// 출력 한 건(한 사람)마다 새 페이지를 쓰고, 실패하면 브라우저를 새로 띄워 한 번 더 시도한다.
+// 여러 사람을 한 페이지에 이어 찍으면 메모리가 쌓이고, 한 명이 실패하면 ZIP 전체가 끊기기 때문이다.
+async function withPrinter(res, task) {
   await acquirePrintSlot();
+  // 줄을 서는 동안 받는 사람이 창을 닫거나 다시 눌렀으면 만들지 않는다.
+  if (res.destroyed) { releasePrintSlot(); return; }
   let browser;
-  try {
-    browser = await openBrowser();
+  async function newPage() {
+    if (!browser?.isConnected()) { await browser?.close().catch(() => {}); browser = await openBrowser(); }
     const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
     await page.route('**/*', fontRoute);
     await page.emulateMedia({ media:'print' });
-    return await task(page);
+    return page;
+  }
+  async function print(render) {
+    for (let attempt = 1; ; attempt++) {
+      let page;
+      try {
+        page = await newPage();
+        return await render(page);
+      } catch (err) {
+        if (attempt >= 2) throw err;
+        await browser?.close().catch(() => {});
+        browser = null;
+      } finally {
+        await page?.close().catch(() => {});
+      }
+    }
+  }
+  try {
+    return await task(print);
   } finally {
     try { await browser?.close(); } finally { releasePrintSlot(); }
   }
@@ -134,13 +157,18 @@ async function withPrintPage(task) {
 // entries: [{ index, name }], load(index): 저장된 사람별 풀이. 사람마다 PDF 한 개를 순번 이름으로 담는다.
 export async function sendGroupZip({ id, entries, load }, res) {
   if (!entries?.length) throw new PurchaseError('먼저 운세를 볼 사람을 등록해 주세요.', 404);
-  await withPrintPage(async page => {
+  const range = entries.length === 1 ? `${entries[0].index}` : `${entries[0].index}-${entries.at(-1).index}`;
+  await withPrinter(res, async print => {
+    // 첫 사람 PDF가 끝나기 전에 다운로드를 시작시켜, 기다리는 동안 멈춘 것처럼 보이지 않게 한다.
+    res.attachment(`fortune-bundle-${id.slice(-8)}-${range}.zip`);
+    res.flushHeaders();
     const chunks = [];
     const archive = new Zip((err, data) => { if (err) throw err; chunks.push(data); });
     async function* files() {
       for (const entry of entries) {
         if (res.destroyed) return;
-        const pdf = await personPdf(page, await load(entry.index));
+        const member = await load(entry.index);
+        const pdf = await print(page => personPdf(page, member));
         const file = new ZipPassThrough(`${entry.index}. ${safeName(entry.name)}.pdf`);
         archive.add(file); file.push(pdf, true);
         yield* chunks.splice(0);
@@ -148,16 +176,14 @@ export async function sendGroupZip({ id, entries, load }, res) {
       archive.end();
       yield* chunks;
     }
-    const range = entries.length === 1 ? `${entries[0].index}` : `${entries[0].index}-${entries.at(-1).index}`;
-    res.attachment(`fortune-bundle-${id.slice(-8)}-${range}.zip`);
     await pipeline(Readable.from(files()), res);
   });
 }
 
 // 단건 주문의 PDF: 운세책, 예전 묶음(세 풀이), 궁합 같은 한 편짜리 풀이 모두 PDF로 받는다.
 export async function sendOrderPdf(order, html, res) {
-  await withPrintPage(async page => {
-    const pdf = order.reports ? await reportsPdf(page, order.reports) : await singlePdf(page, html);
+  await withPrinter(res, async print => {
+    const pdf = await print(page => order.reports ? reportsPdf(page, order.reports) : singlePdf(page, html));
     const name = `${safeName(order.title.replace(/ · .*$/, ''))}.pdf`;
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-book.pdf"; filename*=UTF-8''${encoded}`);
@@ -166,8 +192,8 @@ export async function sendOrderPdf(order, html, res) {
 }
 
 export async function sendMemberPdf(member, res) {
-  await withPrintPage(async page => {
-    const pdf = await personPdf(page, member);
+  await withPrinter(res, async print => {
+    const pdf = await print(page => personPdf(page, member));
     // 한글만 든 기본 filename은 '?'로 바뀌어 Chromium이 무시한다. 영문 대체 이름과 UTF-8 이름을 함께 보낸다.
     const name = `${member.index}. ${safeName(member.name)} 운세책.pdf`;
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
