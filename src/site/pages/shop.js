@@ -90,6 +90,7 @@ const creditSection = () => `<section class="bundle-credits" data-bundle-credits
       <div class="field"><label for="credit-file">작성한 명단 파일 (.xlsx, .csv)</label><input type="file" id="credit-file" accept=".xlsx,.csv,.tsv,.txt"></div>
       <p role="status" data-credit-file-status></p>
       <ul class="credit-errors" data-credit-file-errors></ul>
+      <fieldset class="field" aria-label="평달과 윤달이 겹치는 생일" data-credit-months hidden></fieldset>
       <ol class="credit-preview" data-credit-preview hidden></ol>
       <button class="btn" type="button" data-credit-upload disabled>명단 등록하고 PDF 만들기</button>
     </section>

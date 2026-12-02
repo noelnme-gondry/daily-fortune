@@ -15,6 +15,22 @@ export const BIRTH_TIME_HINT = bilingual({
   none: 'Uses three pillars without the birth-hour pillar.',
 });
 
+// 두 달 중 생일이 될 수 있는 양력 날짜만 남긴다.
+export function lunarBirthOptions({ y, m, d }, today = todayKST()) {
+  if (![y, m, d].every(Number.isInteger) || y < BIRTH_YEAR_MIN || y > BIRTH_YEAR_MAX || m < 1 || m > 12 || d < 1 || d > 30) return [];
+  const options = [];
+  for (const leap of [false, true]) {
+    const solar = solarOfLunar(y, m, d, leap);
+    if (solar && isoDate(solar) <= isoDate(today)) options.push({ leap, solar });
+  }
+  return options;
+}
+
+export function lunarOptionLabel({ leap, solar }) {
+  const date = isoDate(solar);
+  return leap ? tr(`윤달 (양력 ${date})`, `Leap month (solar ${date})`) : tr(`평달 (양력 ${date})`, `Regular month (solar ${date})`);
+}
+
 export function birthDateError(p, today = todayKST()) {
   if (Number.isNaN(p.y)) return tr('태어난 해를 숫자 네 자리로 입력해 주세요.', 'Enter your birth year as four digits.');
   if (!p.y || !p.m || !p.d) return tr('생년월일을 모두 입력해 주세요.', 'Enter your birth year, month and day.');
@@ -23,7 +39,9 @@ export function birthDateError(p, today = todayKST()) {
   }
   const lunar = p.calendar === 'lunar';
   if (!lunar && p.d > daysIn(p.y, p.m)) return tr(`${p.y}년 ${p.m}월에는 ${p.d}일이 없습니다.`, `Day ${p.d} does not exist in ${p.y}-${p.m}.`);
-  const birth = lunar ? solarOfLunar(p.y, p.m, p.d, !!p.leap) : p;
+  const options = lunar && p.leap == null ? lunarBirthOptions(p, today) : [];
+  if (options.length > 1) return tr('같은 음력 날짜가 두 번 있습니다. 평달 또는 윤달을 선택해 주세요.', 'This lunar date occurs twice. Choose the regular or leap month.');
+  const birth = lunar ? options[0]?.solar ?? solarOfLunar(p.y, p.m, p.d, !!p.leap) : p;
   if (!birth) return tr('존재하지 않는 음력 날짜입니다.', 'This lunar date does not exist.');
   if (isoDate(birth) > isoDate(today)) return tr('미래 날짜는 생일로 입력할 수 없습니다. 생년월일을 확인해 주세요.', 'A birth date cannot be in the future. Check your birth date.');
   return '';

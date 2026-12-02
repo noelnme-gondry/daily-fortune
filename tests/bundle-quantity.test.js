@@ -24,7 +24,11 @@ test('명단 원본 행 번호, 시각 세 형식, 평달·윤달과 동명이�
   assert.equal(r.count, 4);
   assert.deepEqual(r.people.map(p => [p.name, p.noTime || p.timeBranch || p.time]), [['같은이름', true], ['같은이름', '3'], ['세번째', '09:03']]);
   assert.match(r.errors[0], /^6행 .*31일/);
-  assert.match(parseRoster('윤달,2023-02-01,음력,,여,모름').errors[0], /평달 또는 윤달/);
+  const ambiguous = parseRoster('윤달,2023-02-01,음력,,여,모름');
+  assert.equal(ambiguous.people.length, 0);
+  assert.deepEqual(ambiguous.ambiguous[0].options.map(o => o.solar), [{ y: 2023, m: 2, d: 20 }, { y: 2023, m: 3, d: 22 }]);
+  assert.equal(parseRoster('윤달,1955-03-30,음력,여,모름').people[0].leap, true);
+  assert.equal(parseRoster('평달,2023-02-01,음력,X,여,모름').people[0].leap, false);
   assert.equal(parseRoster('윤달,2023-02-01,음력,윤달,여,모름').people[0].leap, true);
   assert.match(parseRoster('따옴표,"1990-05-17,양력,,여,모름').errors[0], /^1행 · 따옴표/);
 });
@@ -47,6 +51,41 @@ test('템플릿의 예시 줄은 등록하지 않고, 엑셀 날짜·시각 숫�
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(parsed.people.map(p => [p.name, p.y, p.m, p.d, p.calendar, p.time || 'none']), [['홍길동', 1988, 4, 28, 'solar', '07:30'], ['둘째 & 셋', 1975, 10, 9, 'lunar', 'none']]);
   assert.deepEqual(parseRoster('가,1990년 5월 17일,양력,,여,14:30:00').people.map(p => [p.m, p.d, p.time]), [[5, 17, '14:30']]);
+});
+
+test('두 템플릿의 머리글은 다섯 칸이고 접두사가 붙은 엑셀 명단도 네 명을 읽는다', () => {
+  const header = ['이름', '생년월일', '양력/음력', '성별', '태어난 시각'];
+  const cells = ['같은이름', '1993-06-21', '양력', 'X', '남', '묘시'];
+  const rows = [1, 2, 3, 4].map(line => `<s:row r="${line}">${cells.map((v, i) => `<s:c r="${'ABCDEF'[i]}${line}" t="inlineStr"><s:is><s:t>${v}</s:t></s:is></s:c>`).join('')}</s:row>`).join('');
+  const sheet = `<s:worksheet xmlns:s="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><s:sheetData>${rows}</s:sheetData></s:worksheet>`;
+  const parsed = parseRosterRows(readRosterFile(zipSync({ 'xl/worksheets/sheet1.xml': strToU8(sheet) })).rows);
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.people.length, 4);
+  assert.deepEqual(readRosterFile(rosterTemplateXlsx()).rows[0].fields, header);
+  assert.deepEqual(rosterTemplateCsv().trim().split('\r\n')[0].split(','), header);
+  const padded = [header, ['같은이름', '1993-06-21', '양력', '남', '묘시']].map(row => row.join(',') + ',,').join('\n');
+  assert.equal(parseRoster(padded).people[0].timeBranch, '3');
+  const noTime = parseRoster('이름,생년월일,양력/음력,윤달(선택),성별,태어난 시각\n같은이름,1993-06-21,양력,X,남');
+  assert.equal(noTime.people[0].noTime, true);
+  const noRefs = sheet.replace(/ r="[A-F]\d+"/g, '');
+  assert.equal(parseRosterRows(readRosterFile(zipSync({ 'xl/worksheets/sheet1.xml': strToU8(noRefs) })).rows).people.length, 4);
+});
+
+test('같은 이름의 평달·윤달을 행별로 확정해 각 운세책의 실제 양력 생일로 전달한다', async () => {
+  const fields = ['같은이름', '2023-02-01', '음력', '남', '묘시'];
+  const rows = [2, 4].map(line => ({ line, fields }));
+  const today = { y: 2026, m: 12, d: 2 };
+  const order = { targetYear: 2027, tojeongYear: 2027 };
+  const parsed = parseRosterRows(rows, new Map([[4, true], [2, false]]));
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.people.map(p => p.leap), [false, true]);
+  const members = await buildMemberReports(order, parsed.people, today);
+  assert.match(memberReports(members[0]).book, /양력 2023\.2\.20/);
+  assert.match(memberReports(members[1]).book, /양력 2023\.3\.22/);
+  const person = { ...parsed.people[0], leap: null };
+  await assert.rejects(buildMemberReports(order, [person], today), /평달 또는 윤달/);
+  const [automatic] = await buildMemberReports(order, [{ ...person, y: 1955, m: 3, d: 30 }], today);
+  assert.match(memberReports(automatic).book, /양력 1955\.5\.21/);
 });
 
 test('한국어 엑셀이 저장한 EUC-KR CSV도 읽는다', () => {

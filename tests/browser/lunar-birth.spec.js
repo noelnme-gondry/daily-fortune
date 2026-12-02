@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+import { completeProfile, editProfile } from './helpers/profile.js';
+
+test('개인 운세에서 생일이 둘이면 선택해야 하고 하나면 윤달도 자동으로 저장한다', async ({ page }) => {
+  await page.goto('/today/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await completeProfile(page);
+  const select = page.locator('#a-leap');
+  const submit = page.locator('#tool-form button[type="submit"]');
+  const stored = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('ohaeng:profile')));
+  await expect(select).toBeHidden();
+  await page.locator('#a-y').fill('2023');
+  await page.locator('#a-m').selectOption('2');
+  await page.locator('[name="a-cal"][value="lunar"]').check();
+  await expect(select).toHaveValue('');
+  await submit.click();
+  await expect(select).toBeFocused();
+  await expect(page.locator('.form-error')).toContainText('평달 또는 윤달');
+  await expect(page.locator('#result .chart-card')).toHaveCount(0);
+  await select.selectOption({ label: '평달 (양력 2023-02-20)' });
+  await submit.click();
+  await expect(page.locator('#result .chart-card')).toBeVisible();
+  expect(await stored()).toMatchObject({ y: 2023, m: 2, d: 1, leap: false });
+  await editProfile(page);
+  await page.locator('#a-y').fill('1955');
+  await page.locator('#a-m').selectOption('3');
+  await page.locator('#a-d').selectOption('30');
+  await expect(select).toBeHidden();
+  await submit.click();
+  await expect.poll(stored).toMatchObject({ calendar: 'lunar', y: 1955, m: 3, d: 30, leap: true });
+});
