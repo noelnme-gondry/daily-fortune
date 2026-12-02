@@ -52,7 +52,7 @@ test('이전 저장값·시간 모름·잘못된 시진', () => {
 });
 test('일반 점수 환산과 상세 설명의 일별 가감은 같은 계산', () => {
   const zero = { acc: Array.from({ length: 7 }, () => new Map()), L: 0 };
-  assert.equal(scoresOf(zero, 'day').overall, 51);
+  assert.equal(scoresOf(zero, 'day').overall, 49);
   for (let t = 0; t < 12; t++) {
     const raw = 60 + ttiDayDetails(t, TODAY).reduce((n, d) => n + d.value, 0);
     assert.equal(Math.max(22, Math.min(97, Math.round(raw))), ttiDay(t, TODAY).score);

@@ -1278,8 +1278,10 @@ body:has(dialog[open]) { overflow: hidden; }
 
 /* 목적별 구조: 읽을 본문은 펼치고, 계산 상세는 맥락을 담은 별도 창으로 제공한다. */
 .gnav-row { display: block; }
-.gnav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; max-width: none; min-width: 0; }
-.gnav .nav-main { display: grid; align-content: center; justify-content: start; text-align: left; padding: 16px 10px; gap: 2px; color: var(--ink); }
+.gnav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; min-width: 0; }
+.gnav .nav-main { display: grid; align-content: center; justify-content: start; text-align: left; padding: 12px 10px; gap: 2px; color: var(--ink); }
+/* 메뉴 설명 문구는 전체 메뉴 창에서만 보인다. 헤더는 이름 한 줄로 둔다. */
+.gnav .nav-main small { display: none; }
 .gnav .nav-main b { font: 700 15px/1.5 var(--f-display); }
 .gnav .nav-main small { font-size: 12px; color: var(--ink-2); }
 .gnav .nav-main[aria-current] { color: var(--ink); border-bottom-color: var(--accent); background: var(--accent-soft); }
@@ -1299,7 +1301,13 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 .head-row > .profiles-tab { margin-left: auto; min-height: 44px; white-space: nowrap; color: var(--ink); }
 .head-row .language-switch { margin-left: 0; }
-.all-menu-button { color: var(--ink); white-space: nowrap; }
+.all-menu-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 8px; background: transparent; color: var(--ink); font: 600 14px/1 var(--f-body); white-space: nowrap; cursor: pointer; }
+.all-menu-button:hover { background: var(--ink); color: var(--paper); }
+.menu-icon, .menu-icon::before, .menu-icon::after { display: block; width: 16px; height: 1.5px; background: currentColor; border-radius: 1px; }
+.menu-icon { position: relative; }
+.menu-icon::before, .menu-icon::after { content: ''; position: absolute; left: 0; }
+.menu-icon::before { top: -5px; }
+.menu-icon::after { top: 5px; }
 .site-menu { width: min(1040px, calc(100% - 24px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 20px; padding: 24px; color: var(--ink); background: var(--paper); }
 .site-menu::backdrop, .explanation-dialog::backdrop { background: #21170f66; backdrop-filter: blur(3px); }
 .purpose-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
@@ -1388,7 +1396,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .btn, .sbtn.primary { color: var(--on-accent); }
 @media (max-width: 1000px) { .gnav .nav-main small { display: none; } .gnav .nav-main b { font-size: 14px; } .evidence-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
-  .gnav-row { display: block; }
+  /* 모바일 헤더는 한 줄: 로고 · 저장한 사람 · 메뉴. 분류 메뉴는 전체 메뉴 창에 있다. */
+  .gnav-row { display: none; }
+  .all-menu-button { min-height: 40px; padding: 0 11px; gap: 6px; font-size: 13px; }
   .gnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
   .gnav .nav-main { min-height: 44px; padding: 8px 4px; justify-content: center; text-align: center; }
   .gnav .nav-main b { font: 500 13px/1.45 var(--f-body); }
@@ -1397,7 +1407,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .nav-group:nth-child(3n) .nav-links { left: auto; right: 0; }
   .nav-toggle { flex-basis: 26px; }
   .gnav-row .all-menu-button { padding: 8px 4px; border: 0; background: transparent; font-size: 13px; }
-  .head-row { gap: 6px; padding-block: 6px 2px; flex-wrap: nowrap; }
+  .head-row { gap: 6px; padding-block: 8px; flex-wrap: nowrap; }
   .head-row .brand { flex: none; min-width: max-content; gap: 6px; }
   .brand-logo { width: 32px; height: 32px; border-radius: 8px; }
   .brand-name b { font-size: clamp(14px, 4.2vw, 16px); }
@@ -1555,3 +1565,11 @@ body:has(dialog[open]) { overflow: hidden; }
 .daily-product-link.is-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .daily-product-link.is-top p { margin: 0; font-weight: 400; }
 .result-actions.is-top { margin: 0 0 .75rem; }
+
+/* 일곱 분야 카드: 넓은 화면에서는 두 줄로 놓아 결과 길이를 절반으로 줄인다. */
+@media (min-width: 900px) {
+  .daily-cats:has(> .daily-cat) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .daily-cats > .daily-intro { grid-column: 1 / -1; }
+  .daily-cat .daily-cat-name { font-size: 20px; }
+  .daily-cat-head { padding-bottom: 12px; margin-bottom: 12px; }
+}

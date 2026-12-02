@@ -48,7 +48,7 @@ const REL_EFF = {
 };
 // [평균, 폭] — 무작위 원국 300개 × 기간 표본의 원점수 분포로 맞춤 (평균 60점, 표준편차 약 13점)
 const CAL = {
-  day: { cat: [0.79, 4.5], all: [1.03, 4.4] }, week: { cat: [0.87, 2.4], all: [1.12, 2.2] },
+  day: { cat: [0.79, 3.8], all: [1.03, 3.7] }, week: { cat: [0.87, 2.4], all: [1.12, 2.2] },
   month: { cat: [0.89, 3.7], all: [1.16, 3.5] }, year: { cat: [1.0, 4.9], all: [1.28, 4.7] },
   ym: { cat: [0.89, 4.5], all: [1.18, 4.3] }, daeun: { cat: [0.98, 6.2], all: [1.26, 6.0] },
 };
@@ -310,9 +310,12 @@ function introFor(c, ev, first) {
 }
 
 /* ── 기간별 운세 ───────────────────────────── */
+// 하루 점수: 오늘 일진 50% · 전날 일진 20% · 월운 20% · 세운 10%.
+// 전날 기운을 조금 이어받아 날마다 점수가 크게 출렁이지 않게 한다(하루 변동 중앙값 약 23% 감소).
+export const DAY_WEIGHTS = Object.freeze({ day: 0.5, previousDay: 0.2, month: 0.2, year: 0.1 });
 function dayComb(c, o) {
   const dEv = evalPillar(c, dayPillar(o));
-  return { dEv, comb: combine([[dEv, 0.7], [evalPillar(c, monthPillar(o)), 0.2], [evalPillar(c, yearPillarOfDate(o)), 0.1]]) };
+  return { dEv, comb: combine([[dEv, DAY_WEIGHTS.day], [evalPillar(c, dayPillar(addDays(o, -1))), DAY_WEIGHTS.previousDay], [evalPillar(c, monthPillar(o)), DAY_WEIGHTS.month], [evalPillar(c, yearPillarOfDate(o)), DAY_WEIGHTS.year]]) };
 }
 export function day(c, o, which = 'today') {
   const { dEv, comb } = dayComb(c, o);

@@ -81,13 +81,17 @@ for (const width of [320, 768]) {
     await page.evaluate(() => window.scrollTo(0, 780));
     await expect.poll(() => header.evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
     await expect(page.locator('.brand')).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.gnav')).toBeInViewport({ ratio: 1 });
+    // 좁은 화면의 헤더는 한 줄(로고·저장한 사람·메뉴)이고 분류 메뉴는 전체 메뉴 창에 있다.
+    const nav = width < 760 ? '.all-menu-button' : '.gnav';
+    const navFocus = width < 760 ? '.all-menu-button' : '.gnav a';
+    await expect(page.locator(nav)).toBeInViewport({ ratio: 1 });
+    if (width < 760) await expect(page.locator('.gnav')).toBeHidden();
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.evaluate(() => window.scrollTo(0, 950));
     await expect(header).toHaveClass(/is-hidden/);
-    await page.locator('.gnav a').first().focus();
-    await expect(page.locator('.gnav a').first()).toBeInViewport({ ratio: 1 });
+    await page.locator(navFocus).first().focus();
+    await expect(page.locator(navFocus).first()).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(header).not.toHaveClass(/is-hidden/);
     await expect(page.locator('.brand')).toBeInViewport({ ratio: 1 });

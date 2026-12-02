@@ -30,7 +30,8 @@ test('해설 개선 전의 개인·띠별 계산 점수를 60일 표본에서 �
       scores.push([r.score, r.cats.map((x) => x.score), r.cohorts.map((x) => x.score), ttiMonths(t, y).map((x) => x.score)]);
     }
   }
-  assert.equal(createHash('sha256').update(JSON.stringify(scores)).digest('hex'), 'b5330207716d4385de56aa6513914e3a728a919501dea9b330e1250262c6e073');
+  // 하루 점수에 전날 일진 20%를 더해 변동을 줄인 뒤의 기준값
+  assert.equal(createHash('sha256').update(JSON.stringify(scores)).digest('hex'), 'ebb0934e87eb5e69a32ac854b5e00e16d76872beba9ad2b9ac3bd30edc4fd92b');
 });
 
 test('주간 해설은 주별 실제 요일 흐름을 담고 제목이 같은 분야에 고정되지 않는다', () => {

@@ -94,7 +94,7 @@ test('전체 메뉴의 무료·프리미엄 분류와 기간 이름이 일관되
   await page.goto('/'); await page.locator('[data-dialog="site-menu"]').click();
   const menu = page.locator('#site-menu');
   const premium = menu.locator('section').filter({ has: page.getByRole('heading', { name: '프리미엄 운세', exact: true }) });
-  await expect(premium).toContainText('각 990원 · 단건 결제 · 다운로드 포함');
+  await expect(premium).toContainText('각 990원 · 한 번 결제 · PDF로 받기');
   for (const [id, label] of [['shop/bundle', '내 운세책'], ['compatibility', '궁합']]) await expect(premium.locator(`a[href="/${id}/"]`)).toHaveText(`${label} · 990원`);
   const free = menu.locator('section').filter({ has: page.getByRole('heading', { name: '무료 운세', exact: true }) });
   await expect(free.locator('a')).toHaveText(['오늘의 운세', '내일의 운세', '이번 주 운세', '이달의 운세', `${todayKST().y}년 운세`, '띠별 운세']);
@@ -102,13 +102,13 @@ test('전체 메뉴의 무료·프리미엄 분류와 기간 이름이 일관되
   await premium.locator('a[href="/shop/bundle/"]').click();
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
 });
-for (const width of [390, 1440]) test(`${width}px: 상단 프리미엄 운세는 상품 목록을 열고 각 상품에서 목록으로 돌아온다`, async ({ page }) => {
+for (const width of [1024, 1440]) test(`${width}px: 상단 프리미엄 운세는 상품 목록을 열고 각 상품에서 목록으로 돌아온다`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/');
   const premium = page.getByRole('navigation', { name: '주요 메뉴', exact: true }).getByRole('link', { name: /프리미엄 운세/ });
   await premium.click();
   await expect(page).toHaveURL(/\/shop\/$/);
-  await expect(page.locator('h1')).toHaveText('프리미엄 운세 상품');
+  await expect(page.locator('h1')).toHaveText('프리미엄 운세');
   await expect(premium).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.fortune-products .fortune-product')).toHaveCount(2);
   await expect(page.locator('#purchase-form')).toHaveCount(0);
@@ -122,7 +122,7 @@ for (const width of [390, 1440]) test(`${width}px: 상단 프리미엄 운세는
   }
 });
 test('영문 상단 프리미엄 메뉴도 상품 목록 안내를 거쳐 한국어 상품 선택으로 이어진다', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/en/');
   const premium = page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: /Premium reports/ });
   await premium.click();
@@ -133,7 +133,26 @@ test('영문 상단 프리미엄 메뉴도 상품 목록 안내를 거쳐 한국
   await expect(page).toHaveURL(/\/shop\/$/);
   await expect(page.locator('.fortune-products .fortune-product')).toHaveCount(2);
 });
-for (const path of ['/tojeong/', '/lifetime/', '/compatibility/']) test(`${path}: 기존 주소에서도 무료 전체 풀이 대신 990원 미리보기·구매 화면을 연다`, async ({ page }) => {
+test('/tojeong/: 내 괘·총운·음력 1월은 무료로 보고 나머지 달은 운세책으로 잇는다', async ({ page }) => {
+  await page.goto('/tojeong/');
+  await page.locator('#tj-y').selectOption('1990'); await page.locator('#tj-m').selectOption('5'); await page.locator('#tj-d').selectOption('17');
+  await page.locator('#tojeong-form [type=submit]').click();
+  await expect(page.locator('.tojeong-summary')).toBeVisible();
+  await expect(page.locator('#tj-month-1')).toBeVisible();
+  await expect(page.locator('#tj-month-2')).toHaveCount(0);
+  await expect(page.locator('[data-tojeong-month="2"]')).toBeDisabled();
+  await expect(page.locator('.tojeong-locked a[href="/shop/bundle/"]')).toBeVisible();
+});
+test('/lifetime/: 기질·오행·지금 대운은 무료로 보고 나머지는 운세책 안내로 잇는다', async ({ page }) => {
+  await page.goto('/lifetime/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#a-y').fill('1990'); await page.locator('#a-m').selectOption('5'); await page.locator('#a-d').selectOption('17');
+  await page.locator('[name="a-gender"][value="F"]').check();
+  await page.locator('#tool-form [type=submit]').click();
+  await expect(page.locator('[data-life-locked] a[href="/shop/bundle/"]')).toBeVisible();
+  await expect(page.locator('#result .life h3').filter({ hasText: /^재물운$/ })).toHaveCount(0);
+});
+for (const path of ['/compatibility/']) test(`${path}: 기존 주소에서도 무료 전체 풀이 대신 990원 미리보기·구매 화면을 연다`, async ({ page }) => {
   await page.goto(path);
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#tool-form,#tojeong-form')).toHaveCount(0);
