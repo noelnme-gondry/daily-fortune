@@ -1,4 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -28,11 +31,32 @@ async function openBrowser() {
   if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH });
   if (process.platform !== 'linux') return chromium.launch();
   const { default: binary } = await import('@sparticuz/chromium');
-  return chromium.launch({ args:binary.args, executablePath:await binary.executablePath() });
+  const executablePath = await binary.executablePath();
+  // 배포 서버(Railway)에는 시스템 글꼴이 없다. 글꼴 설정이 비면 Chromium이 웹 글꼴까지 쓰지 못해
+  // 글자가 하나도 없는 PDF가 나오므로, 내장 Chromium이 함께 푼 글꼴 설정을 항상 쓰게 한다.
+  return chromium.launch({ args:binary.args, executablePath, env:{ ...process.env, FONTCONFIG_FILE:join(tmpdir(), 'fonts', 'fonts.conf') } });
 }
+
+// 웹 글꼴이 하나도 적용되지 않았으면 빈 PDF를 보내지 않고 다시 시도하도록 알린다.
+async function fontsReady(page) {
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
+  });
+  if (!loaded.some(family => /Gowun/.test(family))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
+}
+
+// 고운 글꼴에는 한자가 없다. 한자 범위만 같은 글꼴 이름에 이어 붙여 壬·水 같은 글자가 빈칸으로 나오지 않게 한다.
+// 글꼴 파일은 Noto Serif KR에서 KS X 1001 한자를 잘라 낸 것이다(src/server/fonts/README.txt).
+const hanjaFile = fileURLToPath(new URL('./fonts/hanja-serif.woff2', import.meta.url));
+// 굵기도 고운 글꼴과 똑같이 맞춰야 같은 글꼴 묶음으로 합쳐진다(범위로 쓰면 한글 글꼴을 밀어낸다).
+const hanjaCss = [['Gowun Batang', 400], ['Gowun Batang', 700], ['Gowun Dodum', 400]].map(([family, weight]) => `@font-face { font-family: '${family}'; font-style: normal; font-weight: ${weight}; font-display: block; src: url(${assetOrigin}/hanja-serif.woff2) format('woff2'); unicode-range: U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF; }`).join('\n');
+const fontLinks = [...fonts, 'hanja'].map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('');
 
 async function fontRoute(route) {
   const url = new URL(route.request().url());
+  if (url.origin === assetOrigin && url.pathname === '/hanja.css') return route.fulfill({ body:hanjaCss, contentType:'text/css', headers:{'Access-Control-Allow-Origin':'*'} });
+  if (url.origin === assetOrigin && url.pathname === '/hanja-serif.woff2') return route.fulfill({ body:await readFile(hanjaFile), contentType:'font/woff2', headers:{'Access-Control-Allow-Origin':'*'} });
   if (url.origin !== assetOrigin || !/^\/(gowun-batang|gowun-dodum)\/(400\.css|700\.css|files\/[\w.-]+\.woff2?)$/.test(url.pathname)) return route.abort();
   const file = require.resolve('@fontsource' + url.pathname);
   return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
@@ -40,17 +64,18 @@ async function fontRoute(route) {
 
 // 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
 async function bookPdf(page, html) {
-  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join(''));
+  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks);
   await page.setContent(local);
-  await page.evaluate(() => document.fonts.ready);
+  await fontsReady(page);
   return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
 }
 
 // 한 편짜리 풀이(궁합 등): 저장본을 인쇄하며 접힌 내용을 모두 펼친다.
 async function singlePdf(page, html) {
-  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')).replace('</style>', `\n${printStyle}</style>`);
+  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks).replace('</style>', `\n${printStyle}</style>`);
   await page.setContent(local);
-  await page.evaluate(async () => { for (const detail of document.querySelectorAll('details')) detail.open = true; await document.fonts.ready; });
+  await page.evaluate(() => { for (const detail of document.querySelectorAll('details')) detail.open = true; });
+  await fontsReady(page);
   return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
 }
 
@@ -64,15 +89,15 @@ async function reportsPdf(page, reports) {
   const first = reports[ids[0]];
   const style = first.match(/<style>([\s\S]*?)<\/style>/)[1];
   const books = ids.map(id => reports[id].match(/<main\b[\s\S]*?<\/main>/)[0]);
-  await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세책</title>${fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
-  await page.evaluate(async ids => {
+  await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세책</title>${fontLinks}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
+  await page.evaluate(ids => {
     document.querySelectorAll('main').forEach((book, i) => {
       for (const el of book.querySelectorAll('[id]')) el.id = ids[i] + '-' + el.id;
       for (const a of book.querySelectorAll('a[href^="#"]')) a.setAttribute('href', '#' + ids[i] + '-' + a.hash.slice(1));
       for (const detail of book.querySelectorAll('details')) detail.open = true;
     });
-    await document.fonts.ready;
   }, ids);
+  await fontsReady(page);
   return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
 }
 
