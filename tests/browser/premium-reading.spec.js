@@ -115,26 +115,24 @@ test('기존 사주 구매: 숨겨졌던 연도별 근거가 실제 읽기 화�
   await expect(frame.locator('#reading-closing')).toContainText('신강·신약');
 });
 
-test('묶음 한 건에서 세 풀이를 바꾸고 각각 다운로드하며 구매 매출은 한 번만 기록한다', async ({ page }) => {
+test('운세책 한 권을 탭 없이 열고 HTML·PDF로 받으며 구매 매출은 한 번만 기록한다', async ({ page }) => {
   const id = 'fortune_00000000-0000-4000-8000-000000000066';
   const result = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, privacyConsent: true }, today);
   await page.route(`**/api/commerce/orders/${id}`, route => route.fulfill({ json: {
     id, productId: 'bundle', title: result.title, targetYear: 2027, amount: 990, status: 'PAID', mode: 'live',
   } }));
-  await page.route(`**/orders/${id}/report?*`, route => {
-    const part = new URL(route.request().url()).searchParams.get('reading');
-    return route.fulfill({ contentType: 'text/html', body: result.reports[part] });
-  });
+  await page.route(`**/orders/${id}/report?*`, route => route.fulfill({ contentType: 'text/html', body: result.reports.book }));
   await page.goto(`/shop/result/?orderId=${id}`);
-  for (const [part, label] of [['tojeong', '토정비결'], ['lifetime', '평생 사주'], ['annual', '2027년 신년운세']]) {
-    const nav = page.getByRole('navigation', { name: '구매한 풀이 선택' });
-    const link = nav.getByRole('link', { name: label, exact: true });
-    if (part !== 'tojeong') await link.click();
-    await expect(link).toHaveAttribute('aria-current', 'page');
-    await expect(page.frameLocator('[data-purchase-report]').locator('h1').first()).toContainText(part === 'annual' ? '2027년 신년운세' : label);
-    await expect(page.locator('[data-purchase-download]')).toHaveAttribute('href', `/api/commerce/orders/${id}/report?reading=${part}&download=1`);
-    const purchases = await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'purchase').map(e => e[2]));
-    if (part === 'tojeong') expect(purchases).toMatchObject([{ value: 990, currency: 'KRW', items: [{ item_id: 'bundle', quantity: 1 }] }]);
-    else expect(purchases).toEqual([]);
-  }
+  const book = page.frameLocator('[data-purchase-report]');
+  await expect(book.locator('h1').first()).toContainText('의 운세');
+  await expect(book.getByRole('navigation', { name: '목차' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '구매한 풀이 선택' })).toHaveCount(0);
+  await expect(page.locator('[data-purchase-download]')).toHaveText('운세책 파일(HTML) 다운로드');
+  await expect(page.getByRole('link', { name: 'PDF로 받기' })).toHaveAttribute('href', `/api/commerce/orders/${id}/pdf`);
+  // 책 안의 목차 링크는 해당 파트로 이동한다.
+  await book.locator('.book-toc a[href="#part-3"]').click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  const purchases = await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'purchase').map(e => e[2]));
+  expect(purchases).toMatchObject([{ value: 990, currency: 'KRW', items: [{ item_id: 'bundle', quantity: 1 }] }]);
 });
+

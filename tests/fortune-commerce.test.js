@@ -34,7 +34,7 @@ async function fixture(t) {
   return { config, store, service, order, auth, payment, payments, approvals: () => approvals, cancellations: () => cancellations, fail: (cancel = false) => { failApproval = true; failCancel = cancel; } };
 }
 
-test('3종 묶음과 궁합은 각각 990원 KRW 단건 구매 단위를 갖는다', () => {
+test('운세책과 궁합은 각각 990원 KRW 단건 구매 단위를 갖는다', () => {
   assert.deepEqual(FORTUNE_PRODUCTS.map(p => [p.id, p.price, p.people]), [['bundle', 990, 1], ['compatibility', 990, 2]]);
   for (const p of FORTUNE_PRODUCTS) assert.equal(p.currency, 'KRW');
 });
@@ -229,15 +229,12 @@ test('실제 API: 외부 POST 콜백은 구매자 쿠키를 바꾸지 않으며 
   const callback = await request(app, `/nicepay/return?state=${order.state}`, { method: 'POST', form: true, external: true, body: { ...f.auth, orderId: id } });
   assert.equal(callback.status, 303); assert.equal(callback.headers['set-cookie'], undefined); assert.equal(callback.headers.location, `/shop/result/?orderId=${id}`);
   const download = await request(app, `/orders/${id}/report?download=1`, { cookie });
-  assert.equal(download.status, 200); assert.match(download.headers['content-disposition'], /attachment; filename="fortune-tojeong-/); assert.match(download.text, /<!doctype html>/); assert.match(download.headers['content-security-policy'], /sandbox/);
-  for (const [part, marker] of [['tojeong', 'tj-month-12'], ['lifetime', 'reading-nature'], ['annual', 'reading-quarters']]) {
-    const file = await request(app, `/orders/${id}/report?reading=${part}&download=1`, { cookie });
-    assert.equal(file.status, 200);
-    assert.ok(file.text.includes(`id="${marker}"`));
-    assert.ok(file.headers['content-disposition'].includes(`fortune-${part}-`));
-    assert.equal((await request(app, `/orders/${id}/report?reading=${part}`)).status, 404);
-  }
-  assert.equal((await request(app, `/orders/${id}/report?reading=compatibility`, { cookie })).status, 404);
+  assert.equal(download.status, 200); assert.match(download.headers['content-disposition'], /attachment; filename="fortune-book-/); assert.match(download.text, /<!doctype html>/); assert.match(download.headers['content-security-policy'], /sandbox/);
+  // 운세책 한 권: 표지·목차와 네 파트, 목차의 모든 링크가 책 안의 위치로 이어진다
+  for (const marker of ['cover', 'toc', 'part-1', 'part-2', 'part-3', 'part-4', 'tojeong-months']) assert.ok(download.text.includes(`id="${marker}"`), marker);
+  for (const [, anchor] of download.text.matchAll(/<a href="#([^"]+)"/g)) assert.ok(download.text.includes(`id="${anchor}"`), anchor);
+  // 운세책 주문은 예전 풀이 이름으로 열어도 같은 책 한 권을 보여 준다.
+  assert.match((await request(app, `/orders/${id}/report?reading=compatibility`, { cookie })).text, /data-book-version=/);
   for (const retired of ['tojeong', 'lifetime', 'annual']) {
     assert.equal((await request(app, '/orders', { method: 'POST', cookie, body: input(retired) })).status, 409);
   }
@@ -340,8 +337,8 @@ test('한국 시간 새해에 상세판이 무료로 이동하고 지난 연도�
   const service = createCommerceService({ config, store, now: () => clock });
   const buy = { ...input('bundle'), targetYear: 2027 };
   const order = await service.create(buy, 'annual-buyer');
-  assert.match((await service.payment(order.id, 'annual-buyer')).goodsName, /내 운세 3종 묶음/);
-  const legacy = { ...order, id: 'fortune_00000000-0000-4000-8000-000000000005', productId: 'annual', owner: 'old-buyer', html: order.reports.annual };
+  assert.match((await service.payment(order.id, 'annual-buyer')).goodsName, /내 운세책/);
+  const legacy = { ...order, id: 'fortune_00000000-0000-4000-8000-000000000005', productId: 'annual', owner: 'old-buyer', html: order.reports.book };
   delete legacy.reports;
   await store.put(legacy);
   clock = next;

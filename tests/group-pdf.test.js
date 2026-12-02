@@ -5,7 +5,7 @@ import { unzipSync } from 'fflate';
 import { buildMemberReports } from '../src/server/group-order.js';
 import { sendGroupZip, sendMemberPdf } from '../src/server/group-pdf.js';
 
-test('배포용 Linux Chromium으로 등록한 사람별 3종 풀이를 순번 PDF로 내보내고, 범위·한 사람 PDF를 지원한다', { skip: process.platform !== 'linux', timeout: 120000 }, async t => {
+test('배포용 Linux Chromium으로 등록한 사람별 운세책을 순번 PDF로 내보내고, 범위·한 사람 PDF를 지원한다', { skip: process.platform !== 'linux', timeout: 120000 }, async t => {
   const birth = { name: '출력 검증', y: 1990, m: 5, d: 17, calendar: 'solar', gender: 'F', noTime: true };
   const members = await buildMemberReports({ targetYear: 2027, tojeongYear: 2027, createdAt: Date.UTC(2026, 11, 1) }, [birth, { ...birth, d: 18 }, { ...birth, name: '셋째', d: 19 }], { y: 2026, m: 12, d: 1 });
   const stored = members.map((m, i) => ({ index: i + 1, ...m }));
@@ -35,6 +35,6 @@ test('배포용 Linux Chromium으로 등록한 사람별 3종 풀이를 순번 P
   assert.deepEqual(Object.keys(range), ['2. 출력 검증.pdf', '3. 셋째.pdf']);
   const one = await fetch(url + '/one');
   assert.equal(one.headers.get('content-type'), 'application/pdf');
-  assert.match(decodeURIComponent(one.headers.get('content-disposition')), /3\. 셋째 운세 3종\.pdf/);
+  assert.match(decodeURIComponent(one.headers.get('content-disposition')), /3\. 셋째 운세책\.pdf/);
   assert.equal(Buffer.from(await one.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
 });

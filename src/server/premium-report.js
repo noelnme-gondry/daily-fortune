@@ -10,6 +10,7 @@ import { compatReasons } from '../engine/compat.js';
 import T from '../content/text.js';
 import { esc } from '../site/util.js';
 import { TOJEONG } from '../content/tojeong.js';
+import { BOOK_STYLE } from './bundle-book.js';
 
 const stylesheet = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
 const reportStyle = readFileSync(new URL('../styles/premium-report.css', import.meta.url), 'utf8');
@@ -126,6 +127,8 @@ export function reportDocument(title, body, date, productId) {
 
 // 저장된 구매 원본은 불변으로 보존한다. 응답 시 스타일 갱신 및 복구 가능한 해설만 보강한다.
 export function presentStoredReport(order) {
+  // 운세책은 자체 스타일을 가진 완성 문서다. 최신 스타일만 다시 입힌다.
+  if (order.html.includes('data-book-version=')) return order.html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${BOOK_STYLE}</style>`);
   if (order.html.includes('data-reading-version="2"')) return order.html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${stylesheet}\n${reportStyle}</style>`);
   let body = order.html.match(/<main class="download-report">([\s\S]*)<\/main>/)?.[1];
   if (!body) return order.html;

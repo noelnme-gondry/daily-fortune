@@ -5,7 +5,9 @@ import { yearView } from '../client/views.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
-import { bundleReadings, fortuneProduct } from '../domain/fortune-products.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
+import { bundleBook } from './bundle-book.js';
+import { tojeongPlain } from '../domain/tojeong-plain.js';
 import { tojeongPremium, lifetimePremium, compatibilityPremium, reportDocument } from './premium-report.js';
 import { annualPassages, lifetimePassages, pairPassages, tojeongPassages, paidPassages } from './reading-passages.js';
 import { withLanguage } from '../i18n/runtime.js';
@@ -49,14 +51,12 @@ export function createFortuneReport(input, today = todayKST()) {
       const targetYear = input.targetYear;
       if (targetYear !== today.y + 1) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
       const tojeongYear = input.tojeongYear ?? targetYear;
-      const reports = {};
-      let summary;
-      for (const { id } of bundleReadings) {
-        const reading = createFortuneReport({ ...input, productId: id, targetYear: id === 'tojeong' ? tojeongYear : targetYear }, today);
-        reports[id] = reading.html;
-        if (id === 'tojeong') summary = reading.summary;
-      }
-      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세 3종 묶음 · ${targetYear}년 신년운세 포함`, summary, reports };
+      if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
+      // 한 사람의 운세책 한 권: 타고난 나 · 인생 흐름 · 내년 운세 · 토정비결
+      const chart = buildChart(engineInput(people[0]));
+      const tj = calculateTojeong(people[0], tojeongYear);
+      const book = bundleBook({ chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
+      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${targetYear}년`, summary: book.summary, reports: { book: book.html } };
     }
     let targetYear = null, title, summary, body, passages;
     if (product.id === 'tojeong') {

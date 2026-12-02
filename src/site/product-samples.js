@@ -31,7 +31,7 @@ function examplesFor(id, today) {
 export function productSamples(product, today) {
   const entries = examplesFor(product.id, today);
   const title = product.people === 2 ? '가상 두 사람의 궁합 예시' : '가상 인물의 운세 예시';
-  const buy = product.people === 2 ? '두 사람 궁합 구매하기' : '내 운세 3종 구매하기';
+  const buy = product.people === 2 ? '두 사람 궁합 구매하기' : '내 운세책 구매하기';
   const subjects = product.people === 2 ? [example, partner] : [example];
   const inputs = subjects.map(p => `양력 ${p.y}년 ${p.m}월 ${p.d}일 ${p.time}`).join(' / ');
   return `<section class="shop-samples" aria-label="구매와 예시">

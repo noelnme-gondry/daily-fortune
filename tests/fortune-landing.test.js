@@ -116,7 +116,7 @@ test('한국어 홈과 삼재 검색 문구는 KST 연도가 바뀔 때 실제 �
     const current = createSite({ site: origin, assets: {}, now: Date.parse(instant) });
     const home = current.render('/');
     assert.ok(home.includes(`${nextYear - 1}년 신년운세는 무료`));
-    assert.ok(home.includes(`${nextYear}년 신년운세는 세 가지를 묶어 990원`));
+    assert.ok(home.includes(`${nextYear}년 신년운세·토정비결을 한 권에 담은 내 운세책은 990원`));
     assert.ok(!home.includes(`href="/year/${nextYear}/"`));
     assert.equal(current.has(`/year/${nextYear}/`), false);
     assert.ok(current.render('/tti/samjae/').includes(`<title>${expectedTitle}</title>`));

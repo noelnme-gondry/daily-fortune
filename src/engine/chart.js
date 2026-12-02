@@ -8,6 +8,7 @@ import { Solar, lunarText, solarOfLunar, utcOffset } from './calendar.js';
 import { resolveBirthTime, offsetNote } from '../domain/birth-time.js';
 import { BIRTH_YEAR_MIN, BIRTH_YEAR_MAX } from '../domain/birth-input.js';
 import { STRENGTH_BANDS, BALANCE_THRESHOLD, BRANCH_STRENGTH_WEIGHT, SEASON_BONUS } from '../domain/chart-rules.js';
+import { chartBasis, chartGyeok, yongMethod } from './structure.js';
 
 const PILLAR_KO = { year: '년주', month: '월주', day: '일주', hour: '시주' };
 
@@ -108,14 +109,20 @@ export function analyze(pillars, gender = 'M') {
     if (drains[0] === 2) favG[0] += 0.9; else favG[4] += 0.7;
     favG[drains[0]] -= 0.5;
   }
-  const tilt = Math.min(1, Math.abs(ratio - BALANCE_THRESHOLD) / 0.15 + 0.35);
-  favG = favG.map((v) => v * tilt);
+  // 원국 구조: 강약의 세 근거·격국·용신을 고른 방법(억부·통관·종격)
+  const basis = chartBasis(pillars, positions);
+  const gyeok = chartGyeok(pillars, positions);
+  const method = yongMethod({ ratio, groupW, roots: basis.roots, strong });
+  if (method.bonus) favG[method.bonus[0]] += method.bonus[1];
+  const tilt = method.favG ? 1 : Math.min(1, Math.abs(ratio - BALANCE_THRESHOLD) / 0.15 + 0.35);
+  favG = (method.favG || favG).map((v) => v * tilt);
   const fav = [0, 0, 0, 0, 0];
   favG.forEach((v, g) => { fav[(STEM_EL[dm] + g) % 5] = v; });
   const mb = pillars.month.b;
   let seasonalElement = null;
-  if ([11, 0, 1].includes(mb) && counts[1] <= 1) { fav[1] += SEASON_BONUS; seasonalElement = 1; }
-  if ([5, 6, 7].includes(mb) && counts[4] <= 1) { fav[4] += SEASON_BONUS; seasonalElement = 4; }
+  // 조후: 겨울(해·자·축월)에 불이 거의 없으면 화, 여름(사·오·미월)에 물이 거의 없으면 수를 보탠다. 종격은 세력을 따르므로 제외한다.
+  if (!method.favG && [11, 0, 1].includes(mb) && counts[1] <= 1) { fav[1] += SEASON_BONUS; seasonalElement = 1; }
+  if (!method.favG && [5, 6, 7].includes(mb) && counts[4] <= 1) { fav[4] += SEASON_BONUS; seasonalElement = 4; }
   const order = [0, 1, 2, 3, 4].sort((a, b) => fav[b] - fav[a]);
   const roles = { yong: order[0], hee: order[1], han: order[2], gu: order[3], gi: order[4] };
 
@@ -163,6 +170,7 @@ export function analyze(pillars, gender = 'M') {
     key, gender, pillars, positions, dm, cols, counts, weights, groupW, ratio, strengthLabel, strong,
     fav, roles, ss, natalSS, tenGodCount,
     analysisBasis: { support: sup, total: tot, seasonalElement },
+    structure: { basis, gyeok, method: method.method, follow: method.follow, between: method.between, bridge: method.bridge, seasonalElement },
   };
 }
 

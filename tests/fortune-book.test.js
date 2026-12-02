@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildChart } from '../src/engine/chart.js';
+import { bundleBook } from '../src/server/bundle-book.js';
+import { createFortuneReport } from '../src/server/fortune-report.js';
+import { tojeongPlain } from '../src/domain/tojeong-plain.js';
+import { READINGS } from '../src/content/tojeong-readings.js';
+import { withLanguage } from '../src/i18n/runtime.js';
+
+const today = { y: 2026, m: 12, d: 2 };
+const person = { name: '책 검증', y: 1991, m: 7, d: 21, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '09:15' };
+
+test('운세책은 표지·목차와 네 파트를 담고 목차의 모든 링크가 책 안의 위치로 이어진다', () => {
+  const { reports, title } = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true }, today);
+  const html = reports.book;
+  assert.equal(title, '책 검증의 운세책 · 2027년');
+  for (const id of ['cover', 'toc', 'part-1', 'part-2', 'part-3', 'part-4', 'structure', 'life-graph', 'year-months', 'tojeong-together', 'tojeong-months']) assert.ok(html.includes(`id="${id}"`), id);
+  const links = [...html.matchAll(/<a href="#([^"]+)"/g)].map(m => m[1]);
+  assert.ok(links.length > 20);
+  for (const anchor of links) assert.ok(html.includes(`id="${anchor}"`), anchor);
+  // 대운 9개가 모두 목차와 본문에 있고 지금 시기가 표시된다.
+  assert.equal((html.match(/class="book-cycle[^"]*" id="cycle-/g) || []).length, 9);
+  assert.match(html, /지금 이 시기/);
+  // 사주와 토정비결 함께 읽기: 양력 열두 달을 모두 비교한다.
+  const together = html.slice(html.indexOf('id="tojeong-together"'), html.indexOf('id="tojeong-year"'));
+  assert.equal((together.match(/<tr class="is-/g) || []).length, 12);
+  assert.doesNotMatch(html, /3종|이 모델이|로 읽습니다|undefined|NaN/);
+});
+
+test('토정비결 쉬운 풀이는 144괘 모두 새 문장으로 쓰고 옛 문체를 옮기지 않는다', () => {
+  const tones = new Set();
+  for (const code of Object.keys(READINGS)) {
+    const r = { code, targetYear: 2027, upper: +code[0], middle: +code[1], lower: +code[2], values: {}, period: { start: { y: 2027, m: 2, d: 7 }, end: { y: 2028, m: 1, d: 25 } } };
+    const t = tojeongPlain(r, READINGS[code]);
+    assert.ok(['밝은 괘', '어두운 괘', '좋고 나쁨이 섞인 괘'].includes(t.label));
+    assert.equal(t.months.length, 12);
+    for (const m of t.months) {
+      tones.add(m.tone);
+      assert.ok(m.line.length >= 10, `${code}-${m.m}`);
+      assert.doesNotMatch(m.line, /리라|로다|도다|하라\.|할꼬|생남|소첩|기도/, `${code}-${m.m}: ${m.line}`);
+      assert.ok(!READINGS[code].months[m.m].includes(m.line.slice(0, 16)), `${code}-${m.m} 원문 복사`);
+    }
+  }
+  assert.deepEqual([...tones].sort(), ['good', 'low', 'mid']);
+});
+
+test('원국 구조: 득령·득지·득세와 격국을 내고, 뿌리 없이 고립된 일간은 종격으로 세력을 따른다', () => {
+  const c = withLanguage('ko', () => buildChart({ y: 1991, m: 7, d: 21, calendar: 'solar', time: '09:15', gender: 'F' }));
+  assert.deepEqual([c.structure.basis.deukryeong, c.structure.basis.deukji, c.structure.basis.deukse], [false, false, false]);
+  assert.equal(c.structure.gyeok.name, '상관격');
+  assert.equal(c.structure.method, '억부-생조');
+  const follow = withLanguage('ko', () => buildChart({ y: 2012, m: 9, d: 13, calendar: 'solar', time: '00:28', gender: 'F' }));
+  assert.equal(follow.structure.method, '종격');
+  assert.equal(follow.structure.basis.roots.length, 0);
+  // 종격은 일간을 돕는 오행 대신 가장 큰 세력 쪽을 용신으로 삼는다.
+  assert.notEqual(follow.roles.yong, follow.dm >> 1);
+  const book = withLanguage('ko', () => bundleBook({ chart: follow, person: { name: '종격' }, today, targetYear: 2027, tojeong: null }));
+  assert.match(book.html, /종격/);
+});

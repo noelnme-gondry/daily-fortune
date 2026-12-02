@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { Zip, ZipPassThrough } from 'fflate';
 import { chromium } from 'playwright-core';
 import { memberReports } from './group-order.js';
-import { bundleReadings } from '../domain/fortune-products.js';
+import { LEGACY_BUNDLE_READINGS } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
 
 const require = createRequire(import.meta.url);
@@ -38,13 +38,22 @@ async function fontRoute(route) {
   return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
 }
 
+// 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
+async function bookPdf(page, html) {
+  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join(''));
+  await page.setContent(local);
+  await page.evaluate(() => document.fonts.ready);
+  return page.pdf({ format:'A4', preferCSSPageSize:true, printBackground:true, outline:true });
+}
+
 async function personPdf(page, member) {
   const reports = memberReports(member);
-  const ids = bundleReadings.map(part => part.id);
+  if (reports.book) return bookPdf(page, reports.book);
+  const ids = LEGACY_BUNDLE_READINGS.map(part => part.id);
   const first = reports[ids[0]];
   const style = first.match(/<style>([\s\S]*?)<\/style>/)[1];
   const books = ids.map(id => reports[id].match(/<main\b[\s\S]*?<\/main>/)[0]);
-  await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세 3종 묶음</title>${fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
+  await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세책</title>${fonts.map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('')}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
   await page.evaluate(async ids => {
     document.querySelectorAll('main').forEach((book, i) => {
       for (const el of book.querySelectorAll('[id]')) el.id = ids[i] + '-' + el.id;
@@ -98,11 +107,22 @@ export async function sendGroupZip({ id, entries, load }, res) {
   });
 }
 
+// 한 사람 주문의 운세책 PDF (선택권 주문이 아닌 단건 구매)
+export async function sendBookPdf(html, personName, res) {
+  await withPrintPage(async page => {
+    const pdf = await bookPdf(page, html);
+    const name = `${safeName(personName || '나')} 운세책.pdf`;
+    const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    res.set('Content-Disposition', `attachment; filename="fortune-book.pdf"; filename*=UTF-8''${encoded}`);
+    res.type('application/pdf').send(pdf);
+  });
+}
+
 export async function sendMemberPdf(member, res) {
   await withPrintPage(async page => {
     const pdf = await personPdf(page, member);
     // 한글만 든 기본 filename은 '?'로 바뀌어 Chromium이 무시한다. 영문 대체 이름과 UTF-8 이름을 함께 보낸다.
-    const name = `${member.index}. ${safeName(member.name)} 운세 3종.pdf`;
+    const name = `${member.index}. ${safeName(member.name)} 운세책.pdf`;
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-person-${member.index}.pdf"; filename*=UTF-8''${encoded}`);
     res.type('application/pdf').send(pdf);

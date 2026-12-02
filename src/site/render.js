@@ -56,8 +56,8 @@ function routeTable(ctx) {
     const name = { tojeong: tr(`${year}년 토정비결`, `${year} Tojeong`), lifetime: tr('평생 사주', 'Lifetime saju'), compatibility: tr('사주 궁합', 'Saju compatibility') }[id];
     return {
       ...product, path: c.path,
-      title: id === 'compatibility' ? tr('두 사람의 사주 궁합 · 990원', 'Two-person saju compatibility · KRW 990') : tr(`${name} | 내 운세 3종 묶음 990원`, `${name} | Three-reading fortune bundle`),
-      description: tr(`${name}의 풀이 예시와 구매 방법을 확인하세요. ${id === 'compatibility' ? '두 사람의 상세 궁합은 990원입니다.' : '토정비결·평생 사주·내년 신년운세 세 가지를 990원에 엽니다.'}`, `Explore ${name} and its Korean reading. ${id === 'compatibility' ? 'A two-person reading costs KRW 990.' : 'One KRW 990 bundle includes Tojeong, lifetime saju and next year’s fortune.'}`),
+      title: id === 'compatibility' ? tr('두 사람의 사주 궁합 · 990원', 'Two-person saju compatibility · KRW 990') : tr(`${name} | 내 운세책 990원`, `${name} | Personal fortune book`),
+      description: tr(`${name}의 풀이 예시와 구매 방법을 확인하세요. ${id === 'compatibility' ? '두 사람의 상세 궁합은 990원입니다.' : '타고난 사주·평생의 인생 흐름·내년 운세·토정비결을 990원에 한 권으로 받습니다.'}`, `Explore ${name} and its Korean reading. ${id === 'compatibility' ? 'A two-person reading costs KRW 990.' : 'One KRW 990 fortune book covers your natal chart, life cycles, next year and Tojeong.'}`),
       supplement: id === 'tojeong' ? yearGuide(year, c, c.path) : '',
       body: product.body + (id === 'lifetime' ? lifetimeExample(c.today, 'report-start') : id === 'compatibility' ? compatibilityExample(c.today, 'report-start') : tojeongYearReference(year)),
     };
@@ -205,7 +205,7 @@ ${SITE.name}는 한국어 사주명리 운세 사이트입니다. 생년월일�
 주요 사실:
 - 영어판 K-Fortune: ${site}/en/ — 동일한 기능·계산으로 영어 화면과 결과 해설을 제공합니다. 브라우저 기본 언어가 한국어가 아니면 영어판으로 연결되며, 직접 선택한 언어를 우선합니다.
 - 이용 요금: ${FREE_ACCESS.description}
-- 내 운세 3종 묶음은 990원 단건 결제로 한 사람의 토정비결·평생 사주·내년 신년운세를 모두 제공합니다. 궁합은 두 사람의 별도 상품입니다. ${site}/shop/bundle/
+- 내 운세책은 990원 단건 결제로 한 사람의 타고난 사주·평생의 10년 대운·내년 운세·토정비결을 한 권(PDF 포함)으로 제공합니다. 궁합은 두 사람의 별도 상품입니다. ${site}/shop/bundle/
 - 년주는 입춘, 월주는 절기 절입 시각으로 바뀝니다. 시주는 동경 127.5° 평균태양시로 정하며, 현행 한국 표준시(UTC+9)·서머타임 미적용 기준으로 30분을 뺍니다. 이 기준에서 밤 11시 30분부터 다음 날 자시이며, 과거 표준시·서머타임 기간에는 경계가 달라집니다. 출생지별 진태양시는 계산하지 않습니다.
 - 시간 미상 처리와 한계: ${site}/about/#unknown-time . 시주를 제외하면 전체 오행·용신·운세 점수가 달라질 수 있으며 예측 정확도를 보장하지 않습니다.
 - 시진만 아는 경우 출생일의 표준시·서머타임에 맞춘 시계 기준 구간(평시 자시 23:30~01:30, 축시 01:30~03:30 …)에서 고르며, 구간 가운데 시각으로 같은 보정을 거쳐 계산합니다.
@@ -245,7 +245,7 @@ function llmsFull(ctx) {
   const out = [`# ${SITE.name} 전체 요약`, '', `> ${SITE.description}`, '', `출처: ${site}/ · 최종 업데이트 ${CONTENT_UPDATED}`, ''];
   out.push('## 계산 방법', '', ABOUT.lead, '');
   for (const s of ABOUT.sections) { out.push(`### ${s.h}`, ...s.items.map((i) => `- ${i}`), ''); }
-  out.push('## 내 운세 3종 묶음', '', '990원 단건 결제로 한 사람의 토정비결·평생 사주·내년 신년운세와 각 풀이 다운로드를 제공합니다.', TOJEONG.convention, TOJEONG.readingNote, TOJEONG.editionNote, `이용: ${site}/shop/bundle/`, `해설 출처 (MIT): ${TOJEONG.source}`, '');
+  out.push('## 내 운세책', '', '990원 단건 결제로 한 사람의 타고난 사주·평생의 10년 대운·내년 운세·토정비결을 표지와 목차가 있는 한 권으로 제공합니다. 토정비결은 괘의 길흉 방향을 바탕으로 이 사이트가 쉬운 말로 새로 쓴 풀이입니다.', TOJEONG.convention, TOJEONG.readingNote, TOJEONG.editionNote, `이용: ${site}/shop/bundle/`, `해설 출처 (MIT): ${TOJEONG.source}`, '');
   for (const f of TOJEONG.faq) out.push(`### ${f.q}`, f.a, '');
   out.push('## 사주 용어 사전', '');
   for (const g of GLOSSARY) out.push(`- **${g.term}(${g.hanja})**: ${g.def}`);

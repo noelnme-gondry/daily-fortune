@@ -57,7 +57,7 @@ test('한국어 엑셀이 저장한 EUC-KR CSV도 읽는다', () => {
   assert.deepEqual(parsed.people.map(p => [p.name, p.gender, p.noTime]), [['홍길동', 'M', true]]);
 });
 
-test('2명 이상 묶음은 대상 없이 선택권 주문이 되고, 등록한 사람마다 구매 연도의 3종 풀이를 만든다', async () => {
+test('2명 이상 묶음은 대상 없이 선택권 주문이 되고, 등록한 사람마다 구매 연도의 운세책을 만든다', async () => {
   const today = todayKST();
   const input = { productId: 'bundle', quantity: 20, targetYear: today.y + 1, tojeongYear: today.y };
   const { report, price } = await buildOrderReport(input, today);
@@ -69,14 +69,15 @@ test('2명 이상 묶음은 대상 없이 선택권 주문이 되고, 등록한 
   const members = await buildMemberReports(order, people, today);
   for (const [i, m] of members.entries()) {
     const parts = memberReports(m);
-    assert.deepEqual(Object.keys(parts), ['tojeong', 'lifetime', 'annual']);
-    for (const html of Object.values(parts)) assert.ok(html.includes('<h1>' + people[i].name + '의 '));
+    assert.deepEqual(Object.keys(parts), ['book']);
+    assert.ok(parts.book.includes('<h1>' + people[i].name + '의 운세</h1>'));
+    for (const id of ['part-1', 'part-2', 'part-3', 'part-4']) assert.ok(parts.book.includes(`id="${id}"`), id);
   }
   await assert.rejects(buildMemberReports(order, [{ ...people[0], name: '' }, people[1]], today), e => e.status === 400 && /^1번째 사람 · 이름/.test(e.message));
   // 해가 바뀐 뒤 등록해도 구매한 신년운세 연도로 만든다.
   const later = { y: today.y + 1, m: 1, d: 5 };
   const [kept] = await buildMemberReports(order, [people[0]], later);
-  assert.match(memberReports(kept).annual, new RegExp(`${today.y + 1}년`));
+  assert.match(memberReports(kept).book, new RegExp(`<h2>${today.y + 1}년 운세</h2>`));
 });
 
 async function creditFixture(t) {
@@ -127,7 +128,7 @@ test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 
   const [listed] = await service.list('buyer');
   assert.deepEqual([listed.used, listed.remaining], [3, 0]);
   const full = await service.get(order.id, 'buyer', true);
-  assert.match(memberReports(await service.member(full, 2)).lifetime, /둘의 평생 사주/);
+  assert.match(memberReports(await service.member(full, 2)).book, /<h1>둘의 운세<\/h1>/);
   await assert.rejects(service.member(full, 4), e => e.status === 404);
   const next = await service.create(buy, 'buyer');
   assert.notEqual(next.id, order.id, '이미 결제한 선택권 주문을 새 구매로 재사용하지 않는다');

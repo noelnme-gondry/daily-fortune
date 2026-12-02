@@ -3,9 +3,14 @@ import { periodPractice } from './period-practice.js';
 const closingChapter = { id: 'closing', title: '풀이를 읽고 난 뒤', titleEn: 'Practical next steps', detail: '걱정될 때의 대처·실천·사주 읽기 도움말' };
 export const READING_CHAPTERS = Object.freeze({
   bundle: [
-    { id: 'tojeong', title: '토정비결', titleEn: 'Tojeong', detail: '선택한 한 해의 총운과 음력 열두 달 풀이' },
-    { id: 'lifetime', title: '평생 사주', titleEn: 'Lifetime saju', detail: '타고난 성향, 오행과 대운, 앞으로의 주요 시기' },
-    { id: 'annual', title: '내년 신년운세', titleEn: 'Next year’s fortune', detail: '내년의 일곱 분야와 열두 달 상세 운세' },
+    { id: 'nature', title: '타고난 나', titleEn: 'Who you are', detail: '성격·사주의 구조·일과 적성·재물·연애와 결혼·건강' },
+    { id: 'life', title: '인생 흐름', titleEn: 'Your life in ten-year cycles', detail: '평생의 10년 대운을 시기마다 자세히, 평생 운 그래프' },
+    { id: 'year', title: '내년 운세', titleEn: 'Next year’s fortune', detail: '내년의 일곱 분야와 열두 달 운세' },
+    { id: 'tojeong', title: '토정비결', titleEn: 'Tojeong', detail: '선택한 해의 괘와 음력 열두 달을 쉬운 말로' },
+  ],
+  // 2026-12 이전 묶음 주문은 세 풀이를 따로 저장했다.
+  bundleLegacy: [
+    { id: 'tojeong', title: '토정비결' }, { id: 'lifetime', title: '평생 사주' }, { id: 'annual', title: '내년 신년운세' },
   ],
   annual: [
     { id: 'annual', title: '한 해의 총운', titleEn: 'Your year ahead', detail: '세운과 대운으로 읽는 종합·일곱 분야 풀이' },

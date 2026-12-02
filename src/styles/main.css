@@ -1424,9 +1424,9 @@ body:has(dialog[open]) { overflow: hidden; }
   .site-menu { padding: 16px; }
 }
 
-.reading-contents.is-bundle { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.reading-contents.is-bundle { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .reading-contents.is-bundle .reading-contents-cell { grid-column: auto; background: var(--paper); }
-.reading-contents.is-bundle.is-compact { flex: 0 0 auto; }
+.reading-contents.is-bundle.is-compact { flex: 0 0 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fortune-product:has(.is-bundle) .fortune-product-bottom { margin-top: auto; }
 @media (max-width: 760px) {
   .reading-contents.is-bundle { grid-template-columns: minmax(0, 1fr); }

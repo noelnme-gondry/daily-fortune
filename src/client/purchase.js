@@ -1,7 +1,7 @@
 import { wireProductSamples } from './product-samples.js';
 import { wireBundlePurchase, won } from './bundle-purchase.js';
 import { mountCredits } from './bundle-credits.js';
-import { bundleReadings, fortuneProduct } from '../domain/fortune-products.js';
+import { LEGACY_BUNDLE_READINGS, fortuneProduct } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
 import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference } from './profile.js';
@@ -264,7 +264,7 @@ async function mountResult() {
       return;
     }
     const who = order.members.find(m => m.index === viewing);
-    $('[data-purchase-result-title]').textContent = `${who.index}. ${who.name}의 운세 3종`;
+    $('[data-purchase-result-title]').textContent = `${who.index}. ${who.name}의 운세책`;
     const back = document.createElement('a'); back.className = 'sbtn'; back.href = `?orderId=${encodeURIComponent(id)}`;
     back.textContent = order.remaining > 0 ? `← 선택권 ${order.remaining}개 남음 · 다른 사람 등록하기` : '← 등록한 사람 목록';
     const pdf = document.createElement('a'); pdf.className = 'btn ghost'; pdf.href = `/api/commerce/orders/${encodeURIComponent(id)}/members/${viewing}/pdf`; pdf.textContent = `${who.name} PDF 다운로드`;
@@ -272,23 +272,8 @@ async function mountResult() {
     $('[data-purchase-report]').before(bar);
     memberParam = '&member=' + viewing;
   }
-  if (order.productId === 'bundle') {
-    const selected = search.get('reading');
-    const reading = bundleReadings.find(r => r.id === selected) || bundleReadings[0];
-    const nav = document.createElement('nav');
-    nav.className = 'reading-entry';
-    nav.setAttribute('aria-label', '구매한 풀이 선택');
-    for (const part of bundleReadings) {
-      const link = document.createElement('a');
-      link.href = `?orderId=${encodeURIComponent(id)}&reading=${part.id}${memberParam}`;
-      link.textContent = part.id === 'annual' ? `${order.targetYear}년 신년운세` : part.title;
-      if (part === reading) link.setAttribute('aria-current', 'page');
-      nav.append(link);
-    }
-    $('[data-purchase-report]').before(nav);
-    url += `?reading=${reading.id}${memberParam}`;
-    $('[data-purchase-download]').textContent = `${reading.id === 'annual' ? order.targetYear + '년 신년운세' : reading.title} 다운로드`;
-  }
+  const legacyReading = LEGACY_BUNDLE_READINGS.find(r => r.id === search.get('reading')) || LEGACY_BUNDLE_READINGS[0];
+  if (order.productId === 'bundle') url += `?reading=${legacyReading.id}${memberParam}`;
   // 승인 확인과 본문 응답까지 성공한 후에만 구매 완료·다운로드를 표시한다.
   let html;
   try {
@@ -296,6 +281,29 @@ async function mountResult() {
     if (!response.ok) { const body = await response.json(); throw Object.assign(new Error(body.message), { status: response.status }); }
     html = await response.text();
   } catch (e) { trackCheckoutError(order.productId, 'report_load', errorCode(e)); throw e; }
+  const book = html.includes('data-book-version=');
+  if (order.productId === 'bundle' && book) {
+    // 운세책 한 권: 목차는 책 안에 있다. 한 사람 주문은 PDF도 함께 받는다.
+    $('[data-purchase-download]').textContent = '운세책 파일(HTML) 다운로드';
+    if (!order.members) {
+      const pdf = document.createElement('a'); pdf.className = 'btn'; pdf.href = `/api/commerce/orders/${encodeURIComponent(id)}/pdf`; pdf.textContent = 'PDF로 받기';
+      $('[data-purchase-download]').after(pdf);
+    }
+  } else if (order.productId === 'bundle') {
+    // 예전 묶음 주문: 세 풀이를 따로 연다.
+    const nav = document.createElement('nav');
+    nav.className = 'reading-entry';
+    nav.setAttribute('aria-label', '구매한 풀이 선택');
+    for (const part of LEGACY_BUNDLE_READINGS) {
+      const link = document.createElement('a');
+      link.href = `?orderId=${encodeURIComponent(id)}&reading=${part.id}${memberParam}`;
+      link.textContent = part.id === 'annual' ? `${order.targetYear}년 신년운세` : part.title;
+      if (part === legacyReading) link.setAttribute('aria-current', 'page');
+      nav.append(link);
+    }
+    $('[data-purchase-report]').before(nav);
+    $('[data-purchase-download]').textContent = `${legacyReading.id === 'annual' ? order.targetYear + '년 신년운세' : legacyReading.title} 다운로드`;
+  }
   const frame = $('[data-purchase-report]');
   trackPurchase(order);
   frame.addEventListener('load', () => {

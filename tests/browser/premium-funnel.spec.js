@@ -3,7 +3,7 @@ import { todayKST } from '../../src/engine/core.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000011';
 
-test('3종 묶음 목차는 넓은 화면에서 한 행, 좁은 화면에서 세 행으로 정렬된다', async ({ page }) => {
+test('운세책 목차 네 파트는 상품 페이지에서 넓으면 한 행·좁으면 네 행, 상품 카드에서는 2×2로 정렬된다', async ({ page }) => {
   for (const path of ['/shop/', '/shop/bundle/']) {
     await page.goto(path);
     if (path === '/shop/bundle/') await page.locator('.shop-contents summary').click();
@@ -14,9 +14,10 @@ test('3종 묶음 목차는 넓은 화면에서 한 행, 좁은 화면에서 세
         const { x, y, width, height } = el.getBoundingClientRect();
         return { x, y, width, height };
       }));
-      expect(cells).toHaveLength(3);
-      expect(new Set(cells.map(c => c.y)).size).toBe(width > 760 ? 1 : 3);
-      expect(new Set(cells.map(c => c.x)).size).toBe(width > 760 ? 3 : 1);
+      expect(cells).toHaveLength(4);
+      const compact = path === '/shop/';
+      expect(new Set(cells.map(c => c.y)).size).toBe(compact ? 2 : width > 760 ? 1 : 4);
+      expect(new Set(cells.map(c => c.x)).size).toBe(compact ? 2 : width > 760 ? 4 : 1);
       expect(Math.max(...cells.map(c => c.width)) - Math.min(...cells.map(c => c.width))).toBeLessThan(1);
       if (width > 760) expect(new Set(cells.map(c => c.height)).size).toBe(1);
     }
@@ -56,7 +57,7 @@ for (const width of [320, 390, 768, 1440]) test(`${width}px: 콘텐츠의 목차
     await page.goto(path);
     const card = page.locator('.premium-entry'), link = card.locator('[data-commerce-select]');
     await expect(card).toHaveCount(1);
-    await expect(card.locator('li')).toHaveCount(3);
+    await expect(card.locator('li')).toHaveCount(product === 'bundle' ? 4 : 3);
     await expect(link).toHaveAttribute('href', `${path.startsWith('/en/') ? '/en' : ''}/${product === 'bundle' ? 'shop/bundle' : product}/`);
     expect(await events(page, 'view_item_list')).toHaveLength(0);
     await link.scrollIntoViewIfNeeded();
@@ -276,7 +277,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 구매 이동 버튼은 
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
   await page.goto('/shop/bundle/');
   const disclosure = page.locator('[data-product-samples]');
-  const buy = page.getByRole('link', { name: '내 운세 3종 구매하기', exact: true });
+  const buy = page.getByRole('link', { name: '내 운세책 구매하기', exact: true });
   await expect(disclosure).not.toHaveAttribute('open');
   await expect(buy).toBeHidden();
   await disclosure.locator('summary').click();
@@ -311,6 +312,6 @@ test('무료 개인 분야에서 같은 상품 발췌를 열고 출생 정보 �
   await expect(page.locator('[data-sample-choice]')).toHaveValue('annual-love');
   await expect(page.locator('[data-sample-passage="annual-love"]')).toBeVisible();
   await expect(page.getByText('가상 인물 예시 열람 중')).toBeInViewport();
-  await page.getByRole('link', { name: '내 운세 3종 구매하기', exact: true }).click();
+  await page.getByRole('link', { name: '내 운세책 구매하기', exact: true }).click();
   await expect(page.locator('#report-start')).toBeFocused();
 });

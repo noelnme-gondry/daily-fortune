@@ -13,7 +13,7 @@ export function premiumEntry(page, ctx) {
   const p = productEdition(fortuneProduct(id), ctx.today.y + 1);
   if (!isEnglish() && ['/today/', '/tomorrow/'].includes(page.path)) {
     const entry = Object.entries(entryQuestions).map(([area, question]) => `<aside class="daily-product-link" data-reading-offer="${area}" data-commerce-list="reading_footer" data-commerce-item="${id}">
-      <p>${question}</p><a data-commerce-select href="${productPath(id, ctx.cfg.paidReadings)}#sample-annual-${area}">신년운세 예시 읽기</a> <small>내 운세 3종 · ${p.price}원</small></aside>`).join('');
+      <p>${question}</p><a data-commerce-select href="${productPath(id, ctx.cfg.paidReadings)}#sample-annual-${area}">신년운세 예시 읽기</a> <small>내 운세책 · ${p.price}원</small></aside>`).join('');
     return `<template data-premium-result>${entry}</template>`;
   }
   const chapters = id === 'bundle' ? p.chapters : [p.chapters[0], p.chapters[1], p.chapters.find(c => c.id === 'closing')].filter(Boolean);

@@ -122,7 +122,7 @@ test('묶음 2명 이상은 수량만 고르고 출생 정보 없이 바로 결�
     requests.push(route.request().postDataJSON());
     return route.fulfill({ json: { id: orderId, status: 'PENDING', amount: 15840 } });
   });
-  await page.route('**/api/commerce/orders/*/payment', route => route.fulfill({ json: { amount: 15840, method: route.request().postDataJSON().method, orderId, goodsName: '내 운세 3종 묶음 · 20명' } }));
+  await page.route('**/api/commerce/orders/*/payment', route => route.fulfill({ json: { amount: 15840, method: route.request().postDataJSON().method, orderId, goodsName: '내 운세책 · 20명' } }));
   await page.goto('/shop/bundle/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   const quantity = page.getByRole('spinbutton', { name: '구매 수량 (명)' });
@@ -162,7 +162,7 @@ function xlsx(rows) {
   }));
 }
 test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 파일을 올리면 그 인원의 PDF를 내려받는다', async ({ page }) => {
-  const order = { id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 3, remaining: 3, members: [], title: '내 운세 3종 묶음 · 3명', amount: 2970, targetYear: 2027, mode: 'sandbox' };
+  const order = { id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 3, remaining: 3, members: [], title: '내 운세책 · 3명', amount: 2970, targetYear: 2027, mode: 'sandbox' };
   const posted = [];
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: order }));
   await page.route(`**/api/commerce/orders/${orderId}/members`, route => {
@@ -193,7 +193,7 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
   await page.getByRole('button', { name: '선택권 1개 쓰고 운세 열기' }).click();
   await expect(page).toHaveURL(/member=1/);
   expect(posted[0]).toEqual([expect.objectContaining({ name: '엄마', y: 1990, m: 5, d: 17, gender: 'F' })]);
-  await expect(page.locator('[data-purchase-result-title]')).toHaveText('1. 엄마의 운세 3종');
+  await expect(page.locator('[data-purchase-result-title]')).toHaveText('1. 엄마의 운세책');
   await expect(page.frameLocator('[data-purchase-report]').getByRole('heading', { name: '엄마의 평생 사주' })).toBeVisible();
   await expect(page.getByRole('link', { name: '엄마 PDF 다운로드' })).toHaveAttribute('href', `/api/commerce/orders/${orderId}/members/1/pdf`);
   await page.getByRole('link', { name: '← 선택권 2개 남음 · 다른 사람 등록하기' }).click();
@@ -225,7 +225,7 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
 });
 
 test('구매 보관함은 선택권 주문의 남은 수량과 등록 화면을 보여 준다', async ({ page }) => {
-  await page.route('**/api/commerce/orders', route => route.fulfill({ json: [{ id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 20, used: 3, remaining: 17, title: '내 운세 3종 묶음 · 20명', amount: 15840 }] }));
+  await page.route('**/api/commerce/orders', route => route.fulfill({ json: [{ id: orderId, status: 'PAID', productId: 'bundle', credits: true, quantity: 20, used: 3, remaining: 17, title: '내 운세책 · 20명', amount: 15840 }] }));
   await page.goto('/shop/orders/');
   await expect(page.locator('.purchase-order')).toContainText('남은 선택권 17개 · 20개 중 3개 사용');
   await expect(page.getByRole('link', { name: '사람 등록·PDF 받기' })).toHaveAttribute('href', `/shop/result/?orderId=${orderId}`);

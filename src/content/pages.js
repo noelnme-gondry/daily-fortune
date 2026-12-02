@@ -10,7 +10,7 @@ import { PERIOD_SCORE_LIMITS } from '../engine/fortune.js';
 // 무료 이용 범위는 첫 화면·FAQ·구조화 데이터·AI용 요약에서 함께 사용합니다.
 export const FREE_ACCESS = bilingual({
   summary: '오늘의 운세부터 내 사주까지',
-  description: '기본 운세와 만세력은 회원가입 없이 무료로 이용할 수 있습니다. 토정비결·평생 사주·내년 신년운세는 세 가지를 묶어 990원입니다. 두 사람의 궁합은 별도 990원이며 각 풀이를 다운로드할 수 있습니다.',
+  description: '기본 운세와 만세력은 회원가입 없이 무료로 이용할 수 있습니다. 타고난 사주·평생의 인생 흐름·내년 운세·토정비결을 담은 내 운세책은 990원입니다. 두 사람의 궁합은 별도 990원이며 각 풀이를 다운로드할 수 있습니다.',
   price: '0',
   currency: 'KRW',
 }, EN.FREE_ACCESS);
@@ -21,7 +21,7 @@ export const SITE = bilingual({
   alt: BRAND.alt,
   searchName: `${BRAND.descriptor} | ${BRAND.name}`,
   tagline: FREE_ACCESS.summary,
-  description: '무료 운세·만세력과 990원 단건 운세 상품을 제공합니다. 운세 3종 묶음과 두 사람의 궁합에는 상세 풀이와 다운로드가 포함됩니다.',
+  description: '무료 운세·만세력과 990원 단건 운세 상품을 제공합니다. 내 운세책과 두 사람의 궁합에는 상세 풀이와 다운로드가 포함됩니다.',
   publisher: PUBLISHER.name,
 }, EN.SITE);
 
@@ -157,13 +157,13 @@ export function yearTool(y, rel) {
 
 export const HOME_ACCESS = bilingual({
   q: FREE_FAQ.q,
-  a: '오늘의 운세와 만세력, 올해 신년운세는 무료입니다. 토정비결·평생 사주·내년 신년운세는 990원에 함께 볼 수 있고, 두 사람의 궁합은 별도 990원입니다.',
+  a: '오늘의 운세와 만세력, 올해 신년운세는 무료입니다. 타고난 사주·인생 흐름·내년 운세·토정비결은 내 운세책 한 권으로 990원에 볼 수 있고, 두 사람의 궁합은 별도 990원입니다.',
 }, EN.FREE_FAQ);
 
 export const HOME = bilingual({
   title: `무료운세 | 오늘의 운세·사주·궁합 - ${BRAND.name}`,
   h1: '오늘의 운세, 내 사주로 읽어보세요',
-  description: '오늘의 운세·만세력·{year}년 신년운세는 무료입니다. 토정비결·평생 사주·내년 신년운세는 3종 묶음 990원, 궁합은 별도 990원입니다.',
+  description: '오늘의 운세·만세력·{year}년 신년운세는 무료입니다. 사주·인생 흐름·내년 운세·토정비결을 담은 운세책과 궁합은 각 990원입니다.',
   lead: '생년월일로 오늘의 일곱 분야 운세를 봅니다.',
   faq: [
     HOME_ACCESS,
