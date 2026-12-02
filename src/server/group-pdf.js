@@ -31,9 +31,7 @@ async function openBrowser() {
   if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH });
   if (process.platform !== 'linux') return chromium.launch();
   const { default: binary } = await import('@sparticuz/chromium');
-  if (process.env.PDF_TRACE) console.error('[pdf] extract');
   const executablePath = await binary.executablePath();
-  if (process.env.PDF_TRACE) console.error('[pdf] launch');
   // 배포 서버(Railway)에는 시스템 글꼴이 없다. 글꼴 설정이 비면 Chromium이 웹 글꼴까지 쓰지 못해
   // 글자가 하나도 없는 PDF가 나오므로, 내장 Chromium이 함께 푼 글꼴 설정을 항상 쓰게 한다.
   return chromium.launch({ args:binary.args, executablePath, env:{ ...process.env, FONTCONFIG_FILE:join(tmpdir(), 'fonts', 'fonts.conf') } });
@@ -88,13 +86,9 @@ const printPdf = page => within(page.pdf({ format:'A4', preferCSSPageSize:true, 
 
 // 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
 async function bookPdf(page, html) {
-  const trace = stage => process.env.PDF_TRACE && console.error(`[pdf] book ${stage}`);
-  trace('setContent');
   const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks);
   await page.setContent(local);
-  trace('fonts');
   await fontsReady(page);
-  trace('print');
   return printPdf(page);
 }
 
@@ -108,7 +102,6 @@ async function singlePdf(page, html) {
 }
 
 async function personPdf(page, member) {
-  if (process.env.PDF_TRACE) console.error('[pdf] person start');
   return reportsPdf(page, memberReports(member));
 }
 // 운세책(book) 또는 예전 묶음의 세 풀이(tojeong·lifetime·annual)를 한 PDF로
