@@ -153,7 +153,7 @@ export async function mount(root) {
     const emptyInputs = dateInputs.filter(input => !input.value);
     const input = readForm(form, person);
     const errorField = inputErrorField(input);
-    const invalid = errorField === 'gender' ? [...form.querySelectorAll(`[name="${person}-gender"]`)] : errorField === 'birth_time' ? [$(`#${person}-time`, form)] : dateInputs[0].validity.patternMismatch ? [dateInputs[0]] : emptyInputs.length ? emptyInputs : dateInputs;
+    const invalid = input.leap === null ? [$(`#${person}-leap`, form)] : errorField === 'gender' ? [...form.querySelectorAll(`[name="${person}-gender"]`)] : errorField === 'birth_time' ? [$(`#${person}-time`, form)] : dateInputs[0].validity.patternMismatch ? [dateInputs[0]] : emptyInputs.length ? emptyInputs : dateInputs;
     const target = errorField === 'gender' ? invalid[0] : invalid.find(input => !input.value) || invalid.at(-1);
     const field = target.closest('.field');
     field.querySelector('legend').after(el);

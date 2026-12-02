@@ -1,14 +1,12 @@
 import Papa from 'papaparse';
-import { birthDateError } from './birth-input.js';
-import { solarOfLunar } from '../engine/calendar.js';
+import { birthDateError, lunarBirthOptions } from './birth-input.js';
 import { birthTimeOptions } from './birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
-import { EXAMPLE_PREFIX } from './roster-file.js';
+import { EXAMPLE_PREFIX, rosterHeaderWidth } from './roster-file.js';
 
 const genderCodes = new Map([['남','M'], ['남자','M'], ['남성','M'], ['M','M'], ['여','F'], ['여자','F'], ['여성','F'], ['F','F']]);
-function parsePerson(fields) {
+function parsePerson(fields, chooseMonth) {
   if (fields.length === 5) fields.splice(3, 0, '');
-  if (fields.length !== 6) throw Error('열 개수를 확인해 주세요. 이름부터 출생 시각까지 한 사람을 한 줄에 입력하세요.');
   const [name, date, calendar, leap, gender, time] = fields;
   if (!name || name.length > 12) throw Error('이름은 1~12자로 입력해 주세요.');
   const match = /^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?$/.exec(date) || /^(\d{4})(\d{2})(\d{2})$/.exec(date) || /^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?$/.exec(date);
@@ -19,9 +17,12 @@ function parsePerson(fields) {
   if (!regular && !['윤','윤달','예','O','Y'].includes(leap.toUpperCase())) throw Error('윤달 여부는 비워 두거나 평달·윤달로 입력해 주세요.');
   if (p.calendar === 'solar' && !regular) throw Error('양력 날짜는 윤달을 지정할 수 없습니다.');
   if (p.calendar === 'lunar') {
-    const possibleLeap = solarOfLunar(p.y, p.m, p.d, true);
-    if (!leap && possibleLeap && solarOfLunar(p.y,p.m,p.d,false)) throw Error('같은 음력 날짜가 두 번 있습니다. 평달 또는 윤달을 지정해 주세요.');
-    p.leap = leap ? !regular : Boolean(possibleLeap);
+    if (leap) p.leap = !regular;
+    else {
+      const options = lunarBirthOptions(p);
+      p.leap = options.length === 2 ? chooseMonth(name, options) : options[0]?.leap;
+      if (options.length === 2 && p.leap == null) return null;
+    }
   }
   const error = birthDateError(p);
   if (error) throw Error(error);
@@ -38,31 +39,45 @@ function parsePerson(fields) {
 }
 
 // rows: [{ line, fields, error? }]. 머리글과 예시 줄은 건너뛰고 원본 행 번호로 오류를 알려 준다.
-export function parseRosterRows(rows) {
-  const people = [], errors = [];
-  let count = 0, examples = 0, first = true;
+export function parseRosterRows(rows, choices = new Map()) {
+  const people = [], errors = [], ambiguous = [];
+  let count = 0, examples = 0, first = true, headerWidth;
   for (const { line, fields: raw, error } of rows) {
     const fields = raw.map(v => String(v ?? '').trim());
-    while (fields.length > 6 && !fields.at(-1)) fields.pop();
     if (!fields.some(Boolean)) continue;
-    if (first && fields[0] === '이름' && fields[1] === '생년월일') { first = false; continue; }
+    if (first && fields[0] === '이름' && fields[1] === '생년월일') {
+      headerWidth = rosterHeaderWidth(fields);
+      first = false;
+      continue;
+    }
     first = false;
     if (fields[0].startsWith(EXAMPLE_PREFIX)) { examples++; continue; }
     count++;
     try {
       if (error) throw Error(error);
-      people.push(parsePerson(fields));
+      // 내보내기 프로그램에 따라 빈 시각 칸이 빠지거나 오른쪽에 빈 열이 붙는다.
+      const width = headerWidth ?? (genderCodes.has(fields[3]?.toUpperCase()) ? 5 : 6);
+      while (fields.length > width && !fields.at(-1)) fields.pop();
+      if (fields.length === width - 1) fields.push('');
+      if (fields.length !== width) throw Error('열 개수를 확인해 주세요. 한 줄에 한 사람씩 입력하세요.');
+      const person = parsePerson(fields, (name, options) => {
+        ambiguous.push({ line, name, options });
+        return choices.get(line);
+      });
+      if (person) people.push(person);
     } catch (e) { errors.push(`${line}행 · ${e.message}`); }
   }
-  return { count, people, errors, examples };
+  return { count, people, errors, examples, ambiguous };
 }
 
-export function parseRoster(source) {
+export function rosterTextRows(source) {
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n|[\r\n]/);
   const delimiter = lines.find(l => l.trim())?.includes('\t') ? '\t' : ',';
-  return parseRosterRows(lines.flatMap((line, index) => {
+  return lines.flatMap((line, index) => {
     if (!line.trim()) return [];
     const parsed = Papa.parse(line, { delimiter });
     return [{ line: index + 1, fields: parsed.data[0] || [], ...(parsed.errors.length ? { error: '따옴표 또는 구분 기호를 확인해 주세요.' } : {}) }];
-  }));
+  });
 }
+
+export const parseRoster = source => parseRosterRows(rosterTextRows(source));

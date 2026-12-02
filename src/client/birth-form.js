@@ -1,5 +1,6 @@
 import { birthTimesFor } from '../engine/chart.js';
 import { tr } from '../i18n/runtime.js';
+import { syncBirthDate, wireBirthDate } from './lunar-choice.js';
 import { birthTimeOptions, normalizeBranch, branchOfTime } from '../domain/birth-time.js';
 import { birthDateError, BIRTH_TIME_HINT as TIME_HINT } from '../domain/birth-input.js';
 const $ = (s, el = document) => el.querySelector(s);
@@ -11,7 +12,7 @@ export function syncTime(form, who, want) {
   const mode = $(`input[name="${who}-tmode"]:checked`, form).value;
   const noTime = f('notime').checked;
   const { off, note } = f('y').validity.valid && f('m').value && f('d').value
-    ? birthTimesFor({ calendar: $(`input[name="${who}-cal"]:checked`, form).value, leap: f('leap').checked, y: +f('y').value, m: +f('m').value, d: +f('d').value })
+    ? birthTimesFor(syncBirthDate(form, who))
     : { off: 540, note: '' };
   const opts = birthTimeOptions(off);
   const current = normalizeBranch(want ?? f('branch').value);
@@ -34,7 +35,7 @@ export function fillForm(form, who, p) {
   const c = $(`input[name="${who}-cal"][value="${p.calendar}"]`, form); if (c) c.checked = true;
   f('y').value = p.y ? String(p.y) : '';
   f('m').value = String(p.m); f('d').value = String(p.d);
-  f('leap').checked = !!p.leap; f('leap').disabled = p.calendar !== 'lunar';
+  syncBirthDate(form, who, p);
   if (!f('time')) return;
   const branch = p.timeMode === 'branch';
   $(`input[name="${who}-tmode"][value="${branch ? 'branch' : 'exact'}"]`, form).checked = true;
@@ -48,9 +49,7 @@ export function readForm(form, who) {
   return {
     name: f('name').value.trim().slice(0, 12),
     gender: $(`input[name="${who}-gender"]:checked`, form)?.value || '',
-    calendar: $(`input[name="${who}-cal"]:checked`, form).value,
-    leap: f('leap').checked,
-    y: f('y').validity.patternMismatch ? NaN : +f('y').value, m: +f('m').value, d: +f('d').value,
+    ...syncBirthDate(form, who),
     timeMode: mode,
     time: mode === 'exact' ? f('time').value : null,
     timeBranch: mode === 'branch' ? f('branch').value : null,
@@ -63,8 +62,8 @@ export const inputErrorField = p => birthDateError(p) ? 'birth_date' : !['M', 'F
 export function wireBirthForm(form, people) {
   people.forEach((p) => {
     if (!$(`#${p}-name`, form)) return;
+    wireBirthDate(form, p);
     form.addEventListener('change', (e) => {
-      if (e.target.name === `${p}-cal`) $(`#${p}-leap`, form).disabled = e.target.value !== 'lunar';
       if (!e.target.closest(`[data-person="${p}"]`)) return;
       if (e.target.name === `${p}-tmode`) {
         // 방식을 바꿔도 같은 시간대를 유지한다: 시각 → 그 시각의 시진, 시진 → 구간의 가운데 시각

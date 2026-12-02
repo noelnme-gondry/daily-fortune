@@ -210,6 +210,21 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
   await expect(page.locator('[data-credit-file-status]')).toContainText('등록할 사람 3명 · 오류 0줄 · 예시 1줄 제외 · 남은 선택권 2개');
   await expect(page.locator('[data-credit-file-errors]')).toContainText('1명 많습니다');
   await expect(page.locator('[data-credit-upload]')).toBeDisabled();
+  // 새 다섯 열 양식의 같은 이름 두 줄을 화면에서 각각 확정한다.
+  const newHeader = header.filter((_, i) => i !== 3);
+  const lunarRow = ['같은이름', '2023-02-01', '음력', '남', '묘시'];
+  await page.locator('#credit-file').setInputFiles({ name: '명단.xlsx', mimeType: 'application/octet-stream', buffer: xlsx([newHeader, lunarRow, lunarRow]) });
+  await expect(page.locator('[data-credit-file-status]')).toContainText('생일 선택 필요 2명');
+  const first = page.getByLabel('2행 · 같은이름님의 생일');
+  await expect(first).toContainText('2023-02-20');
+  await expect(first).toContainText('2023-03-22');
+  await first.selectOption('false');
+  await expect(page.locator('[data-credit-upload]')).toBeDisabled();
+  await page.getByLabel('3행 · 같은이름님의 생일').selectOption('true');
+  await expect(page.locator('[data-credit-upload]')).toBeEnabled();
+  await expect(page.locator('[data-credit-preview] li')).toHaveText([/같은이름 · 음력 2023/, /같은이름 · 음력 윤달 2023/]);
+  await first.selectOption('');
+  await expect(page.locator('[data-credit-upload]')).toBeDisabled();
   await page.getByLabel('작성한 명단 파일 (.xlsx, .csv)').setInputFiles({ name: '명단.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + [header, example, ...rows.slice(0, 2)].map(r => r.join(',')).join('\r\n')) });
   const upload = page.getByRole('button', { name: '2명 등록하고 PDF 만들기 (선택권 2개 사용)' });
   await expect(upload).toBeEnabled();

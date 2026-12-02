@@ -87,7 +87,8 @@ test('토정비결의 윤달 조정 표시 · 잘못된 날짜 거부 · 저장 
   await page.locator('#tj-y').selectOption('1993');
   await page.locator('#tj-m').selectOption('3');
   await page.locator('input[name="tj-calendar"][value="lunar"]').check();
-  await page.locator('#tj-leap').check();
+  await page.locator('#tj-d').selectOption('1');
+  await page.locator('#tj-leap').selectOption('true');
   await page.locator('#tj-save').check();
   await completeProfile(page);
   await page.getByRole('button', { name: '무료 토정비결 보기', exact: true }).click();
@@ -95,6 +96,8 @@ test('토정비결의 윤달 조정 표시 · 잘못된 날짜 거부 · 저장 
   await expect(page.locator('#tj-storage-status')).toContainText('기기 저장에 실패');
   await page.locator('#tj-y').selectOption('2021');
   await page.locator('#tj-m').selectOption('4');
+  await expect(page.locator('#tj-leap')).toBeHidden();
+  await page.locator('#tj-d').selectOption('31');
   await completeProfile(page);
   await page.getByRole('button', { name: '무료 토정비결 보기', exact: true }).click();
   await expect(page.locator('#tj-error')).toContainText('존재하지 않는 날짜');

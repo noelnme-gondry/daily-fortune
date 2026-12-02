@@ -246,7 +246,7 @@ test('공개 예시 → 직접 입력 → 2026년 결과 → 다음 기능에서
   expect(next.find((e) => e[1] === 'calc_result')[2]).not.toHaveProperty('source');
 });
 
-test('만세력 예시와 사용자 원국 일치, 실패한 음력 윤달은 성공 이벤트를 내지 않는다', async ({ page }) => {
+test('만세력 예시와 사용자 원국 일치, 존재하지 않는 음력 날짜는 성공 이벤트를 내지 않는다', async ({ page }) => {
   await page.goto('/manseryeok/');
   await enter(page);
   await completeProfile(page);
@@ -259,7 +259,8 @@ test('만세력 예시와 사용자 원국 일치, 실패한 음력 윤달은 �
   await page.locator('[name="a-cal"][value="lunar"]').check();
   await page.locator('#a-y').fill('2021');
   await page.locator('#a-m').selectOption('4');
-  await page.locator('#a-leap').check();
+  await page.locator('#a-d').selectOption('31');
+  await expect(page.locator('#a-leap')).toBeHidden();
   await completeProfile(page);
   await page.locator('#tool-form button[type="submit"]').click();
   await expect(page.locator('.form-error')).toContainText('존재하지 않는 음력');

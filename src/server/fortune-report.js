@@ -2,7 +2,7 @@ import { READINGS as readings } from '../content/tojeong-readings.js';
 import { buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
 import { calculateTojeong } from '../domain/tojeong.js';
 import { yearView } from '../client/views.js';
-import { birthDateError } from '../domain/birth-input.js';
+import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
 import { fortuneProduct } from '../domain/fortune-products.js';
@@ -18,6 +18,10 @@ export class PurchaseError extends Error {
 function person(raw, dateOnly, today) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new PurchaseError('출생 정보를 입력해 주세요.');
   const p = { name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '', calendar: raw.calendar, leap: raw.leap === true, y: raw.y, m: raw.m, d: raw.d };
+  if (p.calendar === 'lunar' && raw.leap == null) {
+    const options = lunarBirthOptions(p, today);
+    p.leap = options.length === 1 ? options[0].leap : null;
+  }
   if (!['solar', 'lunar'].includes(p.calendar) || (p.calendar === 'solar' && p.leap)) throw new PurchaseError('달력과 윤달 여부를 확인해 주세요.');
   const error = birthDateError(p, today);
   if (error) throw new PurchaseError(error);
