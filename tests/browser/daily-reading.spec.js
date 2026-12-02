@@ -12,7 +12,7 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 for (const lang of ['ko', 'en']) {
-  test(`${lang}: 오늘·내일 운세는 일곱 분야의 흐름·기회·주의점을 펼쳐 보여준다`, async ({ page }) => {
+  test(`${lang}: 오늘·내일 운세는 일곱 분야의 결론·이유·할 일을 펼쳐 보여준다`, async ({ page }) => {
     const prefix = lang === 'en' ? '/en' : '';
     const chart = buildChart(input);
     await page.goto(`${prefix}/today/`);
@@ -42,10 +42,14 @@ for (const lang of ['ko', 'en']) {
         await expect(card).not.toHaveAttribute('open', '');
         await expect(card.locator('.daily-cat-name')).toHaveText(cat.name);
         await expect(card.locator('.num')).toHaveText(`${cat.score}${lang === 'ko' ? '점' : ' points'}`);
-        for (const field of ['outlook', 'opportunity', 'caution', 'action', 'basis', 'change']) {
-          await expect(card.locator(`[data-daily-${field}]`)).toBeVisible();
-          await expect(card.locator(`[data-daily-${field}]`)).toHaveText(cat.reading[field]);
+        // 한국어: 결론 → 이유 → 이렇게 하세요 → 전날 비교 / 영어: 기존 흐름·기회·주의점·활용·근거·비교
+        const fields = lang === 'ko' ? [['outlook', 'outlook'], ...(cat.reading.reason ? [['basis', 'reason']] : []), ['change', 'change']]
+          : ['outlook', 'opportunity', 'caution', 'action', 'basis', 'change'].map(f => [f, f]);
+        for (const [attr, field] of fields) {
+          await expect(card.locator(`[data-daily-${attr}]`)).toBeVisible();
+          await expect(card.locator(`[data-daily-${attr}]`)).toHaveText(cat.reading[field]);
         }
+        if (lang === 'ko') await expect(card.locator('[data-daily-action]')).toHaveText(`이렇게 하세요 ${cat.reading.action}`);
         await expect(card.locator('dialog, details')).toHaveCount(0);
       }
       const links = page.locator('#result .daily-links a');

@@ -66,7 +66,8 @@ export function yearBook(c, y) {
   const months = yearMonths(c, y, { areaReadings: true }).map(m => ({
     m: m.m, pillarText: m.pillarText, tgS: m.tgS, tgB: m.tgB, score: m.score,
     best: m.best, worst: m.worst, line: firstSentence(m.text),
-    cats: m.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text) })),
+    cats: m.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
+    roleB: roleOf(c, BR_EL[m.pillar.b]),
   }));
   const ranked = [...months].sort((a, b) => b.score - a.score || a.m - b.m);
   return {

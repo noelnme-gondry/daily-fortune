@@ -10,6 +10,7 @@ import { CLASSES, ARCS } from '../../content/story.js';
 import { JOB_BY_ID } from '../../content/character-jobs.js';
 import { READINGS } from '../../content/tojeong-readings.js';
 import { tojeongHeadline } from '../../content/tojeong.js';
+import { TITLE, weekPrefix } from '../../content/plain-reading.js';
 import { TOJEONG_RANGE } from '../../domain/tojeong.js';
 import { TOOLS } from '../../content/pages.js';
 import { TOJEONG } from '../../content/tojeong.js';
@@ -21,9 +22,22 @@ import { esc } from '../util.js';
 
 const UNITS = { today: '날', tomorrow: '날', week: '한 주', month: '한 달', year: '한 해' };
 const EN_UNITS = { today: 'Day', tomorrow: 'Day', week: 'Week', month: 'Month', year: 'Year' };
+// 한국어 일간·주간 제목(분야·점수대별 쉬운 제목)은 영어 화면에서 분야와 점수대 이름으로 보여 준다.
+const PLAIN_UNIT = { today: '날', tomorrow: '날', week: '한 주', month: '달', year: '해' };
+const EN_CAT = { career: 'Career', money: 'Money', love: 'Love', move: 'Travel', health: 'Health', social: 'Relationships', study: 'Study' };
+const EN_BAND = { high: 'excellent', good: 'good', mid: 'steady', low: 'take care' };
+const prefixes = (kind, band) => kind === 'week' ? ['', 'rising', 'falling'].map(k => k && weekPrefix(band, k)) : [''];
+function plainTitles(kind, lang) {
+  const out = [];
+  for (const [cat, bands] of Object.entries(TITLE)) for (const [band, list] of Object.entries(bands)) {
+    for (const pre of prefixes(kind, band)) for (const t of list) out.push(lang === 'en' ? `${EN_UNITS[kind]}: ${EN_CAT[cat]} – ${EN_BAND[band]}` : pre + t.replaceAll('{U}', PLAIN_UNIT[kind]));
+  }
+  return out;
+}
 const headlinesFor = (kind, lang) => withLanguage(lang, () => [
   ...[...Object.values(T.headTop), ...Object.values(T.headLow)].map((h) => lang === 'en' ? `${EN_UNITS[kind]}: ${h}` : `${h} ${UNITS[kind]}`),
   ...readingHeadlines(kind),
+  ...plainTitles(kind, lang),
 ]);
 // Validate both languages, then display the corresponding approved headline.
 function localizedHeadline(value, valuesFor) {

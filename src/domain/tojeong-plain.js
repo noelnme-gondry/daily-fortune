@@ -44,6 +44,12 @@ const BAD = {
   helper: ['사람을 너무 믿다가 손해를 볼 수 있으니 조심하세요.'],
   general: ['욕심을 줄이고 분수를 지키면 무난히 지나갑니다.', '마음이 흔들리기 쉬운 달입니다. 큰 결정은 미루세요.'],
 };
+// 달마다 덧붙이는 할 일 한 문장
+const ADVICE = {
+  good: ['미뤄 둔 계획이 있다면 이달에 시작하세요.', '좋은 흐름일 때 중요한 약속과 결정을 잡으세요.', '도움을 준 사람에게 고마움을 전하면 운이 더 커집니다.', '들어온 이득은 일부를 꼭 남겨 두세요.'],
+  mid: ['무리하게 벌이기보다 하던 일을 차분히 이어 가세요.', '좋은 일과 조심할 일이 섞여 있으니 큰 결정은 한 번 더 따져 보세요.', '작은 약속부터 지키면 흐름이 좋아집니다.', '이달에는 계획을 정리하고 다음 달을 준비하세요.'],
+  low: ['새 일은 미루고 지금 가진 것을 지키는 데 집중하세요.', '말과 돈은 한 번 더 확인하고 움직이세요.', '몸과 마음을 쉬게 하는 시간을 꼭 챙기세요.', '급하게 결정하지 말고 믿을 만한 사람과 상의하세요.'],
+};
 const TURN = { up: '처음에는 고생스러워도 뒤로 갈수록 좋아집니다.', down: '처음에는 좋아도 끝에 방심하지 마세요.' };
 
 const pickOf = (list, key) => list[hash(key) % list.length];
@@ -88,7 +94,9 @@ function monthLine(code, m, text) {
     lines.push(pickOf(BAD[badThemes[0]?.key] || BAD.general, key + 'b'));
   }
   if (a.turn) lines.push(TURN[a.turn]);
-  return { m, tone, label: MONTH_LABEL[tone], line: [...new Set(lines)].slice(0, 3).join(' '), score: a.score };
+  lines.push(pickOf(ADVICE[tone], key + 'a'));
+  const themes = [...goodThemes.slice(0, 2), ...badThemes.slice(0, 2)].map(t => THEME_NAME[t.key]).filter((n, i, all) => all.indexOf(n) === i).slice(0, 3);
+  return { m, tone, label: MONTH_LABEL[tone], line: [...new Set(lines)].slice(0, 4).join(' '), themes, score: a.score };
 }
 
 // 원구절: 해설 첫머리의 사자성어 두 마디(예: "만리장공 일월명랑이라,")
