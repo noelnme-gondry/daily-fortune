@@ -106,7 +106,7 @@ function cyclePart(c, d) {
   if (d.stemRel === '충') rels.push('<li><b>나(일간)와 충</b> 생각과 생활에 큰 변화를 요구받는 기운입니다. 서두르지 말고 순서를 정해 움직이세요.</li>');
   const roleLine = `천간 ${josa(STEM_K[d.s], '은/는')} 이 사주의 ${ROLE_KO[d.roleS]}, 지지 ${josa(BR_K[d.b], '은/는')} ${ROLE_KO[d.roleB]}입니다.`;
   return `<article class="book-cycle${d.current ? ' is-now' : ''}${d.past ? ' is-past' : ''}" id="cycle-${d.startYear}"><header><p>${LIFE_STAGE(d.age)} · ${d.startYear}~${d.endYear}년${d.current ? ' · <b>지금 이 시기</b>' : d.past ? ' · 지나온 시기' : ''}</p><h3>${d.age}~${d.ageTo}세 · ${esc(d.pillarText)} 대운</h3><div class="book-cycle-score">${badge(d.score)}<b>${d.score}점</b></div></header>
-    <p class="book-lead">이 10년의 주제는 ‘${esc(theme)}’입니다.</p>${p(`${roleLine} ${good ? '나를 돕는 기운이 들어와 전반적으로 힘이 실리는 시기입니다.' : '부담되는 기운이 들어와 속도를 조절해야 하는 시기입니다.'} ${d.best.name}이 가장 좋고(${d.best.score}점), ${d.worst.name}은 조심할 필요가 있습니다(${d.worst.score}점).`)}
+    <p class="book-lead">이 10년의 주제는 ‘${esc(theme)}’입니다.</p>${p(`${roleLine} ${good ? '나를 돕는 기운이 들어와 전반적으로 힘이 실리는 시기입니다.' : '부담되는 기운이 들어와 속도를 조절해야 하는 시기입니다.'} ${josa(d.best.name, '이/가')} 가장 좋고(${d.best.score}점), ${josa(d.worst.name, '은/는')} 조심할 필요가 있습니다(${d.worst.score}점).`)}
     ${halves}
     ${rels.length ? `<h5>이 시기에 생기는 변화</h5><ul class="book-rels">${rels.join('')}</ul>` : ''}
     <div class="book-cats">${d.cats.map(cat => bar(cat.name, cat.score)).join('')}</div>

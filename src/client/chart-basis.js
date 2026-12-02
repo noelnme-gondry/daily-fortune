@@ -1,6 +1,6 @@
 import { tr } from '../i18n/runtime.js';
 import { term, elementName } from '../i18n/terms.js';
-import { pillarLabel } from '../engine/core.js';
+import { pillarLabel, josa } from '../engine/core.js';
 import { daeunAt } from '../engine/chart.js';
 import { STRENGTH_BANDS, BALANCE_THRESHOLD, BRANCH_STRENGTH_WEIGHT, SEASON_BONUS } from '../domain/chart-rules.js';
 import { esc, detailDialog } from '../site/util.js';
@@ -35,7 +35,7 @@ export function chartBasis(c, today) {
   const evidence2 = `<section><h3>${tr('3. 대운의 방향과 시작 연도', '3. Cycle direction and start year')}</h3>
       <p data-cycle-evidence>${tr(`이 원국은 ${cycle.forward ? '순행으로 다음' : '역행으로 이전'} 절기까지의 간격을 환산합니다. 환산 간격은 ${cycle.years}년 ${cycle.months}개월 ${cycle.days}일이며 첫 대운은 ${first.startYear}년 ${pillarLabel(first)}입니다.`, `This chart runs ${cycle.forward ? 'forward toward the next' : 'backward toward the previous'} solar term. The converted interval is ${cycle.years} years, ${cycle.months} months and ${cycle.days} days; the first cycle is ${pillarLabel(first)} in ${first.startYear}.`)}</p>
       <p>${tr('양년생 남성·음년생 여성은 순행, 반대는 역행합니다. 절기까지 3일을 1년으로 환산하는 계열이며 시진 차이도 반영합니다. 날짜 차이를 정수로 나누고 반올림하는 방식과 시작 연도가 달라질 수 있습니다.', 'Yang-year males and yin-year females run forward; the opposite combinations run backward. The conversion uses three days per year and includes two-hour interval differences. Integer-day division and rounding can produce a different start year.')}</p>
-      <p data-current-cycle>${current ? tr(`${today.y}년에는 ${current.startYear}~${current.startYear + 9}년 구간의 ${pillarLabel(current)}을 적용합니다.`, `For ${today.y}, the applied cycle is ${pillarLabel(current)}, covering ${current.startYear}–${current.startYear + 9}.`) : tr(`${today.y}년은 첫 대운 시작 전입니다.`, `${today.y} is before the first cycle.`)} ${tr('이 서비스는 시작 연도부터 대운을 적용하며 정확한 교체 월·일로 전환하지 않습니다.', 'This service switches cycles by start year, not by the exact transition month and day.')}</p>
+      <p data-current-cycle>${current ? tr(`${today.y}년에는 ${current.startYear}~${current.startYear + 9}년 구간의 ${josa(pillarLabel(current), '을/를')} 적용합니다.`, `For ${today.y}, the applied cycle is ${pillarLabel(current)}, covering ${current.startYear}–${current.startYear + 9}.`) : tr(`${today.y}년은 첫 대운 시작 전입니다.`, `${today.y} is before the first cycle.`)} ${tr('이 서비스는 시작 연도부터 대운을 적용하며 정확한 교체 월·일로 전환하지 않습니다.', 'This service switches cycles by start year, not by the exact transition month and day.')}</p>
       <p class="hint">${cycleAgeNote()}. ${tr('생일 기준 만 나이나 출생년을 1세로 세는 나이와 구분하세요. 비교할 때는 나이 숫자뿐 아니라 시작 연도와 첫 간지를 함께 확인하세요.', 'This differs from birthday-based age and counting the birth year as age one. Compare start years and first pillars as well as the age number.')}</p>
       ${!c.hasTime ? `<p class="note">${tr('시간 미상: 시주를 제외하고 강약·용신을 계산했습니다. 절기와 대운은 정오를 참고하므로 실제 생시를 알게 되면 다시 비교하세요.', 'Time unknown: strength and useful elements exclude the hour pillar. Solar terms and cycles use noon as a reference; compare again if the birth time becomes available.')}</p>` : ''}
     </section>`;

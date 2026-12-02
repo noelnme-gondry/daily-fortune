@@ -97,3 +97,6 @@ export function tojeongYearTable(targetYear) {
   for (let y = TOJEONG_RANGE.min; y <= targetYear; y++) uppers[((targetYear - y + 1 + taese) % 8 || 8) - 1].years.push(y);
   return { targetYear, ganji, taese, months, uppers, period: lunarYearPeriod(targetYear) };
 }
+
+// 토정비결은 음력 새해에 바뀐다. 11월부터는 다가오는 해를 먼저 보여 준다.
+export const defaultTojeongYear = today => (today.m >= 11 ? today.y + 1 : today.y);

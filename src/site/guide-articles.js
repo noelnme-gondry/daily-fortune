@@ -1,4 +1,4 @@
-import { buildChart, pillarLabel, isoDate } from '../engine/index.js';
+import { buildChart, pillarLabel, isoDate, josa } from '../engine/index.js';
 import { elementName, stemName, branchName, term } from '../i18n/terms.js';
 import { tr } from '../i18n/runtime.js';
 import { GUIDE_SOURCES } from '../content/guide-catalog.js';
@@ -20,7 +20,7 @@ function calculatedExample(kind) {
     caption = tr('경계 전후 실제 원국', 'Calculated pillars around the boundary');
     headers = [tr('기둥', 'Pillar'), ...b.times];
     rows = charts[0].cols.map((col, i) => [term(col.label), ...charts.map(c => pillarLabel(c.cols[i]))]);
-    note = tr(`가상 양력 입력 ${isoDate(b.input)} · 남성. 날짜·성별을 유지하고 시각만 ${b.times.join(' / ')}로 바꿨습니다. 실제 인물의 출생 기록이 아닙니다.`, `Fictional solar input ${isoDate(b.input)} · male. Only the clock time changes to ${b.times.join(' / ')}. This is not a real birth record.`);
+    note = tr(`가상 양력 입력 ${isoDate(b.input)} · 남성. 날짜·성별을 유지하고 시각만 ${josa(b.times.join(' / '), '으로/로')} 바꿨습니다. 실제 인물의 출생 기록이 아닙니다.`, `Fictional solar input ${isoDate(b.input)} · male. Only the clock time changes to ${b.times.join(' / ')}. This is not a real birth record.`);
   } else {
     note = input;
     if (kind === 'chart') {

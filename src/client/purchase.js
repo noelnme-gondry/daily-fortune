@@ -170,7 +170,7 @@ async function mountProduct(root) {
     });
     const rows = subjects.map((p, i) => [slotName(slots[i]), describe(p)]);
     pay.textContent = `동의하고 ${won(fortuneProduct(id).price)} 결제하기`;
-    if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['신년운세', targetYear + '년']);
+    if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['내년 운세', targetYear + '년']);
     else if (targetYear) rows.push(['풀이 연도', targetYear + '년']);
     $('[data-purchase-details]').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
     form.hidden = true; review.hidden = false;
