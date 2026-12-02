@@ -86,17 +86,22 @@ export function evalPillar(c, p) {
   if (c.ss.hongran.has(p.b)) add(2, '홍란', 1.5);
   if (c.ss.munchang === p.b) { add(6, '문창', 2); add(0, '문창', 0.4); }
   if (c.ss.yangin === p.b) { add(4, '양인', -1); add(1, '양인', -0.5); add(0, '양인', 0.4); }
-  return { acc, L, stage: st, tgS, tgB, p };
+  // 오행 요인이 어느 오행에서 왔는지: 풀이 문장에 '나를 돕는 물(水) 기운'처럼 이름을 붙인다.
+  const elW = [0, 0, 0, 0, 0];
+  elW[STEM_EL[p.s]] += favS; elW[BR_EL[p.b]] += 1.3 * favB;
+  return { acc, L, elW, stage: st, tgS, tgB, p };
 }
 
 export function combine(parts) {
   const acc = CATS.map(() => new Map());
   let L = 0;
+  const elW = [0, 0, 0, 0, 0];
   for (const [ev, w] of parts) {
     ev.acc.forEach((m, i) => m.forEach((v, k) => acc[i].set(k, (acc[i].get(k) || 0) + v * w)));
     L += ev.L * w;
+    ev.elW?.forEach((v, e) => { elW[e] += v * w; });
   }
-  return { acc, L };
+  return { acc, L, elW };
 }
 
 const sumMap = (m) => { let s = 0; m.forEach((v) => { s += v; }); return s; };
@@ -132,8 +137,8 @@ function plainFactors(factors, score) {
   const other = main && main[1] > 0 ? neg : pos;
   return { main, counter: other && Math.abs(other[1]) > 0.6 ? other : null };
 }
-export function catText(c, cat, m, score, P, key, used) {
-  if (!isEnglish()) return plainText(plainReading(cat, score, { ...plainFactors(topFactors(c, cat, m), score), unit: unitOf(P), seed: hash(key + cat) }));
+export function catText(c, cat, m, score, P, key, used, elW, usedReasons) {
+  if (!isEnglish()) return plainText(plainReading(cat, score, { ...plainFactors(topFactors(c, cat, m), score), unit: unitOf(P), seed: hash(key + cat), elW, used: usedReasons }));
   const band = bandOf(score);
   const C = T.cat[cat];
   // 보조 문장(다만/그래도)은 같은 요인이 한 리포트 안에서 두 번까지만 나오게 한다
@@ -206,14 +211,15 @@ function buildReport(c, comb, kind, ctx) {
   const sc = scoresOf(comb, kind);
   const key = c.key + '|' + ctx.key;
   const used = new Map();
+  const usedReasons = new Set();
   const shortPeriod = kind === 'day' || kind === 'week';
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
-    if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used) };
+    if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, usedReasons) };
     if (!isEnglish()) {
       // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
       const factors = plainFactors(topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]), sc.cats[i]);
-      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat) });
+      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat), elW: ctx.dayEl || comb.elW, used: usedReasons });
       if (kind === 'day') {
         const change = dayChangeText(sc.cats[i], ctx.previous.cats[i]);
         const reading = { outlook: plain.conclusion, reason: plain.reason, action: plain.action, change, text: [plainText(plain), change].join(' ') };
@@ -314,7 +320,7 @@ export function day(c, o, which = 'today') {
   const word = which === 'dated' ? fmtDate(o) : which === 'tomorrow' ? tr('내일', 'Tomorrow') : tr('오늘', 'Today');
   const r = buildReport(c, comb, 'day', {
     key: `d${o.y}-${o.m}-${o.d}`, P: tr(`${word}은`, word), unit: tr('날', 'Day'), label: fmtDate(o),
-    which, cycle: readingCycle(o), practices: dailyPractices(c, o), dayFactors: dEv.acc, previous,
+    which, cycle: readingCycle(o), practices: dailyPractices(c, o), dayFactors: dEv.acc, dayEl: dEv.elW, previous,
     intro: introFor(c, dEv, tr(`${word}은 ${pillarLabel(dEv.p)}일입니다.`, `${word} is a ${pillarLabel(dEv.p)} day.`)),
   });
   r.date = o; r.pillar = dEv.p; r.pillarText = tr(`${pillarLabel(dEv.p)}일`, `${pillarLabel(dEv.p)} day`); r.lunar = lunarText(o);
@@ -392,12 +398,12 @@ export function yearMonths(c, y, { areaReadings = false } = {}) {
     out.push({
       m, pillar: mp, pillarText: pillarLabel(mp), tgS: mEv.tgS, tgB: mEv.tgB, score: sc.overall,
       cats: CATS.map((cat, i) => ({ key: cat, name: T.catName[cat], score: sc.cats[i],
-        ...(areaReadings ? { text: catText(c, cat, comb.acc[i], sc.cats[i], tr(`${m}월은`, `In month ${m}`), key) } : {}),
+        ...(areaReadings ? { text: catText(c, cat, comb.acc[i], sc.cats[i], tr(`${m}월은`, `In month ${m}`), key, undefined, comb.elW) } : {}),
       })),
       headline: headline(sc, tr('달', 'Month')),
       // 한국어: 가장 좋은 분야의 결론·이유·할 일에 가장 약한 분야의 결론을 덧붙인다.
       text: isEnglish() ? firstTwo(catText(c, top[0], comb.acc[top[2]], top[1], tr(`${m}월은`, `In month ${m}`), key))
-        : [catText(c, top[0], comb.acc[top[2]], top[1], `${m}월은`, key), low[1] < 50 ? `다만 ${T.catName[low[0]]}(${low[1]}점)은 조심하세요. ${catText(c, low[0], comb.acc[low[2]], low[1], `${m}월은`, key).split(/(?<=[.!?])\s+/)[0]}` : ''].filter(Boolean).join(' '),
+        : [catText(c, top[0], comb.acc[top[2]], top[1], `${m}월은`, key, undefined, comb.elW), low[1] < 50 ? `다만 ${josa(T.catName[low[0]] + '(' + low[1] + '점)', '은/는')} 조심하세요. ${catText(c, low[0], comb.acc[low[2]], low[1], `${m}월은`, key, undefined, comb.elW).split(/(?<=[.!?])\s+/)[0]}` : ''].filter(Boolean).join(' '),
       best: { name: T.catName[top[0]], score: top[1] },
       worst: low[1] < 50 ? { name: T.catName[low[0]], score: low[1] } : null,
     });

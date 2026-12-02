@@ -45,7 +45,7 @@ function calculatedExample(kind) {
       headers = [item, value];
       rows = [[tr('원국', 'Pillars'), c.cols.map(pillarLabel).join(' · ')], [tr('도움 비율', 'Support ratio'), `${(c.ratio * 100).toFixed(2)}%`], [tr('강약', 'Strength'), term(c.strengthLabel)]];
     } else if (kind === 'roles') {
-      caption = tr('현행 모델의 용신·희신·기신', 'Element roles in the current model');
+      caption = tr('이 사주의 용신·희신·기신', 'Element roles in the current model');
       headers = [item, value];
       rows = ['yong', 'hee', 'gi'].map((key, i) => [term(['용신', '희신', '기신'][i]), elementName(c.roles[key])]);
     } else if (kind === 'cycles') {

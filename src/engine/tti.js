@@ -13,6 +13,8 @@ import { bandOf } from './fortune.js';
 import { readingAction, readingCycle, zodiacReading, zodiacDayReading, zodiacFocus, zodiacRelationText, zodiacElementText } from '../domain/reading.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { zodiacDayCalendar } from '../domain/zodiac-day-calendar.js';
+import { TITLE } from '../content/plain-reading.js';
+import { plainBand } from '../domain/plain-reading.js';
 import { zodiacCategoryOutlook, zodiacYearSummary } from '../domain/zodiac-outlook.js';
 
 const REL_W = { '합': 14, '삼합': 10, '같음': -3, '없음': 0, '충': -14, '형': -8, '원진': -8, '해': -5, '파': -4 };
@@ -125,6 +127,11 @@ export function ttiDay(tti, o) {
   const a = animalName(tti);
   const band = bandOf(score);
   const copy = zodiacDayReading(focus, score, reading);
+  // 대표 제목은 점수에 맞는 그날의 결론을 앞에 두고, 띠마다 다른 생활 요령을 뒤에 붙인다.
+  if (!isEnglish()) {
+    const titles = TITLE[focus][plainBand(score)];
+    copy.headline = `${titles[(cycle + tti) % titles.length].replaceAll('{U}', '날')} · ${copy.headline}`;
+  }
   const E = T.element[(BR_EL[tti] + 4) % 5];
   return { tti, animal: a, score, band, rel, focus, detailContext: { theme, branch: e, stem: es, dayBranch: dp.b, cycle }, ...copy, behavior: reading.id, color: pick(E.color, key + 'c'), number: pick(E.number, key + 'n') };
 }

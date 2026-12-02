@@ -7,14 +7,18 @@ export const plainBand = score => score >= 75 ? 'high' : score >= 60 ? 'good' : 
 const rotate = (list, seed) => list[((seed % list.length) + list.length) % list.length];
 
 // seed: 하루·한 주는 날짜 순번(연속한 날에 다른 문장), 달·해는 기간 열쇠의 해시
-export function plainReading(cat, score, { main, counter, unit, seed }) {
+// used: 같은 날 다른 분야에서 이미 쓴 이유 문장. 귀인처럼 모든 분야에 걸리는 요인이 일곱 번 반복되지 않게 한다.
+export function plainReading(cat, score, { main, counter, unit, seed, elW, used }) {
   const band = plainBand(score);
   const fill = text => text.replaceAll('{U}', unit);
   const reasons = [];
-  const first = main && reasonText(main[0], main[1], cat);
+  const fresh = text => text && !used?.has(text) ? (used?.add(text), text) : null;
+  const first = main && fresh(reasonText(main[0], main[1], cat, false, elW));
   if (first) reasons.push(first);
-  const second = counter && counter[0] !== main?.[0] && reasonText(counter[0], counter[1], cat, true);
+  const counterOk = counter && counter[0] !== main?.[0];
+  const second = counterOk && (first ? fresh(reasonText(counter[0], counter[1], cat, true, elW)) : null);
   if (second) reasons.push((counter[1] < 0 ? '다만 ' : '그래도 ') + second);
+  else if (!first && counterOk) { const alone = fresh(reasonText(counter[0], counter[1], cat, false, elW)); if (alone) reasons.push(alone); }
   return {
     band,
     title: fill(rotate(TITLE[cat][band], hash(`t${seed}`))),
