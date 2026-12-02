@@ -156,7 +156,7 @@ async function mountProduct(root) {
         error(pair ? slotName(slot) + ' · ' + issue : issue);
         trackCheckoutError(id, 'input', 'invalid_input');
         panel(slot).open = true;
-        (birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`)).focus();
+        (p.leap === null ? $('#' + slot + '-leap') : birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`)).focus();
         return;
       }
       subjects.push(p);

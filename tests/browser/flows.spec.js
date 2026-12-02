@@ -798,7 +798,7 @@ test('잘못된 날짜는 저장하지 않고 음력 선택·시진 계산을 �
   await page.locator('#a-d').selectOption('1');
   await page.locator('input[name="a-tmode"][value="branch"]').check();
   await page.locator('#a-branch').selectOption('n0');
-  await expect(page.locator('#a-leap')).toBeEnabled();
+  await expect(page.locator('#a-leap')).toBeHidden();
   await completeProfile(page);
   await page.locator('button[type="submit"]').click();
   await expect(page.locator('.chart-head')).toContainText('자시 · 23:30~24:00 (다음 날 일주)');

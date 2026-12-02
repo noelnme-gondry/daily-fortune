@@ -6,7 +6,7 @@ import { hero } from './tools.js';
 import { yearGuide } from '../year-guide.js';
 import { isEnglish, tr } from '../../i18n/runtime.js';
 
-import { profilePicker } from '../birth-form.js';
+import { profilePicker, lunarChoiceField } from '../birth-form.js';
 
 function birthForm(ctx) {
   const years = Array.from({ length: Math.min(ctx.today.y, TOJEONG_RANGE.max) - TOJEONG_RANGE.min + 1 }, (_, i) => Math.min(ctx.today.y, TOJEONG_RANGE.max) - i);
@@ -20,7 +20,7 @@ function birthForm(ctx) {
       <select class="input" id="tj-y" required aria-label="${tr('태어난 해', 'Birth year')}"><option value="">${tr('연도', 'Year')}</option>${options(years, tr('년', ''))}</select>
       <select class="input" id="tj-m" required aria-label="${tr('태어난 달', 'Birth month')}"><option value="">${tr('월', 'Month')}</option>${options(Array.from({ length: 12 }, (_, i) => i + 1), tr('월', ''))}</select>
       <select class="input" id="tj-d" required aria-label="${tr('태어난 날', 'Birth day')}"><option value="">${tr('일', 'Day')}</option>${options(Array.from({ length: 31 }, (_, i) => i + 1), tr('일', ''))}</select>
-    </div><label class="check"><input type="checkbox" id="tj-leap" disabled> ${tr('음력 윤달에 태어났어요', 'I was born in a lunar leap month')}</label></fieldset>
+    </div>${lunarChoiceField('tj')}</fieldset>
     <div class="field"><label for="tj-name">${tr('이름 (선택)', 'Name (optional)')}</label><input class="input" id="tj-name" maxlength="12" autocomplete="off" placeholder="${tr('결과에 표시할 이름', 'Name to show on your result')}"></div>
     <div class="form-actions"><button class="btn" type="submit">${tr('무료 토정비결 보기', 'See my free Tojeong reading')}</button></div>
     <p class="form-error" role="alert" id="tj-error" hidden></p>

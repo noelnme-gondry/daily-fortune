@@ -11,6 +11,7 @@ import { renderResultWithPartnerAd, clearResultWithPartnerAd } from './partner-a
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { todayKST, isoDate } from '../engine/core.js';
 import { birthDateError } from '../domain/birth-input.js';
+import { syncBirthDate, wireBirthDate } from './lunar-choice.js';
 
 const inputError = (message) => tr(message, ({
   '간지를 확인할 수 없습니다.': 'The stem–branch designation could not be identified.',
@@ -31,16 +32,16 @@ export async function mountTojeong(root) {
   const field = (id) => form.querySelector(`#tj-${id}`);
   const persist = field('save'), status = field('storage-status');
   const targetYear = Number(root.dataset.year);
+  wireBirthDate(form, 'tj');
   function fill(p) {
     if (!p) return;
     field('name').value = p.name || '';
     for (const k of ['y', 'm', 'd']) field(k).value = [...field(k).options].some((o) => +o.value === p[k]) ? p[k] : '';
     form.querySelector(`input[name="tj-calendar"][value="${p.calendar === 'lunar' ? 'lunar' : 'solar'}"]`).checked = true;
-    field('leap').checked = !!p.leap && p.calendar === 'lunar';
-    field('leap').disabled = p.calendar !== 'lunar';
+    syncBirthDate(form, 'tj', p);
   }
   function read() {
-    return { name: field('name').value.trim().slice(0, 12), y: +field('y').value, m: +field('m').value, d: +field('d').value, calendar: form.querySelector('[name="tj-calendar"]:checked').value, leap: !field('leap').disabled && field('leap').checked };
+    return { name: field('name').value.trim().slice(0, 12), ...syncBirthDate(form, 'tj') };
   }
   // 해설은 자기 괘 하나만 받는다(vite.config.js의 tojeongData). 같은 괘는 다시 받지 않는다.
   const readings = new Map();
@@ -57,7 +58,7 @@ export async function mountTojeong(root) {
     if (inputError) {
       const inputs = ['y', 'm', 'd'].map(field);
       for (const input of inputs) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', 'tj-error'); }
-      (inputs.find(input => !input.value) || inputs[2]).focus();
+      (!field('leap').disabled && !field('leap').value ? field('leap') : inputs.find(input => !input.value) || inputs[2]).focus();
     }
     track('form_error', { tool: 'tojeong', entry_point: 'tojeong', error_field: inputError ? 'birth_date' : 'reading_load' });
   };
@@ -68,6 +69,7 @@ export async function mountTojeong(root) {
     out.removeAttribute('aria-busy');
     for (const input of form.querySelectorAll('[aria-invalid]')) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-errormessage'); }
     if (!p.y || !p.m || !p.d) { showError(tr('생년월일을 모두 선택해 주세요.', 'Select your birth year, month and day.'), true); return false; }
+    if (p.leap === null) { showError(birthDateError(p), true); return false; }
     try { result = calculateTojeong(p, targetYear); }
     catch (e) { showError(e instanceof TojeongInputError ? inputError(e.message) : tr('토정비결을 계산하지 못했습니다. 입력을 확인해 주세요.', 'The Tojeong reading could not be calculated. Check your entries.'), true); return false; }
     const dateError = birthDateError(p);
@@ -92,10 +94,6 @@ export async function mountTojeong(root) {
     }
   }
   form.addEventListener('change', (e) => {
-    if (e.target.name === 'tj-calendar') {
-      field('leap').disabled = e.target.value !== 'lunar';
-      if (field('leap').disabled) field('leap').checked = false;
-    }
     if (e.target === persist) { try { sessionStorage.setItem('ohaeng:tojeong-save', String(persist.checked)); } catch { /* 저장이 제한되어도 계산 가능 */ } }
   });
   form.addEventListener('submit', async (e) => {
@@ -161,7 +159,7 @@ export async function mountTojeong(root) {
   try { await refreshPeople(); } catch { /* The calculator works without saved people. */ }
   if (p && !own) status.textContent += tr(' 저장된 사주 생일을 불러왔으며, 토정비결 정보는 별도로 저장합니다.', ' Your saved Saju birth date was loaded. Tojeong information is saved separately.');
   root.dataset.ready = 'true';
-  if (p) { fill(p); await render(p, sessionLoad('tojeong') || sessionLoad('a') ? 'session_restore' : 'device_restore'); }
+  if (p) { fill(p); await render(read(), sessionLoad('tojeong') || sessionLoad('a') ? 'session_restore' : 'device_restore'); }
 }
 
 const ymd = (d) => `${d.y}.${d.m}.${d.d}`;

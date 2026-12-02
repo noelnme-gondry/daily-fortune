@@ -137,13 +137,15 @@ test('음력 윤달과 시진을 보존하고 잘못된 날짜는 저장하지 �
   await ready(page); await open(page); await page.locator('[data-add-person]').click();
   await fill(page, 'person', '윤달 가족', '2023');
   await page.locator('[name=person-cal][value=lunar]').check();
-  await page.locator('#person-m').selectOption('2'); await page.locator('#person-leap').check();
+  await page.locator('#person-m').selectOption('2'); await page.locator('#person-leap').selectOption('true');
   await page.locator('[name=person-tmode][value=branch]').check(); await page.locator('#person-branch').selectOption('n0');
   await page.locator('#person-editor [type=submit]').click();
   await expect(page.locator('.profile-list')).toContainText('윤달 가족');
   await page.locator('[data-edit-person]').click();
-  await expect(page.locator('#person-leap')).toBeChecked(); await expect(page.locator('#person-branch')).toHaveValue('n0');
+  await expect(page.locator('#person-leap')).toHaveValue('true'); await expect(page.locator('#person-branch')).toHaveValue('n0');
   await page.locator('#person-m').selectOption('3');
+  await expect(page.locator('#person-leap')).toBeHidden();
+  await page.locator('#person-d').selectOption('31');
   await page.locator('#person-editor [type=submit]').click();
   await expect(page.locator('[data-person-error]')).toBeVisible();
   expect((await people(page))[0].profile).toMatchObject({ calendar: 'lunar', leap: true, m: 2, timeMode: 'branch', timeBranch: 'n0' });
