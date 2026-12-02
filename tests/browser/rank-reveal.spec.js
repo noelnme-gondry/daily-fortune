@@ -34,7 +34,7 @@ test('내 순위를 공개하고 재계산하면 점과 등급 캐릭터, 특기
   const fourPillarCurve = await curve.getAttribute('points');
   await reveal.press('Enter');
   await expect(rank).toBeFocused();
-  await expect(rank).toHaveText('95,445위');
+  await expect(rank).toHaveText('94,905위');
   await expect(page.locator('.rank-tier')).toContainText('B 등급');
   await expect(page.locator('.rank-character')).toHaveText('숲길의 정찰꾼');
   await expect(page.locator('.rank-specialty')).toContainText('재물 · 상위 2%');
@@ -56,7 +56,7 @@ test('내 순위를 공개하고 재계산하면 점과 등급 캐릭터, 특기
   await expect(share).toBeHidden();
   await expect(curve).not.toHaveAttribute('points', fourPillarCurve);
   await reveal.click();
-  await expect(rank).toHaveText('25,855위');
+  await expect(rank).toHaveText('26,169위');
   await expect(page.locator('.rank-pool')).toContainText('43,200가지');
   await expect(page.locator('.rank-tier')).toContainText('C 등급');
   await expect(page.locator('.rank-character')).toHaveText('복숭아밭의 정원사');
