@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { buildChart, day, lifetime, compat, branchRels, BR_H } from '../../src/engine/index.js';
 import { DEEP_EXAMPLE_INPUT as input, PARTNER_EXAMPLE_INPUT as partner } from '../../src/site/public-examples.js';
 import { withLanguage } from '../../src/i18n/runtime.js';
-import { editProfile } from './helpers/profile.js';
+import { editProfile, openFormMore } from './helpers/profile.js';
 
 const date = { y: 2026, m: 10, d: 24 };
 test.beforeEach(async ({ context, page }) => {
@@ -34,7 +34,7 @@ for (const lang of ['ko', 'en']) {
     const order = await page.evaluate(() => ['#tool-form', '.home-features', '.home-services'].map(s => document.querySelector(s).getBoundingClientRect().top));
     expect(order[0]).toBeLessThan(order[1]); expect(order[1]).toBeLessThan(order[2]);
     expect(order[0]).toBeLessThan(600);
-    await fill(page); await page.locator('#save-device').check(); await submit(page);
+    await fill(page); await openFormMore(page); await page.locator('#save-device').check(); await submit(page);
     await expect(page).toHaveURL(new RegExp(`${prefix}/today/$`));
     await ready(page, `${prefix}/`);
     await expect(page.locator('[data-saved-entry]')).toBeVisible();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { completeProfile, editProfile } from './helpers/profile.js';
+import { completeProfile, editProfile, openFormMore } from './helpers/profile.js';
 import { HOME_ACCESS } from '../../src/content/pages.js';
 import { withLanguage } from '../../src/i18n/runtime.js';
 
@@ -18,11 +18,11 @@ for (const lang of ['ko', 'en']) {
     const events = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('zodiac-test-events') || '[]'));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${prefix}/`);
-    const entry = page.locator('.home-intro [data-ga-cta="home_zodiac_entry"]');
+    // 모바일에서는 입력 칸 아래 '오늘의 띠별 운세' 머리글의 링크가 첫 화면 입구다.
+    const entry = page.locator('[data-ga-cta="home_zodiac_entry"]:visible');
+    await expect(entry).toHaveCount(1);
     await expect(entry).toBeInViewport();
     await entry.click();
-    await expect(page).toHaveURL(new RegExp(`${prefix}/tti/$`));
-    await page.locator(`.tti-nav a[href="${prefix}/tti/today/"]`).click();
     await expect(page).toHaveURL(new RegExp(`${prefix}/tti/today/$`));
     // The server also provides a working detail link before the dialog module loads.
     // This scenario exercises the enhanced dialog, so wait for the destination document.
@@ -58,6 +58,10 @@ for (const lang of ['ko', 'en']) {
     await expect(button).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const name = page.locator('#a-name');
+    // 모바일 첫 화면은 입력 아래 둘러보기가 보이도록 이름·저장 칸을 접어 둔다.
+    await expect(name).toBeHidden();
+    await expect(page.locator('#explore-tti-title')).toBeInViewport();
+    await openFormMore(page);
     await expect(name).toBeVisible();
     await completeProfile(page);
     await page.locator('#a-name').focus();

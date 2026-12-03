@@ -91,7 +91,7 @@ test('날짜 입력의 연·월·일은 좁은 화면에서도 글자와 화살�
   }
 });
 test('전체 메뉴의 무료·프리미엄 분류와 기간 이름이 일관되고 묶음과 궁합으로 연결된다', async ({ page }) => {
-  await page.goto('/'); await page.locator('[data-dialog="site-menu"]').click();
+  await page.goto('/'); await page.locator('button[data-dialog="site-menu"]').click();
   const menu = page.locator('#site-menu');
   const premium = menu.locator('section').filter({ has: page.getByRole('heading', { name: '프리미엄 운세', exact: true }) });
   await expect(premium).toContainText('각 990원 · 한 번 결제 · PDF로 받기');

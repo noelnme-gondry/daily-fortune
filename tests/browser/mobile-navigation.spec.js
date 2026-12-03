@@ -41,7 +41,7 @@ test.describe('터치 메뉴', () => {
   test('영문 하위 링크가 화면 안에 열리고 탭으로 이동한다', async ({ page }) => {
     await page.goto('/en/today/');
     // 좁은 화면은 한 줄 헤더라 분류 메뉴 대신 전체 메뉴 창에서 고른다.
-    await page.locator('[data-dialog="site-menu"]').tap();
+    await page.locator('button[data-dialog="site-menu"]').tap();
     const link = page.locator('#site-menu a[href="/en/tti/compatibility/"]');
     await link.scrollIntoViewIfNeeded();
     await expect(link).toBeInViewport({ ratio: 1 });
@@ -64,7 +64,7 @@ test('모바일 결과의 중복 운세 메뉴를 숨기고 상단 메뉴로 이
   await expect.poll(() => page.locator('.site-head').evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
   await page.evaluate(() => window.scrollTo(0, 1550));
   await expect.poll(() => page.locator('.site-head').evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
-  await page.locator('[data-dialog="site-menu"]').click();
+  await page.locator('button[data-dialog="site-menu"]').click();
   await page.getByRole('navigation', { name: '전체 메뉴', exact: true }).getByRole('link', { name: '내일의 운세', exact: true }).click();
   await expect(page).toHaveURL(/\/tomorrow\/$/);
   await expect(page.locator('#result .chart-card')).toBeAttached();

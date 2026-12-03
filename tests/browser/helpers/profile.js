@@ -1,3 +1,9 @@
+// 모바일 홈은 이름·저장 칸을 접어 두므로 쓰기 전에 펼친다.
+export async function openFormMore(page) {
+  const toggle = page.locator('#tool-form .form-more-toggle');
+  if (await toggle.count() && await toggle.isVisible() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+}
+
 export async function editProfile(page) {
   const form = page.locator('#tool-form');
   if (await form.count() && !await form.isVisible()) await page.locator('[data-edit-profile]:visible').first().click();

@@ -378,6 +378,9 @@ export async function mount(root) {
       form.hidden = false;
       if (savedEntry) savedEntry.hidden = true;
       root.querySelectorAll('[data-edit-profile]').forEach(button => button.setAttribute('aria-expanded', 'true'));
+      // 저장한 정보를 고치러 온 사람에게는 이름·저장·삭제 칸을 접지 않고 보여 준다.
+      const more = $('[data-form-more]', form);
+      if (more) { more.classList.add('is-open'); $('.form-more-toggle', more).setAttribute('aria-expanded', 'true'); }
       form.scrollIntoView({ behavior: scrollBehavior(event), block: 'start' });
       $('#a-y', form).focus({ preventScroll: true });
     }
