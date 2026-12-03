@@ -54,11 +54,11 @@ for (const lang of ['ko', 'en']) for (const colorScheme of ['light', 'dark']) {
       }
       const ratios = await contrastRatios(page.locator('h1:visible,h2:visible,h3:visible,.daily-outlook:visible,.purpose-links a:visible,.period-switch a:visible,.home-feature b:visible'));
       for (const ratio of ratios) expect.soft(ratio, path).toBeGreaterThanOrEqual(4.5);
-      await page.locator('[data-dialog="site-menu"]').click();
+      await page.locator('button[data-dialog="site-menu"]').click();
       await expect(page.locator('#site-menu')).toBeVisible();
       await expect(page.locator('#site-menu .purpose-groups > section')).toHaveCount(5);
       await page.keyboard.press('Escape');
-      await expect(page.locator('[data-dialog="site-menu"]')).toBeFocused();
+      await expect(page.locator('button[data-dialog="site-menu"]')).toBeFocused();
     }
     expect(failures).toEqual([]);
   });

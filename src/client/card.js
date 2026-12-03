@@ -1,7 +1,7 @@
 // 결과 이미지 카드(1080×1350 PNG)를 캔버스로 그린다. 인스타그램 스토리·메신저 공유용.
 import { BRAND } from '../content/brand.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
-const C = { bg: '#eceee9', paper: '#f8f9f5', ink: '#1a1d21', ink2: '#535a61', line: '#d2d6ce', accent: '#2b3a8f', seal: '#b4362b' };
+const C = { bg: '#f4f1ea', paper: '#fbf9f4', ink: '#1c1b19', ink2: '#5e5a52', line: '#d9d2c4', accent: '#1c1b19', seal: '#b8371f' };
 const DISPLAY = 'Hahmlet, "Noto Serif KR", serif';
 const BODY = '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 
@@ -37,7 +37,7 @@ export async function drawCard(data) {
   roundRect(ctx, M, M, W - 2 * M, H - 2 * M, 36); ctx.fillStyle = C.paper; ctx.fill();
   ctx.strokeStyle = C.line; ctx.lineWidth = 3; ctx.stroke();
   const logo = new Image();
-  logo.src = '/icon-192.png?v=sun';
+  logo.src = '/icon-192.png?v=seal';
   try { await logo.decode(); ctx.drawImage(logo, M + 60, M + 64, 112, 112); } catch (e) { /* 로고를 불러오지 못해도 결과와 브랜드명은 표시한다. */ }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const x = M + 64, maxW = W - 2 * M - 128;

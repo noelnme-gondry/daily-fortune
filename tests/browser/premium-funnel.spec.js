@@ -190,7 +190,7 @@ for (const [width, product, saved] of [[375, 'bundle', false], [1280, 'bundle', 
     }
     if (width < 760) {
       // 좁은 화면은 한 줄 헤더: 전체 메뉴 창의 프리미엄 묶음에서 상품을 고른다.
-      await page.locator('[data-dialog="site-menu"]').click();
+      await page.locator('button[data-dialog="site-menu"]').click();
       await page.locator(`#site-menu a[href="${product === 'bundle' ? '/shop/bundle/' : '/compatibility/'}"]`).click();
     } else {
       await page.locator('[data-premium-menu]').click();

@@ -180,15 +180,15 @@ test('주요 세 메뉴는 읽기 쉬운 크기를 유지하고 전체 메뉴에
       expect(size.height).toBeGreaterThanOrEqual(44);
       expect(size.font).toBeGreaterThanOrEqual(13);
     }
-    await page.locator('[data-dialog="site-menu"]').click();
+    await page.locator('button[data-dialog="site-menu"]').click();
     await expect(full.getByRole('link')).toHaveText(expected.map(([, name]) => name));
     expect(await full.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href')))).toEqual(expected.map(([path]) => path));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(full).toBeHidden();
-    await expect(page.locator('[data-dialog="site-menu"]')).toBeFocused();
+    await expect(page.locator('button[data-dialog="site-menu"]')).toBeFocused();
   }
-  await page.locator('[data-dialog="site-menu"]').click();
+  await page.locator('button[data-dialog="site-menu"]').click();
   await full.getByRole('link', { name: '사주 백과', exact: true }).click();
   await expect(page).toHaveURL(/\/saju\/$/);
   await expect(page.locator('.menu-panel a[href="/saju/"]')).toHaveAttribute('aria-current', 'page');
@@ -199,7 +199,7 @@ test('모바일에서 펼쳐진 메뉴를 바로 터치해 운세 묶음까지 �
   await context.route('https://**/*', (route) => route.abort());
   const page = await context.newPage();
   await page.goto('/');
-  await page.locator('[data-dialog="site-menu"]').tap();
+  await page.locator('button[data-dialog="site-menu"]').tap();
   const menu = page.getByRole('navigation', { name: '전체 메뉴', exact: true });
   await expect(menu.locator('section')).toHaveCount(5);
   await expect(menu.getByRole('link', { name: '풀이 이용 안내', exact: true })).toBeVisible();
@@ -608,7 +608,7 @@ test('새 브랜드와 해 로고가 홈·모바일·공유 페이지에 표시�
 test('결과 이미지 저장에도 해 로고가 로드되고 PNG가 생성된다', async ({ page }) => {
   await ready(page, '/today/');
   await calculateExact(page);
-  const logoResponse = page.waitForResponse((r) => r.url().endsWith('/icon-192.png?v=sun') && r.status() === 200);
+  const logoResponse = page.waitForResponse((r) => r.url().endsWith('/icon-192.png?v=seal') && r.status() === 200);
   await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false }));
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '이미지 저장', exact: true }).click();
