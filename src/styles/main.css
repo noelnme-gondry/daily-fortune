@@ -92,13 +92,12 @@
   .purchase-order { align-items:flex-start;flex-direction:column; }.purchase-progress { gap:12px 18px;font-size:14px; }
   .shop-purchase-grid #purchase-form,.purchase-review { padding:18px; }.purchase-details div { grid-template-columns:72px 1fr;gap:10px; }
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #171614; --paper: #201e1b; --sunk: #2a2723; --ink: #ede8dd; --ink-2: #b9b2a4; --ink-3: #8f887b; --line: #3d3933; --rule: #ede8dd;
-    --accent: #ede8dd; --accent-soft: #2a2723; --on-accent: #171614; --seal: #e06a52; --seal-soft: #3a221c; --on-seal: #171614;
-    --wood: #6fbf8a; --fire: #f07c64; --earth: #d9b45f; --metal: #c4c7cb; --water: #8fa9d6;
-    color-scheme: dark;
-  }
+/* 기본은 밝은 책력. 어둡게는 메뉴에서 고른 사람에게만 적용한다(html[data-theme="dark"]). */
+:root[data-theme="dark"] {
+  --bg: #171614; --paper: #201e1b; --sunk: #2a2723; --ink: #ede8dd; --ink-2: #b9b2a4; --ink-3: #8f887b; --line: #3d3933; --rule: #ede8dd;
+  --accent: #ede8dd; --accent-soft: #2a2723; --on-accent: #171614; --seal: #e06a52; --seal-soft: #3a221c; --on-seal: #171614;
+  --wood: #6fbf8a; --fire: #f07c64; --earth: #d9b45f; --metal: #c4c7cb; --water: #8fa9d6;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -1312,6 +1311,11 @@ body:has(dialog[open]) { overflow: hidden; }
 .menu-icon::before { top: -5px; }
 .menu-icon::after { top: 5px; }
 .site-menu { width: min(1040px, calc(100% - 24px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 20px; padding: 24px; color: var(--ink); background: var(--paper); }
+.theme-switch { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; font-size: 14px; color: var(--ink-2); }
+.theme-switch > div { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.theme-switch button { min-height: 44px; min-width: 72px; padding: 6px 14px; border: 0; background: var(--bg); color: var(--ink); cursor: pointer; }
+.theme-switch button + button { border-left: 1px solid var(--line); }
+.theme-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .site-menu::backdrop, .explanation-dialog::backdrop { background: #21170f66; backdrop-filter: blur(3px); }
 .purpose-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .purpose-groups section { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }

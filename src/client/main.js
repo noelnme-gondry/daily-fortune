@@ -9,9 +9,11 @@ import { initPartnerAd, initAdSlotTracking } from './partner-ad.js';
 import { initAdExperiment } from './ad-experiment.js';
 import { initMobileHeader } from './mobile-header.js';
 import { initLanguage } from './language.js';
+import { initTheme } from './theme.js';
 import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
 
+initTheme();
 initLanguage();
 initProfileNavigation();
 if (document.querySelector('.fortune-shop')) import('./purchase.js').then(m => m.mountPurchase()).catch(() => {

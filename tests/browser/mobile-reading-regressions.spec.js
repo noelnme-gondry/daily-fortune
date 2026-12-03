@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { useTheme } from './helpers/theme.js';
 
 const profile = { name: '입력 예시', calendar: 'solar', gender: 'M', y: 1993, m: 6, d: 21, timeMode: 'branch', timeBranch: 5, noTime: false };
 test.use({ isMobile: true, hasTouch: true });
@@ -8,6 +9,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.clock.setFixedTime(new Date('2026-11-16T12:00:00+09:00'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await useTheme(page, 'dark');
   // 궁합에서 같은 사람을 두 칸에 입력했던 기존 탭을 재현한다.
   await page.addInitScript(input => {
     sessionStorage.setItem('ohaeng:profile', JSON.stringify(input));

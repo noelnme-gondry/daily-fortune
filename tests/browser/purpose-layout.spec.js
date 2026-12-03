@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { completeProfile, editProfile } from './helpers/profile.js';
 import { contrastRatios } from './helpers/contrast.js';
+import { useTheme } from './helpers/theme.js';
 
 const screens = ['/', '/today/', '/tomorrow/', '/week/', '/month/', '/year/2026/', '/lifetime/', '/manseryeok/', '/compatibility/', '/life-story/', '/saju-ranking/', '/tojeong/', '/tti/today/rat/', '/tti/2027/rat/', '/saju/ilju-ranking/', '/saju/glossary/', '/saju/ilgan/', '/saju/ohaeng/', '/guides/', '/about/'];
 
@@ -13,6 +14,7 @@ for (const lang of ['ko', 'en']) for (const colorScheme of ['light', 'dark']) {
   test(`${lang}/${colorScheme}: 주요 페이지의 결과·줄바꿈·대비·메뉴를 검사한다`, async ({ page }, testInfo) => {
     test.setTimeout(240000);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await useTheme(page, colorScheme);
     const prefix = lang === 'en' ? '/en' : '';
     const failures = [];
     page.on('pageerror', error => failures.push(error.message));
