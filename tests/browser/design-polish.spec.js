@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { completeProfile } from './helpers/profile.js';
+import { useTheme } from './helpers/theme.js';
 
 test.beforeEach(async ({ context }) => { await context.route('https://**/*', route => route.abort()); });
 
@@ -9,6 +10,7 @@ for (const lang of ['ko', 'en']) {
   for (const colorScheme of ['light', 'dark']) {
     test(`${lang} ${colorScheme}: 운세 등급은 작은 글자의 대비 기준을 지킨다`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
+      await useTheme(page, colorScheme);
       await page.goto(`${prefix}/tti/2026/`);
       const badges = page.locator('.band-high');
       expect(await badges.count()).toBeGreaterThan(0);

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/index.js';
 import { contrastRatios } from './helpers/contrast.js';
 import { completeProfile } from './helpers/profile.js';
+import { useTheme } from './helpers/theme.js';
 
 test.beforeEach(async ({ context }) => { await context.route('https://**/*', route => route.abort()); });
 
@@ -18,6 +19,7 @@ for (const lang of ['ko', 'en']) {
   for (const colorScheme of ['light', 'dark']) {
     test(`${lang} ${colorScheme}: 계산한 달력과 원국의 작은 글자는 배경과 구분된다`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
+      await useTheme(page, colorScheme);
       await page.setViewportSize({ width: 320, height: 900 });
       await page.goto(`${prefix}/month/`);
       await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
@@ -38,6 +40,7 @@ for (const lang of ['ko', 'en']) {
 
     test(`${lang} ${colorScheme}: 만세력·띠 주간 등급·궁합표의 작은 글자를 읽을 수 있다`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
+      await useTheme(page, colorScheme);
       const now = todayKST();
       await page.goto(`${prefix}/manseryeok/${now.y}/${now.m}/`);
       for (const ratio of await contrastRatios(page.locator('.manse .hz[class*="el-"]'))) expect(ratio).toBeGreaterThanOrEqual(4.5);

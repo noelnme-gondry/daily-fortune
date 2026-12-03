@@ -88,6 +88,11 @@ export function graph(page, ctx) {
   return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
+// 화면 밝기는 기본이 밝게이고, 메뉴에서 어둡게를 고르면 이 기기에 기억한다. CSS보다 먼저 적용해 깜빡임을 막는다.
+export const THEME_KEY = 'ohaeng:theme';
+const THEME_BOOT = `try{if(localStorage.getItem('${THEME_KEY}')==='dark'){document.documentElement.dataset.theme='dark';document.addEventListener('DOMContentLoaded',function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#171614'})}}catch(e){}`;
+const themeSwitch = tr => `<div class="theme-switch" role="group" aria-labelledby="theme-switch-label"><span id="theme-switch-label">${tr('화면', 'Display')}</span><div><button type="button" data-set-theme="light" aria-pressed="true">${tr('밝게', 'Light')}</button><button type="button" data-set-theme="dark" aria-pressed="false">${tr('어둡게', 'Dark')}</button></div></div>`;
+
 function gaSnippet(id, page) {
   // 현재 URL과 이전 페이지의 공유 결과 쿼리를 제거한다. 캠페인 키는 표준 이름만 허용한다.
   return `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
@@ -131,6 +136,7 @@ export function layout(page, ctx) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>${THEME_BOOT}</script>
 <title>${esc(title)}</title>
 <meta name="description" content="${attr(page.description)}">
 <link rel="canonical" href="${attr(url)}">
@@ -151,8 +157,7 @@ ${page.noindex ? '' : `<link rel="alternate" hreflang="ko" href="${attr(`${ctx.s
 <meta name="twitter:title" content="${attr(page.ogTitle || page.title)}">
 <meta name="twitter:description" content="${attr(page.description)}">
 <meta name="twitter:image" content="${img}">
-${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="/favicon.ico?v=seal" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.svg?v=seal" type="image/svg+xml">
 <link rel="icon" href="/favicon-48.png?v=seal" type="image/png" sizes="48x48">
@@ -180,7 +185,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
   </div>
 </header>
 ${page.almanac ? almanacStrip(ctx.today) : ''}
-<dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div><nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>
+<dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div>${themeSwitch(tr)}<nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>
 <dialog id="profile-manager" class="profile-manager" aria-labelledby="profile-manager-title"><h2 id="profile-manager-title">${tr('저장한 사람', 'Saved people')}</h2></dialog>
 <aside class="profile-coach" data-profile-coach hidden role="status"><strong>${tr('저장한 사람은 여기서 관리하세요', 'Your people, all in one place')}</strong><p>${tr('위 메뉴의 ‘저장한 사람’에서 가족을 추가하고, 정보를 수정하거나 골라 볼 수 있어요.', 'Open People in the menu to add family, edit details, or choose whose reading to see.')}</p><div><button class="sbtn" type="button" data-manage-profiles aria-controls="profile-manager" aria-haspopup="dialog">${tr('저장한 사람 열기', 'Open People')}</button><button class="link-btn" type="button" data-dismiss-profile-guide>${tr('확인', 'Got it')}</button></div></aside>
 <main id="main" class="wrap">
