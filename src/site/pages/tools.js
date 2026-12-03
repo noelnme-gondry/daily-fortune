@@ -29,7 +29,7 @@ const HINT = () => `<div class="storage-options"><label class="check"><input typ
 export function toolBlock(mode, ctx, extra = {}) {
   const pair = mode === 'compatibility';
   const home = mode === 'home';
-  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year <= ctx.today.y ? 'full' : 'preview'}"` : ''}`;
+  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.preview ? ' data-preview="1"' : ''}${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year <= ctx.today.y ? 'full' : 'preview'}"` : ''}`;
   const label = { today: siteText('오늘의 운세 보기'), tomorrow: siteText('내일의 운세 보기'), week: siteText('이번 주 운세 보기'), month: siteText('이달의 운세 보기'), year: `${extra.year}${siteText("년 운세 보기")}`, lifetime: siteText('평생 운세 보기'), compatibility: siteText('궁합 보기'), manseryeok: siteText('사주 원국 계산'), story: siteText('내 인생 캐릭터 보기'), rank: siteText('내 사주 순위 보기'), home: siteText('오늘의 운세 보기') }[mode];
   const form = pair
     ? `<form class="pform card pair-form" id="tool-form" novalidate><h2 class="form-title">${siteText("두 사람의 사주 입력")}</h2><div class="pair-grid">${personFields('a', siteText('나'))}${personFields('b', siteText('상대'))}</div><div class="form-actions"><button class="btn" type="submit">${label}</button></div>${HINT()}</form>`
@@ -49,10 +49,10 @@ const HOW = {
       siteText('오늘의 일진 천간·지지가 일간에게 어떤 십신인지 계산합니다.'),
       siteText('일진 지지가 원국의 년지·월지·일지·시지와 합·충·형·원진을 이루는지 봅니다.'),
       siteText('일진 오행이 용신·희신인지 기신인지에 따라 전체 흐름을 가감합니다.'),
-      tr(`일진 70% · 월운 20% · 세운 10%를 합산해 점수로 환산하고, 표시 점수는 ${PERIOD_SCORE_LIMITS.join('~')}점으로 제한합니다.`, `Combine the day cycle (70%), month cycle (20%) and year cycle (10%), then convert and limit the displayed score to ${PERIOD_SCORE_LIMITS.join('–')}.`),
+      tr(`일진 50% · 전날 일진 20% · 월운 20% · 세운 10%를 합산해 점수로 환산하고, 표시 점수는 ${PERIOD_SCORE_LIMITS.join('~')}점으로 제한합니다.`, `Combine the day cycle (50%), previous day (20%), month cycle (20%) and year cycle (10%), then convert and limit the displayed score to ${PERIOD_SCORE_LIMITS.join('–')}.`),
     ];
   },
-  tomorrow: [siteText('내일 날짜의 일진으로 오늘의 운세와 같은 규칙을 적용합니다.'), siteText('십신·합충형·12운성·신살·용신 여부를 분야별 가중치로 더합니다.'), siteText('일진 70% · 월운 20% · 세운 10% 비중으로 점수를 냅니다.')],
+  tomorrow: [siteText('내일 날짜의 일진으로 오늘의 운세와 같은 규칙을 적용합니다.'), siteText('십신·합충형·12운성·신살·용신 여부를 분야별 가중치로 더합니다.'), siteText('일진 50% · 전날 일진 20% · 월운 20% · 세운 10% 비중으로 점수를 냅니다.')],
   week: [siteText('월요일부터 일요일까지 날마다 일진 점수를 계산합니다.'), siteText('일곱 날의 요인을 평균해 주간 분야별 점수를 냅니다.'), siteText('분야마다 점수가 가장 높은 요일을 골라 보여 줍니다.')],
   month: [siteText('그 달 15일의 절기 월주를 대표 월운으로 씁니다.'), siteText('월운 60% · 그달 모든 일진 평균 25% · 세운 15%로 합칩니다.'), siteText('날짜별 종합 점수로 좋은 날 4개와 조심할 날 3개를 고릅니다.')],
   year: [siteText('그 해의 년주(세운)를 원국에 대입합니다.'), siteText('그 해에 지나고 있는 10년 대운을 32% 비중으로 더합니다.'), siteText('각 달 15일의 절기 월주 65% · 년주 35%로 월별 점수를 냅니다.')],
@@ -119,7 +119,7 @@ export function tomorrow(ctx) {
 }
 export const week = (ctx) => toolPage('week', ctx, { top: weekBox(ctx.today), example: periodExample('week', ctx.today) });
 export const month = (ctx) => toolPage('month', ctx, { top: monthBox(ctx.today), example: periodExample('month', ctx.today) });
-export const lifetime = (ctx) => toolPage('lifetime', ctx, { example: lifetimeExample(ctx.today) });
+export const lifetime = (ctx, opts = {}) => toolPage('lifetime', ctx, { example: lifetimeExample(ctx.today), ...opts });
 export const compatibility = (ctx) => toolPage('compatibility', ctx, {
   example: compatibilityExample(ctx.today),
   after: `<section class="prose"><h2>${siteText("띠 궁합만 빠르게 보고 싶다면")}</h2><p>${tr('태어난 해의 지지만 비교하는', 'For a comparison of birth-year branches, see the')} <a href="/tti/compatibility/">${siteText("띠 궁합표")}</a>. ${tr('전체 사주 궁합과 비교 범위가 다르며, 어느 쪽도 관계의 성공률을 뜻하지 않습니다.', 'Its scope differs from a full-chart comparison. Neither measures relationship success rates.')}</p></section>`,
@@ -181,8 +181,8 @@ export function home(ctx) {
       ${toolBlock('home', ctx)}
       ${homeReadingPreview(o)}
     </section>
+    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, next year’s fortune and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
     <section class="home-discovery box-sec" aria-labelledby="home-discovery-title"><h2 id="home-discovery-title">${siteText('재미로 보는 사주')}</h2>${features}<p class="note">${tr('사주는 전통 해석을 참고하는 도구입니다. 점수는 사건의 확률이나 사람의 가치를 뜻하지 않습니다.', 'Saju offers traditional interpretations for reflection. Scores are not event probabilities or a measure of anyone’s worth.')}</p></section>
-    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, next year’s fortune and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 한 권에 담은 내 운세책은 990원입니다. 두 사람의 궁합은 별도로 구매할 수 있습니다.</p>${productCards(ctx)}</section>`}
     <section class="box-sec home-services" aria-labelledby="home-services-title"><div class="sec-head"><h2 id="home-services-title">${tr('지금, 무엇이 궁금한가요?', 'What are you curious about?')}</h2></div><p class="note">${esc(HOME_ACCESS.a)}</p>${groupedLinks(o, '', 'purpose-groups home-purpose-groups', ctx.cfg.paidReadings)}<p>${monthCalendarLink(o)}</p></section>
     <nav class="reading-guides" aria-label="${tr('처음 읽는 분을 위한 안내', 'Guides for your first reading')}"><a href="/saju/guide/"><b>${tr('처음 보는 사주, 어디부터 읽을까요?', 'New to saju? Start here.')}</b><span>${tr('일간·오행·대운을 쉬운 말로 알아보세요.', 'Learn about Day Masters, elements and cycles.')}</span></a><a href="/about/"><b>${tr('결과는 어떻게 계산하나요?', 'How is a reading calculated?')}</b><span>${tr('계산 기준과 해석의 범위를 확인하세요.', 'Explore the method and its limits.')}</span></a></nav>
     ${guideLinks()}

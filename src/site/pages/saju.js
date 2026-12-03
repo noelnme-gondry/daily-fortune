@@ -8,7 +8,7 @@ import { ILJU_TAG, STEM_COLOR, BRANCH_TG_NOTE, STAGE_NOTE, GANJI_REL, STAGE_INFO
 import {
   STEM_H, BR_H, EL_H, EL_SLUG, STEM_EL, BR_EL, BR_MAIN, HIDDEN, TG, TG_H, TG_SLUG, STEM_SLUG, STAGES, STAGES_H,
   LIUHE, DOHWA, YEOKMA, HWAGAE, GWIIN, MUNCHANG, YANGIN, GWEGANG, BAEKHO, hongran, cheonhui,
-  tenGod, stageOf, elRel, sexagenary, iljuSlug, pillarH, dayPillar, toUTC, fromUTC, DAY_MS,
+  tenGod, stageOf, elRel, sexagenary, iljuSlug, pillarH, dayPillar, toUTC, fromUTC, DAY_MS, josa,
 } from '../../engine/index.js';
 import { esc, faqBlock, faqLd, factTable, elSpan } from '../util.js';
 import { hero } from './tools.js';
@@ -149,7 +149,7 @@ export function iljuPage(n, ctx) {
   return articlePage(ctx, {
     path: `/saju/ilju/${iljuSlug(p)}/`, h1: `${name}(${hz}日柱)`, eyebrow: `${siteText("60일주 · ")}${n + 1}${siteText("번째")}`,
     title: `${name}${siteText(" 성격·연애·직업·궁합 총정리")}`,
-    description: tr(`${name}(${hz})의 일지 본기 십신 ${tg}와 12운성 ${stage}를 같은 일간·다른 일지와 비교합니다. 성격·직업·관계의 전통 해석과 실제 판단의 범위를 구분해 읽으세요.`, `${name} (${hz}): compare ${siteValue(tg)} and ${siteValue(stage)} with shared stems and branches. Distinguish traditional personality, career and relationship symbolism from real-world assessment.`),
+    description: tr(`${name}(${hz})의 일지 본기 십신 ${josa(tg, "과/와")} 12운성 ${josa(stage, "을/를")} 같은 일간·다른 일지와 비교합니다. 성격·직업·관계의 전통 해석과 실제 판단의 범위를 구분해 읽으세요.`, `${name} (${hz}): compare ${siteValue(tg)} and ${siteValue(stage)} with shared stems and branches. Distinguish traditional personality, career and relationship symbolism from real-world assessment.`),
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주'), '/saju/ilju/'], [name, `/saju/ilju/${iljuSlug(p)}/`]],
     lead, content, faq, about: { '@type': 'Thing', name: `${name}(${hz}日柱)` },
     after: `<nav class="pager" aria-label="${siteText("이전·다음 일주")}"><a href="/saju/ilju/${iljuSlug(prev)}/">← ${iljuName(prev)}</a><a href="/saju/ilju/">${siteText("60일주 목록")}</a><a href="/saju/ilju/${iljuSlug(next)}/">${iljuName(next)} →</a></nav>`,

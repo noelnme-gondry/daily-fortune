@@ -172,10 +172,10 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
     <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span></a>
     <button type="button" class="profiles-tab link-btn" data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager">${tr('저장한 사람', 'Saved people')}</button>
     <nav class="language-switch" aria-label="${tr('언어 선택', 'Language')}"><a data-set-language="ko" href="${attr(languagePath(page.path, 'ko'))}" hreflang="ko" lang="ko"${ctx.lang !== 'en' ? ' aria-current="true"' : ''}>한국어</a><a data-set-language="en" href="${attr(languagePath(page.path, 'en'))}" hreflang="en" lang="en"${ctx.lang === 'en' ? ' aria-current="true"' : ''}>English</a></nav>
+    <button type="button" class="all-menu-button" data-dialog="site-menu" aria-haspopup="dialog" aria-controls="site-menu" aria-label="${tr('전체 메뉴', 'All menus')}"><span class="menu-icon" aria-hidden="true"></span><span>${tr('메뉴', 'Menu')}</span></button>
   </div>
   <div class="wrap gnav-row">
-    <nav class="gnav" aria-label="${tr('주요 메뉴', 'Main navigation')}">${headerGroups(groups, page.path)}
-    <button type="button" class="all-menu-button sbtn" data-dialog="site-menu" aria-haspopup="dialog" aria-controls="site-menu">${tr('전체 메뉴', 'All menus')}</button></nav>
+    <nav class="gnav" aria-label="${tr('주요 메뉴', 'Main navigation')}">${headerGroups(groups, page.path)}</nav>
   </div>
 </header>
 <dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div><nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>

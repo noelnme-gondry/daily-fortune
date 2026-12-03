@@ -1,3 +1,4 @@
+import { josa } from '../engine/core.js';
 import { tr, isEnglish, bilingual } from '../i18n/runtime.js';
 import { term as displayTerm } from '../i18n/terms.js';
 // 주요 시기의 선정·점수 계산은 엔진에 두고, 화면에서 읽을 설명만 덧붙인다.
@@ -58,8 +59,8 @@ function explainTerm(term, key) {
     return 'A traditional Saju signal used when selecting this year.';
   }
   if (term.endsWith('운')) return key === 'child'
-    ? `${term.slice(0, -1)}은 이 명식에서 전통적으로 자녀와 연결해 읽는 십신입니다. 임신 가능성이나 출산 여부를 나타내는 지표는 아닙니다.`
-    : `${term.slice(0, -1)}은 이 명식에서 전통적으로 배우자·인연과 연결해 읽는 십신입니다. 해당 해에 인연 관련 신호로 반영되었습니다.`;
+    ? `${josa(term.slice(0, -1), '은/는')} 이 명식에서 전통적으로 자녀와 연결해 읽는 십신입니다. 임신 가능성이나 출산 여부를 나타내는 지표는 아닙니다.`
+    : `${josa(term.slice(0, -1), '은/는')} 이 명식에서 전통적으로 배우자·인연과 연결해 읽는 십신입니다. 해당 해에 인연 관련 신호로 반영되었습니다.`;
   return '이 해를 선정할 때 반영된 전통 명리의 신호입니다.';
 }
 const scoreDetail = (key, name, score) => ({ key, name, score, ...MOODS[bandOf(score)] });

@@ -289,6 +289,22 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       await sendMemberPdf(member, res);
     } catch (err) { if (!res.destroyed && !res.headersSent) next(err); }
   });
+  // 상품 페이지의 운세책 미리보기: 고정 가상 인물의 실제 운세책. 날짜가 바뀔 때만 다시 만든다.
+  let sampleBook = { date: '', html: '' };
+  router.get('/sample/book', (req, res, next) => {
+    try {
+      const today = todayKST(), date = `${today.y}-${today.m}-${today.d}`;
+      if (sampleBook.date !== date) {
+        const people = [{ name: '가상 인물', calendar: 'solar', gender: 'M', y: 1990, m: 5, d: 17, time: '14:30' }];
+        const report = createFortuneReport({ productId: 'bundle', targetYear: today.y + 1, people, privacyConsent: true }, today);
+        sampleBook = { date, html: presentStoredReport({ productId: 'book', html: report.reports.book }) };
+      }
+      res.set('X-Robots-Tag', 'noindex, nofollow');
+      res.set('Cache-Control', 'public, max-age=3600');
+      res.set('Content-Security-Policy', `${REPORT_CSP}; sandbox; frame-ancestors 'self'`);
+      res.type('html').send(sampleBook.html);
+    } catch (e) { next(e); }
+  });
   router.get('/orders/:id/report', async (req, res, next) => {
     try {
       const o = await service.get(req.params.id, req.fortuneOwner, true);

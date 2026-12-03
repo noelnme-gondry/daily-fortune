@@ -175,7 +175,10 @@ test('기본값과 유료 설정은 구매 흐름이며 명시적 0에서만 이
       if (setting === undefined) delete process.env.FORTUNE_PAID_READINGS;
       else process.env.FORTUNE_PAID_READINGS = setting;
       const s = createSite({ site: 'https://fortune.example', assets: {} });
-      for (const id of ['tojeong', 'lifetime', 'compatibility']) assert.match(s.render(`/${id}/`), /data-fortune-product=/);
+      // 토정비결·평생 사주는 무료 맛보기 계산기, 궁합은 구매 화면
+      assert.match(s.render('/tojeong/'), /id="tojeong-tool"[^>]*data-preview="1"/);
+      assert.match(s.render('/lifetime/'), /data-tool="lifetime"[^>]*data-preview="1"/);
+      assert.match(s.render('/compatibility/'), /data-fortune-product=/);
       assert.match(s.render('/today/'), /id="tool-form"/);
       assert.doesNotMatch(s.render('/shop/result/'), /data-purchase-download[^>]*href=/);
     }
@@ -215,6 +218,15 @@ test('실제 API: 설정 미완료는 503, 미리보기는 동의·동일 출처
   const preview = await request(app, '/preview', { method: 'POST', body: input() });
   assert.equal(preview.status, 200); assert.ok(preview.json().summary); assert.equal(preview.json().reports, undefined); assert.equal(preview.json().html, undefined);
   assert.equal(preview.headers['cache-control'], 'no-store');
+});
+test('실제 API: 상품 페이지의 운세책 미리보기는 가상 인물의 실제 책을 검색 제외·격리로 보여 준다', async () => {
+  const app = createCommerceRouter({ config: { ...nicepayConfig({}), origin: 'https://fortune.example' } });
+  const book = await request(app, '/sample/book/');
+  assert.equal(book.status, 200);
+  assert.match(book.text, /data-book-version=/);
+  assert.match(book.text, /가상 인물/);
+  assert.equal(book.headers['x-robots-tag'], 'noindex, nofollow');
+  assert.match(String(book.headers['content-security-policy']), /sandbox; frame-ancestors 'self'/);
 });
 test('실제 API: 외부 POST 콜백은 구매자 쿠키를 바꾸지 않으며 승인 전·타인은 다운로드할 수 없다', async t => {
   const f = await fixture(t);

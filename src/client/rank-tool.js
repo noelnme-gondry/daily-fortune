@@ -20,8 +20,8 @@ export function rankView(r, c, leaderRank) {
   const table = r.withHour ? RANK_TABLE.four : RANK_TABLE.three;
   const definitions = [
     tr('겉글자에 다섯 오행이 얼마나 고르게 있는지 비교해요.', 'Compares how evenly the five elements occur in visible characters.'),
-    tr('일간을 돕는 가중 비율이 이 모델의 중앙 구간과 얼마나 가까운지 봐요.', 'Compares the weighted support ratio with this model’s central range.'),
-    tr('이 모델이 고른 용신·희신이 원국에서 받는 힘을 봐요.', 'Measures the natal presence of the model’s useful and supporting elements.'),
+    tr('나를 돕는 기운과 쓰게 하는 기운이 얼마나 고르게 섞였는지 봐요.', 'Compares the weighted support ratio with this model’s central range.'),
+    tr('내게 필요한 용신·희신이 사주 안에 얼마나 있는지 봐요.', 'Measures the natal presence of the model’s useful and supporting elements.'),
     tr('귀인 등 특정 글자 조합의 가점을 더해요.', 'Adds bonuses for defined helpful character patterns.'),
     tr('글자를 잇는 천간합·지지합 등의 가점을 합쳐요.', 'Combines bonuses for defined stem and branch combinations.'),
     tr('서로 맞서는 충·긴장을 나타내는 형의 감점을 합쳐요.', 'Combines deductions for defined clashes and penalties.'),
@@ -30,7 +30,7 @@ export function rankView(r, c, leaderRank) {
   const facts = rankScore(c);
   const observations = {
     balance: c.counts.map((n, e) => `${elementName(e)} ${n}`).join(' · '),
-    center: tr(`나를 돕는 가중 비율 ${(c.ratio * 100).toFixed(1)}% · ${c.strengthLabel}`, `Weighted support ratio ${(c.ratio * 100).toFixed(1)}%`),
+    center: tr(`나를 돕는 기운 ${(c.ratio * 100).toFixed(1)}% · ${c.strengthLabel}`, `Weighted support ratio ${(c.ratio * 100).toFixed(1)}%`),
     yong: tr(`용신 ${elementName(c.roles.yong)} · 희신 ${elementName(c.roles.hee)}`, `Useful: ${elementName(c.roles.yong)} · Supporting: ${elementName(c.roles.hee)}`),
     gil: tr(`가점에 반영한 길신 ${facts.notes.gil.length}개`, `${facts.notes.gil.length} helpful patterns counted`),
     harmony: tr(`가점에 반영한 합 관계 ${facts.notes.harmony.length}개`, `${facts.notes.harmony.length} combination patterns counted`),

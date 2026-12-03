@@ -166,13 +166,15 @@ test('주요 세 메뉴는 읽기 쉬운 크기를 유지하고 전체 메뉴에
   const expected = navItems({ today: todayKST(), cfg: { paidReadings: false } });
   await expect(controls.locator('b')).toHaveText(['무료 운세', '프리미엄 운세', '무료 도구', '캐릭터·랭킹', '사주 읽는 법']);
   await expect(full).toBeHidden();
+  // 760px 미만은 헤더가 한 줄이고 분류 메뉴는 전체 메뉴 창으로 들어간다.
   for (const width of [1440, 1024, 900, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 960 });
-    const sizes = await controls.evaluateAll(items => items.map(el => {
+    const sizes = width < 760 ? [] : null;
+    const measured = sizes ?? await controls.evaluateAll(items => items.map(el => {
       const rect = el.getBoundingClientRect();
       return { left: rect.left, right: rect.right, height: rect.height, font: parseFloat(window.getComputedStyle(el).fontSize) };
     }));
-    for (const size of sizes) {
+    for (const size of measured) {
       expect(size.left).toBeGreaterThanOrEqual(0);
       expect(size.right).toBeLessThanOrEqual(width);
       expect(size.height).toBeGreaterThanOrEqual(44);

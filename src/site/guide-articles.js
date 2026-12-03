@@ -1,4 +1,4 @@
-import { buildChart, pillarLabel, isoDate } from '../engine/index.js';
+import { buildChart, pillarLabel, isoDate, josa } from '../engine/index.js';
 import { elementName, stemName, branchName, term } from '../i18n/terms.js';
 import { tr } from '../i18n/runtime.js';
 import { GUIDE_SOURCES } from '../content/guide-catalog.js';
@@ -20,7 +20,7 @@ function calculatedExample(kind) {
     caption = tr('경계 전후 실제 원국', 'Calculated pillars around the boundary');
     headers = [tr('기둥', 'Pillar'), ...b.times];
     rows = charts[0].cols.map((col, i) => [term(col.label), ...charts.map(c => pillarLabel(c.cols[i]))]);
-    note = tr(`가상 양력 입력 ${isoDate(b.input)} · 남성. 날짜·성별을 유지하고 시각만 ${b.times.join(' / ')}로 바꿨습니다. 실제 인물의 출생 기록이 아닙니다.`, `Fictional solar input ${isoDate(b.input)} · male. Only the clock time changes to ${b.times.join(' / ')}. This is not a real birth record.`);
+    note = tr(`가상 양력 입력 ${isoDate(b.input)} · 남성. 날짜·성별을 유지하고 시각만 ${josa(b.times.join(' / '), '으로/로')} 바꿨습니다. 실제 인물의 출생 기록이 아닙니다.`, `Fictional solar input ${isoDate(b.input)} · male. Only the clock time changes to ${b.times.join(' / ')}. This is not a real birth record.`);
   } else {
     note = input;
     if (kind === 'chart') {
@@ -45,7 +45,7 @@ function calculatedExample(kind) {
       headers = [item, value];
       rows = [[tr('원국', 'Pillars'), c.cols.map(pillarLabel).join(' · ')], [tr('도움 비율', 'Support ratio'), `${(c.ratio * 100).toFixed(2)}%`], [tr('강약', 'Strength'), term(c.strengthLabel)]];
     } else if (kind === 'roles') {
-      caption = tr('현행 모델의 용신·희신·기신', 'Element roles in the current model');
+      caption = tr('이 사주의 용신·희신·기신', 'Element roles in the current model');
       headers = [item, value];
       rows = ['yong', 'hee', 'gi'].map((key, i) => [term(['용신', '희신', '기신'][i]), elementName(c.roles[key])]);
     } else if (kind === 'cycles') {

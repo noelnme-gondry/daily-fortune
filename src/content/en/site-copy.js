@@ -70,7 +70,7 @@ export default {
   "일진 오행이 용신·희신인지 기신인지에 따라 전체 흐름을 가감합니다.": "Adjust for whether the daily element supports or challenges the chart’s selected balance.",
   "내일 날짜의 일진으로 오늘의 운세와 같은 규칙을 적용합니다.": "Apply the same rules as today’s reading to tomorrow’s day cycle.",
   "십신·합충형·12운성·신살·용신 여부를 분야별 가중치로 더합니다.": "Add area-weighted Ten Gods, combinations, clashes, life stages, symbolic stars and useful elements.",
-  "일진 70% · 월운 20% · 세운 10% 비중으로 점수를 냅니다.": "Use day 70%, month 20% and year 10%.",
+  "일진 50% · 전날 일진 20% · 월운 20% · 세운 10% 비중으로 점수를 냅니다.": "Use day 50%, previous day 20%, month 20% and year 10%.",
   "월요일부터 일요일까지 날마다 일진 점수를 계산합니다.": "Calculate each day from Monday through Sunday.",
   "일곱 날의 요인을 평균해 주간 분야별 점수를 냅니다.": "Average factors across seven days for the weekly area scores.",
   "분야마다 점수가 가장 높은 요일을 골라 보여 줍니다.": "Show the highest-scoring day in each area.",

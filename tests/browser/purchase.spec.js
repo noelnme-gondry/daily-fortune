@@ -37,7 +37,7 @@ for (const product of ['bundle', 'compatibility']) test(`${product}: 정보 입�
   await fillPerson(page, 'a');
   if (product === 'compatibility') await fillPerson(page, 'b', '1991');
   if (product === 'bundle') await expect(page.locator('#purchase-year')).toBeVisible();
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-review]')).toBeVisible();
   await page.locator('[data-preview-options] summary').click();
   await page.locator('[data-preview-request]').click();
@@ -52,10 +52,10 @@ for (const product of ['bundle', 'compatibility']) test(`${product}: 정보 입�
 test('누락·존재하지 않는 날짜는 대상 확정 전에 안내한다', async ({ page }) => {
   await page.goto('/shop/lifetime/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-error]')).toContainText('생년월일');
   await fillPerson(page, 'a'); await page.locator('#a-m').selectOption('2'); await page.locator('#a-d').selectOption('31');
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-error]')).toContainText('없습니다');
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
 });
@@ -92,7 +92,7 @@ for (const method of methods) test(`${method}: 선택한 결제수단이 서버 
   await page.goto('/shop/lifetime/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await fillPerson(page, 'a');
-  await page.getByRole('button', { name: '운세보기', exact: true }).click();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   const select = page.locator('[data-purchase-review]').getByLabel('결제수단', { exact: true });
   await expect(select.locator('option')).toHaveCount(3);
   await select.selectOption(method);
@@ -137,7 +137,7 @@ test('묶음 2명 이상은 수량만 고르고 출생 정보 없이 바로 결�
   await expect(page.getByRole('button', { name: '동의하고 1,980원 결제하기' })).toBeVisible();
   await expect(page.locator('[data-bundle-checkout]')).toContainText('선택권 2개');
   await page.getByRole('button', { name: '수량 줄이기' }).click();
-  await expect(page.getByRole('button', { name: '운세보기', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /주문 내용 확인/ })).toBeVisible();
   for (const [q, total] of [[19, '18,810'], [21, '16,632'], [30, '23,760'], [20, '15,840']]) {
     await quantity.fill(String(q));
     await expect(page.locator('[data-quantity-price]')).toContainText(total + '원');
