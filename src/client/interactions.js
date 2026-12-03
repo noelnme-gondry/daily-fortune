@@ -22,6 +22,14 @@ export function initInteractions() {
     closeDialog(event.target);
   }, true);
   document.addEventListener('click', (event) => {
+    // 모바일 홈 입력 카드의 이름·저장·계산 기준 묶음 열고 닫기(데스크톱은 늘 펼쳐 둔다)
+    const more = event.target.closest('.form-more-toggle');
+    if (more) {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      more.closest('[data-form-more]').classList.toggle('is-open', open);
+      return;
+    }
     const trigger = event.target.closest('[data-dialog]');
     if (trigger) {
       const dialog = document.getElementById(trigger.dataset.dialog);

@@ -608,7 +608,7 @@ test('새 브랜드와 해 로고가 홈·모바일·공유 페이지에 표시�
 test('결과 이미지 저장에도 해 로고가 로드되고 PNG가 생성된다', async ({ page }) => {
   await ready(page, '/today/');
   await calculateExact(page);
-  const logoResponse = page.waitForResponse((r) => r.url().endsWith('/icon-192.png?v=sun') && r.status() === 200);
+  const logoResponse = page.waitForResponse((r) => r.url().endsWith('/icon-192.png?v=seal') && r.status() === 200);
   await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false }));
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '이미지 저장', exact: true }).click();

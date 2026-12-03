@@ -11,6 +11,7 @@ import { languagePath, localizedLinks, localizedHref } from './locale.js';
 import { allowsAds } from './ad-policy.js';
 import { PUBLISHER } from '../content/publisher.js';
 import { premiumEntry } from './premium-entry.js';
+import { almanacStrip } from './almanac.js';
 
 const koreanBrand = withLanguage('ko', () => ({ name: BRAND.name, alt: BRAND.alt, description: SITE.description }));
 const englishBrand = withLanguage('en', () => ({ name: BRAND.name, alt: BRAND.alt }));
@@ -58,7 +59,7 @@ export function graph(page, ctx) {
   const root = `${ctx.site}/`;
   const orgId = `${root}#org`;
   const websiteId = `${root}#website`;
-  const org = { '@type': 'Organization', '@id': orgId, ...siteNames, url: root, parentOrganization: { '@type': 'Organization', name: PUBLISHER.name }, contactPoint: { '@type': 'ContactPoint', email: PUBLISHER.email, contactType: 'customer support', url: `${root}contact/` }, logo: { '@type': 'ImageObject', url: `${root}icon-512.png?v=sun`, width: 512, height: 512 } };
+  const org = { '@type': 'Organization', '@id': orgId, ...siteNames, url: root, parentOrganization: { '@type': 'Organization', name: PUBLISHER.name }, contactPoint: { '@type': 'ContactPoint', email: PUBLISHER.email, contactType: 'customer support', url: `${root}contact/` }, logo: { '@type': 'ImageObject', url: `${root}icon-512.png?v=seal`, width: 512, height: 512 } };
   const nodes = [org];
   // /en/은 별도 웹사이트가 아니라 같은 사이트의 영어 홈페이지다.
   if (page.path === '/' && ctx.lang !== 'en') {
@@ -150,14 +151,14 @@ ${page.noindex ? '' : `<link rel="alternate" hreflang="ko" href="${attr(`${ctx.s
 <meta name="twitter:title" content="${attr(page.ogTitle || page.title)}">
 <meta name="twitter:description" content="${attr(page.description)}">
 <meta name="twitter:image" content="${img}">
-${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#2b3a8f" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101318" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.ico?v=sun2" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/favicon.svg?v=sun2" type="image/svg+xml">
-<link rel="icon" href="/favicon-48.png?v=sun2" type="image/png" sizes="48x48">
-<link rel="icon" href="/favicon-32.png?v=sun2" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=sun">
-<link rel="manifest" href="${ctx.lang === 'en' ? '/en' : ''}/site.webmanifest?v=sun">
+${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.ico?v=seal" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg?v=seal" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png?v=seal" type="image/png" sizes="48x48">
+<link rel="icon" href="/favicon-32.png?v=seal" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=seal">
+<link rel="manifest" href="${ctx.lang === 'en' ? '/en' : ''}/site.webmanifest?v=seal">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
@@ -178,6 +179,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
     <nav class="gnav" aria-label="${tr('주요 메뉴', 'Main navigation')}">${headerGroups(groups, page.path)}</nav>
   </div>
 </header>
+${page.almanac ? almanacStrip(ctx.today) : ''}
 <dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div><nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>
 <dialog id="profile-manager" class="profile-manager" aria-labelledby="profile-manager-title"><h2 id="profile-manager-title">${tr('저장한 사람', 'Saved people')}</h2></dialog>
 <aside class="profile-coach" data-profile-coach hidden role="status"><strong>${tr('저장한 사람은 여기서 관리하세요', 'Your people, all in one place')}</strong><p>${tr('위 메뉴의 ‘저장한 사람’에서 가족을 추가하고, 정보를 수정하거나 골라 볼 수 있어요.', 'Open People in the menu to add family, edit details, or choose whose reading to see.')}</p><div><button class="sbtn" type="button" data-manage-profiles aria-controls="profile-manager" aria-haspopup="dialog">${tr('저장한 사람 열기', 'Open People')}</button><button class="link-btn" type="button" data-dismiss-profile-guide>${tr('확인', 'Got it')}</button></div></aside>

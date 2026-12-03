@@ -9,6 +9,8 @@ import {
   EL_H, STEM_EL, BR_EL, addDays, pillarLabel,
   yearPillar, samjaeYear,
 } from '../../engine/index.js';
+import { ttiDay } from '../../engine/tti.js';
+import { BR_H, ANIMAL_SLUG } from '../../engine/core.js';
 import { esc, faqBlock, faqLd, disclosure } from '../util.js';
 import { adSlot } from '../layout.js';
 import { birthTimeHint, displayNameField, personFields } from '../birth-form.js';
@@ -33,7 +35,7 @@ export function toolBlock(mode, ctx, extra = {}) {
   const label = { today: siteText('오늘의 운세 보기'), tomorrow: siteText('내일의 운세 보기'), week: siteText('이번 주 운세 보기'), month: siteText('이달의 운세 보기'), year: `${extra.year}${siteText("년 운세 보기")}`, lifetime: siteText('평생 운세 보기'), compatibility: siteText('궁합 보기'), manseryeok: siteText('사주 원국 계산'), story: siteText('내 인생 캐릭터 보기'), rank: siteText('내 사주 순위 보기'), home: siteText('오늘의 운세 보기') }[mode];
   const form = pair
     ? `<form class="pform card pair-form" id="tool-form" novalidate><h2 class="form-title">${siteText("두 사람의 사주 입력")}</h2><div class="pair-grid">${personFields('a', siteText('나'))}${personFields('b', siteText('상대'))}</div><div class="form-actions"><button class="btn" type="submit">${label}</button></div>${HINT()}</form>`
-    : `<form class="pform card" id="tool-form" novalidate><h2 class="form-title">${home ? tr('출생 정보 입력', 'Enter your birth details') : siteText("내 사주 입력")}</h2>${personFields('a', null, { deferDetails: true })}<div class="form-actions"><button class="btn" type="submit">${label}</button></div>${birthTimeHint('a')}${displayNameField('a', home)}${HINT()}${home ? `<a class="note" href="/today/#public-example">${tr('오늘 운세 결과 예시 보기', 'See an example of today’s reading')}</a>` : ''}</form>`;
+    : `<form class="pform card" id="tool-form" novalidate><h2 class="form-title">${home ? tr('출생 정보 입력', 'Enter your birth details') : siteText("내 사주 입력")}</h2>${personFields('a', null, { deferDetails: true })}<div class="form-actions"><button class="btn" type="submit">${label}</button></div>${home ? `<div class="form-more" data-form-more><button type="button" class="form-more-toggle" aria-expanded="false" aria-controls="home-form-more">${tr('이름 붙여 저장 · 시간 계산 기준', 'Name, saving & time rules')}</button><div class="form-more-body" id="home-form-more">` : ''}${birthTimeHint('a')}${displayNameField('a', home)}${HINT()}${home ? `<a class="note" href="/today/#public-example">${tr('오늘 운세 결과 예시 보기', 'See an example of today’s reading')}</a></div></div>` : ''}</form>`;
   const result = `<div class="result" id="result" aria-live="polite">${home ? '' : siteText('<div class="result-empty card"><p><b>생년월일시를 입력하면 결과가 여기에 나타납니다.</b></p><p class="muted">이 기기에 저장을 선택하면 다음 방문에도 입력 정보를 불러올 수 있습니다.</p><noscript><p>운세 계산은 브라우저에서 이루어지므로 자바스크립트를 켜 주세요.</p></noscript></div>')}</div>`;
   const saved = home ? `<section class="saved-entry card" data-saved-entry hidden><div><h2>${tr('불러온 출생 정보', 'Restored birth details')}</h2><p class="hint" data-saved-summary></p></div><button class="btn" type="button" data-saved-result>${tr('이 정보로 오늘 운세 보기', 'See today’s fortune with these details')}</button><button class="link-btn" type="button" data-edit-profile aria-controls="tool-form" aria-expanded="false">${tr('정보 수정·저장 관리', 'Edit details & storage')}</button></section>` : '';
   return `<section class="tool ${pair ? 'tool-pair' : ''} ${home ? 'tool-home' : ''}" id="tool" ${data} aria-label="${siteText("운세 계산기")}">${saved}${form}${result}</section>`;
@@ -175,11 +177,28 @@ export function home(ctx) {
     ['/saju/ilju-ranking/', siteText('60일주 랭킹'), siteText('평균 점수가 가장 높은 일주는?')],
   ];
   const features = `<div class="home-features">${fun.slice(0, 2).map(([h, t, d], i) => `<a class="card home-feature${i === 0 ? ' home-story-feature' : ''}" href="${h}"><span><small>${i === 0 ? tr('나의 아홉 장면', 'Nine chapters of your life') : tr('순위보다 흥미로운 이유', 'The reasons behind your rank')}</small><b>${siteValue(t)}</b><span>${d}</span><strong>${tr('살펴보기', 'Explore')} ↗</strong></span>${i === 0 ? `${homeStoryPreview(o)}<small class="home-story-note">${tr('위 가상 사례의 아홉 장면 중 세 장면입니다.', 'Three of nine chapters for the fictional chart above.')}</small>` : '<img src="/characters/384/stargazer.webp" width="160" height="160" loading="lazy" alt="">'}</a>`).join('')}</div><a data-ga-cta="fun_card" class="home-ilju-link" href="/saju/ilju-ranking/">${tr('60일주끼리 비교한 랭킹도 있어요', 'Compare the 60 day pillars too')} ↗</a>`;
+  // 모바일에서 입력 아래 바로 보이는 둘러보기: 입력 없이 누를 수 있는 띠별 오늘 점수와 무료 도구.
+  const ttiScores = BR_H.map((h, t) => ({ t, h, ...ttiDay(t, o) }));
+  const topScore = Math.max(...ttiScores.map(r => r.score));
+  const exploreTti = `<section class="home-explore-block" aria-labelledby="explore-tti-title"><div class="explore-head"><h2 id="explore-tti-title"><span>01</span>${tr('오늘의 띠별 운세', 'Today by zodiac sign')}</h2><a href="/tti/today/">${tr('입력 없이 보기', 'No birth date needed')} →</a></div><div class="explore-tti">${ttiScores.map(r => `<a href="/tti/today/${ANIMAL_SLUG[r.t]}/"${r.score === topScore ? ' class="is-top"' : ''}><i lang="zh-Hant">${r.h}</i><span>${tr(`${animalName(r.t)}띠`, animalName(r.t))}</span><b>${r.score}</b></a>`).join('')}</div></section>`;
+  const exploreTools = `<section class="home-explore-block" aria-labelledby="explore-tools-title"><div class="explore-head"><h2 id="explore-tools-title"><span>02</span>${tr('무료로 더 보기', 'More free readings')}</h2><a href="#site-menu" data-dialog="site-menu">${tr('전체 메뉴', 'All menus')} →</a></div><ul class="explore-tools">${[
+    [TOOLS.compatibility.path, tr('궁합', 'Compatibility'), tr('두 사람 생년월일', 'Two birth dates')],
+    ['/tojeong/', tr('토정비결', 'Tojeong'), ctx.cfg.paidReadings ? tr('1월 풀이 맛보기', 'January preview') : tr('열두 달 풀이', 'Twelve lunar months')],
+    [TOOLS.lifetime.path, tr('평생 사주', 'Lifetime'), ctx.cfg.paidReadings ? tr('지금 대운 맛보기', 'Current-cycle preview') : tr('대운 흐름', 'Ten-year cycles')],
+    [TOOLS.manseryeok.path, tr('만세력', 'Manseryeok'), tr('내 사주 여덟 글자', 'Your eight characters')],
+    ['/life-story/', tr('인생 캐릭터', 'Life story'), tr('재미로 보는 사주', 'Saju for fun')],
+    ['/saju/guide/', tr('사주 읽는 법', 'How to read saju'), tr('처음 보는 사람용', 'For first-timers')],
+  ].map(([h, t, d]) => `<li><a href="${h}"><b>${t}</b><span>${d}</span></a></li>`).join('')}</ul></section>`;
+  const periods = [[TOOLS.today.path, tr('오늘', 'Today')], [TOOLS.tomorrow.path, tr('내일', 'Tomorrow')], [TOOLS.week.path, tr('이번 주', 'This week')], [TOOLS.month.path, tr('이달', 'This month')], [yearTool(y).path, tr(`${y}년`, `${y}`)], ['/tti/today/', tr('띠별', 'Zodiac')]];
+  const periodTabs = `<nav class="home-periods" aria-label="${tr('기간별 운세', 'Readings by period')}">${periods.map(([h, t], i) => `<a href="${h}"${i === 0 ? ' class="is-on"' : ''}>${t}</a>`).join('')}</nav>`;
   const body = `
+    ${periodTabs}
     <section class="home-hero">
       <div class="home-intro"><h1>${esc(HOME.h1)}</h1><p class="lead">${esc(HOME.lead)}</p><a href="/tti/" data-ga-cta="home_zodiac_entry">${tr('생년월일 입력 없이 띠별 운세 보기', 'Zodiac readings · No birth date needed')}</a></div>
       ${toolBlock('home', ctx)}
+      <div class="home-explore">${exploreTti}</div>
       ${homeReadingPreview(o)}
+      <div class="home-explore">${exploreTools}</div>
     </section>
     ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, next year’s fortune and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
     <section class="home-discovery box-sec" aria-labelledby="home-discovery-title"><h2 id="home-discovery-title">${siteText('재미로 보는 사주')}</h2>${features}<p class="note">${tr('사주는 전통 해석을 참고하는 도구입니다. 점수는 사건의 확률이나 사람의 가치를 뜻하지 않습니다.', 'Saju offers traditional interpretations for reflection. Scores are not event probabilities or a measure of anyone’s worth.')}</p></section>
@@ -188,7 +207,7 @@ export function home(ctx) {
     ${guideLinks()}
     ${faqBlock(HOME.faq)}`;
   return {
-    path: '/', title: HOME.title, description: HOME.description.replace('{year}', y), section: '/', tool: true, crumbs: [],
+    path: '/', title: HOME.title, description: HOME.description.replace('{year}', y), section: '/', tool: true, crumbs: [], almanac: true,
     ld: [faqLd(HOME.faq), { '@type': 'ItemList', name: `${SITE.name}${siteText(" 운세 종류")}`, itemListElement: cards.map(([h, t], i) => ({ '@type': 'ListItem', position: i + 1, name: t, url: `${ctx.site}${h}` })) }],
     body,
   };
