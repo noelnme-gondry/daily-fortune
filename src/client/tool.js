@@ -82,14 +82,16 @@ export async function mount(root) {
   const compatTool = mode === 'compatibility' ? await import('./compat-tool.js') : null;
   const lifeTool = mode === 'lifetime' ? await import('./life-tool.js') : null;
   const form = $('#tool-form', root);
-  trackInputStart(form, mode, entryPoint);
+  const daily = mode === 'today' || mode === 'tomorrow';
+  const handoff = daily ? zodiacHandoff(location.search, location.hash) : null;
+  // 띠별 상세에서 넘어온 입력·계산·결과는 entry_point=zodiac으로 묶어 집계한다(주소 쿼리는 GA로 보내지 않는다).
+  if (handoff) originEntry = 'zodiac';
+  trackInputStart(form, mode, originEntry);
   const out = $('#result', root);
   wireReadingExplorer(out);
   wireReadingPreferences(out);
   wireReadingNavigation(out);
   rankTool?.wireRankReveal(out);
-  const daily = mode === 'today' || mode === 'tomorrow';
-  const handoff = daily ? zodiacHandoff(location.search, location.hash) : null;
   if (handoff) {
     const notice = document.createElement('p');
     notice.className = 'reading-handoff-note';

@@ -66,3 +66,34 @@ for (const period of ['today', 'tomorrow']) for (const prefix of ['', '/en']) te
   const expected = withLanguage(prefix ? 'en' : 'ko', () => fmtDate(parseISO(date)));
   await expect(page.locator('#reading-summary')).toContainText(expected);
 });
+
+test('해설 바로 아래 링크로 같은 분야를 열고, 넘어온 입력·계산·결과 이벤트는 entry_point=zodiac으로 남는다', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.gtag = (command, name, params) => {
+      if (command !== 'event') return;
+      const events = JSON.parse(sessionStorage.getItem('handoff-test-events') || '[]');
+      sessionStorage.setItem('handoff-test-events', JSON.stringify([...events, { name, params }]));
+    };
+  });
+  const events = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('handoff-test-events') || '[]'));
+  await page.goto('/tti/today/ox/');
+  const story = page.locator('main .tti-story + [data-reading-target="story"]');
+  const focus = await story.getAttribute('data-zodiac-handoff');
+  await expect(story).toHaveAttribute('href', new RegExp(`zodiac_area=${focus}#reading-${focus}$`));
+  const inline = page.locator('.tti-daily-field [data-reading-target="area_inline"]');
+  await expect(inline).toHaveCount(7);
+  const love = page.locator('#zodiac-ox-love').locator('xpath=..').locator('[data-reading-target="area_inline"]');
+  await expect(love).toHaveAttribute('data-zodiac-handoff', 'love');
+  await love.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await events()).some(e => e.name === 'zodiac_personal_offer_view' && e.params.reading_target === 'area_inline' && e.params.area === 'love')).toBe(true);
+  await love.click();
+  expect(new URL(page.url()).hash).toBe('#reading-love');
+  expect((await events()).filter(e => e.name === 'zodiac_personal_click')).toMatchObject([{ params: { area: 'love', reading_target: 'area_inline', tool: 'today' } }]);
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await completeProfile(page);
+  await page.locator('#tool-form [type=submit]').click();
+  await expect(page.locator('#reading-love')).toBeFocused();
+  const calc = (await events()).filter(e => /^calc_(start|attempt|submit|result|complete)$/.test(e.name));
+  expect(calc.map(e => e.name)).toEqual(expect.arrayContaining(['calc_start', 'calc_attempt', 'calc_submit', 'calc_result', 'calc_complete']));
+  for (const e of calc) expect(e.params.entry_point).toBe('zodiac');
+});
