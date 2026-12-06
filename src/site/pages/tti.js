@@ -219,6 +219,7 @@ export function animalDay(t, ctx, tomorrow = false) {
         <p class="hint">${tr(`이번 7일의 최고점은 ${high}점입니다. 해당 날짜는 ${best}입니다.`, `The highest score in these seven days is ${high}. Dates at that score: ${best}.`)}</p>
       </section>
       ${zodiacPersonalLinks(r, date, period)}
+      <div class="zodiac-read-end" data-zodiac-read-end></div>
       ${factTable([
         [siteText('출생 연도'), `${births.map((b) => `${b}`).join(' · ')}${siteText("년생 ")}<small>${siteText("(1월~2월 초 출생은 입춘 전이라 앞 띠일 수 있습니다)")}</small>`],
         [siteText('잘 맞는 띠'), m.good.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)})`).join(', ')],

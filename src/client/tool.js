@@ -23,6 +23,7 @@ import { refreshPeriodContext } from './period-context.js';
 import { zodiacHandoff } from './zodiac-handoff.js';
 import { observeView } from './view-tracking.js';
 import { wireReadingExplorer } from './reading-explorer.js';
+import { watchHomeScreenReading } from './home-screen.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const scrollBehavior = event => event.detail === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -149,6 +150,7 @@ export async function mount(root) {
     root.querySelectorAll('[data-edit-profile]').forEach(button => button.setAttribute('aria-expanded', 'true'));
     stopMatches?.();
     clearResultWithPartnerAd(out);
+    if (daily) watchHomeScreenReading('personal_daily', null);
     root.classList.remove('has-result');
     currentInputs = null;
     const dateInputs = ['y', 'm', 'd'].map(id => $(`#${person}-${id}`, form));
@@ -250,6 +252,10 @@ export async function mount(root) {
     // 계산에 적용한 정보만 요약하고, 편집은 모든 화면에서 명시적으로 연다.
     editing = false;
     syncFormVisibility();
+    if (daily) {
+      const area = handoff && out.querySelector('#reading-' + handoff.key);
+      watchHomeScreenReading('personal_daily', (area || out.querySelector('.daily-cats'))?.querySelector('[data-daily-outlook]'));
+    }
     const savedEntry = $('[data-saved-entry]', root);
     if (savedEntry) savedEntry.hidden = true;
     if (share) wireShare($('.result-share', out), share);
@@ -316,6 +322,7 @@ export async function mount(root) {
       if (change.deleted && currentInputs?.[slot]?.profileId === change.deleted) {
         currentInputs = null; currentChart = null; stopMatches?.();
         clearResultWithPartnerAd(out); root.classList.remove('has-result');
+        if (daily) watchHomeScreenReading('personal_daily', null);
         if (savedEntry) savedEntry.hidden = true;
         form.hidden = false;
         storageStatus.textContent = tr('저장 정보가 삭제되었습니다. 화면의 입력은 직접 바꾸거나 새로 저장할 수 있습니다.', 'Saved person deleted. You can change the current form or save it again.');

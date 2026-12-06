@@ -3,6 +3,7 @@ import { initAdSlotTracking } from './partner-ad.js';
 import { updateLanguageLinks } from './language.js';
 import { initCommerceLists } from './purchase-analytics.js';
 import { observeView } from './view-tracking.js';
+import { watchHomeScreenReading } from './home-screen.js';
 const viewed = new Set();
 let stopViews = [];
 function observePersonalLinks() {
@@ -44,6 +45,7 @@ export function initTtiNavigation() {
   let renderedPage = location.pathname + location.search;
   syncPersonalArea();
   observePersonalLinks();
+  watchHomeScreenReading('zodiac_daily', document.querySelector('[data-zodiac-read-end]'));
   async function navigate(url, push) {
     pending?.abort();
     const controller = new AbortController(); pending = controller;
@@ -81,6 +83,7 @@ export function initTtiNavigation() {
       updateLanguageLinks();
       syncPersonalArea();
       observePersonalLinks();
+      watchHomeScreenReading('zodiac_daily', content.querySelector('[data-zodiac-read-end]'));
       initAdSlotTracking();
       initCommerceLists();
       if (content.querySelector('[data-cohort]')) import('./tti-client.js').then((m) => m.mountTti()).catch(() => {});

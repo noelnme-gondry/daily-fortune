@@ -12,6 +12,7 @@ import { initLanguage } from './language.js';
 import { initTheme } from './theme.js';
 import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
+import { initHomeScreen } from './home-screen.js';
 
 initTheme();
 initLanguage();
@@ -29,6 +30,7 @@ initAutoEvents();
 initCommerceLists();
 trackShopPage();
 initInteractions();
+initHomeScreen();
 initTtiNavigation();
 initPartnerAd();
 initAdSlotTracking();
