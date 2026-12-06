@@ -6,7 +6,7 @@ export function homeScreenMenu() {
 
 export function homeScreenUi() {
   return `<aside class="home-screen-offer" data-home-screen-offer aria-labelledby="home-screen-title" hidden>
-  <img src="/icon-192.png?v=seal" alt="" width="48" height="48">
+  <span class="home-screen-seal" aria-hidden="true"></span>
   <div class="home-screen-copy">
     <h2 id="home-screen-title">${tr('내일도 운세가 궁금할 때', 'Curious about tomorrow’s fortune?')}</h2>
     <p>${tr('홈 화면에 사이트를 추가해두고 내일도 찾아보세요', 'Add this site to your home screen and come back tomorrow.')}</p>

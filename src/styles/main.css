@@ -436,7 +436,7 @@ body { padding-bottom: var(--home-screen-inset, 0px); }
   background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px #0003;
 }
 .home-screen-offer[data-suspended], body:has(dialog[open], .profile-coach:not([hidden])) .home-screen-offer { visibility: hidden; }
-.home-screen-offer img { margin-top: 2px; border-radius: 10px; }
+.home-screen-seal { width: 48px; height: 48px; margin-top: 2px; border-radius: 10px; background: var(--seal-soft) url('/icon-192.png?v=seal') center / cover; }
 .home-screen-copy h2 { font: 700 19px/1.4 var(--f-display); }
 .home-screen-copy p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.55; }
 .home-screen-actions { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
