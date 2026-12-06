@@ -73,6 +73,7 @@ test('Android Chrome의 설치 취소는 응답으로만 기록하고 메뉴 안
   await expect(page.locator(offer)).toBeVisible();
   await page.locator(offer).getByRole('button', { name: '홈 화면에 추가' }).click();
   await expect(page.locator(offer)).toBeHidden();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.getByRole('button', { name: '전체 메뉴' }).click();
   await page.locator('[data-home-screen-menu]').click();
   await expect(page.locator(help)).toContainText('Chrome의 ⋮ 메뉴에서 홈 화면에 추가를 선택하세요.');

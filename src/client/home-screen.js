@@ -129,7 +129,7 @@ export function initHomeScreen() {
     });
   };
 
-  async function activate(surface) {
+  async function activate(event, surface) {
     const choice = method();
     if (!choice) return;
     const context = params(surface, choice);
@@ -141,6 +141,8 @@ export function initHomeScreen() {
       emit('web_app_offer_action', { ...context, install_action: 'instructions_click' });
       return;
     }
+    // 설치 응답 직후 메뉴가 수동 안내로 전환돼도 이번 클릭은 설치에만 사용한다.
+    event.stopPropagation();
     const prompt = nativePrompt;
     nativePrompt = undefined;
     installOrigin = context;
@@ -167,8 +169,8 @@ export function initHomeScreen() {
     }
   }
 
-  primary.addEventListener('click', () => { if (offer) activate(offer.install_surface); });
-  menu.addEventListener('click', () => activate('menu'));
+  primary.addEventListener('click', event => { if (offer) activate(event, offer.install_surface); });
+  menu.addEventListener('click', event => activate(event, 'menu'));
   dismiss.addEventListener('click', () => {
     if (!offer) return;
     emit('web_app_offer_action', { ...params(offer.install_surface, offer.install_method), install_action: 'dismiss' });
