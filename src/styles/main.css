@@ -421,6 +421,32 @@ body:has(.tool.has-result) #public-example { display: none; }
 .profile-coach p { margin: 8px 0 12px; font-size: 14px; }
 .profile-coach > div { display: flex; gap: 20px; align-items: center; }
 .profile-coach .link-btn { min-height: 44px; }
+.zodiac-read-end { height: 8px; }
+html { scroll-padding-bottom: var(--home-screen-inset, 0px); }
+body { padding-bottom: var(--home-screen-inset, 0px); }
+.home-screen-menu { margin-bottom: 20px; }
+.home-screen-offer {
+  position: fixed; z-index: 24;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(392px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px;
+  margin: 0; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px #0003;
+}
+.home-screen-offer[data-suspended], body:has(dialog[open], .profile-coach:not([hidden])) .home-screen-offer { visibility: hidden; }
+.home-screen-seal { width: 48px; height: 48px; margin-top: 2px; border-radius: 10px; background: var(--seal-soft) url('/icon-192.png?v=seal') center / cover; }
+.home-screen-copy h2 { font: 700 19px/1.4 var(--f-display); }
+.home-screen-copy p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.55; }
+.home-screen-actions { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.home-screen-actions button { min-height: 44px; }
+.home-screen-actions .home-screen-primary { background: var(--seal); border-color: var(--seal); color: var(--on-seal); }
+.home-screen-actions .link-btn { padding-inline: 8px; }
+.home-screen-help { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 32px); padding: 0; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.home-screen-help::backdrop { background: #21170f66; }
+.home-screen-help ol { margin: 0; padding: 16px 24px 20px 44px; }
+.home-screen-help li + li { margin-top: 10px; }
 .reading-controls { display: flex; align-items: end; gap: 12px 20px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .reading-controls label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .reading-controls .input { min-height: 44px; font-size: 16px; }

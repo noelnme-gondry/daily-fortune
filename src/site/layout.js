@@ -11,6 +11,7 @@ import { languagePath, localizedLinks, localizedHref } from './locale.js';
 import { allowsAds } from './ad-policy.js';
 import { PUBLISHER } from '../content/publisher.js';
 import { premiumEntry } from './premium-entry.js';
+import { homeScreenMenu, homeScreenUi } from './home-screen.js';
 import { almanacStrip } from './almanac.js';
 
 const koreanBrand = withLanguage('ko', () => ({ name: BRAND.name, alt: BRAND.alt, description: SITE.description }));
@@ -185,7 +186,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
   </div>
 </header>
 ${page.almanac ? almanacStrip(ctx.today) : ''}
-<dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div>${themeSwitch(tr)}<nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>
+<dialog id="site-menu" class="site-menu" aria-labelledby="site-menu-title"><div class="dialog-bar"><h2 id="site-menu-title">${tr('무엇을 살펴볼까요?', 'What would you like to explore?')}</h2><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div>${themeSwitch(tr)}${homeScreenMenu()}<nav class="menu-panel" aria-label="${tr('전체 메뉴', 'All navigation')}">${groupedLinks(ctx.today, page.path, 'purpose-groups', ctx.cfg.paidReadings)}</nav></dialog>
 <dialog id="profile-manager" class="profile-manager" aria-labelledby="profile-manager-title"><h2 id="profile-manager-title">${tr('저장한 사람', 'Saved people')}</h2></dialog>
 <aside class="profile-coach" data-profile-coach hidden role="status"><strong>${tr('저장한 사람은 여기서 관리하세요', 'Your people, all in one place')}</strong><p>${tr('위 메뉴의 ‘저장한 사람’에서 가족을 추가하고, 정보를 수정하거나 골라 볼 수 있어요.', 'Open People in the menu to add family, edit details, or choose whose reading to see.')}</p><div><button class="sbtn" type="button" data-manage-profiles aria-controls="profile-manager" aria-haspopup="dialog">${tr('저장한 사람 열기', 'Open People')}</button><button class="link-btn" type="button" data-dismiss-profile-guide>${tr('확인', 'Got it')}</button></div></aside>
 <main id="main" class="wrap">
@@ -204,6 +205,7 @@ ${partnerAdSlot(page)}
     <p class="foot-note">© ${ctx.today.y} ${BRAND.name}</p>
   </div>
 </footer>
+${homeScreenUi()}
 <script type="module" src="${ctx.assets.js}"></script>
 </body>
 </html>
