@@ -10,6 +10,12 @@ function personalAreaLabel(key) {
   return tr(`내 ${T.catName[key]}부터 보기`, `Start with my ${T.catName[key]}`);
 }
 
+// 해설을 읽은 자리 바로 아래에 같은 날짜·분야의 개인 풀이 링크를 둔다. reading_target으로 위치를 구분해 집계한다.
+function personalInlineLink(key, date, period, target, label) {
+  const stamp = isoDate(date);
+  return `<a class="tti-personal-inline" data-zodiac-handoff="${key}" data-reading-period="${period}" data-reading-date-iso="${stamp}" data-reading-target="${target}" href="/${period}/?zodiac_date=${stamp}&amp;zodiac_area=${key}#reading-${key}">${esc(label)} →</a>`;
+}
+
 export function zodiacPersonalLinks(reading, date, period) {
   const tomorrow = period === 'tomorrow';
   const stamp = isoDate(date);
@@ -54,11 +60,12 @@ export function ttiDailyDetail(t, o, period = 'today', { preview = false } = {})
     : `<h2 class="tti-reading-headline" id="tti-detail-title-${ANIMAL_SLUG[t]}">${esc(r.headline)}</h2>`;
   return `${header}
     <p class="tti-story">${esc(story)}</p>
+    ${personalInlineLink(r.focus, o, period, 'story', personalAreaLabel(r.focus))}
     <p class="tti-day-context">${esc(dayInterpretation(r, o))}</p>
     ${preview ? '' : `<section class="tti-daily-fields" aria-labelledby="${id('areas')}">
       <h3 id="${id('areas')}">${fieldTitle}</h3>
       <nav class="chips" aria-label="${tr('읽고 싶은 분야', 'Jump to a reading')}">${areas.map(({ key }) => `<a class="chip" data-zodiac-area="${key}" data-personal-label="${esc(personalAreaLabel(key))}" href="#${id(key)}">${T.catName[key]}</a>`).join('')}</nav>
-      ${areas.map(({ key, text }) => `<section class="tti-daily-field" aria-labelledby="${id(key)}"><h4 id="${id(key)}" tabindex="-1">${T.catName[key]}</h4><p>${esc(text)}</p></section>`).join('')}
+      ${areas.map(({ key, text }) => `<section class="tti-daily-field" aria-labelledby="${id(key)}"><h4 id="${id(key)}" tabindex="-1">${T.catName[key]}</h4><p>${esc(text)}</p>${personalInlineLink(key, o, period, 'area_inline', tr(`내 생일로 ${T.catName[key]} 보기`, `My own ${T.catName[key]} reading`))}</section>`).join('')}
     </section>`}
     <div class="chips"><span class="chip">${siteText("행운의 색 ")}${r.color}</span><span class="chip">${siteText("행운의 숫자 ")}${r.number}</span></div>
     <section class="tti-reading-basis"><h3>${tr('점수와 해석의 근거 보기', 'How the score and reading were derived')}</h3><div class="tti-factors">${details.map((d) => `<section><h3>${d.label.replace(siteText('오늘'), word)}</h3><p>${esc(d.text)}</p><small>${siteText("점수 기여 ")}${d.value > 0 ? '+' : ''}${d.value.toFixed(1)}</small></section>`).join('')}</div><p class="hint">${siteText("기본 60점에 위 요인을 더한 점수입니다. 같은 띠는 같은 결과를 보며, 개인의 생년월일시는 반영하지 않은 재미용 해석입니다.")}</p></section>
