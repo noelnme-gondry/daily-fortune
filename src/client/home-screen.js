@@ -4,7 +4,7 @@ import { observeVisible } from './view-tracking.js';
 
 const cooldownKey = 'myod:home-screen-offer-at';
 const cooldown = 14 * 24 * 60 * 60 * 1000;
-const protectedContent = '[data-zodiac-handoff], [data-save-result], [data-edit-profile], [data-commerce-select], .partner-ad iframe, ins.adsbygoogle';
+const protectedContent = '[data-zodiac-handoff], [data-save-result], [data-edit-profile], [data-commerce-select], [data-partner-ad-config], ins.adsbygoogle';
 const allowedToOffer = () => {
   try {
     const previous = Number(localStorage.getItem(cooldownKey));
