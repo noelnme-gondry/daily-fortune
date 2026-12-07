@@ -166,11 +166,13 @@ test('내부 계산 source를 획득 소스로 보내지 않고 정상 캠페인
   expect(await events(page, 'test_campaign')).toMatchObject([{ source: 'newsletter' }]);
 });
 
-test('상점과 기존 신년운세 구매 URL에서 묶음 조회를 한 번 기록한다', async ({ page }) => {
+test('무료 신년운세에서는 묶음 조회를 기록하지 않고 기존 구매 URL에서 한 번 기록한다', async ({ page }) => {
   const year = todayKST().y + 1;
   await page.goto('/shop/');
   await expect.poll(() => events(page, 'view_shop')).toHaveLength(1);
-  expect((await page.goto(`/year/${year}/`)).status()).toBe(404);
+  expect((await page.goto(`/year/${year}/`)).status()).toBe(200);
+  await expect(page.locator('#new-year-zodiac-comparison')).toBeVisible();
+  expect(await events(page, 'view_bundle')).toEqual([]);
   await page.goto(`/year/${year}/premium/`);
   await expect.poll(() => events(page, 'view_bundle')).toMatchObject([{ reading_year: year }]);
   expect(await events(page, 'view_shop')).toEqual([]);

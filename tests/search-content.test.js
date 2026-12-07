@@ -6,18 +6,19 @@ import { EXAMPLE_INPUT, MANSE_BOUNDARIES } from '../src/site/public-examples.js'
 import { UNKNOWN_TIME } from '../src/content/calculation-notes.js';
 import { READING_GUIDES } from '../src/content/reading-guides.js';
 import { SITE } from '../src/content/pages.js';
-import { buildChart, day, addDays, isoDate, year, yearMonths, pillarKo, pillarLabel } from '../src/engine/index.js';
+import { buildChart, day, addDays, isoDate, year, yearMonths, pillarKo, pillarLabel, ttiDay, ttiDayDetails, ttiMonths, solarTerms, fmtDate } from '../src/engine/index.js';
 import { withLanguage } from '../src/i18n/runtime.js';
 import { siteValue } from '../src/site/copy.js';
 import { esc } from '../src/site/util.js';
+import { calculateTojeong } from '../src/domain/tojeong.js';
 
 const origin = 'https://makeyourownday-fortune.com';
 const site = createSite({ site: origin, assets: { js: '/app.js', css: '/app.css' }, now: Date.UTC(2026, 9, 15, 3) });
 const core = ['/today/', '/manseryeok/', '/year/2026/', '/tojeong/2027/', '/about/'];
 
 test('핵심 5개는 초기 HTML·자기 canonical·색인 허용·사이트맵과 일관된 브랜드를 제공한다', () => {
-  assert.equal(site.routes.filter((r) => !r.lang).length, 213 + READING_GUIDES.length, '기존 한국어 경로와 가이드 목록의 모든 경로를 제공한다');
-  assert.equal(site.routes.filter((r) => r.lang === 'en').length, 213 + READING_GUIDES.length, '각 경로에 대응하는 영어판을 제공한다');
+  assert.equal(site.routes.filter((r) => !r.lang).length, 214 + READING_GUIDES.length, '내년 무료 신년운세를 포함한 한국어 경로와 가이드를 제공한다');
+  assert.equal(site.routes.filter((r) => r.lang === 'en').length, 214 + READING_GUIDES.length, '각 경로에 대응하는 영어판을 제공한다');
   for (const path of core) {
     const html = site.render(path);
     assert.ok(html.includes(`<link rel="canonical" href="${origin}${path}">`));
@@ -207,4 +208,93 @@ test('GA 설정은 공유 페이지와 referrer의 이름·개인 결과를 제�
     if (previous === undefined) delete process.env.GA_MEASUREMENT_ID;
     else process.env.GA_MEASUREMENT_ID = previous;
   }
+});
+
+test('네이버 노출 상위 13개 페이지는 초기 HTML에서 검색 목적에 맞는 공개 답을 제공한다', () => {
+  const targets = [
+    ['/saju/sipsin/pyeonjae/', /편재와 정재의 차이[\s\S]*?무\(戊\) · 진\(辰\)[\s\S]*?기\(己\) · 미\(未\)/],
+    ['/', /href="\/manseryeok\/">무료 사주팔자 보기/],
+    ['/tti/samjae/', /삼재는 언제 바뀌나요[\s\S]*?입춘 직전[\s\S]*?입춘부터/],
+    ['/saju/ohaeng/wood/', /목이 없는 사주인지[\s\S]*?<th scope="row">14:30<\/th><td>庚午 · 辛巳 · 壬午 · 丁未<\/td><td>0<\/td><td>未 → 乙<\/td>[\s\S]*?<th scope="row">15:30<\/th><td>庚午 · 辛巳 · 壬午 · 戊申<\/td><td>0<\/td><td>없음<\/td>/],
+    ['/tti/2027/monkey/', /<details open><summary>출생 연도별 점수와 월별 흐름 비교[\s\S]*?월별 최고점[\s\S]*?월별 최저점[\s\S]*?1992/],
+    ['/tti/tomorrow/snake/', /뱀띠 오늘·내일 운세 비교/],
+    ['/tojeong/', /음력 1월 풀이까지 무료입니다/],
+    ['/year/2027/', /2026년과 2027년 띠별 운세 점수 비교/],
+    ['/tti/tomorrow/horse/', /말띠 오늘·내일 운세 비교/],
+    ['/tti/2027/', /요약 · 월별 관계[\s\S]*?충·형·원진/],
+    ['/saju/sipsin/pyeongwan/', /편관과 정관의 차이[\s\S]*?경\(庚\) · 신\(申\)[\s\S]*?신\(辛\) · 유\(酉\)/],
+    ['/year/2026/', /href="\/year\/2027\/">2027년 무료 신년운세 · 12띠 비교/],
+    ['/tti/tomorrow/tiger/', /호랑이띠 오늘·내일 운세 비교/],
+  ];
+  for (const [path, answer] of targets) {
+    const html = site.render(path);
+    assert.match(html, answer, path);
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}${path}">`), path);
+    assert.ok(site.sitemap().includes(`<loc>${origin}${path}</loc>`), path);
+  }
+  assert.match(site.render('/tti/today/rat/'), /쥐띠 오늘·내일 운세 비교/);
+  assert.match(site.render('/saju/sinsal/hongran/'), /쥐띠 사주에서 홍란과 천희를 찾는 예/);
+});
+
+test('띠 상세 비교는 연말의 오늘·내일과 연생별 월별 최고점·최저점을 엔진과 맞춘다', () => {
+  const atYearEnd = createSite({ site: origin, assets: {}, now: Date.UTC(2026, 11, 31, 3) });
+  const today = { y: 2026, m: 12, d: 31 }, tomorrow = addDays(today, 1);
+  const paths = [[5, '/tti/tomorrow/snake/'], [6, '/tti/tomorrow/horse/'], [2, '/tti/tomorrow/tiger/'], [0, '/tti/today/rat/']];
+  for (const [sign, path] of paths) {
+    const html = atYearEnd.render(path);
+    const comparison = html.match(/<table class="facts"><caption>[^<]+오늘·내일 운세 비교<\/caption>(.*?)<\/table>/s)[1];
+    for (const date of [today, tomorrow]) {
+      assert.ok(comparison.includes(`<th scope="row">${fmtDate(date)}</th><td>종합 ${ttiDay(sign, date).score}점`));
+    }
+  }
+  const birthYear = 1992;
+  const months = ttiMonths(8, 2027, birthYear);
+  const html = site.render('/tti/2027/monkey/');
+  const row = html.match(new RegExp(`<tr><th scope="row">${birthYear}</th>.*?</tr>`))[0];
+  for (const fn of [Math.max, Math.min]) {
+    const score = fn(...months.map(month => month.score));
+    const label = months.filter(month => month.score === score).map(month => `${month.m}월`).join(' · ');
+    assert.ok(row.includes(`<td>${label} (${score})</td>`));
+  }
+  const january = createSite({ site: origin, assets: {}, now: Date.UTC(2027, 0, 5, 3) });
+  const term = solarTerms(2027).find(t => t.name === '입춘');
+  assert.ok(january.render('/tti/samjae/').includes(`${fmtDate(term.date)} ${term.time} (한국 표준시)`));
+});
+
+test('토정비결 맛보기는 폼과 구조화 데이터에 같은 무료 범위를 표시한다', () => {
+  const html = site.render('/tojeong/');
+  assert.match(html, /id="tojeong-tool"[^>]*data-preview="1"/);
+  assert.doesNotMatch(html, /모든 해설을 무료|모든 해설을 볼 수 있습니다|음력 1~12월의 기회와 주의할 점/);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
+  assert.match(graph.find(node => node['@type'] === 'WebApplication').description, /음력 1월 풀이를 무료/);
+  const [{ acceptedAnswer }] = graph.find(node => node['@type'] === 'FAQPage').mainEntity;
+  assert.match(acceptedAnswer.text, /음력 2~12월은 990원 운세책/);
+});
+
+test('홈의 무료 신년운세 링크에서 계산과 띠·토정비결 연간 자료로 이어진다', () => {
+  for (const [prefix, label] of [['', '2027년 무료 신년운세'], ['/en', 'Free 2027 New Year Fortune']]) {
+    assert.ok(site.render(prefix + '/').includes('<a href="' + prefix + '/year/2027/">' + label));
+    const next = site.render(prefix + '/year/2027/');
+    for (const target of ['/year/2026/', '/tti/2027/monkey/', '/tojeong/2027/']) {
+      assert.ok(next.includes('href="' + prefix + target + '"'), target);
+    }
+  }
+  const term = solarTerms(2026).find(t => t.name === '입춘');
+  assert.ok(site.render('/year/2026/').includes(fmtDate(term.date) + ' ' + term.time + ' 입춘'));
+  assert.match(site.render('/tti/2027/'), /양력 각 달 15일의 절기 기준 월지/);
+  assert.match(site.render('/tti/2027/monkey/'), /같은 폭의 보정/);
+});
+
+test('띠별 점수의 변화 이유와 사주 계산 사례는 엔진값을 초기 HTML에 공개한다', () => {
+  const date = site.ctx.today, tomorrow = addDays(date, 1);
+  const today = ttiDayDetails(6, date), next = ttiDayDetails(6, tomorrow);
+  const deltas = next.map((factor, index) => Number((factor.value - today[index].value).toFixed(2)));
+  const largest = Math.max(...deltas.map(Math.abs));
+  const note = site.render('/tti/tomorrow/horse/').match(/data-zodiac-day-change>(.*?)<\/p>/)[1];
+  assert.ok(largest && deltas.filter(delta => Math.abs(delta) === largest).every(delta => note.includes((delta > 0 ? '+' : '') + delta + '점')));
+  const example = calculateTojeong(EXAMPLE_INPUT, 2026);
+  assert.ok(site.render('/tojeong/').includes(example.code + '괘가 나옵니다.'));
+  assert.match(site.render('/saju/sipsin/pyeonjae/'), /겉에 안 보이는 편재[\s\S]*?병\(丙\)이 보이고/);
+  assert.match(site.render('/saju/sipsin/pyeongwan/'), /겉에 안 보이는 편관[\s\S]*?무\(戊\)이 보이고/);
+  assert.match(site.render('/saju/sinsal/hongran/'), /癸卯 · 천희[\s\S]*?己酉 · 홍란/);
 });

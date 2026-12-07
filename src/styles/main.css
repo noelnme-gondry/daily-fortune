@@ -1034,6 +1034,7 @@ p, li { text-wrap: pretty; }
 .tti-week-list li.is-today > span:first-child { font-weight: 700; color: var(--accent); }
 .tti-week-list i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) calc(var(--s) * 1%), var(--sunk) 0); }
 .cohort-picker { display: grid; gap: 10px; }
+.cohort-picker > details { min-width: 0; }
 .cohort-picker select { max-width: 340px; }
 .monthly-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .monthly-flow article { display: grid; gap: 8px; padding: 16px; }

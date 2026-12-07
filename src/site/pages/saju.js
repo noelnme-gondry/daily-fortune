@@ -8,7 +8,7 @@ import { ILJU_TAG, STEM_COLOR, BRANCH_TG_NOTE, STAGE_NOTE, GANJI_REL, STAGE_INFO
 import {
   STEM_H, BR_H, EL_H, EL_SLUG, STEM_EL, BR_EL, BR_MAIN, HIDDEN, TG, TG_H, TG_SLUG, STEM_SLUG, STAGES, STAGES_H,
   LIUHE, DOHWA, YEOKMA, HWAGAE, GWIIN, MUNCHANG, YANGIN, GWEGANG, BAEKHO, hongran, cheonhui,
-  tenGod, stageOf, elRel, sexagenary, iljuSlug, pillarH, dayPillar, toUTC, fromUTC, DAY_MS, josa,
+  buildChart, tenGod, stageOf, elRel, sexagenary, iljuSlug, pillarH, dayPillar, fmtDate, toUTC, fromUTC, DAY_MS, josa,
 } from '../../engine/index.js';
 import { esc, faqBlock, faqLd, factTable, elSpan } from '../util.js';
 import { hero } from './tools.js';
@@ -16,6 +16,7 @@ import { adSlot } from '../layout.js';
 import RANK from '../../content/rank-table.js';
 import { iljuPerspective } from '../ilju-reading.js';
 import { ILJU_EXAMPLES } from '../../content/ilju-examples.js';
+import { EXAMPLE_INPUT } from '../public-examples.js';
 
 const article = (ctx, page, extra = {}) => ({
   '@type': 'Article', headline: page.h1 || page.title, description: page.description, inLanguage: siteText('ko-KR'),
@@ -202,6 +203,33 @@ export function sipsinIndex(ctx) {
       <div class="cards">${TG.map((t, i) => `<a class="card link-card" href="/saju/sipsin/${TG_SLUG[i]}/"><b>${siteValue(t)}(${TG_H[i]})</b><span>${SIPSIN[t].keywords.join(' · ')}</span></a>`).join('')}</div>`,
   };
 }
+function pairedTenGodExample(god) {
+  const pair = [['편재', '정재', [4, 7]], ['편관', '정관', [8, 9]]].find(([left, right]) => god === left || god === right);
+  if (!pair) return '';
+  const [left, right, branches] = pair;
+  const other = god === left ? right : left;
+  const heading = tr(`${displayJosa(left, "과/와")} ${right}의 차이, 갑목 일간 예시`, `${siteValue(left)} and ${siteValue(right)} for a Gap Wood Day Master`);
+  const rows = branches.map(b => {
+    const stem = BR_MAIN[b];
+    return [siteValue(tenGod(0, stem)), `${stemDisplay(stem)}(${STEM_H[stem]}) · ${branchName(b)}(${BR_H[b]}) ${tr('지장간 정기', 'principal hidden stem')}`];
+  });
+  return `<section class="prose"><h2>${heading}</h2><p>${tr('일주의 윗글자가 갑(甲)이면, 아래 표의 글자를 내 사주의 천간과 대조해 보세요. 지지에서는 그 안에서 가장 중심이 되는 글자(정기)로 같은 관계를 확인할 수 있습니다.', 'With Gap (甲) at the top of the day pillar, compare the stems below with those in your chart. For a branch, the table shows the same relationship through its principal hidden stem.')}</p>
+    ${factTable(rows)}
+    <p>${tr('갑목은 양간입니다. 상대 천간의 오행이 같아도 양이면 편, 음이면 정으로 갈립니다. 일간을 을(乙)로 바꾸면 표의 편과 정이 서로 뒤바뀝니다.', 'Gap is a yang stem. In these pairs, two stems of the same element give different relationships by polarity. Substituting yin Eul (乙) for Gap swaps the two labels.')} <a href="/saju/sipsin/${TG_SLUG[TG.indexOf(other)]}/">${tr(`${other} 뜻과 찾는 법`, `Read more about ${siteValue(other)}`)}</a> · <a href="/manseryeok/">${tr('내 일간과 지장간 확인하기', 'Check my Day Master and hidden stems')}</a></p></section>`;
+}
+
+function hiddenTenGodExample(god) {
+  if (god !== '편재' && god !== '편관') return '';
+  const chart = buildChart(EXAMPLE_INPUT);
+  const dm = chart.pillars.day.s;
+  const branch = chart.pillars.month.b;
+  const match = HIDDEN[branch].find(([s]) => tenGod(dm, s) === god);
+  if (!match) return '';
+  const [stem] = match;
+  return `<section class="prose"><h2>${tr(`겉에 안 보이는 ${god}를 만세력에서 찾는 예`, `Find hidden ${siteValue(god)} in a birth chart`)}</h2>
+    <p>${tr(`가상 입력(양력 ${fmtDate(EXAMPLE_INPUT)} ${EXAMPLE_INPUT.time})의 일간은 ${stemDisplay(dm)}(${STEM_H[dm]})입니다. 네 기둥 위쪽의 천간은 ${chart.cols.map(p => STEM_H[p.s]).join('·')}입니다. 월지 ${branchName(branch)}(${BR_H[branch]})의 지장간을 펼치면 ${stemDisplay(stem)}(${STEM_H[stem]})이 보이고, 이 글자가 ${god}에 해당합니다.`, `The fictional chart uses ${fmtDate(EXAMPLE_INPUT)} at ${EXAMPLE_INPUT.time}. Its Day Master is ${stemDisplay(dm)} (${STEM_H[dm]}). The four visible stems are ${chart.cols.map(p => STEM_H[p.s]).join(' · ')}. In the month branch ${branchName(branch)} (${BR_H[branch]}), the hidden stem ${stemDisplay(stem)} (${STEM_H[stem]}) gives ${siteValue(god)}.`)}</p><p><a href="/manseryeok/#public-example">${tr('이 원국의 여덟 글자 보기', 'Open these four pillars in Manseryeok')}</a></p></section>`;
+}
+
 export function sipsinPage(i, ctx) {
   const t = TG[i];
   const d = SIPSIN[t];
@@ -225,7 +253,7 @@ export function sipsinPage(i, ctx) {
     title, description: `${isEnglish() ? `${d.summary} Learn how to identify ${siteValue(t)} and interpret its prominence, absence and cycle themes.` : `${d.summary} ${displayJosa(t, '이/가')}${siteText(" 많을 때와 없을 때, 운에서 들어올 때의 의미와 일간별 ")}${siteValue(t)}${siteText(" 찾는 법을 정리했습니다.")}`}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('십신'), '/saju/sipsin/'], [siteValue(t), `/saju/sipsin/${TG_SLUG[i]}/`]],
     lead: d.summary,
-    content: `${factTable([[siteText('정의'), d.formula], [siteText('육친 (남성)'), d.family.M], [siteText('육친 (여성)'), d.family.F], [siteText('키워드'), d.keywords.join(' · ')], [siteText('잘 맞는 분야'), d.career]], `${siteValue(t)}${siteText(" 핵심 정리")}`)}
+    content: `${pairedTenGodExample(t)}${hiddenTenGodExample(t)}${factTable([[siteText('정의'), d.formula], [siteText('육친 (남성)'), d.family.M], [siteText('육친 (여성)'), d.family.F], [siteText('키워드'), d.keywords.join(' · ')], [siteText('잘 맞는 분야'), d.career]], `${siteValue(t)}${siteText(" 핵심 정리")}`)}
       <section class="prose"><h2>${displayJosa(t, '이/가')}${siteText(" 많을 때")}</h2><p>${d.many}</p><h2>${displayJosa(t, '이/가')}${siteText(" 없을 때")}</h2><p>${d.none}</p><h2>${siteText("운에서 ")}${displayJosa(t, '이/가')}${siteText(" 들어올 때")}</h2><p>${d.luck}</p><p>${T.tgMeaning[t]}${siteText("이라는 점을 기억하면 해석이 쉬워집니다.")}</p></section>
       <section class="prose"><h2>${siteText("일간별 ")}${siteValue(t)}${siteText(" 찾기")}</h2><p>${siteText("아래 표는 일간마다 ")}${displayJosa(t, '이/가')}${siteText(" 되는 천간과 지지(지장간 정기 기준)입니다.")}</p><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('일간별 십신 찾기', 'Ten Gods by Day Master')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("일간")}</th><th scope="col">${siteText("천간")}</th><th scope="col">${siteText("지지")}</th></tr></thead><tbody>${rows}</tbody></table></div></section>
       <nav class="chips">${TG.map((x, j) => `<a class="chip${j === i ? ' on' : ''}" href="/saju/sipsin/${TG_SLUG[j]}/">${siteValue(x)}</a>`).join('')}</nav>`,
@@ -244,6 +272,19 @@ export function ohaengIndex(ctx) {
       <div class="cards">${[0, 1, 2, 3, 4].map((e) => `<a class="card link-card" href="/saju/ohaeng/${EL_SLUG[e]}/"><b>${elSpan(e, `${elementName(e)}(${EL_H[e]})`)}</b><span>${T.element[e].nature}</span></a>`).join('')}</div>`,
   };
 }
+function missingWoodExample() {
+  const rows = [EXAMPLE_INPUT, { ...EXAMPLE_INPUT, time: '15:30' }].map(input => {
+    const chart = buildChart(input);
+    const pillars = Object.values(chart.pillars);
+    const hidden = pillars.flatMap(p => HIDDEN[p.b].filter(([s]) => STEM_EL[s] === 0).map(([s]) => `${BR_H[p.b]} → ${STEM_H[s]}`));
+    return `<tr><th scope="row">${input.time}</th><td>${pillars.map(pillarH).join(' · ')}</td><td>${chart.counts[0]}</td><td>${hidden.join(' · ') || tr('없음', 'None')}</td></tr>`;
+  });
+  const title = tr('목이 없는 사주인지 지장간까지 확인하는 법', 'How to check for Wood in the hidden stems');
+  return `<section class="prose" aria-labelledby="missing-wood-example"><h2 id="missing-wood-example">${title}</h2><p>${tr(`목이 0개로 표시되면 먼저 만세력에 보이는 여덟 글자를 센 결과인지 확인하세요. 같은 가상 생일(양력 ${fmtDate(EXAMPLE_INPUT)})을 넣어도 출생 시각에 따라 아래처럼 달라집니다.`, `When a chart shows zero Wood, check whether the figure counts the eight visible characters. The same fictional solar-calendar birthday (${fmtDate(EXAMPLE_INPUT)}) gives these results at different birth times.`)}</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="missing-wood-example"><table class="grid-table"><thead><tr><th scope="col">${tr('출생 시각', 'Birth time')}</th><th scope="col">${tr('년·월·일·시주', 'Year, month, day and hour pillars')}</th><th scope="col">${tr('겉글자 목 개수', 'Visible Wood count')}</th><th scope="col">${tr('지장간의 목', 'Wood in hidden stems')}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <p>${tr('14:30 사례에는 지지 미(未) 안에 목인 을(乙)이 있습니다. 15:30 사례는 지장간을 펼쳐도 목이 없습니다. 내 결과에서는 일간과 태어난 달을 함께 보고 보완에 쓰는 오행을 살피세요.', 'At 14:30, the Wei (未) branch contains Yi (乙), a Wood stem. At 15:30, the hidden stems also contain no Wood. In your own chart, look at the Day Master and birth month together when examining which elements may help.')} <a href="/manseryeok/#public-example">${tr('만세력에서 가상 사례 전체 확인하기', 'Open the full worked birth-chart example')}</a></p></section>`;
+}
+
 export function ohaengPage(e, ctx) {
   const E = T.element[e];
   const O = OHAENG[e];
@@ -256,10 +297,11 @@ export function ohaengPage(e, ctx) {
   ];
   return articlePage(ctx, {
     path: `/saju/ohaeng/${EL_SLUG[e]}/`, h1: `${nm}${siteText(" 오행의 성격과 보완법")}`, eyebrow: siteText('오행'),
-    title: `${elementName(e)}${siteText(" 오행 성격·많을 때·부족할 때 보완법")}`, description: `${nm}${siteText(" 오행은 ")}${E.nature}${siteText("을 뜻합니다. ")}${elementName(e)}${siteText(" 기운이 많을 때와 부족할 때의 특징, 건강, 행운의 색과 숫자, 보완 방법을 정리했습니다.")}`,
+    title: e === 0 ? tr('사주 목(木) 오행 · 목이 없는 사주와 지장간 확인법', 'Wood in saju · How to check for missing Wood') : `${elementName(e)}${siteText(" 오행 성격·많을 때·부족할 때 보완법")}`,
+    description: e === 0 ? tr('만세력에서 목이 0개일 때 지장간에도 목이 없는지 확인하세요. 같은 생일로 출생 시각을 달리해 계산한 두 예시와 목 오행의 뜻을 정리했습니다.', 'If your chart shows zero Wood, check the hidden stems. Compare two worked charts with the same birthday and learn what Wood represents in saju.') : `${nm}${siteText(" 오행은 ")}${E.nature}${siteText("을 뜻합니다. ")}${elementName(e)}${siteText(" 기운이 많을 때와 부족할 때의 특징, 건강, 행운의 색과 숫자, 보완 방법을 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('오행'), '/saju/ohaeng/'], [`${elementName(e)}(${EL_H[e]})`, `/saju/ohaeng/${EL_SLUG[e]}/`]],
     lead: tr(`${nm}${siteText(" 오행은 ")}${E.season}${siteText("의 기운으로 ")}${E.nature}${siteText("을 뜻합니다. ")}${O.persona}`, `${nm} is associated with ${E.season} and symbolizes ${E.nature.toLowerCase()}. ${O.persona}`),
-    content: `${factTable([[siteText('상징'), E.nature], [siteText('계절'), E.season], [siteText('방향'), E.dir], [siteText('색'), E.color.join(' · ')], [siteText('숫자'), E.number.join(' · ')], [tr('신체 대응(전통 상징)', 'Body association (traditional symbolism)'), E.organ], [siteText('천간'), O.stems], [siteText('지지'), O.branches], [siteText('상생'), tr(`${elementName((e + 4) % 5)}${siteText("이 ")}${elementName(e)}${siteText("을 생하고, ")}${elementName(e)}${siteText("은 ")}${elementName((e + 1) % 5)}${siteText("을 생합니다")}`, `${elementName((e + 4) % 5)} generates ${elementName(e)}; ${elementName(e)} generates ${elementName((e + 1) % 5)}`)], [siteText('상극'), tr(`${elementName((e + 3) % 5)}${siteText("이 ")}${elementName(e)}${siteText("을 극하고, ")}${elementName(e)}${siteText("은 ")}${elementName((e + 2) % 5)}${siteText("을 극합니다")}`, `${elementName((e + 3) % 5)} controls ${elementName(e)}; ${elementName(e)} controls ${elementName((e + 2) % 5)}`)]], `${elementName(e)}${siteText(" 오행 핵심 정리")}`)}
+    content: `${e === 0 ? missingWoodExample() : ''}${factTable([[siteText('상징'), E.nature], [siteText('계절'), E.season], [siteText('방향'), E.dir], [siteText('색'), E.color.join(' · ')], [siteText('숫자'), E.number.join(' · ')], [tr('신체 대응(전통 상징)', 'Body association (traditional symbolism)'), E.organ], [siteText('천간'), O.stems], [siteText('지지'), O.branches], [siteText('상생'), tr(`${elementName((e + 4) % 5)}${siteText("이 ")}${elementName(e)}${siteText("을 생하고, ")}${elementName(e)}${siteText("은 ")}${elementName((e + 1) % 5)}${siteText("을 생합니다")}`, `${elementName((e + 4) % 5)} generates ${elementName(e)}; ${elementName(e)} generates ${elementName((e + 1) % 5)}`)], [siteText('상극'), tr(`${elementName((e + 3) % 5)}${siteText("이 ")}${elementName(e)}${siteText("을 극하고, ")}${elementName(e)}${siteText("은 ")}${elementName((e + 2) % 5)}${siteText("을 극합니다")}`, `${elementName((e + 3) % 5)} controls ${elementName(e)}; ${elementName(e)} controls ${elementName((e + 2) % 5)}`)]], `${elementName(e)}${siteText(" 오행 핵심 정리")}`)}
       <section class="prose"><h2>${elementName(e)}${siteText(" 기운이 많을 때")}</h2><p>${E.excess}</p><h2>${elementName(e)}${siteText(" 기운이 부족할 때")}</h2><p>${E.lack}</p><h2>${siteText("보완하는 방법")}</h2><p>${O.supplement}</p><p class="note">${tr("색·숫자·신체 대응은 전통적인 상징입니다. 특정 색이나 물건이 운을 바꾸거나 질환을 예방한다는 근거로 사용하지 않습니다.", "Colors, numbers and body associations are traditional symbols. They are not evidence that a color or object changes luck or prevents illness.")}</p><h2>${elementName(e)}${siteText(" 기운과 어울리는 일")}</h2><p>${T.elementIndustry[e]}</p></section>`,
     faq,
   });
@@ -293,6 +335,21 @@ export function sinsalIndex(ctx) {
 }
 export function sinsalPage(i, ctx) {
   const s = SINSAL[i];
+  let example = '';
+  if (s.slug === 'hongran') {
+    const red = hongran(0), joy = cheonhui(0);
+    example = `<h3>${tr('쥐띠 사주에서 홍란과 천희를 찾는 예', 'Finding Hongran and Tianxi in a Rat chart')}</h3><p>${tr(`년지가 자(子)라면 월지·일지·시지에서 ${branchName(red)}(${BR_H[red]})를 찾으세요. 그 자리에 홍란을 표시합니다. 같은 방법으로 ${branchName(joy)}(${BR_H[joy]})가 있으면 천희로 읽습니다.`, `With Zi (子) as the year branch, check the month, day and hour branches for ${branchName(red)} (${BR_H[red]}). A match marks Hongran. A match for ${branchName(joy)} (${BR_H[joy]}) marks Tianxi.`)}</p>`;
+    const samples = ['05:30', '17:30'].map(time => {
+      const { pillars } = buildChart({ ...EXAMPLE_INPUT, time });
+      const { b: yearBranch } = pillars.year, hour = pillars.hour;
+      const symbol = hour.b === hongran(yearBranch) ? siteText('홍란')
+        : hour.b === cheonhui(yearBranch) ? siteText('천희') : tr('해당 없음', 'None');
+      return [time, `${esc(pillarH(hour))} · ${esc(symbol)}`];
+    });
+    example += `<h3>${tr('같은 가상 생일에서 출생 시각만 바꿔 보기', 'Compare two birth times on the same fictional birthday')}</h3>
+      <p>${tr(`양력 ${fmtDate(EXAMPLE_INPUT)}의 가상 입력 두 건은 년지가 오(午)입니다. 출생 시각만 바꿔 시지에서 어느 신살이 표시되는지 비교했습니다.`, `Both fictional charts for ${fmtDate(EXAMPLE_INPUT)} have the Wu (午) year branch. Changing only the birth time lets us compare the labels on their hour branches.`)}</p>
+      ${factTable(samples, tr('출생 시각에 따른 시주와 표시', 'Hour pillar and label by birth time'))}`;
+  }
   const reference = {
     branch: tr('먼저 자신의 년지나 일지가 속한 세 글자 무리를 찾으세요. 그 행 오른쪽의 지지를 월·일·시지와 대조하세요. 이 사이트에서는 기준으로 사용한 년지 자체에 별을 붙이지 않습니다.', 'Find the group containing your year or day branch, then check the month, day and available hour branches for a match. This service does not assign the star to the year branch itself.'),
     stem: tr('일주 위의 글자인 일간에서 출발합니다. 표에서 내 일간의 행을 찾고, 오른쪽에 적힌 지지가 원국에 있는지 대조하세요.', 'Start with the stem at the top of the day pillar. Read across its row to find the target branch in your chart.'),
@@ -312,7 +369,7 @@ export function sinsalPage(i, ctx) {
     title: `${siteValue(s.name)}${siteText(" 뜻과 찾는 법, 현대적 해석")}`, description: `${s.summary}${siteText(" 찾는 법과 의미, 운에서 들어올 때와 주의할 점을 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('신살'), '/saju/sinsal/'], [s.name, `/saju/sinsal/${s.slug}/`]],
     lead: s.summary,
-    content: `<section class="prose"><h2>${siteValue(s.name)}${siteText(" 찾는 법")}</h2><p>${s.how}</p>${sinsalTable(s.slug)}<h2>${siteText("의미와 현대적 해석")}</h2><p>${s.meaning}</p><h2>${siteText("운에서 들어올 때")}</h2><p>${s.luck}</p><h2>${siteText("주의할 점")}</h2><p>${s.caution}</p></section>${tool('/manseryeok/', siteText('내 사주에 있는 신살 확인하기'))}`,
+    content: `<section class="prose"><h2>${siteValue(s.name)}${siteText(" 찾는 법")}</h2><p>${s.how}</p>${example}${sinsalTable(s.slug)}<h2>${siteText("의미와 현대적 해석")}</h2><p>${s.meaning}</p><h2>${siteText("운에서 들어올 때")}</h2><p>${s.luck}</p><h2>${siteText("주의할 점")}</h2><p>${s.caution}</p></section>${tool('/manseryeok/', siteText('내 사주에 있는 신살 확인하기'))}`,
     faq,
   });
 }

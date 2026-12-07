@@ -34,7 +34,7 @@ function routeTable(ctx) {
   const y = ctx.today.y;
   const years = ctx.years;
   const R = [];
-  const add = (path, fn, o = {}) => R.push({ path, fn, priority: o.p ?? 0.6, changefreq: o.cf ?? 'monthly', daily: !!o.daily, feed: !!o.feed, canonicalPath: o.canonicalPath || path, noindex: !!o.noindex });
+  const add = (path, fn, o = {}) => R.push({ path, fn, priority: o.p ?? 0.6, changefreq: o.cf ?? 'monthly', daily: !!o.daily, feed: !!o.feed, canonicalPath: o.canonicalPath || path, noindex: !!o.noindex, introduced: o.introduced });
   add('/', tools.home, { p: 1, cf: 'daily', daily: true });
   add('/shop/', shopPage, { p: 0.8 });
   add('/shop/bundle/', c => productPage('bundle', c), { p: 0.9 });
@@ -50,7 +50,8 @@ function routeTable(ctx) {
   add('/week/', tools.week, { p: 0.8, cf: 'weekly', daily: true });
   add('/month/', tools.month, { p: 0.8, cf: 'monthly', daily: true });
   add('/year/', tools.yearHub, { p: 0.7 });
-  for (const yr of years.filter(year => year <= y)) add(`/year/${yr}/`, (c) => tools.yearPage(yr, c), { p: 0.9 });
+  for (const yr of years.filter(year => year <= y)) add(`/year/${yr}/`, (c) => tools.yearPage(yr, c), { p: 0.9, introduced: `${yr}-01-01` });
+  add(`/year/${y + 1}/`, (c) => tools.nextYearPage(y + 1, c), { p: 0.8, introduced: `${y}-01-01` });
   const paidPage = (id, year = y) => c => {
     const product = productPage(id === 'compatibility' ? id : 'bundle', c, year);
     const name = { tojeong: tr(`${year}년 토정비결`, `${year} Tojeong`), lifetime: tr('평생 사주', 'Lifetime saju'), compatibility: tr('사주 궁합', 'Saju compatibility') }[id];
@@ -127,12 +128,17 @@ export function createSite({ site, assets, now = Date.now() }) {
   ctx.paths = new Set([...originalRoutes.map((r) => r.path), '/share/']);
   const routes = [...originalRoutes, ...originalRoutes.map((r) => ({ ...r, path: languagePath(r.path, 'en'), lang: 'en' }))];
   const byPath = new Map(routes.map((r) => [r.path, r]));
+  const lastmod = (r) => {
+    if (r.daily) return ctx.todayISO;
+    const edited = contentModified(r.path);
+    return r.introduced > edited ? r.introduced : edited;
+  };
   const pageCache = new Map();
   const page = (path) => {
     if (!pageCache.has(path)) {
       const r = byPath.get(path);
       const p = withLanguage(r.lang || 'ko', () => {
-        const result = r.fn({ ...ctx, path: r.path, lang: r.lang || 'ko', buildDate: r.daily ? ctx.todayISO : contentModified(r.path) });
+        const result = r.fn({ ...ctx, path: r.path, lang: r.lang || 'ko', buildDate: lastmod(r) });
         const base = r.path.replace(/^\/en(?=\/)/, '');
         const archive = /^\/(year|manseryeok|tti|tojeong)\/(\d{4})\//.exec(base);
         if (archive && Number(archive[2]) < today.y) {
@@ -143,13 +149,11 @@ export function createSite({ site, assets, now = Date.now() }) {
       });
       p.canonicalPath = languagePath(r.canonicalPath, r.lang || 'ko');
       p.noindex = r.noindex;
-      p.modified = r.daily ? ctx.todayISO : contentModified(r.path);
+      p.modified = lastmod(r);
       pageCache.set(path, p);
     }
     return pageCache.get(path);
   };
-  const lastmod = (r) => (r.daily ? ctx.todayISO : contentModified(r.path));
-
   // 같은 내용을 두 주소로 두지 않는다: 올해 연도의 토정비결 주소는 /tojeong/으로 보낸다.
   const redirects = new Map([[`/tojeong/${ctx.today.y}/`, '/tojeong/'], [`/en/tojeong/${ctx.today.y}/`, '/en/tojeong/']]);
   for (const year of ctx.years.filter(y => y <= today.y)) {

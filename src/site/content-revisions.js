@@ -4,6 +4,7 @@ import { ILJU_EXAMPLES } from '../content/ilju-examples.js';
 // 두 언어에 공통인 편집은 같은 경로로 조회하고 언어별 편집은 따로 기록한다.
 export const CONTENT_BASE_DATE = '2026-10-16';
 export const CONTENT_REVISIONS = Object.freeze([
+  { date: '2026-12-07', match: /^\/(?:$|(?:year(?:\/202[67])?|tomorrow|tojeong(?:\/2027)?|tti\/(?:samjae|\d{4}(?:\/[^/]+)?)|saju\/(?:sipsin\/(?:pyeonjae|jeongjae|pyeongwan|jeonggwan)|ohaeng\/wood|sinsal\/hongran))\/$)/ },
   { date: '2026-12-02', lang: 'ko', match: new RegExp(`^/saju/ilju/(?:${Object.keys(ILJU_EXAMPLES).join('|')})/$`) },
   { date: '2026-12-02', match: /^\/(?:$|shop\/bundle\/$)/ },
   { date: '2026-11-29', match: /^\/(?:life-story|month|compatibility|shop\/compatibility|tti\/compatibility|tti\/\d{4}\/[^/]+|manseryeok\/\d{4}(?:\/\d{1,2})?|saju\/(?:ilju\/[^/]+|ilju-ranking|12unseong|glossary|(?:sipsin|sinsal|ohaeng)\/[^/]+))\/$/ },
