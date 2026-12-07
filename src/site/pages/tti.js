@@ -240,7 +240,7 @@ export function animalDay(t, ctx, tomorrow = false) {
     ? [`${factorNames[i]} ${signedPoints(value)}`]
     : []);
   const changeNote = largestChange
-    ? tr(`기여도가 가장 많이 달라진 항목은 ${factors.join(' · ')}입니다. 종합 점수는 각 항목을 합한 뒤 반올림하고 상·하한을 적용합니다.`, `Largest changes before rounding and applying the score limits: ${factors.join(', ')}.`)
+    ? tr(`기여도가 가장 많이 달라진 항목은 ${factors.join(' · ')}입니다. 이 차이는 종합 점수를 반올림하고 상·하한을 적용하기 전 값입니다.`, `The largest changes before rounding and applying the score limits were ${factors.join(', ')}.`)
     : tr('일진의 지지·오행과 월운에서 반영하는 점수 기여도는 두 날이 같습니다.', 'The day branch, day elements and month branch contribute the same values on both dates.');
   const dayComparison = factTable([
     [fmtDate(ctx.today), tr(`종합 ${todayReading.score}점 · ${T.catName[todayReading.focus]} 중심 · 지지 관계 ${term(todayReading.rel)}`, `Overall ${todayReading.score} · ${T.catName[todayReading.focus]} in focus · Branch relationship ${term(todayReading.rel)}`)],

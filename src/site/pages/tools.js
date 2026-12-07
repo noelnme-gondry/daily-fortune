@@ -235,10 +235,9 @@ export function home(ctx) {
   const body = `
     ${periodTabs}
     <section class="home-hero">
-      <div class="home-intro"><h1>${esc(HOME.h1)}</h1><p class="lead">${esc(HOME.lead)} <a href="/manseryeok/">${tr('무료 사주팔자 보기', 'Open the free birth chart')}</a></p><a href="/tti/" data-ga-cta="home_zodiac_entry">${tr('생년월일 입력 없이 띠별 운세 보기', 'Zodiac readings · No birth date needed')}</a></div>
+      <div class="home-intro"><h1>${esc(HOME.h1)}</h1><p class="lead">${esc(HOME.lead)} <a href="/manseryeok/">${tr('무료 사주팔자 보기', 'Open the free birth chart')}</a></p><a href="/tti/" data-ga-cta="home_zodiac_entry">${tr('생년월일 입력 없이 띠별 운세 보기', 'Zodiac readings · No birth date needed')}</a><p class="note"><a href="/year/${y + 1}/">${tr(`${y + 1}년 무료 신년운세 · 12띠 비교`, `Free ${y + 1} New Year Fortune · Compare the 12 signs`)}</a></p></div>
       ${toolBlock('home', ctx)}
       <div class="home-explore">${exploreTti}</div>
-      <p><a href="/year/${y + 1}/">${tr(`${y + 1}년 무료 신년운세 · 12띠 비교`, `Free ${y + 1} New Year Fortune · Compare the 12 signs`)}</a></p>
       ${homeReadingPreview(o)}
       <div class="home-explore">${exploreTools}</div>
     </section>
