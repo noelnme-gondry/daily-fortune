@@ -1,9 +1,10 @@
 import { FREE_ACCESS, SITE } from '../../content/pages.js';
 import { TOJEONG } from '../../content/tojeong.js';
-import { TOJEONG_RANGE, tojeongYearTable } from '../../domain/tojeong.js';
-import { esc, faqBlock, faqLd, disclosure } from '../util.js';
+import { calculateTojeong, TOJEONG_RANGE, tojeongYearTable } from '../../domain/tojeong.js';
+import { esc, factTable, faqBlock, faqLd, disclosure } from '../util.js';
 import { hero } from './tools.js';
 import { yearGuide } from '../year-guide.js';
+import { EXAMPLE_INPUT } from '../public-examples.js';
 import { isEnglish, tr } from '../../i18n/runtime.js';
 
 import { profilePicker, lunarChoiceField } from '../birth-form.js';
@@ -47,7 +48,7 @@ export function tojeongYearReference(y) {
     </table></div>
     <h3>${tr('음력 출생 연도로 정해지는 상괘', 'Upper number by lunar birth year')}</h3>
     <ul class="tj-uppers">${t.uppers.map((u) => `<li><b>${tr(`상괘 ${u.upper}`, `Upper ${u.upper}`)}</b><span>${tr(`${u.years.slice().reverse().join(' · ')}년생`, `Born in ${u.years.slice().reverse().join(' · ')}`)}</span></li>`).join('')}</ul>
-    <p class="hint">${tr(`하괘는 음력 생일과 ${y}년 그 생일의 일진수로 정해져 날마다 다르므로 개인별 프리미엄 풀이에서 확인하세요. 윤달 생일은 같은 월의 평달로 봅니다.`, `The lower number depends on your lunar birthday and its day value in ${y}, so it varies by date. Find it in your personal premium report. Leap-month birthdays are treated as the regular month with the same number.`)}</p>
+    <p class="hint">${tr(`하괘는 음력 생일과 ${y}년 그 생일의 일진수로 정해집니다. 개인별 계산 결과에서 나에게 적용된 수를 확인하세요. 윤달 생일은 같은 월의 평달로 봅니다.`, `The lower number depends on your lunar birthday and its day value in ${y}, so it varies by date. Your calculation shows which numbers were used. Leap-month birthdays are treated as the regular month with the same number.`)}</p>
   </section>`;
 }
 
@@ -71,6 +72,20 @@ export function tojeongReferencePage(ctx, year) {
   };
 }
 
+function tojeongExample(y) {
+  const example = calculateTojeong(EXAMPLE_INPUT, y);
+  const { age, taese, monthDays, wolgeon, birthDay, iljin } = example.values;
+  const explanation = (a, b, divisor, result) => `(${a} + ${b}) ÷ ${divisor} → ${result}`;
+  return `<section class="prose" id="tojeong-example"><h2>${tr(`${y}년 토정비결 괘가 나오는 과정`, `How the ${y} Tojeong code is calculated`)}</h2>
+    <p>${tr(`가상 생일 양력 ${ymd(example.birth.solar)}은 음력 ${ymd(example.birth.lunar)}입니다. 이 날짜로 ${y}년 토정비결을 계산하면 ${example.code}괘가 나옵니다.`, `The fictional solar birthday ${ymd(example.birth.solar)} converts to ${ymd(example.birth.lunar)} in the lunar calendar and gives code ${example.code} for ${y}.`)}</p>
+    ${factTable([
+      [tr('상괘 · 세는나이 + 태세수', 'Upper · counting age plus year value'), explanation(age, taese, 8, example.upper)],
+      [tr('중괘 · 생월 일수 + 월건수', 'Middle · days plus month value'), explanation(monthDays, wolgeon, 6, example.middle)],
+      [tr('하괘 · 적용 생일 + 일진수', 'Lower · effective birthday plus day value'), explanation(birthDay, iljin, 3, example.lower)],
+    ], tr('예시의 상괘·중괘·하괘 계산', 'The three numbers in this example'))}
+    <p>${tr('화살표 뒤는 나머지입니다. 나머지가 0이면 나눈 수를 그대로 씁니다. 괘 번호는 해설을 찾는 번호입니다.', 'The value after the arrow is the remainder. When the remainder is zero, use the divisor. The code identifies a reading.')} <a href="/guides/tojeong/">${tr('같은 생일의 사주 신년운세와 비교하기', 'Compare with a saju reading for the same birthday')}</a></p></section>`;
+}
+
 function legacyTojeongPage(ctx, year, { preview = false } = {}) {
   const y = year ?? ctx.today.y, path = tojeongPath(ctx, y), next = y > ctx.today.y;
   const { ganji } = tojeongYearTable(y);
@@ -78,20 +93,24 @@ function legacyTojeongPage(ctx, year, { preview = false } = {}) {
   const description = next
     ? tr(`${y}년 ${ko(ganji)}년 토정비결을 미리 확인하세요. 생년월일로 144괘 중 나의 괘를 구해 내년 총운과 음력 1~12월 풀이를 보여 드리고, ${y}년 작괘 기준표도 함께 싣습니다.`, `Preview your ${y} (${ganji}) Tojeong reading. Your birth date selects one of 144 readings with next year’s annual outlook and all 12 lunar months, alongside the ${y} calculation reference.`)
     : tr(`${y}년 ${ko(ganji)}년 ${TOJEONG.description}`, `${y} (${ganji}). ${TOJEONG.description}`);
-  const faq = TOJEONG.faq;
   const previewTitle = tr(`${y}년 토정비결 무료 — 내 괘와 한 해 총운`, `${y} Tojeong — your reading and annual outlook`);
-  const previewDescription = tr(`생년월일로 144괘 중 내 괘와 ${y}년 총운, 음력 1월 풀이를 무료로 봅니다. 열두 달 전체 풀이는 990원 운세책 PDF에 담겨 있습니다.`, `Find your reading among 144 and the ${y} outlook for free. All twelve months are in the KRW 990 fortune book.`);
+  const previewDescription = tr(`생년월일로 144괘 중 내 괘와 ${y}년 총운, 음력 1월 풀이를 무료로 봅니다. 열두 달 전체 풀이는 990원 운세책 PDF에 담겨 있습니다.`, `Find your reading among 144, the ${y} outlook and lunar month 1 for free. All twelve months are in the KRW 990 fortune book.`);
+  const previewScope = tr('내 괘와 한 해 총운, 음력 1월 풀이까지 무료입니다. 음력 2~12월은 990원 운세책에서 볼 수 있습니다.', 'Your reading, annual outlook and lunar month 1 are free. Read lunar months 2–12 in the KRW 990 fortune book.');
+  const faq = preview ? [{ q: tr('토정비결을 어디까지 무료로 볼 수 있나요?', 'How much of Tojeong can I read for free?'), a: previewScope }, ...TOJEONG.faq.slice(1)] : TOJEONG.faq;
+  const visibleTitle = preview ? previewTitle : title;
+  const visibleDescription = preview ? previewDescription : description;
   return {
-    path, title: preview ? previewTitle : title, description: preview ? previewDescription : description, section: '/tojeong/', share: false,
+    path, title: visibleTitle, description: visibleDescription, section: '/tojeong/', share: false,
     supplement: yearGuide(y, ctx, path),
     crumbs: next ? [[tr('무료 토정비결', 'Free Tojeong reading'), '/tojeong/'], [tr(`${y}년 토정비결`, `${y} Tojeong`), path]] : [[tr('무료 토정비결', 'Free Tojeong reading'), path]],
-    ld: [faqLd(faq), { '@type': 'WebApplication', name: `${SITE.name} ${next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1}`, description, url: `${ctx.site}${path}`, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: tr('ko-KR', 'en'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } }],
-    body: `${hero(next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1, TOJEONG.lead, FREE_ACCESS.summary)}
+    ld: [faqLd(faq), { '@type': 'WebApplication', name: `${SITE.name} ${preview ? previewTitle : next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1}`, description: visibleDescription, url: `${ctx.site}${path}`, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: tr('ko-KR', 'en'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } }],
+    body: `${hero(next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1, preview ? visibleDescription : TOJEONG.lead, FREE_ACCESS.summary)}
       <nav class="tojeong-years" aria-label="${tr('토정비결 연도 선택', 'Select a Tojeong year')}">${[ctx.today.y, ctx.today.y + 1].map((yr) => `<a class="btn ${yr === y ? '' : 'ghost'}" href="${tojeongPath(ctx, yr)}"${yr === y ? ' aria-current="page"' : ''}>${tr(`${yr}년`, `${yr}`)} · ${yr === ctx.today.y ? tr('올해', 'This year') : tr('내년', 'Next year')}</a>`).join('')}</nav>
       <section class="tojeong-layout" id="tojeong-tool" data-year="${y}"${preview ? ' data-preview="1"' : ''} aria-label="${tr('토정비결 계산기', 'Tojeong calculator')}">
         ${birthForm(ctx)}
-        <div id="tojeong-result" class="tojeong-result" aria-live="polite"><section class="card tojeong-empty"><p class="eyebrow">${tr(`${y}년의 이야기`, `Your story for ${y}`)}</p><h2>${tr('총운부터 열두 달의 흐름까지', 'An annual outlook and twelve lunar months')}</h2><p>${tr('내 생일로 상괘·중괘·하괘를 구하면, 나에게 해당하는 한 해의 풀이가 펼쳐집니다.', 'Your birth date determines the upper, middle, and lower numbers that select your reading for the year.')}</p><ul><li>${tr('한 해를 아우르는 총운', 'An outlook for the whole year')}</li><li>${tr('음력 1~12월의 기회와 주의할 점', 'Opportunities and cautions for lunar months 1–12')}</li><li>${tr('내 괘가 나온 계산 근거', 'The calculation behind your reading')}</li></ul><p class="hint">${esc(TOJEONG.readingNote)}</p><noscript><p>${tr('계산하려면 자바스크립트를 켜 주세요.', 'Enable JavaScript to calculate your reading.')}</p></noscript></section></div>
+        <div id="tojeong-result" class="tojeong-result" aria-live="polite"><section class="card tojeong-empty"><p class="eyebrow">${tr(`${y}년의 이야기`, `Your story for ${y}`)}</p><h2>${preview ? tr('내 괘와 총운, 음력 1월 풀이', 'Your reading, annual outlook and lunar month 1') : tr('총운부터 열두 달의 흐름까지', 'An annual outlook and twelve lunar months')}</h2><p>${tr('내 생일로 상괘·중괘·하괘를 구하면, 나에게 해당하는 한 해의 풀이가 펼쳐집니다.', 'Your birth date determines the upper, middle, and lower numbers that select your reading for the year.')}</p><ul><li>${tr('한 해를 아우르는 총운', 'An outlook for the whole year')}</li><li>${preview ? tr('음력 1월의 기회와 주의할 점', 'Opportunities and cautions for lunar month 1') : tr('음력 1~12월의 기회와 주의할 점', 'Opportunities and cautions for lunar months 1–12')}</li><li>${tr('내 괘가 나온 계산 근거', 'The calculation behind your reading')}</li></ul><p class="hint">${esc(TOJEONG.readingNote)}</p><noscript><p>${tr('계산하려면 자바스크립트를 켜 주세요.', 'Enable JavaScript to calculate your reading.')}</p></noscript></section></div>
       </section>
+      ${tojeongExample(y)}
       ${preview ? previewOffer(y) : ''}
       ${tojeongYearReference(y)}
       <div class="info-panels">${disclosure('tojeong-method', tr('토정비결 계산 방법', 'How Tojeong is calculated'), `<section class="prose"><h2>${tr('144괘는 어떻게 구하나요?', 'How are the 144 combinations calculated?')}</h2><ol><li>${tr('음력 출생 연도로 세는나이를 구하고 보는 해의 태세수를 더해 8로 나눈 나머지를 상괘로 씁니다.', 'Calculate traditional counting age from the lunar birth year, add the target year’s year value, and divide by 8. The remainder gives the upper number.')}</li><li>${tr('보는 해의 음력 생월 날수(29일 또는 30일)에 월건수를 더해 6으로 나눈 나머지를 중괘로 씁니다.', 'Add the month value to the number of days (29 or 30) in the lunar birth month of the target year, then divide by 6. The remainder gives the middle number.')}</li><li>${tr('음력 생일에 보는 해 해당 생일의 일진수를 더해 3으로 나눈 나머지를 하괘로 씁니다.', 'Add the day value for the birthday in the target year to the lunar birthday number, then divide by 3. The remainder gives the lower number.')}</li></ol><p>${tr('나머지가 0이면 각각 8·6·3으로 바꾸며, 조합은 8×6×3=144가지입니다.', 'A remainder of 0 becomes 8, 6, or 3 respectively. This gives 8 × 6 × 3 = 144 combinations.')}</p><p>${esc(TOJEONG.convention)}</p><p>${tr('계산법 출처:', 'Calculation reference:')} <a href="${TOJEONG.encyclopedia}" target="_blank" rel="noopener">${tr('한국민족문화대백과사전 · 토정비결', 'Encyclopedia of Korean Culture · Tojeong Bigyeol')}</a></p></section>`)}

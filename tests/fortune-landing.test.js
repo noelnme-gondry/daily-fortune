@@ -19,7 +19,7 @@ for (const lang of ['ko', 'en']) {
     assert.ok(html.includes(`<title>${esc(HOME.title)}</title>`));
     assert.ok(html.includes(`<meta name="description" content="${esc(HOME.description.replace('{year}', 2026))}">`));
     assert.ok(body.includes(`<h1>${esc(HOME.h1)}</h1>`));
-    assert.ok(body.includes(`<p class="lead">${esc(HOME.lead)}</p>`));
+    assert.ok(body.includes(`<p class="lead">${esc(HOME.lead)} <a href="${prefix}/manseryeok/">`));
     assert.ok(body.includes(HOME_ACCESS.a));
     const services = body.indexOf('class="box-sec home-services"');
     assert.ok(body.indexOf('id="tool"') < services);
@@ -55,7 +55,7 @@ for (const lang of ['ko', 'en']) {
       const personal = main(site.render(`${prefix}/${period}/`));
       assert.ok(personal.includes(`data-tool="${period}"`));
       assert.doesNotMatch(personal, /class="tti-row"|data-zodiac-period=|zodiac-preview|reading-entry/);
-      assert.ok(!personal.includes(`href="${prefix}/tti/${period}/`));
+      assert.equal(personal.includes(`href="${prefix}/tti/${period}/`), period === 'tomorrow');
       const list = main(site.render(`${prefix}/tti/${period}/`));
       assert.equal((list.match(/class="tti-row"/g) || []).length, 12);
       assert.ok(list.includes(`href="${prefix}/tti/${period}/horse/"`));
@@ -117,8 +117,8 @@ test('한국어 홈과 삼재 검색 문구는 KST 연도가 바뀔 때 실제 �
     const home = current.render('/');
     assert.ok(home.includes(`${nextYear - 1}년 신년운세는 무료`));
     assert.ok(home.includes(`${nextYear}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원`));
-    assert.ok(!home.includes(`href="/year/${nextYear}/"`));
-    assert.equal(current.has(`/year/${nextYear}/`), false);
+    assert.ok(home.includes(`href="/year/${nextYear}/">${nextYear}년 무료 신년운세 · 12띠 비교`));
+    assert.match(current.render(`/year/${nextYear}/`), /new-year-zodiac-comparison/);
     assert.ok(current.render('/tti/samjae/').includes(`<title>${expectedTitle}</title>`));
     assert.equal(current.page('/en/tti/samjae/').title, 'Samjae — The Three-Year Zodiac Caution Cycle');
   }

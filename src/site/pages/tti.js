@@ -1,10 +1,11 @@
 import { tr } from '../../i18n/runtime.js';
-import { animalName, branchName, weekdayName } from '../../i18n/terms.js';
+import { animalName, branchName, weekdayName, term } from '../../i18n/terms.js';
 import { siteText, siteValue } from '../copy.js';
 // 띠별 운세: 허브, 연도별 12띠, 띠별 상세(출생 연도별), 삼재, 띠 궁합표, 띠별 오늘의 운세
 import { TTI_COPY } from '../../content/pages.js';
 import TT from '../../content/tti.js';
-import { ANIMAL, ANIMAL_SLUG, BR_H, pillarLabel, yearPillar, ttiYear, ttiDay, ttiCompat, ttiMatches, samjaeYear, samjaeBranches, fmtDate, fmtShort, dow, ttiMonths, addDays } from '../../engine/index.js';
+import T from '../../content/text.js';
+import { ANIMAL, ANIMAL_SLUG, BR_H, pillarLabel, yearPillar, ttiYear, ttiDay, ttiDayDetails, ttiCompat, ttiMatches, samjaeYear, samjaeBranches, fmtDate, fmtShort, dow, ttiMonths, addDays, solarTerms, toUTC } from '../../engine/index.js';
 import { esc, faqBlock, faqLd, factTable } from '../util.js';
 import { hero, bandChip, dayBox } from './tools.js';
 import { animalIcon, uiIcon } from '../icons.js';
@@ -37,6 +38,15 @@ export function hub(ctx) {
   };
 }
 
+function monthList(months) {
+  return months.map(m => tr(`${m}월`, `Month ${m}`)).join(' · ') || '—';
+}
+
+function extremeMonths(months, extreme) {
+  const score = extreme(...months.map(m => m.score));
+  return `${monthList(months.filter(m => m.score === score).map(m => m.m))} (${score})`;
+}
+
 export function yearIndex(y, ctx) {
   const rows = [...Array(12).keys()].map((t) => ttiYear(t, y));
   const yp = yearPillar(y);
@@ -50,17 +60,17 @@ export function yearIndex(y, ctx) {
   };
   page.ld = [article(ctx, page), { '@type': 'ItemList', name: `${y}${siteText("년 띠별 운세")}`, itemListElement: rows.map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${y}${siteText("년 ")}${siteValue(r.animal)}${siteText("띠 운세")}`, url: `${ctx.site}/tti/${y}/${ANIMAL_SLUG[r.tti]}/` })) }];
   page.body = `<article class="article">${hero(page.h1, lead, `${pillarLabel(yp)}${siteText("년")}`)}
-    <div class="table-wrap zodiac-year-wrap"><table class="grid-table zodiac-year-table"><thead><tr><th scope="col">${siteText("띠")}</th><th scope="col">${siteText("점수")}</th><th scope="col">${siteText("한 줄 요약")}</th><th scope="col">${siteText("출생 연도")}</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><th scope="row"><a class="zodiac-year-link" href="/tti/${y}/${ANIMAL_SLUG[r.tti]}/">${animalIcon(r.tti)}<span><b>${siteValue(r.animal)}${siteText("띠")}</b><small>${siteText("자세히 보기")}</small></span>${uiIcon('arrow')}</a></th><td><span class="zodiac-year-score"><b class="num">${r.score}</b>${bandChip(r.score)}</span></td><td>${esc(r.headline)}${r.samjae ? ` · ${siteValue(r.samjae.name)}` : ''}</td><td class="zodiac-birth-years">${r.cohorts.filter((c) => c.age >= 10 && c.age <= 86).map((c) => `<span>${c.birthYear}${siteText("년생")}</span>`).join(' ')}</td></tr>`).join('')}
+    <div class="table-wrap zodiac-year-wrap"><table class="grid-table zodiac-year-table"><thead><tr><th scope="col">${siteText("띠")}</th><th scope="col">${siteText("점수")}</th><th scope="col">${tr("요약 · 월별 관계", "Summary and months")}</th><th scope="col">${siteText("출생 연도")}</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><th scope="row"><a class="zodiac-year-link" href="/tti/${y}/${ANIMAL_SLUG[r.tti]}/">${animalIcon(r.tti)}<span><b>${siteValue(r.animal)}${siteText("띠")}</b><small>${siteText("자세히 보기")}</small></span>${uiIcon('arrow')}</a></th><td><span class="zodiac-year-score"><b class="num">${r.score}</b>${bandChip(r.score)}</span></td><td>${esc(r.headline)}${r.samjae ? ` · ${siteValue(r.samjae.name)}` : ''}<br><small>${tr('합·삼합', 'Combination or trine')} ${monthList(r.goodMonths)}<br>${tr('충·형·원진', 'Clash, penalty or friction')} ${monthList(r.cautionMonths)}</small></td><td class="zodiac-birth-years">${r.cohorts.filter((c) => c.age >= 10 && c.age <= 86).map((c) => `<span>${c.birthYear}${siteText("년생")}</span>`).join(' ')}</td></tr>`).join('')}
     </tbody></table></div>
+    <p class="note">${tr('표의 월별 관계는 양력 각 달 15일의 절기 기준 월지로 구합니다. 같은 띠라도 출생 연도가 다르면 상세의 연생별 점수가 달라질 수 있습니다.', 'The table uses the solar-term month branch on the fifteenth of each solar month. Birth-year scores can differ within one sign.')} <a href="/tti/samjae/">${tr('삼재가 바뀌는 입춘 시각 보기', 'See when Samjae changes at Ipchun')}</a></p>
     <p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate} · <a href="/about/">${siteText("계산 방법")}</a></p></article>`;
   return page;
 }
 
 // 출생 연도별 월간 흐름은 서버에서 미리 계산해 넣는다. 브라우저가 사주 엔진을 받지 않아도 된다.
 function cohortData(t, y, r) {
-  const data = { all: ttiMonths(t, y), cohorts: Object.fromEntries(r.cohorts.map((c) => [c.birthYear, { score: c.score, text: c.text, months: ttiMonths(t, y, c.birthYear) }])) };
-  return `<script type="application/json" id="tti-cohort-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+  return { all: ttiMonths(t, y), cohorts: Object.fromEntries(r.cohorts.map((c) => [c.birthYear, { score: c.score, text: c.text, months: ttiMonths(t, y, c.birthYear) }])) };
 }
 
 export function animalYear(t, y, ctx) {
@@ -71,7 +81,13 @@ export function animalYear(t, y, ctx) {
   const name = tr(`${y}년 ${r.animal}띠 운세`, `${y} ${siteValue(r.animal)} Fortune`);
   const cohorts = r.cohorts.slice().reverse();
   const exampleYears = cohorts.filter(c => c.age >= 18 && c.age <= 85).slice(0, 5).map(c => c.birthYear);
-  const cohortTable = `<details><summary>${tr('출생 연도별 점수 비교', 'Compare scores by birth year')}</summary><table class="grid-table"><caption>${tr(`${name} · 출생 연도별 비교`, `${name} by birth year`)}</caption><thead><tr><th scope="col">${siteText('출생 연도')}</th><th scope="col">${siteText('간지')}</th><th scope="col">${siteText('점수')}</th></tr></thead><tbody>${cohorts.map(c => `<tr><th scope="row">${c.birthYear}</th><td>${c.pillarText}</td><td>${c.score}</td></tr>`).join('')}</tbody></table></details>`;
+  const data = cohortData(t, y, r);
+  const cohortTitle = tr('출생 연도별 점수와 월별 흐름 비교', 'Compare scores and monthly peaks by birth year');
+  const cohortTable = `<details open><summary>${cohortTitle}</summary><div class="table-wrap" tabindex="0" role="region" aria-label="${cohortTitle}"><table class="grid-table"><caption>${tr(`${name} · 출생 연도별 비교`, `${name} by birth year`)}</caption><thead><tr><th scope="col">${siteText('출생 연도')}</th><th scope="col">${siteText('간지')}</th><th scope="col">${tr('연간 점수', 'Annual score')}</th><th scope="col">${tr('월별 최고점', 'Highest monthly score')}</th><th scope="col">${tr('월별 최저점', 'Lowest monthly score')}</th></tr></thead><tbody>${cohorts.map(c => {
+    const { months } = data.cohorts[c.birthYear];
+    return `<tr><th scope="row">${c.birthYear}</th><td>${c.pillarText}</td><td>${c.score}</td><td>${extremeMonths(months, Math.max)}</td><td>${extremeMonths(months, Math.min)}</td></tr>`;
+  }).join('')}</tbody></table></div></details>`;
+  const monthlyData = `<script type="application/json" id="tti-cohort-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
   const faq = [
     { q: tr('출생 연도를 고르면 어떤 내용이 달라지나요?', 'What changes when I choose my birth year?'), a: tr('같은 띠는 태어난 해의 지지가 같습니다. 12년 뒤에는 지지는 같아도 천간이 달라져요. 출생 연도 선택에서 두 세대의 연간 점수와 열두 달의 흐름을 비교할 수 있습니다. 위의 분야별 풀이는 같은 띠가 함께 읽는 내용입니다.', 'People born twelve years apart share a year branch but have different year stems. Change the birth year to compare the annual score and the twelve monthly scores for two generations. The area readings above apply to the whole sign.') },
     { q: `${y}${siteText("년 ")}${siteValue(r.animal)}${siteText("띠에게 좋은 달은?")}`, a: r.goodMonths.length ? `${r.goodMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ')}${siteText("은 월지가 ")}${siteValue(r.animal)}${siteText("띠와 합을 이루어 일이 잘 풀립니다.")}${r.cautionMonths.length ? ` ${r.cautionMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ')}${siteText("은 충·형·원진이 들어 조심하는 편이 좋습니다.")}` : ''}` : `${y}${siteText("년에는 특별히 합이 드는 달이 없어 꾸준함이 가장 큰 무기입니다.")}` },
@@ -86,13 +102,14 @@ export function animalYear(t, y, ctx) {
   };
   page.ld = [article(ctx, page), faqLd(faq)];
   page.body = `<article class="article"><div class="zodiac-hero">${animalIcon(t)}${hero(name, r.summary, tr(`종합 ${r.score}점 · ${r.headline}`, `Overall ${r.score} · ${r.headline}`))}</div>
+    <p><a href="#tti-cohort">${tr('출생 연도별 월운 비교 보기', 'Compare monthly fortunes by birth year')}</a></p>
     <section class="cats-static">${r.cats.map((c) => `<article class="cat"><div class="cat-top"><h3>${c.name}</h3>${bandChip(c.score)}<div class="track"><i style="width:${c.score}%"></i></div><span class="num">${c.score}</span></div><p>${esc(c.text)}</p></article>`).join('')}</section>
     ${factTable([[siteText('종합 점수'), `<span class="num">${r.score}</span>${siteText("점 ")}${bandChip(r.score)}`], [siteText('좋은 달'), r.goodMonths.length ? r.goodMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ') : '—'], [siteText('조심할 달'), r.cautionMonths.length ? r.cautionMonths.map((x) => `${siteValue(x)}${siteText("월")}`).join(', ') : '—'], [siteText('행운의 색 · 숫자 · 방향'), `${r.lucky.color} · ${r.lucky.number} · ${r.lucky.dir}`]], `${name}${siteText(" 핵심 정리")}`)}
     <section class="tti-reading-basis"><h3>${tr('점수와 해석의 근거 보기', 'How the score and reading were derived')}</h3><p>${esc(r.basis)}</p>
     ${factTable([[siteText('해와의 관계'), `${branchName(r.pillar.b)}(${BR_H[r.pillar.b]}) ↔ ${branchName(t)}(${BR_H[t]}) · ${r.rel === '없음' ? siteText('특별한 합충 없음') : siteValue(r.rel)}`], [siteText('삼재'), r.samjae ? r.samjae.name : siteText('해당 없음')]])}
     </section>
-    <section class="cohort-picker box card"><h2>${siteText("내 출생 연도로 보기")}</h2>${cohortTable}<label for="tti-birth-year">${siteText("출생 연도")}<select class="input" id="tti-birth-year" data-cohort data-tti="${siteValue(t)}" data-year="${y}"><option value="">${siteValue(r.animal)}${siteText("띠 공통 운세")}</option>${cohorts.map((c) => `<option value="${c.birthYear}">${c.birthYear}${siteText("년생 · ")}${c.pillarText}</option>`).join('')}</select></label><p data-cohort-text aria-live="polite">${siteText("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.")}</p><p class="hint">${siteText("위 총운·분야별 해석은 띠 공통입니다. 띠는 입춘 기준이므로 1월~2월 초 출생은 앞 띠일 수 있습니다. 개인 원국 전체를 반영한 결과는 사주 운세에서 확인하세요.")}</p></section>
-    <section class="box-sec"><h2>${y}${siteText("년 1~12월 운세")}</h2><p class="hint">${siteText("각 달 15일의 월운 65% + 연간 점수 35%에 출생 연도의 천간 관계를 반영합니다. 월별 점수는 이 사이트의 해석 규칙이며 통계적 예측값이 아닙니다.")}</p><div class="monthly-flow" data-monthly-flow>${ttiMonthCards(ttiMonths(t, y))}</div>${cohortData(t, y, r)}</section>
+    <section class="cohort-picker box card" id="tti-cohort"><h2>${siteText("내 출생 연도로 보기")}</h2>${cohortTable}<p class="hint">${tr('출생 연도는 월간 점수에 같은 폭의 보정을 적용합니다. 출생 연도별 점수가 달라도 가장 높거나 낮은 달은 같을 수 있습니다. 아래에서 내 출생 연도를 고르면 달마다 어떤 내용인지 볼 수 있습니다.', 'The birth-year adjustment applies equally across the months. The highest or lowest months can therefore match even when scores differ. Select your birth year below to read all twelve months.')}</p><label for="tti-birth-year">${siteText("출생 연도")}<select class="input" id="tti-birth-year" data-cohort data-tti="${siteValue(t)}" data-year="${y}"><option value="">${siteValue(r.animal)}${siteText("띠 공통 운세")}</option>${cohorts.map((c) => `<option value="${c.birthYear}">${c.birthYear}${siteText("년생 · ")}${c.pillarText}</option>`).join('')}</select></label><p data-cohort-text aria-live="polite">${siteText("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.")}</p><p class="hint">${siteText("위 총운·분야별 해석은 띠 공통입니다. 띠는 입춘 기준이므로 1월~2월 초 출생은 앞 띠일 수 있습니다. 개인 원국 전체를 반영한 결과는 사주 운세에서 확인하세요.")}</p></section>
+    <section class="box-sec"><h2>${y}${siteText("년 1~12월 운세")}</h2><p class="hint">${siteText("각 달 15일의 월운 65% + 연간 점수 35%에 출생 연도의 천간 관계를 반영합니다. 월별 점수는 이 사이트의 해석 규칙이며 통계적 예측값이 아닙니다.")}</p><div class="monthly-flow" data-monthly-flow>${ttiMonthCards(data.all)}</div>${monthlyData}</section>
     <p class="cta"><a class="btn" href="${y > ctx.today.y ? '/shop/bundle/' : `/year/${y}/`}">${siteText("내 사주로 ")}${y}${siteText("년 운세 보기")}${y > ctx.today.y ? tr(' · 내 운세책 990원', ' · fortune book KRW 990') : ''}</a></p>
     ${faqBlock(faq)}
     <nav class="chips" aria-label="${siteText("다른 띠")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${y}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
@@ -104,6 +121,15 @@ export function samjae(ctx) {
   const c = TTI_COPY.samjae;
   const year = ctx.today.y;
   const thisY = samjaeYear(year), nextY = samjaeYear(year + 1);
+  const ipchunThisYear = solarTerms(year).find(t => t.name === '입춘');
+  const ipchun = ipchunThisYear && toUTC(ctx.today) <= toUTC(ipchunThisYear.date)
+    ? ipchunThisYear
+    : solarTerms(year + 1).find(t => t.name === '입춘');
+  const stageList = entries => entries.map(s => `${animalName(s.tti)}${siteText("띠 ")}${siteValue(s.name)}`).join(', ');
+  const boundary = ipchun ? `<section class="prose"><h2>${tr(`${ipchun.date.y}년 삼재는 언제 바뀌나요?`, `When does Samjae change in ${ipchun.date.y}?`)}</h2><p>${tr(`포춘은 ${fmtDate(ipchun.date)} ${ipchun.time} (한국 표준시) 입춘을 기준으로 삼재의 해를 구분합니다.`, `Fortune uses Ipchun on ${fmtDate(ipchun.date)} at ${ipchun.time} Korea Standard Time as the boundary between Samjae years.`)}</p>
+    ${factTable([[tr('입춘 직전', 'Just before Ipchun'), stageList(samjaeYear(ipchun.date.y - 1))], [tr('입춘부터', 'From Ipchun'), stageList(samjaeYear(ipchun.date.y))]])}
+    <p>${tr('삼재는 출생 띠와 대상 연도의 지지를 대조합니다. 해당 연도 띠별 운세에서 삼재 여부와 달별 해석을 함께 확인할 수 있습니다.', 'Samjae compares your birth sign with the target year branch. See each sign’s Samjae status alongside its monthly outlook.')} <a href="/tti/${ipchun.date.y}/">${tr(`${ipchun.date.y}년 12띠 운세표`, `All twelve signs for ${ipchun.date.y}`)}</a></p>
+    <p><a href="/guides/ipchun-boundary/">${tr('입춘 전후로 내 띠 확인하는 법', 'How to check your sign around Ipchun')}</a></p></section>` : '';
   let title = c.title;
   if (ctx.lang !== 'en') {
     const signNames = (entries) => entries.map(s => `${animalName(s.tti)}띠`).join('·');
@@ -121,7 +147,8 @@ export function samjae(ctx) {
   };
   page.ld = [article(ctx, page), faqLd(c.faq)];
   page.body = `<article class="article">${hero(c.h1, c.lead)}
-    ${factTable([[`${ctx.today.y}${siteText("년 삼재")}`, thisY.map((s) => `${animalName(s.tti)}${siteText("띠 ")}${siteValue(s.name)}`).join(', ')], [`${ctx.today.y + 1}${siteText("년 삼재")}`, nextY.map((s) => `${animalName(s.tti)}${siteText("띠 ")}${siteValue(s.name)}`).join(', ')]], siteText('올해와 내년 삼재'))}
+    ${factTable([[`${year}${siteText("년 삼재")}`, stageList(thisY)], [`${year + 1}${siteText("년 삼재")}`, stageList(nextY)]], siteText('올해와 내년 삼재'))}
+    ${boundary}
     <section class="prose"><h2>${siteText("띠 그룹별 삼재 연도")}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('띠 그룹별 삼재 연도', 'Samjae years by zodiac group')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("띠")}</th><th scope="col">${siteText("삼재가 드는 해의 지지")}</th><th scope="col">${years[0]}~${years[years.length - 1]}${siteText("년 중 삼재 해")}</th></tr></thead><tbody>
     ${groups.map((g) => { const br = samjaeBranches(g[0]); const ys = years.filter((y) => br.includes(yearPillar(y).b)); return `<tr><th scope="row">${g.map((t) => `${animalName(t)}${siteText("띠")}`).join('·')}</th><td>${br.map((b) => `${branchName(b)}(${BR_H[b]})`).join('·')}${siteText("년")}</td><td>${ys.map((y) => `${y}(${[siteText('들'), siteText('눌'), siteText('날')][br.indexOf(yearPillar(y).b)]})`).join(', ')}</td></tr>`; }).join('')}
     </tbody></table></div></section>
@@ -195,6 +222,31 @@ export function animalDay(t, ctx, tomorrow = false) {
   const word = tomorrow ? siteText('내일') : siteText('오늘');
   const dailyTitle = tr(`${animal}띠 ${word}의 운세`, `${animal} Fortune for ${word}`);
   const r = ttiDay(t, date);
+  const nextDate = addDays(ctx.today, 1);
+  const todayReading = tomorrow ? ttiDay(t, ctx.today) : r;
+  const tomorrowReading = tomorrow ? r : ttiDay(t, nextDate);
+  const change = tomorrowReading.score - todayReading.score;
+  const beforeFactors = ttiDayDetails(t, ctx.today);
+  const afterFactors = ttiDayDetails(t, nextDate);
+  const factorNames = [
+    tr('일진의 지지 관계', 'Day branch relationship'),
+    tr('일진의 오행 관계', 'Day element relationship'),
+    tr('월운의 지지 관계', 'Month branch relationship'),
+  ];
+  const differences = afterFactors.map((factor, i) => Number((factor.value - beforeFactors[i].value).toFixed(2)));
+  const largestChange = Math.max(...differences.map(Math.abs));
+  const signedPoints = value => `${value > 0 ? '+' : ''}${value}${tr('점', ' points')}`;
+  const factors = differences.flatMap((value, i) => Math.abs(value) === largestChange
+    ? [`${factorNames[i]} ${signedPoints(value)}`]
+    : []);
+  const changeNote = largestChange
+    ? tr(`기여도가 가장 많이 달라진 항목은 ${factors.join(' · ')}입니다. 이 차이는 종합 점수를 반올림하고 상·하한을 적용하기 전 값입니다.`, `The largest changes before rounding and applying the score limits were ${factors.join(', ')}.`)
+    : tr('일진의 지지·오행과 월운에서 반영하는 점수 기여도는 두 날이 같습니다.', 'The day branch, day elements and month branch contribute the same values on both dates.');
+  const dayComparison = factTable([
+    [fmtDate(ctx.today), tr(`종합 ${todayReading.score}점 · ${T.catName[todayReading.focus]} 중심 · 지지 관계 ${term(todayReading.rel)}`, `Overall ${todayReading.score} · ${T.catName[todayReading.focus]} in focus · Branch relationship ${term(todayReading.rel)}`)],
+    [fmtDate(nextDate), tr(`종합 ${tomorrowReading.score}점 · ${T.catName[tomorrowReading.focus]} 중심 · 지지 관계 ${term(tomorrowReading.rel)}`, `Overall ${tomorrowReading.score} · ${T.catName[tomorrowReading.focus]} in focus · Branch relationship ${term(tomorrowReading.rel)}`)],
+    [tr('내일 종합 점수 변화', 'Tomorrow’s change in overall score'), signedPoints(change)],
+  ], tr(`${animal}띠 오늘·내일 운세 비교`, `Today and tomorrow for ${animal}`));
   const all = [...Array(12).keys()].map((i) => ttiDay(i, date));
   const rank = 1 + all.filter((x) => x.score > r.score).length;
   const week = [...Array(7).keys()].map((i) => { const d = addDays(date, i); return { d, score: ttiDay(t, d).score }; });
@@ -210,6 +262,8 @@ export function animalDay(t, ctx, tomorrow = false) {
     description: `${fmtDate(date)} ${animal}${siteText("띠 ")}${word}${siteText("의 운세 ")}${r.score}${siteText("점. ")}${first}${siteText(" 12띠 중 ")}${rank}${siteText("위이며, 앞으로 7일 흐름과 행운의 색·숫자, 잘 맞는 띠를 함께 확인하세요.")}`,
     crumbs: [[siteText('띠별 운세'), '/tti/'], [tomorrow ? tr('띠별 내일의 운세', 'Tomorrow’s Zodiac Fortune') : TTI_COPY.today.h1, `/tti/${period}/`], [`${animal}${siteText("띠 ")}${word}${siteText(" 운세")}`, `/tti/${period}/${slug}/`]],
     body: `${hero(dailyTitle, tr(`${fmtDate(date)} · ${r.score}점 · 12띠 중 ${rank}위`, `${fmtDate(date)} · ${r.score} points · Ranked ${rank} of 12`))}
+      ${dayComparison}
+      <p class="note" data-zodiac-day-change>${esc(changeNote)}</p>
       <article class="box card">${ttiDailyDetail(t, date, period)}</article>
       <p class="cta"><a class="btn ghost" data-ga-cta="zodiac_other_day" href="/tti/${tomorrow ? 'today' : 'tomorrow'}/${slug}/">${tomorrow
         ? tr(`${animal}띠의 오늘 풀이 보기`, `Read today’s ${animal} outlook`)

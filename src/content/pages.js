@@ -157,8 +157,11 @@ export function yearTool(y, rel) {
 
 export const HOME_ACCESS = bilingual({
   q: FREE_FAQ.q,
-  a: '오늘의 운세와 만세력, 올해 신년운세는 무료입니다. 타고난 사주·인생 흐름·내년 운세·토정비결은 내 운세책 한 권으로 990원에 볼 수 있고, 두 사람의 궁합은 별도 990원입니다.',
-}, EN.FREE_FAQ);
+  a: '오늘의 운세와 만세력, 올해 개인 신년운세, 내년 12띠 운세 비교는 무료입니다. 사주 원국으로 보는 내년 운세는 타고난 사주·인생 흐름·토정비결과 함께 990원 운세책에 담겨 있습니다. 두 사람의 궁합은 별도 990원입니다.',
+}, {
+  q: EN.FREE_FAQ.q,
+  a: 'Today’s reading, the birth chart, this year’s personal reading and next year’s twelve-sign comparison are free. A personal reading for next year comes with your birth chart, life cycles and Tojeong in the KRW 990 fortune book. Two-person compatibility is a separate KRW 990 purchase.',
+});
 
 export const HOME = bilingual({
   title: `무료운세 | 오늘의 운세·사주·궁합 - ${BRAND.name}`,

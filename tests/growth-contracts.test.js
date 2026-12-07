@@ -5,10 +5,45 @@ import { contentModified } from '../src/site/content-revisions.js';
 import { toolNavigation, nextTools } from '../src/site/tool-navigation.js';
 import { withLanguage } from '../src/i18n/runtime.js';
 import { AD_POSITION_EXPERIMENT, assignAdVariant } from '../src/domain/ad-experiment.js';
+import { ttiDay, ttiYear } from '../src/engine/tti.js';
+import { ANIMAL_SLUG } from '../src/engine/core.js';
 
 const site = now => createSite({ site: 'https://makeyourownday-fortune.com', assets: { css: '/a.css', js: '/a.js' }, now: new Date(now).getTime() });
+test('내일 운세와 내년 무료 신년운세가 공개 HTML에 비교 점수와 12띠 상세를 제공한다', () => {
+  const app = site('2026-12-31T23:59:00+09:00');
+  const today = { y: 2026, m: 12, d: 31 };
+  const tomorrow = { y: 2027, m: 1, d: 1 };
+  for (const prefix of ['', '/en']) {
+    const day = app.render(`${prefix}/tomorrow/`);
+    const year = app.render(`${prefix}/year/2027/`);
+    const homeIntro = app.render(`${prefix}/`).match(/<div class="home-intro">.*?<\/div>/s)?.[0];
+    assert.ok(homeIntro?.includes(`href="${prefix}/manseryeok/"`));
+    assert.ok(day.includes('href="#tomorrow-zodiac-comparison"'));
+    assert.ok(year.includes(`rel="canonical" href="https://makeyourownday-fortune.com${prefix}/year/2027/"`));
+    assert.ok(year.includes('hreflang="en" href="https://makeyourownday-fortune.com/en/year/2027/"'));
+    assert.ok(app.sitemap().includes(`<loc>https://makeyourownday-fortune.com${prefix}/year/2027/</loc>`));
+    assert.ok(app.render(`${prefix}/year/`).includes(`href="${prefix}/year/2027/"`));
+    for (const [sign, slug] of ANIMAL_SLUG.entries()) {
+      for (const [html, path, from, to] of [
+        [day, `/tti/tomorrow/${slug}/`, ttiDay(sign, today).score, ttiDay(sign, tomorrow).score],
+        [year, `/tti/2027/${slug}/`, ttiYear(sign, 2026).score, ttiYear(sign, 2027).score],
+      ]) {
+        const diff = to - from;
+        const [row] = (html.split(`<tr><th scope="row"><a href="${prefix}${path}">`)[1] || '').split('</tr>');
+        assert.ok(row.endsWith(`</th><td>${from}</td><td>${to}</td><td>${diff > 0 ? '+' : ''}${diff}</td>`), path);
+        assert.ok(app.has(`${prefix}${path}`), path);
+      }
+    }
+  }
+});
 test('새해에도 기존 54개 연도 경로·자기 canonical·양언어 연결·사이트맵을 보존한다', () => {
   const before = site('2026-12-31T23:59:00+09:00'), after = site('2027-01-01T00:01:00+09:00');
+  for (const prefix of ['', '/en']) {
+    const path = `${prefix}/year/2027/`;
+    assert.equal(before.page(path).modified, '2026-12-07');
+    assert.equal(after.page(path).modified, '2027-01-01');
+    assert.ok(after.sitemap().includes(`<loc>https://makeyourownday-fortune.com${path}</loc><lastmod>2027-01-01</lastmod>`));
+  }
   const paths = before.routes.filter(r => /\/(?:year|manseryeok|tti)\/2026\//.test(r.path)).map(r => r.path);
   assert.equal(paths.length, 54);
   for (const path of paths) {
@@ -33,7 +68,7 @@ test('본문 수정일·JSON-LD·article·sitemap이 일치하며 편집한 백�
     assert.ok(app.sitemap().includes(`<loc>https://makeyourownday-fortune.com${path}</loc><lastmod>${date}</lastmod>`));
   }
   assert.equal(contentModified('/saju/sipsin/'), '2026-10-24');
-  assert.equal(contentModified('/en/tti/2027/rat/'), '2026-11-29');
+  assert.equal(contentModified('/en/tti/2027/rat/'), '2026-12-07');
   assert.equal(app.page('/today/').modified, '2026-10-20');
 });
 test('편집한 한국어 일주에만 새 해석 사례가 표시되고 운세책 수정일은 사이트맵에 반영된다', () => {

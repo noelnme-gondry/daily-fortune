@@ -339,9 +339,11 @@ test('한국 시간 새해에 상세판이 무료로 이동하고 지난 연도�
     assert.match(before.render(prefix + '/shop/'), /href="(?:\/en)?\/shop\/bundle\/"/);
     assert.equal(after.redirect(prefix + '/year/2027/premium/'), prefix + '/year/2027/');
     assert.match(before.render(prefix + '/year/2026/'), /data-annual-tier="full"/);
-    assert.equal(before.render(prefix + '/year/2027/'), null);
+    assert.match(before.render(prefix + '/year/2027/'), /new-year-zodiac-comparison/);
+    assert.doesNotMatch(before.render(prefix + '/year/2027/'), /data-annual-tier/);
     assert.match(after.render(prefix + '/year/2027/'), /data-annual-tier="full"/);
-    assert.equal(after.render(prefix + '/year/2028/'), null);
+    assert.match(after.render(prefix + '/year/2028/'), /new-year-zodiac-comparison/);
+    assert.doesNotMatch(after.render(prefix + '/year/2028/'), /data-annual-tier/);
     assert.ok(after.has(prefix + '/year/2028/premium/'));
     assert.match(after.render(prefix + '/shop/'), /href="(?:\/en)?\/shop\/bundle\/"/);
   }
