@@ -1,9 +1,11 @@
 import { ILJU_EXAMPLES } from '../content/ilju-examples.js';
+import ILJU_DISTRIBUTIONS from '../content/ilju-distributions.js';
 
 // 본문 변경 이력. 빌드 날짜로 모든 페이지의 수정일을 덮지 않는다.
 // 두 언어에 공통인 편집은 같은 경로로 조회하고 언어별 편집은 따로 기록한다.
 export const CONTENT_BASE_DATE = '2026-10-16';
 export const CONTENT_REVISIONS = Object.freeze([
+  { date: '2026-12-09', lang: 'ko', match: new RegExp(`^/saju/ilju/(?:${Object.keys(ILJU_DISTRIBUTIONS).join('|')})/$`) },
   { date: '2026-12-07', match: /^\/(?:$|(?:year(?:\/202[67])?|tomorrow|tojeong(?:\/2027)?|tti\/(?:samjae|\d{4}(?:\/[^/]+)?)|saju\/(?:sipsin\/(?:pyeonjae|jeongjae|pyeongwan|jeonggwan)|ohaeng\/wood|sinsal\/hongran))\/$)/ },
   { date: '2026-12-02', lang: 'ko', match: new RegExp(`^/saju/ilju/(?:${Object.keys(ILJU_EXAMPLES).join('|')})/$`) },
   { date: '2026-12-02', match: /^\/(?:$|shop\/bundle\/$)/ },

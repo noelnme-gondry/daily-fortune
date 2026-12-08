@@ -88,6 +88,25 @@ test('편집한 한국어 일주에만 새 해석 사례가 표시되고 운세�
   assert.match(app.sitemap(), /<loc>https:\/\/makeyourownday-fortune\.com\/shop\/bundle\/<\/loc><lastmod>2026-12-02<\/lastmod>/);
 });
 
+test('색인 복구 대상 일주의 실제 계산 분포와 변경일을 공개 HTML에 표시한다', () => {
+  const app = site('2026-12-09T12:00:00+09:00');
+  for (const [slug, median] of [['gapjin', '54.2'], ['gyeongin', '58.3'], ['jeongyu', '60.3']]) {
+    const path = `/saju/ilju/${slug}/`;
+    const html = app.render(path);
+    const section = html.match(/<section class="prose" data-ilju-distribution>.*?<\/section>/s)?.[0];
+    assert.ok(section, path);
+    assert.ok(section.includes(`중앙값은 ${median}점`), path);
+    const bands = [...section.matchAll(/<td>([\d,]+)개<\/td>/g)].map(([, count]) => Number(count.replaceAll(',', '')));
+    assert.equal(bands.length, 5);
+    assert.equal(bands.reduce((sum, count) => sum + count, 0), 8640);
+    assert.equal((section.match(/720개/g) || []).length, 2);
+    assert.ok(app.sitemap().includes(`<loc>https://makeyourownday-fortune.com${path}</loc><lastmod>2026-12-09</lastmod>`));
+    assert.doesNotMatch(app.render(`/en${path}`), /data-ilju-distribution/);
+    assert.equal(app.page(`/en${path}`).modified, '2026-11-29');
+  }
+  assert.doesNotMatch(app.render('/saju/ilju/gisa/'), /data-ilju-distribution/);
+});
+
 test('연말 홈·오늘·내일 일진 링크는 표시한 날짜의 월별 만세력으로 연결된다', () => {
   const app = site('2026-12-31T23:59:00+09:00');
   for (const prefix of ['', '/en']) {

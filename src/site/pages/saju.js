@@ -16,6 +16,7 @@ import { adSlot } from '../layout.js';
 import RANK from '../../content/rank-table.js';
 import { iljuPerspective } from '../ilju-reading.js';
 import { ILJU_EXAMPLES } from '../../content/ilju-examples.js';
+import ILJU_DISTRIBUTIONS from '../../content/ilju-distributions.js';
 import { EXAMPLE_INPUT } from '../public-examples.js';
 
 const article = (ctx, page, extra = {}) => ({
@@ -86,6 +87,21 @@ function datesOf(p, y) {
   }
   return out;
 }
+function iljuDistribution(name, { n, p10, median, p90, counts, months }) {
+  const points = score => score.toFixed(1);
+  const count = value => value.toLocaleString('ko-KR');
+  const bands = ['20점 미만', '20점 이상 40점 미만', '40점 이상 60점 미만', '60점 이상 80점 미만', '80점 이상 100점 이하'];
+  return `<section class="prose" data-ilju-distribution>
+    <h2>같은 ${name}의 사주 점수는 얼마나 달라질까요?</h2>
+    <p>포춘의 사주 랭킹으로 ${name} 원국 ${count(n)}가지를 계산했습니다. 점수를 낮은 순으로 놓았을 때 중앙값은 ${points(median)}점입니다. 10백분위는 ${points(p10)}점, 90백분위는 ${points(p90)}점입니다.</p>
+    ${factTable(bands.map((band, i) => [band, `${count(counts[i])}개`]), `${name} 원국의 점수 구간별 조합 수`)}
+    <h3>인월과 오월로 나눠 보면</h3>
+    <p>월지가 인(寅)인 경우와 오(午)인 경우를 비교했습니다. 표의 각 행은 해당 월지에 가능한 모든 연주와 시지를 포함합니다.</p>
+    ${factTable(months.map(month => [`${branchName(month.branch)}월(${BR_H[month.branch]})`, `중앙값 ${points(month.median)}점 · 10~90백분위 ${points(month.p10)}~${points(month.p90)}점 · ${count(month.n)}개`]), `월지별 ${name} 원국 점수`)}
+    <p>일주를 고정하고 연주 60가지, 월지 12가지, 시지 12가지를 한 번씩 조합했습니다. 월간과 시간은 연간과 일간에서 각각 정했습니다. 각 조합에 같은 비중을 둔 계산이라 실제 출생 빈도나 운세 적중률을 뜻하지 않습니다. 백분위는 정렬한 조합의 해당 위치 값이고, 중앙값은 가운데 두 점수의 평균입니다.</p>
+    <p><a href="/saju-ranking/">내 원국에서 같은 방식으로 점수 계산하기</a> · <a href="/saju/ilju-ranking/">60일주 평균과 계산 기준 보기</a></p>
+  </section>`;
+}
 export function iljuPage(n, ctx) {
   const p = sexagenary(n);
   const name = iljuName(p);
@@ -122,7 +138,9 @@ export function iljuPage(n, ctx) {
     { q: `${siteText("내 일주가 ")}${name}${siteText("인지 어떻게 알 수 있나요?")}`, a: `${siteText("일주는 태어난 날짜의 간지로 정해지며 띠와 상관이 없습니다. ")}${SITE.name}${siteText(" 만세력에 생년월일을 넣으면 바로 확인할 수 있습니다.")}` },
   ];
   const prev = sexagenary((n + 59) % 60), next = sexagenary((n + 1) % 60);
-  const example = isEnglish() ? null : ILJU_EXAMPLES[iljuSlug(p)];
+  const slug = iljuSlug(p);
+  const example = isEnglish() ? null : ILJU_EXAMPLES[slug];
+  const distribution = isEnglish() ? null : ILJU_DISTRIBUTIONS[slug];
   const content = `
     ${factTable([
       [siteText('60갑자 순서'), `${n + 1}${siteText("번째")}`],
@@ -134,6 +152,7 @@ export function iljuPage(n, ctx) {
       [siteText('지장간'), HIDDEN[p.b].map(([h]) => `${STEM_H[h]}(${siteValue(tenGod(p.s, h))})`).join(' · ')],
       [siteText('관련 신살'), ss.length ? ss.map(([t, h]) => `<a href="${h}">${siteValue(t)}</a>`).join(', ') : '없음'],
     ], `${name}${siteText(" 핵심 정리")}`)}
+    ${distribution ? iljuDistribution(name, distribution) : ''}
     ${perspective.comparison}
     ${example ? `<section class="prose" data-ilju-example><h2>${esc(example.title)}</h2>${example.paragraphs.map(text => `<p>${esc(text)}</p>`).join('')}</section>` : ''}
     <section class="prose"><h2>${name}${siteText("의 성격")}</h2><p>${esc(perspective.personality)}</p><p>${dm.summary}</p><p>${BRANCH_TG_NOTE[tg]}</p><p>${STAGE_NOTE[stage]}</p><p>${GANJI_REL[rel]}</p>
