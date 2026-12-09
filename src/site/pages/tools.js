@@ -22,6 +22,7 @@ import { dayBox, weekBox, monthBox, monthCalendarLink } from '../period-boxes.js
 import { PERIOD_SCORE_LIMITS } from '../../engine/fortune.js';
 import { guideLinks, periodExample } from './guides.js';
 import { zodiacScoreComparison } from '../zodiac-comparison.js';
+import { dailyTimeEvidence, newYearEvidence, tomorrowPersonalEvidence } from '../forecast-evidence.js';
 
 const BAND = (s) => (s >= 75 ? ['high', siteText('대길')] : s >= 60 ? ['good', siteText('길')] : s >= 45 ? ['mid', siteText('평')] : ['low', siteText('주의')]);
 export const bandChip = (s) => { const [k, n] = BAND(s); return `<span class="band band-${k}">${siteValue(n)}</span>`; };
@@ -109,7 +110,8 @@ function toolPage(key, ctx, opts = {}) {
 export function today(ctx) {
   const o = ctx.today;
   return toolPage('today', ctx, {
-    top: dayBox(o, siteText('오늘')),
+    beforeForm: `<p class="note"><a href="#today-birth-time-comparison">${tr('출생 시간에 따른 오늘 운세 차이 보기', 'See how birth time changes today’s reading')}</a></p>`,
+    top: dayBox(o, siteText('오늘')) + dailyTimeEvidence(o),
     example: dayExample(o, 'today'),
   });
 }
@@ -125,7 +127,7 @@ export function tomorrow(ctx) {
   });
   return toolPage('tomorrow', ctx, {
     beforeForm: `<p class="note"><a href="#tomorrow-zodiac-comparison">${tr('생년월일 입력 없이 내일 띠별 운세 보기', 'See tomorrow by zodiac sign without a birth date')}</a></p>`,
-    top: dayBox(date, siteText('내일')) + comparison,
+    top: dayBox(date, siteText('내일')) + comparison + tomorrowPersonalEvidence(ctx.today, date),
     example: dayExample(date, 'tomorrow'),
   });
 }
@@ -164,7 +166,7 @@ export function yearPage(y, ctx) {
 export function nextYearPage(y, ctx) {
   const previous = y - 1;
   const title = tr(`${y}년 무료 신년운세 · 12띠와 올해·내년 비교`, `Free ${y} New Year Fortune · Compare the 12 Signs`);
-  const description = tr(`${y}년 신년운세를 생년월일 입력 없이 봅니다. 12띠의 ${previous}년·${y}년 점수를 비교하고 내 띠의 월별 운세를 확인하세요.`, `Compare ${previous} and ${y} for all 12 signs without entering a birth date, then open your sign’s monthly outlook.`);
+  const description = tr(`${y}년 무료 신년운세. 생년월일 입력 없이 12띠 점수와 월별 풀이를 보고, 입춘·설날과 가상 원국의 열두 달 계산 예시를 확인하세요.`, `Explore free ${y} readings for all 12 signs, find the dates of Ipchun and Lunar New Year, and see a worked example covering all 12 months.`);
   const comparison = zodiacScoreComparison({
     id: 'new-year-zodiac-comparison',
     heading: tr(`${previous}년과 ${y}년 띠별 운세 점수 비교`, `${previous} vs. ${y} by zodiac sign`),
@@ -179,8 +181,10 @@ export function nextYearPage(y, ctx) {
     crumbs: [[siteText('신년운세'), '/year/'], [tr(`${y}년 운세`, `${y} fortune`), `/year/${y}/`]],
     body: `${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), description)}
       <p>${tr('내 띠를 고르면 출생 연도별 점수와 월별 흐름을 확인할 수 있습니다. 올해 내 사주로 계산한 결과가 필요하다면 ', 'Choose your sign to see birth-year scores and monthly details. For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
+      <p><a href="#next-year-personal-example">${tr(`${y}년 입춘·설날과 개인 사주 계산 예시 보기`, `See ${y} dates and a personal reading example`)}</a></p>
       ${comparison}
       <p class="note">${tr('점수는 해당 연도의 간지와 띠의 관계를 서비스 기준으로 계산한 값입니다. 성과나 사건의 확률을 뜻하지 않습니다.', 'Scores apply this site’s interpretation rules to each sign and the year’s pillars. They do not measure the chance of real outcomes.')}</p>
+      ${newYearEvidence(y)}
       <p><a href="/tti/${y}/">${tr(`${y}년 12띠 총운 모아 보기`, `View all ${y} zodiac readings`)}</a></p>
       <p><a href="/manseryeok/${y}/">${tr(`${y}년 절기·음력 달력 보기`, `View the ${y} calendar and solar terms`)}</a></p>
       ${ctx.cfg.paidReadings ? `<p><a href="/shop/bundle/">${tr(`내 사주로 보는 ${y}년 개인 운세 · 990원`, `Personal ${y} reading · KRW 990`)}</a></p>` : ''}`,

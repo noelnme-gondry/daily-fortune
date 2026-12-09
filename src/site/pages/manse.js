@@ -3,8 +3,9 @@ import { tr } from '../../i18n/runtime.js';
 import { siteText, displayPillar, siteValue } from '../copy.js';
 // 만세력 표: 연도별(24절기·월건) / 월별(날짜별 일진·음력·절기)
 import { MANSE_COPY } from '../../content/pages.js';
-import { STEM_EL, addDays, daysIn, dow, pillarLabel, pillarH, dayPillar, monthPillar, yearPillar, lunarOf, solarTerms, toUTC } from '../../engine/index.js';
+import { STEM_EL, addDays, buildChart, daysIn, dow, pillarLabel, pillarH, dayPillar, monthPillar, yearPillar, lunarOf, solarTerms, toUTC } from '../../engine/index.js';
 import { hero } from './tools.js';
+import { factTable } from '../util.js';
 import { yearGuide } from '../year-guide.js';
 
 export function manseYear(y, ctx) {
@@ -21,6 +22,22 @@ export function manseYear(y, ctx) {
       <section class="box-sec"><div class="sec-head"><h2>${siteText("월별 만세력")}</h2></div><div class="cards four">${months}</div></section>
       <p class="cta"><a class="btn" href="/manseryeok/">${siteText("생년월일시로 사주 원국 계산하기")}</a></p>`,
   };
+}
+
+function december2026Reference(terms) {
+  const snow = terms.find(term => term.name === '대설');
+  const solstice = terms.find(term => term.name === '동지');
+  const sample = (time) => pillarLabel(buildChart({ ...snow.date, time, calendar: 'solar', gender: 'M' }).pillars.month);
+  const lunarNinth = lunarOf({ y: 2026, m: 12, d: 9 });
+  return `<section class="prose box-sec" aria-labelledby="december-almanac-check">
+    <h2 id="december-almanac-check">${tr('대설 전후 월주와 동지·음력 날짜', 'Month pillars around Daeseol, the solstice and lunar dates')}</h2>
+    ${factTable([
+      [tr('12월 7일 대설', 'December 7 · Daeseol'), tr(`포춘 계산 ${snow.time} · 한국천문연구원 월력요항 웹 표 11:53`, `Fortune ${snow.time} · KASI calendar table 11:53`)],
+      [tr('12월 7일 출생 시각 비교', 'December 7 · birth-time comparison'), `11:50 ${sample('11:50')} → 11:55 ${sample('11:55')}`],
+      [tr('12월 9일 음력', 'December 9 · lunar date'), tr(`${lunarNinth.m}월 ${lunarNinth.d}일`, `Month ${lunarNinth.m}, day ${lunarNinth.d}`)],
+      [tr('12월 22일 동지', 'December 22 · Winter solstice'), tr(`${solstice.time} · 월주는 ${pillarLabel(monthPillar(solstice.date))}로 유지됩니다.`, `${solstice.time} · the month pillar remains ${pillarLabel(monthPillar(solstice.date))}.`)],
+    ], tr('한국 시각 기준 계산 예시', 'Worked examples in Korean civil time'))}
+    <p>${tr('대설 직전·직후 두 시각을 같은 생일에 입력해 월주를 비교했습니다. 포춘 절기 표와 월력요항 웹 표의 분 단위 표기가 달라, 두 시각 사이에 태어났다면 이용한 표의 시각 기준을 확인하세요. 달력 아래의 월주 열은 출생 시각과 관계없이 그날 정오의 값입니다.', 'The two birth times use the same date and bracket the solar term. Fortune and the KASI web table differ at minute precision. For births between their reported times, check which source and time convention your chart uses. The calendar below always shows the month pillar at noon.')} <a href="https://astro.kasi.re.kr/kor/life/post/calendarData?year=2026">${tr('한국천문연구원 2026년 월력요항', 'KASI’s 2026 calendar data')}</a> · <a href="/manseryeok/">${tr('내 출생 시각으로 월주 확인', 'Check my month pillar using my birth time')}</a></p></section>`;
 }
 
 export function manseMonth(y, m, ctx) {
@@ -49,10 +66,11 @@ export function manseMonth(y, m, ctx) {
     `The month pillar on ${y}-${String(m).padStart(2, '0')}-15 is ${pillarLabel(mp)}. Each row uses noon in Korea. On a month-changing solar term, compare the listed time with the birth time: the month pillar can change within that date.`,
   );
   const inRange = (yy) => ctx.years.includes(yy);
+  const reference = y === 2026 && m === 12 ? december2026Reference(terms) : '';
   return {
     path: `/manseryeok/${y}/${m}/`, title: c.title, description: tr(`${y}년 ${m}월 만세력. 날짜별 일진, 음력 날짜, 정오의 월주를 확인하세요. ${terms.map(t => siteValue(t.name)).join('·')}의 한국 시각과 월주가 바뀌는 절입 전후의 간지를 한 표로 볼 수 있습니다.`, `Calendar for ${y}-${String(m).padStart(2, '0')}, with daily pillars, lunar dates and noon month pillars. See local Korean times for ${terms.map(t => siteValue(t.name)).join(' and ')} and the month pillars on either side of the transition.`),
     crumbs: [[siteText('만세력'), '/manseryeok/'], [`${y}${siteText("년")}`, `/manseryeok/${y}/`], [`${m}${siteText("월")}`, `/manseryeok/${y}/${m}/`]], section: '/manseryeok/', ogType: 'article',
-    body: `${hero(c.h1, lead)}<div class="table-wrap" tabindex="0" role="region" aria-label="${tr('월별 만세력', 'Monthly calendar pillars')}"><table class="grid-table manse"><thead><tr><th scope="col">${siteText("양력")}</th><th scope="col">${siteText("일진")}</th><th scope="col">${siteText("음력")}</th><th scope="col">${siteText("월주")}</th><th scope="col">${siteText("절기")}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    body: `${hero(c.h1, lead)}${reference}<div class="table-wrap" tabindex="0" role="region" aria-label="${tr('월별 만세력', 'Monthly calendar pillars')}"><table class="grid-table manse"><thead><tr><th scope="col">${siteText("양력")}</th><th scope="col">${siteText("일진")}</th><th scope="col">${siteText("음력")}</th><th scope="col">${siteText("월주")}</th><th scope="col">${siteText("절기")}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <nav class="pager" aria-label="${siteText("이전·다음 달")}">${inRange(prev[0]) ? `<a href="/manseryeok/${prev[0]}/${prev[1]}/">← ${prev[0]}${siteText("년 ")}${prev[1]}${siteText("월")}</a>` : '<span></span>'}<a href="/manseryeok/${y}/">${y}${siteText("년 만세력")}</a>${inRange(next[0]) ? `<a href="/manseryeok/${next[0]}/${next[1]}/">${next[0]}${siteText("년 ")}${next[1]}${siteText("월 →")}</a>` : '<span></span>'}</nav>
       <p class="cta"><a class="btn" href="/manseryeok/">${siteText("내 사주 원국 계산하기")}</a></p>`,
   };

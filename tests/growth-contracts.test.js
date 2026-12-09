@@ -5,8 +5,11 @@ import { contentModified } from '../src/site/content-revisions.js';
 import { toolNavigation, nextTools } from '../src/site/tool-navigation.js';
 import { withLanguage } from '../src/i18n/runtime.js';
 import { AD_POSITION_EXPERIMENT, assignAdVariant } from '../src/domain/ad-experiment.js';
-import { ttiDay, ttiYear } from '../src/engine/tti.js';
+import { ttiDay, ttiMonths, ttiYear } from '../src/engine/tti.js';
 import { ANIMAL_SLUG } from '../src/engine/core.js';
+import { buildChart, day, yearMonths } from '../src/engine/index.js';
+import { birthTimeOptions } from '../src/domain/birth-time.js';
+import { EXAMPLE_INPUT } from '../src/site/public-examples.js';
 
 const site = now => createSite({ site: 'https://makeyourownday-fortune.com', assets: { css: '/a.css', js: '/a.js' }, now: new Date(now).getTime() });
 test('내일 운세와 내년 무료 신년운세가 공개 HTML에 비교 점수와 12띠 상세를 제공한다', () => {
@@ -40,7 +43,7 @@ test('새해에도 기존 54개 연도 경로·자기 canonical·양언어 연�
   const before = site('2026-12-31T23:59:00+09:00'), after = site('2027-01-01T00:01:00+09:00');
   for (const prefix of ['', '/en']) {
     const path = `${prefix}/year/2027/`;
-    assert.equal(before.page(path).modified, '2026-12-07');
+    assert.equal(before.page(path).modified, '2026-12-09');
     assert.equal(after.page(path).modified, '2027-01-01');
     assert.ok(after.sitemap().includes(`<loc>https://makeyourownday-fortune.com${path}</loc><lastmod>2027-01-01</lastmod>`));
   }
@@ -58,6 +61,44 @@ test('새해에도 기존 54개 연도 경로·자기 canonical·양언어 연�
   assert.ok(after.has('/tojeong/2026/'));
   assert.match(after.render('/year/'), /href="\/year\/2026\/"/);
   assert.match(after.render('/tti/2027/'), /href="\/tti\/2026\/"/);
+});
+test('주요 운세의 공개 표는 기존 계산값과 달력 출처를 HTML에 표시한다', () => {
+  const app = site('2026-12-09T12:00:00+09:00');
+  const today = { y: 2026, m: 12, d: 9 };
+  const tomorrow = { ...today, d: 10 };
+  const input = buildChart(EXAMPLE_INPUT);
+  const baseline = day(buildChart({ ...EXAMPLE_INPUT, time: null }), today).overall.score;
+  const samples = birthTimeOptions().map(({ time }) => day(buildChart({ ...EXAMPLE_INPUT, time }), today).overall.score);
+  for (const prefix of ['', '/en']) {
+    const daily = app.render(`${prefix}/today/`);
+    assert.match(daily, /href="#today-birth-time-comparison"/);
+    assert.ok(daily.includes(`</th><td>${baseline}</td><td>${Math.min(...samples)}</td><td>${Math.max(...samples)}</td>`));
+    assert.match(daily, /23:30~24:00/);
+    const nextDay = app.render(`${prefix}/tomorrow/`);
+    assert.match(nextDay, /id="tomorrow-personal-comparison"/);
+    assert.ok(nextDay.includes(`</th><td>${day(input, today).overall.score}</td><td>${day(input, tomorrow, 'tomorrow').overall.score}</td>`));
+    const annual = app.render(`${prefix}/year/2027/`);
+    assert.match(annual, /id="next-year-personal-example"/);
+    assert.ok(annual.includes(`href="${prefix}/manseryeok/2027/2/"`));
+    const months = withLanguage(prefix ? 'en' : 'ko', () => yearMonths(input, 2027));
+    for (const month of months) {
+      assert.ok(annual.includes(`<tr><th scope="row">${month.m}</th><td>${month.pillarText}</td><td>${month.score}</td>`));
+    }
+    for (const [sign, first, second] of [['horse', 1990, 2002], ['dragon', 1988, 2000]]) {
+      const zodiac = app.render(`${prefix}/tti/2027/${sign}/`);
+      assert.match(zodiac, /id="tti-birth-year-months"/);
+      const a = ttiMonths(ANIMAL_SLUG.indexOf(sign), 2027, first);
+      const b = ttiMonths(ANIMAL_SLUG.indexOf(sign), 2027, second);
+      a.forEach((month, i) => assert.ok(zodiac.includes(`<tr><th scope="row">${month.m}</th><td>${month.score}</td><td>${b[i].score}</td>`)));
+    }
+    const calendar = app.render(`${prefix}/manseryeok/2026/12/`);
+    assert.match(calendar, /id="december-almanac-check"/);
+    assert.match(calendar, /11:52[^<]+11:53/);
+    assert.match(calendar, /11:50[^<]+己亥[^<]+11:55[^<]+庚子/);
+    assert.match(calendar, /https:\/\/astro\.kasi\.re\.kr\/kor\/life\/post\/calendarData\?year=2026/);
+  }
+  assert.doesNotMatch(app.render('/tti/2027/rat/'), /id="tti-birth-year-months"/);
+  assert.doesNotMatch(app.render('/manseryeok/2027/12/'), /id="december-almanac-check"/);
 });
 test('본문 수정일·JSON-LD·article·sitemap이 일치하며 편집한 백과와 미수정 콘텐츠의 이력을 구분한다', () => {
   const app = site('2026-10-20T12:00:00+09:00');
