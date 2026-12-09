@@ -32,12 +32,12 @@ function december2026Reference(terms) {
   return `<section class="prose box-sec" aria-labelledby="december-almanac-check">
     <h2 id="december-almanac-check">${tr('대설 전후 월주와 동지·음력 날짜', 'Month pillars around Daeseol, the solstice and lunar dates')}</h2>
     ${factTable([
-      [tr('12월 7일 대설', 'December 7 · Daeseol'), tr(`포춘 계산 ${snow.time} · 한국천문연구원 월력요항 웹 표 11:53`, `Fortune ${snow.time} · KASI calendar table 11:53`)],
+      [tr('12월 7일 대설', 'December 7 · Daeseol'), tr(`포춘 계산 ${snow.time} · 한국천문연구원 역서 11:52 · 온라인 달력자료 11:53`, `Fortune ${snow.time} · KASI almanac 11:52 · online calendar data 11:53`)],
       [tr('12월 7일 출생 시각 비교', 'December 7 · birth-time comparison'), `11:50 ${sample('11:50')} → 11:55 ${sample('11:55')}`],
       [tr('12월 9일 음력', 'December 9 · lunar date'), tr(`${lunarNinth.m}월 ${lunarNinth.d}일`, `Month ${lunarNinth.m}, day ${lunarNinth.d}`)],
       [tr('12월 22일 동지', 'December 22 · Winter solstice'), tr(`${solstice.time} · 월주는 ${pillarLabel(monthPillar(solstice.date))}로 유지됩니다.`, `${solstice.time} · the month pillar remains ${pillarLabel(monthPillar(solstice.date))}.`)],
     ], tr('한국 시각 기준 계산 예시', 'Worked examples in Korean civil time'))}
-    <p>${tr('대설 직전·직후 두 시각을 같은 생일에 입력해 월주를 비교했습니다. 포춘 절기 표와 월력요항 웹 표의 분 단위 표기가 달라, 두 시각 사이에 태어났다면 이용한 표의 시각 기준을 확인하세요. 달력 아래의 월주 열은 출생 시각과 관계없이 그날 정오의 값입니다.', 'The two birth times use the same date and bracket the solar term. Fortune and the KASI web table differ at minute precision. For births between their reported times, check which source and time convention your chart uses. The calendar below always shows the month pillar at noon.')} <a href="https://astro.kasi.re.kr/kor/life/post/calendarData?year=2026">${tr('한국천문연구원 2026년 월력요항', 'KASI’s 2026 calendar data')}</a> · <a href="/manseryeok/">${tr('내 출생 시각으로 월주 확인', 'Check my month pillar using my birth time')}</a></p></section>`;
+    <p>${tr('대설 직전·직후 두 시각을 같은 생일에 입력해 월주를 비교했습니다. 포춘이 표시하는 시각은 역서의 분 단위 표기와 같습니다. 같은 기관의 온라인 달력자료에는 1분 늦게 표시됩니다. 아래 달력의 월주 열에는 그날 정오의 값을 적었습니다.', 'The two birth times use the same date and bracket the solar term. Fortune matches the printed almanac to the minute. The same institute’s online calendar lists the term one minute later. The calendar below gives the month pillar at noon.')} <a href="https://astro.kasi.re.kr/file/astro_almanac_pdf/20260325110341610.pdf#page=34">${tr('한국천문연구원 12월 역서', 'KASI almanac for December')}</a> · <a href="https://astro.kasi.re.kr/kor/life/post/calendarData?year=2026">${tr('2026년 온라인 달력자료', '2026 online calendar data')}</a> · <a href="/manseryeok/">${tr('내 출생 시각으로 월주 확인', 'Check my month pillar using my birth time')}</a></p></section>`;
 }
 
 export function manseMonth(y, m, ctx) {
