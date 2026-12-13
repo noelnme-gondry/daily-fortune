@@ -98,8 +98,11 @@ for (const lang of ['ko', 'en']) {
       for (const [locale, url] of [['ko', path], ['en', `/en${path}`]]) assert.ok(html.includes(`hreflang="${locale}" href="${origin}${url}"`));
       assert.doesNotMatch(html, /noindex/);
     }
-    for (const path of ['/guides/', '/guides/fortune-scores/', '/guides/zodiac-samjae/']) {
-      const modified = path === '/guides/zodiac-samjae/' ? '2026-11-26' : '2026-10-26';
+    for (const [path, modified] of [
+      ['/guides/', '2026-12-13'],
+      ['/guides/fortune-scores/', '2026-10-26'],
+      ['/guides/zodiac-samjae/', '2026-11-26'],
+    ]) {
       assert.equal(contentModified(`${prefix}${path}`), modified);
       assert.ok(site.sitemap().includes(`<loc>${origin}${prefix}${path}</loc><lastmod>${modified}</lastmod>`));
     }

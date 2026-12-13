@@ -2,6 +2,7 @@ import { bilingual } from '../i18n/runtime.js';
 import { FOUNDATION_GUIDES } from './guides-foundations.js';
 import { INTERPRETATION_GUIDES } from './guides-interpretation.js';
 import { EVERYDAY_GUIDES } from './guides-everyday.js';
+import { ZODIAC_BIRTH_GUIDES } from './guides-zodiac-birth.js';
 export const GUIDE_PUBLISHED = '2026-10-24';
 
 // 경로·제목·목록·관련 링크의 단일 원본. 기존 계산 가이드와 주제별 본문을 함께 연결한다.
@@ -46,5 +47,5 @@ const CORE_READING_GUIDES = [
 
 export const READING_GUIDES = [
   ...CORE_READING_GUIDES.map(g => ({ ...g, published: GUIDE_PUBLISHED, category: { 'birth-time': 'input', 'fortune-scores': 'cycles', compatibility: 'life', tojeong: 'cycles' }[g.slug] })),
-  ...FOUNDATION_GUIDES, ...INTERPRETATION_GUIDES, ...EVERYDAY_GUIDES,
+  ...FOUNDATION_GUIDES, ...INTERPRETATION_GUIDES, ...EVERYDAY_GUIDES, ...Object.values(ZODIAC_BIRTH_GUIDES),
 ];
