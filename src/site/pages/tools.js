@@ -148,7 +148,8 @@ export const rank = (ctx) => toolPage('rank', ctx, {
 });
 export const manseryeok = (ctx) => toolPage('manseryeok', ctx, {
   example: manseExample(),
-  after: `<section class="box-sec"><div class="sec-head"><h2>${siteText("연도별 만세력 표")}</h2><a href="/manseryeok/${ctx.today.y}/${ctx.today.m}/">${tr(`${ctx.today.y}년 ${ctx.today.m}월 만세력 바로 보기`, `Open the current monthly calendar (${ctx.today.y}-${String(ctx.today.m).padStart(2, '0')})`)}</a></div><div class="cards">${[ctx.today.y, ctx.today.y + 1, ...ctx.years.filter(y => y < ctx.today.y).reverse()].map((y) => `<a class="card link-card" href="/manseryeok/${y}/"><b>${y}${siteText("년 만세력")}</b><span>${pillarLabel(yearPillar(y))}${siteText("년 · 월별 일진과 24절기")}</span></a>`).join('')}</div></section>`,
+  beforeForm: `<p class="note"><a href="/manseryeok/${ctx.today.y}/${ctx.today.m}/">${tr(`${ctx.today.y}년 ${ctx.today.m}월 만세력 바로 보기`, `Open the current monthly calendar (${ctx.today.y}-${String(ctx.today.m).padStart(2, '0')})`)}</a></p>`,
+  after: `<section class="box-sec"><div class="sec-head"><h2>${siteText("연도별 만세력 표")}</h2></div><div class="cards">${[ctx.today.y, ctx.today.y + 1, ...ctx.years.filter(y => y < ctx.today.y).reverse()].map((y) => `<a class="card link-card" href="/manseryeok/${y}/"><b>${y}${siteText("년 만세력")}</b><span>${pillarLabel(yearPillar(y))}${siteText("년 · 월별 일진과 24절기")}</span></a>`).join('')}</div></section>`,
 });
 
 export function yearPage(y, ctx) {
