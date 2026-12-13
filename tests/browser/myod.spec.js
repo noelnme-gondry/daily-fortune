@@ -37,6 +37,15 @@ test('저장 거부 시 원본을 사용하고 실험 노출로 기록하지 않
   await expect(page.locator('#tool-form')).toBeVisible();
   expect(await page.evaluate(()=>window.events.some(e=>e.name==='design_exposure'))).toBe(false);
 });
+test('띠별 상세의 모듈 로딩 전에 궁합으로 이동해도 선택한 띠가 유지된다',async ({page})=>{
+  await seed(page,'B');
+  const blockModules = route => route.request().resourceType()==='script' ? route.abort() : route.fallback();
+  await page.route('**/*',blockModules);
+  await page.goto('/tti/today/tiger/');
+  await page.unroute('**/*',blockModules);
+  await page.locator('.tti-nav a[href="/tti/compatibility/"]').click();
+  await expect(page.locator('.m-pair select').first()).toHaveValue('tiger');
+});
 test('M.Y.O.D 홈, 띠별 상세, 궁합, 운세책과 목차',async ({page})=>{
   await seed(page,'B');
   await expect(page.locator('.m-zodiac a')).toHaveCount(12);

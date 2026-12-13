@@ -27,12 +27,16 @@ test('디자인 배정은 페이지뷰보다 먼저 실행하고, 재방문 및 
     const storage = { getItem:k=>m.get(k), setItem:(k,v)=>m.set(k,v) };
     for (const [route,n] of [['/',seed],['/en/today/',seed+1],['/shop/bundle/',seed+1]]) {
       const commands = visit(route, storage, n);
-      assert.deepEqual(commands.map(e=>e[0]),['js','set','config']);
-      assert.deepEqual({...commands[1][1]},{design_experiment:DESIGN_ID, design_variant:variant});
+      assert.deepEqual(commands.map(e=>e[0]),['js','config']);
+      const config = commands[1][2];
+      assert.equal(config.design_experiment, DESIGN_ID);
+      assert.equal(config.design_variant, variant);
       assert.deepEqual([...m],[[DESIGN_KEY,variant]]);
     }
   }
-  assert.deepEqual(visit('/',{ getItem(){ throw new Error('blocked'); } },3).map(e=>e[0]),['js','config']);
+  const blocked = visit('/', { getItem(){ throw new Error('blocked'); } }, 3);
+  assert.deepEqual(blocked.map(e=>e[0]),['js','config']);
+  assert.ok(!('design_variant' in blocked[1][2]) && !('design_experiment' in blocked[1][2]));
 });
 test('B 이미지가 모든 띠와 인생 캐릭터에 대응한다', () => {
   for(const [dir,ids] of [['cast',Object.keys(JOB_BY_ID)],['zodiac',ANIMAL_SLUG]]) {

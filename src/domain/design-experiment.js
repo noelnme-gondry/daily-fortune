@@ -1,7 +1,8 @@
 // One assignment per browser. The head script must also run without a module loader.
 export const DESIGN_ID = 'myod_v1';
 export const DESIGN_KEY = 'myod:design:' + DESIGN_ID;
-export function assignDesign(key) {
+export const LAST_SIGN_KEY = 'myod:last-sign';
+export function assignDesign(key, signKey, sign) {
   try {
     let arm = localStorage.getItem(key);
     if (arm !== 'A' && arm !== 'B') {
@@ -10,6 +11,8 @@ export function assignDesign(key) {
       arm = localStorage.getItem(key);
     }
     if (arm === 'A' || arm === 'B') document.documentElement.dataset.design = arm;
+    // The server-rendered match link can be followed before the client module starts.
+    if (arm === 'B' && sign) sessionStorage.setItem(signKey, sign);
   } catch { /* Blocked storage or missing secure randomness: original UI, outside experiment. */ }
 }
 
