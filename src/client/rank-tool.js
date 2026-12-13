@@ -1,5 +1,6 @@
 // 랭킹에서만 필요한 표와 명예의 전당은 다른 계산기에 로드하지 않는다.
 import { tr } from '../i18n/runtime.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 import { TIPS } from '../content/tips.js';
 import RANK_TABLE from '../content/rank-table.js';
 import { PARTS, rankScore } from '../engine/rank.js';
@@ -18,6 +19,7 @@ export { mountRankLeaders } from './rank-leaders-view.js';
 /* ── 사주 랭킹 ───────────────────────────── */
 export function rankView(r, c, leaderRank) {
   const table = r.withHour ? RANK_TABLE.four : RANK_TABLE.three;
+  const categories = myodEnabled() ? [...r.cats].sort((a,b) => a.pct - b.pct) : r.cats;
   const definitions = [
     tr('겉글자에 다섯 오행이 얼마나 고르게 있는지 비교해요.', 'Compares how evenly the five elements occur in visible characters.'),
     tr('나를 돕는 기운과 쓰게 하는 기운이 얼마나 고르게 섞였는지 봐요.', 'Compares the weighted support ratio with this model’s central range.'),
@@ -45,8 +47,9 @@ export function rankView(r, c, leaderRank) {
   }).join('');
   return `${rankRevealView(r, c.name, table.total)}
     <div id="rank-details" class="rank-details" data-rank-locked hidden>
+    ${myodEnabled() ? `<a class="m-ilju-link" data-ga-cta="fun_card" href="/saju/ilju-ranking/">${tr('내 일주는 60일주 중 몇 위일까요?', 'How does my day pillar rank?')} ↗</a>` : ''}
     <section class="box card"><div class="box-head"><h3>${tr("사주 점수", "Chart score")} <b class="num">${r.total}</b>${tr("점", " pts")} <span class="muted">${tr(`(전체 평균 ${r.avgTotal}점)`, `(Average ${r.avgTotal} points)`)}</span> ${tip(TIPS.rankScore, tr('사주 점수 설명', 'Chart score explained'))}</h3></div>
       <h4 class="sub-h">${tr("점수에 반영된 일곱 가지", "Seven factors behind your score")}</h4><div class="rank-evidence">${reasons}</div></section>
-    <section class="box card"><h3>${tr("분야별 순위", "Category rankings")}</h3><div class="rank-cats">${r.cats.map((k) => `<div class="rank-cat"><span>${k.name}</span><div class="track"><i style="width:${Math.max(2, 100 - k.pct)}%"></i></div><b>${tr("상위", "Top")} ${k.pct}%</b></div>`).join('')}</div>
+    <section class="box card"><h3>${tr("분야별 순위", "Category rankings")}</h3><div class="rank-cats">${categories.map((k) => `<div class="rank-cat"><span>${k.name}</span>${myodEnabled() ? `<span class="m-cat-score">${k.score}${tr("점"," pts")}</span>` : ''}<div class="track"><i style="width:${Math.max(2, 100 - k.pct)}%"></i></div><b>${tr("상위", "Top")} ${k.pct}%</b></div>`).join('')}</div>
       <p class="hint">${tr("사주 랭킹은 여덟 글자의 균형과 조화만 본 재미 지표입니다. 실제 삶은 대운·세운과 노력에 따라 크게 달라집니다.", "This ranking is an entertainment measure of chart balance. It is not a ranking of people or a prediction of success.")}</p></section>${rankGuidanceView(c, r)}${rankPlay(r)}</div>${rankLeadersView(leaderRank)}`;
 }

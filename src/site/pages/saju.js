@@ -11,6 +11,7 @@ import {
   buildChart, tenGod, stageOf, elRel, sexagenary, iljuSlug, pillarH, dayPillar, fmtDate, toUTC, fromUTC, DAY_MS, josa,
 } from '../../engine/index.js';
 import { esc, faqBlock, faqLd, factTable, elSpan } from '../util.js';
+import { ANIMAL_SLUG } from '../../engine/core.js';
 import { hero } from './tools.js';
 import { adSlot } from '../layout.js';
 import RANK from '../../content/rank-table.js';
@@ -472,7 +473,7 @@ export function iljuRanking(ctx) {
     description: `${siteText("60갑자 일주별 평균 사주 점수 순위. 1위 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점)부터 60위까지, 518,400가지 사주를 같은 규칙으로 계산한 결과와 이유를 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주 랭킹'), '/saju/ilju-ranking/']],
     lead: `${siteText("60일주 랭킹은 가능한 모든 사주 518,400가지를 같은 규칙으로 점수화한 뒤 일주별 평균을 비교한 순위입니다. 1위는 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점), 2위는 ")}${iljuName(top[1].p)}(${top[1].mean}${siteText("점), 3위는 ")}${iljuName(top[2].p)}(${top[2].mean}${siteText("점)이며 전체 평균은 ")}${avg}${siteText("점입니다.")}`,
-    content: `<p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
+    content: `<div data-pillar-board></div><p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a data-pillar="${pillarH(r.p)}" data-sign="${ANIMAL_SLUG[r.p.b]}" data-label="${esc(iljuName(r.p))}" data-description="${esc(ILJU_TAG[r.n])}" href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
       <section class="prose"><h2>${siteText("점수 계산 기준")}</h2><p>${siteText("오행 균형(25점), 일간 강약의 중화(20점), 용신·희신의 힘(15점), 천을귀인·문창·식신 등 길신(15점), 지지의 합(15점)을 더하고 충·형·원진을 뺍니다. 일주 하나만으로는 사주가 정해지지 않으므로, 같은 일주의 모든 조합을 평균했습니다.")}</p>
       <p class="cta"><a class="btn" href="/saju-ranking/">${siteText("내 사주는 518,400가지 중 몇 위?")}</a></p></section>`,
     faq,

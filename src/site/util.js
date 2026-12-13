@@ -1,5 +1,6 @@
 // HTML 생성 도우미
 import { uiIcon } from './icons.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 import { tr } from '../i18n/runtime.js';
 import { languagePath } from './locale.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -49,6 +50,7 @@ export function tip(text, label = tr('설명 보기', 'Read explanation')) {
 // 캐릭터 그림: 카드·목록은 384px 썸네일(고해상도 화면은 원본), 상세 창은 640px 원본
 export function characterImg(id, alt = '', { thumb = false, sizes = '(max-width: 640px) 31vw, 220px', size = thumb ? 384 : 640 } = {}) {
   const a = `alt="${attr(alt)}" loading="lazy" decoding="async"`;
+  if (myodEnabled()) return `<img src="/myod/cast/${id}.webp" width="${size}" height="${size}" ${a}>`;
   return thumb
     ? `<img src="/characters/384/${id}.webp" srcset="/characters/384/${id}.webp 384w, /characters/${id}.webp 640w" sizes="${sizes}" width="${size}" height="${size}" ${a}>`
     : `<img src="/characters/${id}.webp" width="${size}" height="${size}" ${a}>`;

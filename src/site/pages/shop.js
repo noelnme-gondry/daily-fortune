@@ -77,7 +77,7 @@ export function productPage(id, ctx, year) {
     <p class="hint">구매한 운세는 이 브라우저의 구매 보관함에 남습니다. 다른 기기에서 보려면 PDF를 받아 두세요.</p></aside>`;
   if (bundle) {
     return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="bundle" data-reading-year="${annualYear}">
-      <header class="book-product-head"><div><div class="book-product-title"><h1>${p.name}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">한 사람의 풀이를 PDF 한 권으로 받아요.</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""></header>
+      <header class="book-product-head"><div><small class="myod-only m-edition">M.Y.O.D / ${annualYear}</small><div class="book-product-title"><h1>${p.name}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">한 사람의 풀이를 PDF 한 권으로 받아요.</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""><span class="myod-only m-cover" data-edition="${annualYear}">${annualYear}</span></header>
       ${bookContents(p, ctx.today)}${checkout}${orderSummary}</div></div>`, true);
   }
   return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="${p.id}"><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.</p></div></header>
