@@ -3,6 +3,7 @@ import { localizeClientLinks } from './language.js';
 import { adExperimentParams } from './ad-experiment.js';
 import { observeView } from './view-tracking.js';
 import { initCommerceLists } from './purchase-analytics.js';
+import { todayKST } from '../engine/core.js';
 
 const selector = '[data-partner-ad-slot="common"]';
 const viewedPaths = new Set();
@@ -31,7 +32,7 @@ export function clearResultWithPartnerAd(out) {
   initCommerceLists();
 }
 
-export function renderResultWithPartnerAd(out, html, resultParams = {}) {
+export function renderResultWithPartnerAd(out, html, resultParams = {}, offerArea) {
   stopSectionTracking.forEach(stop => stop?.());
   stopSectionTracking = [];
   stopResultTracking?.();
@@ -45,19 +46,19 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}) {
   const share = next.querySelector('.result-share + .hint');
   out.replaceChildren(...next.childNodes);
   const premium = document.querySelector('template[data-premium-result]');
-  if (premium) {
-    const content = premium.content.cloneNode(true);
-    for (const offer of content.querySelectorAll('[data-reading-offer]')) {
-      if (offer.dataset.readingOffer === 'top') {
-        if (summary && out.contains(summary)) summary.after(offer); else out.prepend(offer);
-        continue;
-      }
-      const section = out.querySelector('#reading-' + offer.dataset.readingOffer);
-      if (section) section.append(offer);
-      else offer.remove();
+  if (premium?.hasAttribute('data-daily-premium')) {
+    const areas = [...out.querySelectorAll('.daily-cats > .daily-cat')];
+    const area = areas.find(article => article.id === 'reading-' + offerArea) || areas[0];
+    if (area) {
+      const key = area.id.slice('reading-'.length);
+      const currentEdition = Number(premium.dataset.dailyPremium) === todayKST().y + 1;
+      const variant = (currentEdition && premium.content.querySelector(`[data-daily-offer="${key}"]`))
+        || premium.content.querySelector('[data-daily-offer="contents"]');
+      const offer = variant.content.firstElementChild.cloneNode(true);
+      offer.dataset.readingOffer = key;
+      area.after(offer);
     }
-    out.append(content);
-  }
+  } else if (premium) out.append(premium.content.cloneNode(true));
   // 계산기 밖에 두어 고정 입력 폼이 배너를 가리지 않게 한다. 재계산에는 iframe을 이동하지 않는다.
   const tool = out.parentElement;
   if (ad && share && tool.nextElementSibling !== ad) tool.after(ad);

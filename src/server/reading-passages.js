@@ -20,6 +20,7 @@ export function annualPassages(annual, months) {
     const readings = months.map(month => month.cats.find(c => c.key === area.key));
     const scores = readings.map(c => c.score);
     const hi = Math.max(...scores), lo = Math.min(...scores);
+    const peak = scores.indexOf(hi);
     const monthSection = (score, label) => {
       const tied = months.filter((_, i) => scores[i] === score);
       const index = scores.indexOf(score);
@@ -31,7 +32,6 @@ export function annualPassages(annual, months) {
     if (hi === lo) {
       sections = [['열두 달의 흐름', `열두 달 모두 ${hi}점입니다. 달을 고를 만한 점수 차이가 없어 연간 풀이를 함께 실었습니다.`, area.text]];
     } else {
-      const peak = scores.indexOf(hi);
       const before = months[peak - 1], after = months[peak + 1];
       const following = after ? (scores[peak + 1] === hi ? ` ${after.m}월에도 이 흐름이 이어집니다.` : ` ${after.m}월에는 ${scores[peak + 1]}점으로 내려옵니다.`) : '';
       const trend = before
@@ -41,7 +41,11 @@ export function annualPassages(annual, months) {
         [`${months[peak].m}월 전후의 흐름`, trend + following]];
     }
     return { id: 'annual-' + area.key, label: '신년운세 · ' + area.name, title: yearTitles[area.key],
-      intro: `${annual.year}년 ${area.name}은 연간 ${area.score}점입니다. 같은 사람의 열두 달을 이 분야 안에서 비교했습니다.`, sections };
+      intro: `${annual.year}년 ${area.name}은 연간 ${area.score}점입니다. 같은 사람의 열두 달을 이 분야 안에서 비교했습니다.`,
+      preview: hi === lo
+        ? { heading: '열두 달의 흐름', text: readingSentences(area.text)[0] }
+        : { heading: `${months[peak].m}월 · ${hi}점`, text: readingSentences(readings[peak].text).at(-1) },
+      sections };
   });
 }
 

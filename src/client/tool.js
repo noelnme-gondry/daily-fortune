@@ -89,6 +89,14 @@ export async function mount(root) {
   if (handoff) originEntry = 'zodiac';
   trackInputStart(form, mode, originEntry);
   const out = $('#result', root);
+  // 결과 DOM이 새로 생성되는 경우에도 뒤로 가기에서 예시를 열었던 링크로 돌아간다.
+  const offerReturnArea = window.performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
+    ? history.state?.readingOfferArea : null;
+  out.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const offer = event.target.closest('[data-reading-offer] [data-commerce-select]')?.closest('[data-reading-offer]');
+    if (offer) history.replaceState({ ...history.state, readingOfferArea: offer.dataset.readingOffer }, '');
+  });
   wireReadingExplorer(out);
   wireReadingPreferences(out);
   wireReadingNavigation(out);
@@ -227,7 +235,8 @@ export async function mount(root) {
     if (pair) html += compatTool.compatMatchesShell(ca, cb);
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
-    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate });
+    const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key);
+    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
     const saveRow = out.querySelector('.result-actions'), summaryBox = out.querySelector('[data-result-summary]');
     if (saveRow && summaryBox && summaryBox.parentElement === out) { saveRow.classList.add('is-top'); summaryBox.after(saveRow); }
@@ -470,6 +479,14 @@ export async function mount(root) {
     } finally { submitting = false; }
   });
   root.dataset.ready = 'true';
-  if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
-  if (location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
+  const returnLink = offerReturnArea && restoredResult && out.querySelector('[data-reading-offer] [data-commerce-select]');
+  if (returnLink) {
+    requestAnimationFrame(() => {
+      returnLink.focus({ preventScroll: true });
+      returnLink.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  } else {
+    if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
+    if (location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
+  }
 }

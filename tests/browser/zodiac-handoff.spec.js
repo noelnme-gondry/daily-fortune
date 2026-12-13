@@ -63,6 +63,11 @@ for (const period of ['today', 'tomorrow']) for (const prefix of ['', '/en']) te
   await completeProfile(page);
   await page.locator('#tool-form [type=submit]').click();
   await expect(page.locator('#reading-money')).toBeFocused();
+  if (!prefix) {
+    const offer = page.locator('#reading-money + [data-reading-offer="money"]');
+    await expect(offer.getByRole('link')).toHaveAttribute('href', '/shop/bundle/#sample-annual-money');
+    await expect(page.locator('.daily-product-link')).toHaveCount(1);
+  }
   const expected = withLanguage(prefix ? 'en' : 'ko', () => fmtDate(parseISO(date)));
   await expect(page.locator('#reading-summary')).toContainText(expected);
 });
@@ -77,8 +82,11 @@ test('해설 바로 아래 링크로 같은 분야를 열고, 넘어온 입력·
   });
   const events = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('handoff-test-events') || '[]'));
   await page.goto('/tti/today/ox/');
+  await page.setViewportSize({ width: 320, height: 780 });
   const story = page.locator('main .tti-story + [data-reading-target="story"]');
   const focus = await story.getAttribute('data-zodiac-handoff');
+  await expect(story).toHaveAccessibleName(/^내 생일로 오늘 .+ 확인$/);
+  expect(await story.evaluate(el => el.offsetHeight)).toBeGreaterThanOrEqual(44);
   await expect(story).toHaveAttribute('href', new RegExp(`zodiac_area=${focus}#reading-${focus}$`));
   const inline = page.locator('.tti-daily-field [data-reading-target="area_inline"]');
   await expect(inline).toHaveCount(7);
@@ -96,4 +104,46 @@ test('해설 바로 아래 링크로 같은 분야를 열고, 넘어온 입력·
   const calc = (await events()).filter(e => /^calc_(start|attempt|submit|result|complete)$/.test(e.name));
   expect(calc.map(e => e.name)).toEqual(expect.arrayContaining(['calc_start', 'calc_attempt', 'calc_submit', 'calc_result', 'calc_complete']));
   for (const e of calc) expect(e.params.entry_point).toBe('zodiac');
+});
+
+test('내일 띠별의 첫 버튼은 기존 story 노출·클릭으로 같은 날짜와 분야를 전달한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://**/*', route => route.abort());
+  await page.addInitScript(() => {
+    window.gtag = (command, name, params) => {
+      if (command !== 'event') return;
+      const events = JSON.parse(sessionStorage.getItem('story-events') || '[]');
+      sessionStorage.setItem('story-events', JSON.stringify([...events, { name, params }]));
+    };
+  });
+  const events = (name) => page.evaluate(name => JSON.parse(sessionStorage.getItem('story-events') || '[]').filter(e => e.name === name), name);
+  await page.goto('/tti/tomorrow/horse/');
+  const story = page.locator('.tti-story + [data-reading-target="story"]');
+  await expect(story).toHaveAccessibleName(/^내 생일로 내일 .+ 확인$/);
+  const area = await story.getAttribute('data-zodiac-handoff'), date = await story.getAttribute('data-reading-date-iso');
+  await story.scrollIntoViewIfNeeded();
+  const params = { area, reading_date: date, reading_target: 'story', tool: 'tomorrow' };
+  await expect.poll(async () => (await events('zodiac_personal_offer_view')).filter(e => e.params.reading_target === 'story')).toMatchObject([{ params }]);
+  await story.click();
+  expect(await events('zodiac_personal_click')).toMatchObject([{ params }]);
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await completeProfile(page);
+  await page.locator('#tool-form [type=submit]').click();
+  await expect(page.locator('#reading-' + area)).toBeFocused();
+  await expect(page.locator('#reading-summary')).toContainText(fmtDate(parseISO(date)));
+  await expect.poll(() => events('personal_area_view')).toMatchObject([
+    { params: { area, reading_date: date, tool: 'tomorrow', entry_point: 'zodiac', handoff_match: true } },
+  ]);
+});
+
+test('공개 예시가 없는 분야를 띠별에서 고르면 해당 해설 뒤에 운세책 구성으로 이어진다', async ({ page }) => {
+  await page.goto('/tomorrow/?zodiac_date=2026-12-15&zodiac_area=health#reading-health');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await completeProfile(page);
+  await page.locator('#tool-form [type=submit]').click();
+  const link = page.locator('#reading-health + [data-reading-offer="health"]').getByRole('link', { name: '내 운세책 구성 보기' });
+  await link.click();
+  await expect(page).toHaveURL('/shop/bundle/#book-contents');
+  await expect(page.locator('#book-contents [data-book-chapter]')).toHaveCount(4);
+  await expect(page.locator('[data-book-samples]')).toBeHidden();
 });

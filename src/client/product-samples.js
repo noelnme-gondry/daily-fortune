@@ -1,6 +1,48 @@
 import { track } from './analytics.js';
 
+function wireBookContents(product, book) {
+  const chapters = [...book.querySelectorAll('[data-book-chapter]')];
+  const fields = book.querySelector('[data-book-fields]');
+  const fieldButtons = [...fields.querySelectorAll('button')];
+  const samples = book.querySelector('[data-book-samples]');
+  const panels = [...samples.querySelectorAll('[data-book-panel]')];
+  let active = null;
+  function show(key) {
+    const next = panels.find(panel => panel.dataset.samplePassage === key) || null;
+    for (const panel of panels) panel.hidden = panel !== next;
+    for (const button of chapters) {
+      button.setAttribute('aria-expanded', String(button.dataset.bookChapter === next?.dataset.bookPanel));
+    }
+    for (const button of fieldButtons) button.setAttribute('aria-pressed', String(button.dataset.bookField === key));
+    samples.hidden = !next;
+    fields.hidden = next?.dataset.bookPanel !== 'year';
+    if (next && next !== active && key !== 'nature-overview') {
+      track('product_sample_view', { product_id: product.dataset.fortuneProduct, sample_reading: key });
+    }
+    active = next;
+  }
+  for (const button of chapters) {
+    button.addEventListener('click', () => show(active?.dataset.bookPanel === button.dataset.bookChapter ? '' : button.dataset.bookDefault));
+  }
+  for (const button of fieldButtons) button.addEventListener('click', () => show(button.dataset.bookField));
+  const followLink = () => {
+    if (location.hash.startsWith('#sample-')) show(location.hash.slice('#sample-'.length));
+    else if (location.hash === '#book-contents' || !location.hash) show('');
+  };
+  book.querySelector('[data-start-purchase]').addEventListener('click', () => {
+    product.querySelector('#report-start').focus({ preventScroll: true });
+  });
+  window.addEventListener('hashchange', followLink);
+  book.querySelector('[data-book-chapters]').inert = false;
+  followLink();
+}
+
 export function wireProductSamples(product) {
+  const book = product.querySelector('[data-book-contents]');
+  if (book) {
+    wireBookContents(product, book);
+    return;
+  }
   const box = product.querySelector('[data-product-samples]');
   if (!box) return;
   const select = box.querySelector('[data-sample-choice]');
@@ -15,7 +57,8 @@ export function wireProductSamples(product) {
     select.value = key;
     choose();
     box.open = true;
-    box.closest('.shop-samples').scrollIntoView({ block: 'start' });
+    box.querySelector('summary').focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'start' });
   };
   select.addEventListener('change', () => { choose(); log(); });
   box.addEventListener('toggle', () => { if (box.open) log(); });

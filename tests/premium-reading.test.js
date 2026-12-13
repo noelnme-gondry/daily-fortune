@@ -105,7 +105,7 @@ test('토정 144괘의 월별 행동은 해당 달 원문의 표현에만 연결
 });
 
 test('가상 사례의 발췌는 같은 입력으로 구매한 문단과 일치하며 해가 바뀌면 다시 계산한다', async () => {
-  const { productSamples } = await import('../src/site/product-samples.js');
+  const { bookContents, compatibilitySamples } = await import('../src/site/product-samples.js');
   const { passageBody } = await import('../src/server/reading-passages.js');
   const { fortuneProduct } = await import('../src/domain/fortune-products.js');
   const first = { ...person, name: '가상 인물', time: '14:30', noTime: false };
@@ -114,7 +114,7 @@ test('가상 사례의 발췌는 같은 입력으로 구매한 문단과 일치�
     for (const productId of ['tojeong', 'annual', 'lifetime', 'compatibility']) {
       const order = createFortuneReport({ productId, privacyConsent: true, targetYear: date.y + 1,
         people: productId === 'compatibility' ? [first, second] : [first] }, date);
-      const storefront = productSamples(fortuneProduct(productId === 'compatibility' ? productId : 'bundle'), date);
+      const storefront = productId === 'compatibility' ? compatibilitySamples(date) : bookContents(fortuneProduct('bundle'), date);
       if (productId === 'compatibility') assert.equal(order.title, '가상 인물과 가상 상대의 궁합');
       const excerpts = order.passages.filter(p => storefront.includes(`data-sample-passage="${p.id}"`));
       assert.ok(excerpts.length > 0);
