@@ -1,4 +1,5 @@
 import { initPageShare } from './share.js';
+import { initMyod } from './myod.js';
 import { initAdSlotTracking } from './partner-ad.js';
 import { updateLanguageLinks } from './language.js';
 import { initCommerceLists } from './purchase-analytics.js';
@@ -81,6 +82,7 @@ export function initTtiNavigation() {
       if (push) history.pushState(null, '', url);
       renderedPage = location.pathname + location.search;
       updateLanguageLinks();
+      initMyod();
       syncPersonalArea();
       observePersonalLinks();
       watchHomeScreenReading('zodiac_daily', content.querySelector('[data-zodiac-read-end]'));

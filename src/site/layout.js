@@ -1,4 +1,6 @@
 // 공통 HTML 뼈대: 메타 태그, Open Graph, JSON-LD(@graph), 헤더 내비게이션, 이동 경로, 푸터
+import { DESIGN_ID, DESIGN_KEY, assignDesign } from '../domain/design-experiment.js';
+import { myodMenu, rankTabs } from './myod.js';
 import { navigationGroups, groupedLinks, headerGroups } from './purpose-navigation.js';
 import { SITE } from '../content/pages.js';
 import { BRAND } from '../content/brand.js';
@@ -97,7 +99,7 @@ const themeSwitch = tr => `<div class="theme-switch" role="group" aria-labelledb
 function gaSnippet(id, page) {
   // 현재 URL과 이전 페이지의 공유 결과 쿼리를 제거한다. 캠페인 키는 표준 이름만 허용한다.
   return `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());(function(){var u=new URL(location.href),k=new URLSearchParams(),ref='';u.searchParams.forEach(function(v,n){if(/^(utm_(source|medium|campaign|id|term|content)|gclid|fbclid)$/.test(n))k.set(n,v)});try{var r=new URL(document.referrer);ref=r.origin+r.pathname}catch(e){}var q=k.toString();gtag('config','${id}',{page_location:u.origin+u.pathname+(q?'?'+q:''),page_referrer:ref,page_title:${JSON.stringify(page.gaTitle || '')}||document.title});})();</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());if(document.documentElement?.dataset.design)gtag('set',{design_experiment:'${DESIGN_ID}',design_variant:document.documentElement.dataset.design});(function(){var u=new URL(location.href),k=new URLSearchParams(),ref='';u.searchParams.forEach(function(v,n){if(/^(utm_(source|medium|campaign|id|term|content)|gclid|fbclid)$/.test(n))k.set(n,v)});try{var r=new URL(document.referrer);ref=r.origin+r.pathname}catch(e){}var q=k.toString();gtag('config','${id}',{page_location:u.origin+u.pathname+(q?'?'+q:''),page_referrer:ref,page_title:${JSON.stringify(page.gaTitle || '')}||document.title});})();</script>
 `;
 }
 export function adSlot(ctx, name) {
@@ -138,6 +140,7 @@ export function layout(page, ctx) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>${THEME_BOOT}</script>
+${cfg.designExperiment ? `<script>(${assignDesign.toString()})('${DESIGN_KEY}')</script>` : ''}
 <title>${esc(title)}</title>
 <meta name="description" content="${attr(page.description)}">
 <link rel="canonical" href="${attr(url)}">
@@ -176,7 +179,8 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
 <a class="skip" href="#main">${tr('본문 바로가기', 'Skip to content')}</a>
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span></a>
+    <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span><span class="myod-only myod-logo">M.Y.O.D</span></a>
+    ${myodMenu()}
     <button type="button" class="profiles-tab link-btn" data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager">${tr('저장한 사람', 'Saved people')}</button>
     <nav class="language-switch" aria-label="${tr('언어 선택', 'Language')}"><a data-set-language="ko" href="${attr(languagePath(page.path, 'ko'))}" hreflang="ko" lang="ko"${ctx.lang !== 'en' ? ' aria-current="true"' : ''}>한국어</a><a data-set-language="en" href="${attr(languagePath(page.path, 'en'))}" hreflang="en" lang="en"${ctx.lang === 'en' ? ' aria-current="true"' : ''}>English</a></nav>
     <button type="button" class="all-menu-button" data-dialog="site-menu" aria-haspopup="dialog" aria-controls="site-menu" aria-label="${tr('전체 메뉴', 'All menus')}"><span class="menu-icon" aria-hidden="true"></span><span>${tr('메뉴', 'Menu')}</span></button>
@@ -190,6 +194,7 @@ ${page.almanac ? almanacStrip(ctx.today) : ''}
 <dialog id="profile-manager" class="profile-manager" aria-labelledby="profile-manager-title"><h2 id="profile-manager-title">${tr('저장한 사람', 'Saved people')}</h2></dialog>
 <aside class="profile-coach" data-profile-coach hidden role="status"><strong>${tr('저장한 사람은 여기서 관리하세요', 'Your people, all in one place')}</strong><p>${tr('위 메뉴의 ‘저장한 사람’에서 가족을 추가하고, 정보를 수정하거나 골라 볼 수 있어요.', 'Open People in the menu to add family, edit details, or choose whose reading to see.')}</p><div><button class="sbtn" type="button" data-manage-profiles aria-controls="profile-manager" aria-haspopup="dialog">${tr('저장한 사람 열기', 'Open People')}</button><button class="link-btn" type="button" data-dismiss-profile-guide>${tr('확인', 'Got it')}</button></div></aside>
 <main id="main" class="wrap">
+${rankTabs(page.path)}
 ${crumbsHtml(page.crumbs)}
 ${page.section === '/tti/' ? `${ttiNav(ctx, page.path)}<div class="tti-content" data-tti-content>${page.body}${premiumEntry(page, ctx)}</div>` : `${page.body}${premiumEntry(page, ctx)}`}
 ${page.supplement ? `<section class="search-supplement" aria-label="${tr('계산 예시와 이용 안내', 'Calculation examples and guidance')}">${page.supplement}</section>` : ''}
@@ -198,6 +203,7 @@ ${page.share === false ? '' : shareBar(page, url)}
 </main>
 ${partnerAdSlot(page)}
 <footer class="site-foot">
+${myodMenu(true)}
   <div class="wrap">
     <div class="foot-groups">${foot}</div>
     <p class="foot-note">${tr(`${BRAND.name}는 생년월일시와 성별만으로 사주 원국을 세우고 운세를 계산합니다. 같은 입력이면 언제나 같은 결과가 나오며, 무료 계산기의 입력은 브라우저에서 처리합니다. 운세 상품의 미리보기·구매 정보는 서버에서 처리·보관합니다. 운세는 참고용 콘텐츠입니다.`, `${BRAND.name} uses your birth date, time and gender to calculate a Korean saju reading in your browser. The same inputs produce the same results. Free tools process birth details in your browser. Paid product previews and purchased reports are processed on our server. Readings are for reflection and entertainment.`)}</p>

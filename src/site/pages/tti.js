@@ -186,7 +186,7 @@ export function compat(ctx) {
     crumbs: [[siteText('띠별 운세'), '/tti/'], [siteText('띠 궁합'), '/tti/compatibility/']], section: '/tti/', ogType: 'article',
   };
   page.ld = [article(ctx, page), faqLd(c.faq)];
-  page.body = `<article class="article">${hero(c.h1, c.lead)}<div class="table-wrap"><table class="grid-table heat small"><caption>${siteText("세로 띠와 가로 띠가 만나는 칸이 궁합 점수입니다 (100점 만점)")}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+  page.body = `<article class="article">${hero(c.h1, c.lead)}<div data-sign-match></div><div class="table-wrap"><table class="grid-table heat small"><caption>${siteText("세로 띠와 가로 띠가 만나는 칸이 궁합 점수입니다 (100점 만점)")}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     <p class="cta"><a class="btn" href="/compatibility/">${tr("두 사람의 전체 사주로 비교하기", "Compare both full charts")}</a></p>${sections}${faqBlock(c.faq)}<p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p></article>`;
   return page;
 }
@@ -271,7 +271,7 @@ export function animalDay(t, ctx, tomorrow = false) {
     title: tr(`${animal}띠 ${word}의 운세 — ${date.m}월 ${date.d}일 ${r.score}점`, `${dailyTitle} — ${date.m}/${date.d} · ${r.score} points`),
     description: `${fmtDate(date)} ${animal}${siteText("띠 ")}${word}${siteText("의 운세 ")}${r.score}${siteText("점. ")}${first}${siteText(" 12띠 중 ")}${rank}${siteText("위이며, 앞으로 7일 흐름과 행운의 색·숫자, 잘 맞는 띠를 함께 확인하세요.")}`,
     crumbs: [[siteText('띠별 운세'), '/tti/'], [tomorrow ? tr('띠별 내일의 운세', 'Tomorrow’s Zodiac Fortune') : TTI_COPY.today.h1, `/tti/${period}/`], [`${animal}${siteText("띠 ")}${word}${siteText(" 운세")}`, `/tti/${period}/${slug}/`]],
-    body: `${hero(dailyTitle, tr(`${fmtDate(date)} · ${r.score}점 · 12띠 중 ${rank}위`, `${fmtDate(date)} · ${r.score} points · Ranked ${rank} of 12`))}
+    body: `<div class="m-daily" data-sign="${slug}" style="--hat:url('/myod/zodiac/${slug}.webp')">${hero(dailyTitle, tr(`${fmtDate(date)} · ${r.score}점 · 12띠 중 ${rank}위`, `${fmtDate(date)} · ${r.score} points · Ranked ${rank} of 12`))}</div>
       ${dayComparison}
       <p class="note" data-zodiac-day-change>${esc(changeNote)}</p>
       <article class="box card">${ttiDailyDetail(t, date, period)}</article>

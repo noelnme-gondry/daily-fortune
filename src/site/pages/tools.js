@@ -1,4 +1,5 @@
 import { groupedLinks } from '../purpose-navigation.js';
+import { myodHome } from '../myod.js';
 import { productCards } from './shop.js';
 import { elementName, animalName } from '../../i18n/terms.js';
 import { tr } from '../../i18n/runtime.js';
@@ -238,6 +239,7 @@ export function home(ctx) {
   const periods = [[TOOLS.today.path, tr('오늘', 'Today')], [TOOLS.tomorrow.path, tr('내일', 'Tomorrow')], [TOOLS.week.path, tr('이번 주', 'This week')], [TOOLS.month.path, tr('이달', 'This month')], [yearTool(y).path, tr(`${y}년`, `${y}`)], ['/tti/today/', tr('띠별', 'Zodiac')]];
   const periodTabs = `<nav class="home-periods" aria-label="${tr('기간별 운세', 'Readings by period')}">${periods.map(([h, t], i) => `<a href="${h}"${i === 0 ? ' class="is-on"' : ''}>${t}</a>`).join('')}</nav>`;
   const body = `
+    ${myodHome(ctx)}
     ${periodTabs}
     <section class="home-hero">
       <div class="home-intro"><h1>${esc(HOME.h1)}</h1><p class="lead">${esc(HOME.lead)} <a href="/manseryeok/">${tr('무료 사주팔자 보기', 'Open the free birth chart')}</a></p><a href="/tti/" data-ga-cta="home_zodiac_entry">${tr('생년월일 입력 없이 띠별 운세 보기', 'Zodiac readings · No birth date needed')}</a><p class="note"><a href="/year/${y + 1}/">${tr(`${y + 1}년 무료 신년운세 · 12띠 비교`, `Free ${y + 1} New Year Fortune · Compare the 12 signs`)}</a></p></div>

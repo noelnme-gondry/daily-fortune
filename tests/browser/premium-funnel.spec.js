@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/core.js';
+import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000011';
 
@@ -316,7 +317,8 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
 });
 
-test('무료 직장운에서 실제 공개 예시를 열고 뒤로 가면 다시 무료 결과를 읽을 수 있다', async ({ page }) => {
+for (const arm of ['A', 'B']) test(arm + ' 무료 직장운에서 실제 공개 예시를 열고 뒤로 가면 다시 무료 결과를 읽을 수 있다', async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [DESIGN_KEY, arm]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tomorrow/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');

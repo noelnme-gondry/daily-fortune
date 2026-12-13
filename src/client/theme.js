@@ -1,8 +1,9 @@
 // 메뉴의 밝게·어둡게 버튼. 기본은 밝게이며 고른 값은 이 기기에만 기억한다.
 import { track } from './analytics.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 
 const KEY = 'ohaeng:theme';
-const COLORS = { light: '#f4f1ea', dark: '#171614' };
+const COLORS = myodEnabled() ? { light:'#faf9f5', dark:'#15151c' } : { light: '#f4f1ea', dark: '#171614' };
 
 const current = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 

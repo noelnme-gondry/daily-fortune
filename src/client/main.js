@@ -13,9 +13,11 @@ import { initTheme } from './theme.js';
 import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
 import { initHomeScreen } from './home-screen.js';
+import { initMyod } from './myod.js';
 
 initTheme();
 initLanguage();
+initMyod();
 initProfileNavigation();
 if (document.querySelector('.fortune-shop')) import('./purchase.js').then(m => m.mountPurchase()).catch(() => {
   const error = document.querySelector('[data-purchase-error]');
