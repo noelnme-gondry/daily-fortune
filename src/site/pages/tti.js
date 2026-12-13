@@ -13,6 +13,9 @@ import { ttiDailyDetail, zodiacPersonalLinks } from '../tti-detail.js';
 import { ttiMonthCards } from '../tti-months.js';
 import { yearGuide } from '../year-guide.js';
 import { zodiacBirthEvidence } from '../forecast-evidence.js';
+import { ZODIAC_BIRTH_GUIDES } from '../../content/guides-zodiac-birth.js';
+
+const birthGuideLink = g => `<a href="/guides/${g.slug}/">${esc(g.copy.shortTitle)}</a>`;
 
 const article = (ctx, page) => ({ '@type': 'Article', headline: page.h1 || page.title, description: page.description, inLanguage: siteText('ko-KR'), datePublished: ctx.published, dateModified: ctx.buildDate, author: { '@id': `${ctx.site}/#org` }, publisher: { '@id': `${ctx.site}/#org` }, mainEntityOfPage: { '@id': `${ctx.site}${page.path}#webpage` }, image: `${ctx.site}/og-default.png` });
 
@@ -33,7 +36,7 @@ export function hub(ctx) {
     crumbs: [[siteText('띠별 운세'), '/tti/']],
     body: `<article class="article" data-zodiac-guide>${hero(tr('어떤 띠별 운세를 찾으세요?', 'Which zodiac reading do you need?'), tr('하루의 해석, 한 해의 월별 흐름, 삼재 연도와 궁합 관계표는 서로 다른 질문에 답합니다. 필요한 자료를 고른 뒤 해석이 적용되는 범위를 함께 확인하세요.', 'Daily readings, annual monthly views, Samjae years and compatibility answer different questions. Choose a resource and check what its interpretation covers.'))}
       <div class="cards">${choices.map(([href, title, text]) => `<a class="card link-card" href="${href}"><b>${esc(title)}</b><span>${esc(text)}</span></a>`).join('')}</div>
-      <section class="prose"><h2>${tr('1월·2월 초 출생이라면 띠의 경계를 확인하세요', 'Check the year boundary for January and early-February births')}</h2><p>${tr('이 서비스의 띠는 명리의 입춘 경계를 사용합니다. 양력 1월 1일이나 음력 설날 기준의 띠와 다를 수 있으므로, 경계 무렵 출생자는 날짜와 시각을 확인하세요. 출생 연도 숫자만 보고 정하지 않습니다.', 'This service uses the Ipchun boundary. It can differ from January 1 or Lunar New Year conventions. If you were born near the boundary, check the date and time rather than choosing by the year number alone.')} <a href="/manseryeok/">${tr('만세력에서 내 띠 확인하기', 'Check my sign in the birth chart')}</a> · <a href="/guides/ipchun-boundary/">${tr('입춘 경계 읽는 법', 'Read the Ipchun boundary guide')}</a></p></section>
+      <section class="prose"><h2>${tr('1월·2월 초 출생이라면 띠의 경계를 확인하세요', 'Check the year boundary for January and early-February births')}</h2><p>${tr('이 서비스의 띠는 명리의 입춘 경계를 사용합니다. 양력 1월 1일이나 음력 설날 기준의 띠와 다를 수 있으므로, 경계 무렵 출생자는 날짜와 시각을 확인하세요. 출생 연도 숫자만 보고 정하지 않습니다.', 'This service uses the Ipchun boundary. It can differ from January 1 or Lunar New Year conventions. If you were born near the boundary, check the date and time rather than choosing by the year number alone.')} <a href="/manseryeok/">${tr('만세력에서 내 띠 확인하기', 'Check my sign in the birth chart')}</a> · <a href="/guides/ipchun-boundary/">${tr('입춘 경계 읽는 법', 'Read the Ipchun boundary guide')}</a></p><p>${Object.values(ZODIAC_BIRTH_GUIDES).map(birthGuideLink).join(' · ')}</p></section>
       <section class="prose"><h2>${tr('띠별 해석과 개인 사주는 범위가 다릅니다', 'Zodiac and personal birth-chart readings have different scope')}</h2><p>${tr('같은 띠는 같은 기본 해석을 봅니다. 생년월일시 전체를 반영하지 않으며 개인의 성격·건강·미래 사건을 측정하지 않습니다. 내 네 기둥의 관계가 궁금하면 개인 사주 계산으로 이동하세요.', 'People with the same sign share the base reading. It does not use the full birth date and time or measure personality, health or future events. Use a personal chart when you need to inspect all four pillars.')} <a href="/today/">${tr('내 사주로 오늘의 운세 보기', 'Read today with my full chart')}</a> · <a href="/guides/zodiac-samjae/">${tr('띠·삼재 해석의 이용 기준', 'How to use zodiac and Samjae readings')}</a></p></section>
       <section class="prose"><h2>${tr('오늘에서 내일로 이어서 보려면', 'Continue from today to tomorrow')}</h2><p>${tr('오늘의 12띠 목록에서 내 띠를 고르면 날짜별 점수 근거와 7일 흐름을 볼 수 있습니다. 날짜가 바뀐 해석과 현재 날짜를 구분하고, 점수를 일의 성공 확률로 읽지 마세요.', 'Choose your sign in today’s list to see the score basis and seven-day view. Check the date of each reading; scores are not probabilities of success.')} <a href="/tti/today/">${tr('오늘의 띠별 목록 열기', 'Open today’s zodiac list')}</a></p></section></article>`,
   };
@@ -83,6 +86,7 @@ export function animalYear(t, y, ctx) {
   const cohorts = r.cohorts.slice().reverse();
   const exampleYears = cohorts.filter(c => c.age >= 18 && c.age <= 85).slice(0, 5).map(c => c.birthYear);
   const data = cohortData(t, y, r);
+  const birthGuide = ZODIAC_BIRTH_GUIDES[ANIMAL_SLUG[t]];
   const birthYears = y === 2027 ? { horse: [1990, 2002], dragon: [1988, 2000] }[ANIMAL_SLUG[t]] : null;
   const cohortTitle = tr('출생 연도별 점수와 월별 흐름 비교', 'Compare scores and monthly peaks by birth year');
   const cohortTable = `<details open><summary>${cohortTitle}</summary><div class="table-wrap" tabindex="0" role="region" aria-label="${cohortTitle}"><table class="grid-table"><caption>${tr(`${name} · 출생 연도별 비교`, `${name} by birth year`)}</caption><thead><tr><th scope="col">${siteText('출생 연도')}</th><th scope="col">${siteText('간지')}</th><th scope="col">${tr('연간 점수', 'Annual score')}</th><th scope="col">${tr('월별 최고점', 'Highest monthly score')}</th><th scope="col">${tr('월별 최저점', 'Lowest monthly score')}</th></tr></thead><tbody>${cohorts.map(c => {
@@ -114,6 +118,7 @@ export function animalYear(t, y, ctx) {
     <section class="cohort-picker box card" id="tti-cohort"><h2>${siteText("내 출생 연도로 보기")}</h2>${cohortTable}<p class="hint">${tr('출생 연도는 월간 점수에 같은 폭의 보정을 적용합니다. 출생 연도별 점수가 달라도 가장 높거나 낮은 달은 같을 수 있습니다. 아래에서 내 출생 연도를 고르면 달마다 어떤 내용인지 볼 수 있습니다.', 'The birth-year adjustment applies equally across the months. The highest or lowest months can therefore match even when scores differ. Select your birth year below to read all twelve months.')}</p><label for="tti-birth-year">${siteText("출생 연도")}<select class="input" id="tti-birth-year" data-cohort data-tti="${siteValue(t)}" data-year="${y}"><option value="">${siteValue(r.animal)}${siteText("띠 공통 운세")}</option>${cohorts.map((c) => `<option value="${c.birthYear}">${c.birthYear}${siteText("년생 · ")}${c.pillarText}</option>`).join('')}</select></label><p data-cohort-text aria-live="polite">${siteText("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.")}</p><p class="hint">${siteText("위 총운·분야별 해석은 띠 공통입니다. 띠는 입춘 기준이므로 1월~2월 초 출생은 앞 띠일 수 있습니다. 개인 원국 전체를 반영한 결과는 사주 운세에서 확인하세요.")}</p></section>
     <section class="box-sec"><h2>${y}${siteText("년 1~12월 운세")}</h2><p class="hint">${siteText("각 달 15일의 월운 65% + 연간 점수 35%에 출생 연도의 천간 관계를 반영합니다. 월별 점수는 이 사이트의 해석 규칙이며 통계적 예측값이 아닙니다.")}</p><div class="monthly-flow" data-monthly-flow>${ttiMonthCards(data.all)}</div>${monthlyData}</section>
     ${birthYears ? zodiacBirthEvidence(y, cohorts, data, birthYears) : ''}
+    ${birthGuide ? `<p>${birthGuideLink(birthGuide)}</p>` : ''}
     <p class="cta"><a class="btn" href="${y > ctx.today.y ? '/shop/bundle/' : `/year/${y}/`}">${siteText("내 사주로 ")}${y}${siteText("년 운세 보기")}${y > ctx.today.y ? tr(' · 내 운세책 990원', ' · fortune book KRW 990') : ''}</a></p>
     ${faqBlock(faq)}
     <nav class="chips" aria-label="${siteText("다른 띠")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${y}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
@@ -224,6 +229,7 @@ export function animalDay(t, ctx, tomorrow = false) {
   const date = tomorrow ? addDays(ctx.today, 1) : ctx.today;
   const animal = animalName(t), slug = ANIMAL_SLUG[t], period = tomorrow ? 'tomorrow' : 'today';
   const word = tomorrow ? siteText('내일') : siteText('오늘');
+  const birthGuide = ZODIAC_BIRTH_GUIDES[slug];
   const dailyTitle = tr(`${animal}띠 ${word}의 운세`, `${animal} Fortune for ${word}`);
   const r = ttiDay(t, date);
   const nextDate = addDays(ctx.today, 1);
@@ -284,6 +290,7 @@ export function animalDay(t, ctx, tomorrow = false) {
         [siteText('조심할 띠'), m.bad.map((g) => `${animalName(g.tti)}${siteText("띠(")}${siteValue(g.rel)})`).join(', ')],
         [`${y}${siteText("년 · ")}${y + 1}${siteText("년 운세")}`, `<a href="/tti/${y}/${slug}/">${y}${siteText("년 ")}${animal}${siteText("띠 운세")}</a> · <a href="/tti/${y + 1}/${slug}/">${y + 1}${siteText("년 ")}${animal}${siteText("띠 운세")}</a>`],
       ], `${animal}${siteText("띠 한눈에 보기")}`)}
+      ${birthGuide ? `<p>${birthGuideLink(birthGuide)}</p>` : ''}
       <nav class="chips" aria-label="${siteText("다른 띠 ")}${word}${siteText(" 운세")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${period}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
       <a class="btn ghost" href="/tti/${period}/">${tomorrow ? tr('내일의 12띠 운세로 돌아가기', 'Back to tomorrow’s twelve signs') : siteText("12띠 오늘의 운세로 돌아가기")}</a>`,
   };

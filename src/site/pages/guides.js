@@ -118,7 +118,7 @@ export function readingGuide(slug, ctx) {
   const g = READING_GUIDES.find(g => g.slug === slug);
   if (!g) throw new Error(`Unknown reading guide: ${slug}`);
   const legacy = { 'birth-time': birthTime, 'fortune-scores': scores, compatibility, tojeong }[slug];
-  const body = legacy ? legacy(ctx) : guideArticleBody(g);
+  const body = legacy ? legacy(ctx) : guideArticleBody(g, ctx);
   const path = `/guides/${slug}/`;
   const modified = contentModified(path);
   return {

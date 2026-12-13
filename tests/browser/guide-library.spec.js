@@ -10,8 +10,8 @@ for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/saju/');
     await page.getByRole('link', { name: '주제별 이용 가이드 전체 목록', exact: true }).click();
-    await expect(page.locator('.guide-category-nav')).toContainText('30편');
-    await expect(page.locator('main .reading-guide-cards a')).toHaveCount(30);
+    await expect(page.locator('.guide-category-nav')).toContainText('32편');
+    await expect(page.locator('main .reading-guide-cards a')).toHaveCount(32);
     await page.locator('.guide-category-nav a[href="#category-chart"]').click();
     await page.locator('main a[href="/guides/useful-elements/"]').click();
     await expect(page.locator('#calculated-example table')).toBeVisible();
@@ -38,7 +38,7 @@ test('JavaScript 없이 신규 가이드의 주제·목차·계산 예시를 읽
   await context.route('https://**/*', route => route.abort());
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:4176/guides/');
-  await expect(page.locator('main .reading-guide-cards a')).toHaveCount(30);
+  await expect(page.locator('main .reading-guide-cards a')).toHaveCount(32);
   await page.locator('main a[href="/guides/chart-reading/"]').click();
   const toc = page.locator('.guide-toc a').first();
   await toc.focus();
@@ -51,4 +51,26 @@ test('JavaScript 없이 신규 가이드의 주제·목차·계산 예시를 읽
   await expect(region.locator('table tbody tr')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await context.close();
+});
+
+test('JavaScript 없이 띠별 출생 안내와 만세력의 당월 달력으로 이동한다', async ({ browser, baseURL }) => {
+  for (const [prefix, locale] of [['', 'ko-KR'], ['/en', 'en-US']]) {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 840 }, locale });
+    await context.route('https://**/*', route => route.abort());
+    const page = await context.newPage();
+    for (const sign of ['horse', 'dragon']) {
+      await page.goto(`${baseURL}${prefix}/tti/today/${sign}/`);
+      await page.locator(`main a[href="${prefix}/guides/${sign}-zodiac/"]`).click();
+      await expect(page.locator('#birth-years tbody tr')).toHaveCount(7);
+      await expect(page.locator('#calculated-example tbody tr')).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
+    await page.goto(`${baseURL}${prefix}/manseryeok/`);
+    const calendar = page.locator('.calculator-intro a[href*="/manseryeok/"]');
+    const href = await calendar.getAttribute('href');
+    expect(href).toMatch(/\/manseryeok\/\d{4}\/\d{1,2}\/$/);
+    await calendar.click();
+    await expect(page).toHaveURL(`${baseURL}${href}`);
+    await context.close();
+  }
 });

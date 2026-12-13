@@ -48,3 +48,26 @@ test('the sitemap lists canonical routes without generating article bodies', () 
     assert.ok(!xml.includes(`<loc>${origin}${prefix}/shop/result/</loc>`));
   }
 });
+
+test('birth-sign guides expose their examples and localized links in public HTML', () => {
+  const site = createSite({ site: origin, assets: {}, now: Date.UTC(2026, 11, 13, 3) });
+  const sitemap = site.sitemap();
+  for (const [sign, before, after] of [['horse', '辛巳', '壬午'], ['dragon', '己卯', '庚辰']]) {
+    for (const prefix of ['', '/en']) {
+      const path = `${prefix}/guides/${sign}-zodiac/`;
+      const html = site.render(path);
+      assert.ok(html.includes(`<link rel="canonical" href="${origin}${path}">`));
+      assert.ok(html.includes(`hreflang="en" href="${origin}/en/guides/${sign}-zodiac/"`));
+      assert.ok(sitemap.includes(`<loc>${origin}${path}</loc><lastmod>2026-12-13</lastmod>`));
+      assert.doesNotMatch(html, /name="robots" content="noindex/);
+      assert.match(html, /id="birth-years"/);
+      assert.ok(html.slice(html.indexOf('id="calculated-example"')).includes(before));
+      assert.ok(html.slice(html.indexOf('id="calculated-example"')).includes(after));
+      assert.ok(html.includes(`href="${prefix}/tti/2027/${sign}/"`));
+      for (const neighbor of ['/tti/', `/tti/2027/${sign}/`, `/tti/today/${sign}/`]) {
+        assert.ok(site.render(prefix + neighbor).includes(`href="${path}"`));
+      }
+      assert.ok(site.render(`${prefix}/manseryeok/`).includes(`href="${prefix}/manseryeok/2026/12/"`));
+    }
+  }
+});

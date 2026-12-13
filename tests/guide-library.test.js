@@ -14,7 +14,7 @@ const added = READING_GUIDES.filter(g => g.published === '2026-10-25');
 const mainOf = html => html.match(/<main[\s\S]*?<\/main>/)[0];
 
 test('가이드 목록은 주제별 분류·관련 글·번역 본문을 하나의 목록에서 파생한다', () => {
-  assert.equal(READING_GUIDES.length, 30);
+  assert.equal(READING_GUIDES.length, 32);
   assert.equal(added.length, 26);
   assert.equal(new Set(READING_GUIDES.map(g => g.slug)).size, READING_GUIDES.length);
   for (const lang of ['ko', 'en']) withLanguage(lang, () => {
