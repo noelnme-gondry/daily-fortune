@@ -11,9 +11,9 @@ function personalAreaLabel(key) {
 }
 
 // 해설을 읽은 자리 바로 아래에 같은 날짜·분야의 개인 풀이 링크를 둔다. reading_target으로 위치를 구분해 집계한다.
-function personalInlineLink(key, date, period, target, label) {
+function personalInlineLink(key, date, period, target, label, primary = false) {
   const stamp = isoDate(date);
-  return `<a class="tti-personal-inline" data-zodiac-handoff="${key}" data-reading-period="${period}" data-reading-date-iso="${stamp}" data-reading-target="${target}" href="/${period}/?zodiac_date=${stamp}&amp;zodiac_area=${key}#reading-${key}">${esc(label)} →</a>`;
+  return `<a class="tti-personal-inline${primary ? ' tti-story-action' : ''}" data-zodiac-handoff="${key}" data-reading-period="${period}" data-reading-date-iso="${stamp}" data-reading-target="${target}" href="/${period}/?zodiac_date=${stamp}&amp;zodiac_area=${key}#reading-${key}">${esc(label)} <span aria-hidden="true">→</span></a>`;
 }
 
 export function zodiacPersonalLinks(reading, date, period) {
@@ -60,7 +60,8 @@ export function ttiDailyDetail(t, o, period = 'today', { preview = false } = {})
     : `<h2 class="tti-reading-headline" id="tti-detail-title-${ANIMAL_SLUG[t]}">${esc(r.headline)}</h2>`;
   return `${header}
     <p class="tti-story">${esc(story)}</p>
-    ${personalInlineLink(r.focus, o, period, 'story', personalAreaLabel(r.focus))}
+    ${personalInlineLink(r.focus, o, period, 'story',
+      preview ? personalAreaLabel(r.focus) : tr(`내 생일로 ${word} ${T.catName[r.focus]} 확인`, `Check my ${T.catName[r.focus]} for ${word.toLowerCase()}`), !preview)}
     <p class="tti-day-context">${esc(dayInterpretation(r, o))}</p>
     ${preview ? '' : `<section class="tti-daily-fields" aria-labelledby="${id('areas')}">
       <h3 id="${id('areas')}">${fieldTitle}</h3>

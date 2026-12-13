@@ -3,21 +3,20 @@ import { todayKST } from '../../src/engine/core.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000011';
 
-test('운세책 목차 네 파트는 상품 페이지에서 넓으면 한 행·좁으면 네 행, 상품 카드에서는 2×2로 정렬된다', async ({ page }) => {
+test('운세책 목차는 상품 상세 상단에서 넓으면 한 행, 모바일 목록과 상세에서는 2×2로 정렬된다', async ({ page }) => {
   for (const path of ['/shop/', '/shop/bundle/']) {
     await page.goto(path);
-    if (path === '/shop/bundle/') await page.locator('.shop-contents summary').click();
-    const board = page.locator('.reading-contents.is-bundle');
+    const compact = path === '/shop/';
+    const chapters = page.locator(compact ? '.reading-contents.is-bundle .reading-contents-cell' : '[data-book-chapter]');
     for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      const cells = await board.locator('.reading-contents-cell').evaluateAll(els => els.map(el => {
+      const cells = await chapters.evaluateAll(els => els.map(el => {
         const { x, y, width, height } = el.getBoundingClientRect();
         return { x, y, width, height };
       }));
       expect(cells).toHaveLength(4);
-      const compact = path === '/shop/';
-      expect(new Set(cells.map(c => c.y)).size).toBe(compact ? 2 : width > 760 ? 1 : 4);
-      expect(new Set(cells.map(c => c.x)).size).toBe(compact ? 2 : width > 760 ? 4 : 1);
+      expect(new Set(cells.map(c => c.y)).size).toBe(!compact && width > 760 ? 1 : 2);
+      expect(new Set(cells.map(c => c.x)).size).toBe(!compact && width > 760 ? 4 : 2);
       expect(Math.max(...cells.map(c => c.width)) - Math.min(...cells.map(c => c.width))).toBeLessThan(1);
       if (width > 760) expect(new Set(cells.map(c => c.height)).size).toBe(1);
     }
@@ -104,7 +103,8 @@ test('모바일 상품 목록은 읽을 크기의 목차와 넓은 구매 버튼
     expect(await pay.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
-test('개인 무료 결과를 계산한 뒤에만 결과 위쪽에 운세책 안내를 한 번 제공한다', async ({ page }) => {
+test('개인 무료 결과의 첫 해설과 다음 분야 사이에 운세책 안내를 한 번 제공한다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-reading-offer]')).toHaveCount(0);
@@ -113,10 +113,20 @@ test('개인 무료 결과를 계산한 뒤에만 결과 위쪽에 운세책 안
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="F"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  await expect(page.locator('#result [data-reading-offer]')).toHaveCount(1);
+  const offer = page.locator('#reading-career + [data-reading-offer="career"]');
+  await expect(offer).toHaveCount(1);
+  await expect(page.locator('[data-reading-offer] + #reading-money')).toHaveCount(1);
+  await expect(offer).toContainText('990원');
+  await expect(offer).toContainText('가상 인물의 운세책 예시');
   await expect(page.locator('#reading-summary')).toBeInViewport();
-  await page.locator('[data-reading-offer="top"] [data-commerce-select]').scrollIntoViewIfNeeded();
+  await offer.getByRole('link').scrollIntoViewIfNeeded();
   await expect.poll(() => events(page, 'view_item_list')).toHaveLength(1);
+  expect(await events(page, 'view_item_list')).toMatchObject([{ item_list_id: 'reading_footer', reading_area: 'career' }]);
+  expect(await offer.getByRole('link').evaluate(el => el.offsetHeight)).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await offer.getByRole('link').evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once: true }));
+  await offer.getByRole('link').click();
+  expect(await events(page, 'select_item')).toMatchObject([{ item_list_id: 'reading_footer', reading_area: 'career', items: [{ item_id: 'bundle' }] }]);
 });
 for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: 미리보기·결제 시도·PG 전달·오류는 별개이고 매출을 만들지 않는다`, async ({ page }) => {
   await page.route('**/api/commerce/orders', route => route.fulfill({ json: { id: orderId, status: 'PENDING' } }));
@@ -282,30 +292,32 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   expect(calls[0].postDataJSON()).toMatchObject({ targetYear: year, people: [{ name: '최근', y: 1992 }], privacyConsent: true, purchaseConsent: true });
 });
 
-for (const width of [320, 390, 1280]) test(`${width}px: 구매 이동 버튼은 가상 예시를 읽는 동안에만 고정되고 구매 입력으로 이어진다`, async ({ page }) => {
+for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 읽은 뒤 구매 입력으로 이동한다`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
   await page.goto('/shop/bundle/');
-  const disclosure = page.locator('[data-product-samples]');
+  const preview = page.locator('[data-book-samples]');
   const buy = page.getByRole('link', { name: '내 운세책 구매하기', exact: true });
-  await expect(disclosure).not.toHaveAttribute('open');
-  await expect(buy).toBeHidden();
-  await disclosure.locator('summary').click();
-  await expect(buy).toBeInViewport();
-  await expect(disclosure.locator('.sample-caption')).toContainText('가상 인물');
-  await disclosure.locator('select').selectOption('annual-money');
-  await expect(disclosure.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
-  await disclosure.getByRole('button', { name: '운세 예시 닫기' }).scrollIntoViewIfNeeded();
-  await expect(buy).toBeInViewport();
+  const year = page.locator('[data-book-chapter="year"]');
+  await expect(preview).toBeHidden();
+  await expect(buy).toBeVisible();
+  await year.focus();
+  await page.keyboard.press('Enter');
+  await expect(year).toHaveAttribute('aria-expanded', 'true');
+  await expect(preview.locator('.sample-caption:visible')).toContainText('가상 인물');
+  await preview.getByRole('button', { name: '금전운', exact: true }).click();
+  await expect(preview.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
+  await year.click();
+  await expect(preview).toBeHidden();
   await buy.click();
   await expect(page).toHaveURL(/#report-start$/);
-  await expect(disclosure).not.toHaveAttribute('open');
   await expect(page.locator('#report-start')).toBeFocused();
   expect(await events(page, 'product_sample_view')).toHaveLength(2);
   expect(await events(page, 'begin_checkout')).toHaveLength(0);
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
 });
 
-test('무료 결과 위쪽의 운세책 안내는 실제 운세책 미리보기가 있는 상품 화면으로 이어진다', async ({ page }) => {
+test('무료 직장운에서 실제 공개 예시를 열고 뒤로 가면 다시 무료 결과를 읽을 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tomorrow/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
   await page.locator('#a-y').fill('1990');
@@ -313,10 +325,29 @@ test('무료 결과 위쪽의 운세책 안내는 실제 운세책 미리보기�
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool form button[type="submit"]').first().click();
-  const link = page.locator('#result [data-reading-offer="top"] [data-commerce-select]');
-  await expect(link).toHaveAttribute('href', '/shop/bundle/');
+  const link = page.locator('#result [data-reading-offer="career"] [data-commerce-select]');
+  await expect(link).toHaveAttribute('href', '/shop/bundle/#sample-annual-career');
   await expect(page.locator('#result [data-reading-offer]')).toHaveCount(1);
+  const excerpt = await page.locator('.daily-product-example p').textContent();
   await link.click();
-  await expect(page).toHaveURL(url => url.pathname === '/shop/bundle/');
+  await expect(page).toHaveURL('/shop/bundle/#sample-annual-career');
   await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');
+  const sample = page.locator('[data-sample-passage="annual-career"]');
+  await expect(sample.getByRole('heading').first()).toBeInViewport();
+  await expect(sample.locator('.sample-caption')).toBeInViewport();
+  await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#book-contents')).toBeInViewport();
+  await expect(page.getByRole('heading', { name: '내 운세책', exact: true }).first()).toBeInViewport();
+  if (todayKST().y === 2026) {
+    await expect(sample.getByRole('heading', { name: /9월 · 76점/ })).toBeVisible();
+    await expect(sample.getByRole('heading', { name: /6월 · 44점/ })).toBeVisible();
+    await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
+    await expect(sample.getByText(/8월 61점에서/)).toBeVisible();
+  }
+  await expect(sample).toContainText(excerpt.trim().replace(/^\d+월 · \d+점\s+/, ''));
+  await expect.poll(() => events(page, 'product_sample_view')).toMatchObject([{ product_id: 'bundle', sample_reading: 'annual-career' }]);
+  expect(await events(page, 'view_item')).toMatchObject([{ items: [{ item_id: 'bundle' }] }]);
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await expect(link).toBeFocused();
 });

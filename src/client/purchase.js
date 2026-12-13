@@ -51,7 +51,6 @@ async function payOrder(id, method, productId, quantity = 1) {
   }
 }
 async function mountProduct(root) {
-  wireProductSamples(root);
   const id = root.dataset.fortuneProduct;
   const pair = id === 'compatibility';
   const slots = pair ? ['a', 'b'] : ['a'];
@@ -65,6 +64,7 @@ async function mountProduct(root) {
   const panel = slot => form.querySelector(`[data-purchase-person="${slot}"]`);
   const slotName = slot => pair ? (slot === 'a' ? '나' : '상대') : '구매 대상';
   trackCommerceStep('view_item', id);
+  wireProductSamples(root);
 
   function describe(p) {
     const parts = [p.name, p.calendar === 'lunar' ? (p.leap ? '음력 윤달' : '음력') : '양력', `${p.y}.${p.m}.${p.d}`];

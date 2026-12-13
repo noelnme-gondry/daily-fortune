@@ -25,8 +25,8 @@ for (const productId of ids) for (const colorScheme of ['light', 'dark']) test(`
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme });
   await page.goto(productId === 'annual' ? `/year/${todayKST().y + 1}/premium/` : `/shop/${productId}/`);
-  await expect(page.locator('.shop-contents .reading-contents-cell')).toHaveCount(READING_CHAPTERS[productId === 'compatibility' ? productId : 'bundle'].length);
-  await expect(page.locator('.shop-contents img')).toHaveCount(0);
+  const chapters = productId === 'compatibility' ? '.shop-contents .reading-contents-cell' : '#book-contents [data-book-chapter]';
+  await expect(page.locator(chapters)).toHaveCount(READING_CHAPTERS[productId === 'compatibility' ? productId : 'bundle'].length);
   const orderId = await mockOrder(page, productId);
   await expect(page.locator('[data-purchase-result-status]')).toHaveText('구매가 완료되었습니다.');
   const frame = page.frameLocator('[data-purchase-report]');

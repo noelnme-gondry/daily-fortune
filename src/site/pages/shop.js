@@ -3,7 +3,7 @@ import { personFields } from '../birth-form.js';
 import { defaultTojeongYear } from '../../domain/tojeong.js';
 import { esc } from '../util.js';
 import { isEnglish } from '../../i18n/runtime.js';
-import { productSamples } from '../product-samples.js';
+import { bookContents, compatibilitySamples } from '../product-samples.js';
 import { productPath } from '../product-path.js';
 
 
@@ -20,7 +20,8 @@ export function productCards(ctx, listId = 'home_reports') {
   if (isEnglish()) return `<div class="fortune-products">${products.map(p => `<article class="fortune-product" data-commerce-list="${listId}" data-commerce-item="${p.id}"><h3>${p.nameEn}</h3><p>Detailed Korean reading with a PDF download.</p><div class="fortune-product-bottom"><p><strong>KRW ${p.price}</strong><small>One-time payment</small></p><a class="btn" data-commerce-select href="${productPath(p.id, ctx.cfg.paidReadings, year)}">View report</a></div></article>`).join('')}</div>`;
   return `<div class="fortune-products">${products.map(p => `<article class="fortune-product" data-commerce-list="${listId}" data-commerce-item="${p.id}"><h3>${p.name}</h3><p>${p.description}</p>${contentsBoard(p, true)}<div class="fortune-product-bottom"><p><strong>${p.price}<span>원</span></strong><small>1회 결제</small></p><a class="btn" data-commerce-select href="${productPath(p.id, ctx.cfg.paidReadings, year)}">${p.name} 선택</a></div></article>`).join('')}</div>`;
 }
-const shell = (path, title, body) => ({ path, title, description: `${title}. 990원 한 번 결제로 표지와 목차가 있는 PDF 운세를 바로 받습니다.`, section: '/shop/', noAds: true, crumbs: [['프리미엄 운세', '/shop/'], ...(path === '/shop/' ? [] : [[title, path]])], body: `<div class="fortune-shop" lang="ko"><nav class="shop-nav" aria-label="운세 구매 메뉴"><a href="/shop/">프리미엄 운세</a><a href="/shop/orders/">구매 보관함</a></nav>${body}</div>` });
+const shopNav = '<nav class="shop-nav" aria-label="운세 구매 메뉴"><a href="/shop/">프리미엄 운세</a><a href="/shop/orders/">구매 보관함</a></nav>';
+const shell = (path, title, body, bottomNav = false) => ({ path, title, description: `${title}. 990원 한 번 결제로 표지와 목차가 있는 PDF 운세를 바로 받습니다.`, section: '/shop/', noAds: true, crumbs: [['프리미엄 운세', '/shop/'], ...(path === '/shop/' ? [] : [[title, path]])], body: `<div class="fortune-shop" lang="ko">${bottomNav ? body + shopNav : shopNav + body}</div>` });
 
 export function shopPage(ctx) {
   if (isEnglish()) return englishShop('/shop/', 'Fortune bundle and compatibility');
@@ -69,7 +70,18 @@ export function productPage(id, ctx, year) {
       </details>
     </section>
     <p role="status" class="purchase-status" data-purchase-status></p><p role="alert" class="form-error" data-purchase-error hidden></p></section>`;
-  return shell(pagePath, `${p.name} 990원`, `<div data-fortune-product="${p.id}"${bundle ? ` data-reading-year="${annualYear}"` : ''}><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">${bundle ? p.description : '두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.'}</p></div></header>${checkout}<aside class="shop-order-summary card box"><h2>이 상품에 담긴 이야기</h2><ul>${p.includes.map(s => `<li>${esc(s)}</li>`).join('')}</ul><p><b>990원</b> / ${p.people === 2 ? '두 사람 한 쌍' : '한 사람'}${bundle ? ' · 4부 구성 운세책' : ''}</p><p>결제하면 바로 PDF ${bundle ? '운세책을' : '궁합 풀이를'} 받습니다. 한 번 결제로 끝나고 구독은 없습니다.</p><p class="hint">구매한 운세는 이 브라우저의 구매 보관함에 남습니다. 다른 기기에서 보려면 PDF를 받아 두세요.</p></aside></div><div class="shop-more">${productSamples(p, ctx.today)}<details class="shop-contents"><summary>전체 풀이 목차 보기</summary>${contentsBoard(p)}</details></div></div>`);
+  const orderSummary = `<aside class="shop-order-summary card box"><h2>${bundle ? '운세책 이용 안내' : '이 상품에 담긴 이야기'}</h2>
+    ${bundle ? '' : `<ul>${p.includes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`}
+    <p><b>${p.price}원</b> / ${bundle ? '한 사람 · 4부 구성 운세책' : '두 사람 한 쌍'}</p>
+    <p>결제하면 바로 PDF ${bundle ? '운세책을' : '궁합 풀이를'} 받습니다. 한 번 결제로 끝나고 구독은 없습니다.</p>
+    <p class="hint">구매한 운세는 이 브라우저의 구매 보관함에 남습니다. 다른 기기에서 보려면 PDF를 받아 두세요.</p></aside>`;
+  if (bundle) {
+    return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="bundle" data-reading-year="${annualYear}">
+      <header class="book-product-head"><div><div class="book-product-title"><h1>${p.name}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">한 사람의 풀이를 PDF 한 권으로 받아요.</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""></header>
+      ${bookContents(p, ctx.today)}${checkout}${orderSummary}</div></div>`, true);
+  }
+  return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="${p.id}"><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.</p></div></header>
+    ${checkout}${orderSummary}</div><div class="shop-more">${compatibilitySamples(ctx.today)}<details class="shop-contents"><summary>전체 풀이 목차 보기</summary>${contentsBoard(p)}</details></div></div>`);
 }
 export function ordersPage() {
   if (isEnglish()) return englishShop('/shop/orders/', 'Purchased reports');
