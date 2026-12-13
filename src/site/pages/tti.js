@@ -267,7 +267,7 @@ export function animalDay(t, ctx, tomorrow = false) {
   const births = ttiYear(t, y).cohorts.filter((c) => c.age >= 6 && c.age <= 90).map((c) => c.birthYear);
   const first = r.text.split(/(?<=[.!?])\s+/)[0];
   return {
-    path: `/tti/${period}/${slug}/`, section: '/tti/',
+    path: `/tti/${period}/${slug}/`, section: '/tti/', dailySign: slug,
     title: tr(`${animal}띠 ${word}의 운세 — ${date.m}월 ${date.d}일 ${r.score}점`, `${dailyTitle} — ${date.m}/${date.d} · ${r.score} points`),
     description: `${fmtDate(date)} ${animal}${siteText("띠 ")}${word}${siteText("의 운세 ")}${r.score}${siteText("점. ")}${first}${siteText(" 12띠 중 ")}${rank}${siteText("위이며, 앞으로 7일 흐름과 행운의 색·숫자, 잘 맞는 띠를 함께 확인하세요.")}`,
     crumbs: [[siteText('띠별 운세'), '/tti/'], [tomorrow ? tr('띠별 내일의 운세', 'Tomorrow’s Zodiac Fortune') : TTI_COPY.today.h1, `/tti/${period}/`], [`${animal}${siteText("띠 ")}${word}${siteText(" 운세")}`, `/tti/${period}/${slug}/`]],

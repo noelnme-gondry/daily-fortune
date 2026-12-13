@@ -1,4 +1,4 @@
-import { myodEnabled } from '../domain/design-experiment.js';
+import { LAST_SIGN_KEY, myodEnabled } from '../domain/design-experiment.js';
 import { ANIMAL_SLUG } from '../engine/core.js';
 import { tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
@@ -14,7 +14,7 @@ function initMatch(root) {
     `<label><span></span>${name}<select class="input">${choices}</select></label>`).join('')}</div><div class="m-match" aria-live="polite"></div>`;
   const [a,b] = root.querySelectorAll('select');
   let previous;
-  try { previous = sessionStorage.getItem('myod:last-sign'); } catch { /* optional */ }
+  try { previous = sessionStorage.getItem(LAST_SIGN_KEY); } catch { /* optional */ }
   a.value = ANIMAL_SLUG.includes(previous) ? previous : ANIMAL_SLUG[0];
   b.selectedIndex = (a.selectedIndex + 1) % ANIMAL_SLUG.length;
   function show() {
@@ -54,7 +54,7 @@ export function initMyod() {
   }
   const sign = document.querySelector('.m-daily')?.dataset.sign;
   if (sign) {
-    try { sessionStorage.setItem('myod:last-sign', sign); } catch { /* optional */ }
+    try { sessionStorage.setItem(LAST_SIGN_KEY, sign); } catch { /* optional */ }
   }
   const pair = document.querySelector('[data-sign-match]');
   if (pair) initMatch(pair);

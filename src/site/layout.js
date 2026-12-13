@@ -1,5 +1,5 @@
 // 공통 HTML 뼈대: 메타 태그, Open Graph, JSON-LD(@graph), 헤더 내비게이션, 이동 경로, 푸터
-import { DESIGN_ID, DESIGN_KEY, assignDesign } from '../domain/design-experiment.js';
+import { DESIGN_ID, DESIGN_KEY, LAST_SIGN_KEY, assignDesign } from '../domain/design-experiment.js';
 import { myodMenu, rankTabs } from './myod.js';
 import { navigationGroups, groupedLinks, headerGroups } from './purpose-navigation.js';
 import { SITE } from '../content/pages.js';
@@ -140,7 +140,7 @@ export function layout(page, ctx) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>${THEME_BOOT}</script>
-${cfg.designExperiment ? `<script>(${assignDesign.toString()})('${DESIGN_KEY}')</script>` : ''}
+${cfg.designExperiment ? `<script>(${assignDesign.toString()})('${DESIGN_KEY}','${LAST_SIGN_KEY}','${page.dailySign || ''}')</script>` : ''}
 <title>${esc(title)}</title>
 <meta name="description" content="${attr(page.description)}">
 <link rel="canonical" href="${attr(url)}">
