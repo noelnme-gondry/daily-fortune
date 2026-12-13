@@ -99,7 +99,7 @@ const themeSwitch = tr => `<div class="theme-switch" role="group" aria-labelledb
 function gaSnippet(id, page) {
   // 현재 URL과 이전 페이지의 공유 결과 쿼리를 제거한다. 캠페인 키는 표준 이름만 허용한다.
   return `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());if(document.documentElement?.dataset.design)gtag('set',{design_experiment:'${DESIGN_ID}',design_variant:document.documentElement.dataset.design});(function(){var u=new URL(location.href),k=new URLSearchParams(),ref='';u.searchParams.forEach(function(v,n){if(/^(utm_(source|medium|campaign|id|term|content)|gclid|fbclid)$/.test(n))k.set(n,v)});try{var r=new URL(document.referrer);ref=r.origin+r.pathname}catch(e){}var q=k.toString();gtag('config','${id}',{page_location:u.origin+u.pathname+(q?'?'+q:''),page_referrer:ref,page_title:${JSON.stringify(page.gaTitle || '')}||document.title});})();</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());(function(){var u=new URL(location.href),k=new URLSearchParams(),ref='';u.searchParams.forEach(function(v,n){if(/^(utm_(source|medium|campaign|id|term|content)|gclid|fbclid)$/.test(n))k.set(n,v)});try{var r=new URL(document.referrer);ref=r.origin+r.pathname}catch(e){}var q=k.toString(),arm=document.documentElement?.dataset?.design;gtag('config','${id}',{...(arm?{design_experiment:'${DESIGN_ID}',design_variant:arm}:{}),page_location:u.origin+u.pathname+(q?'?'+q:''),page_referrer:ref,page_title:${JSON.stringify(page.gaTitle || '')}||document.title});})();</script>
 `;
 }
 export function adSlot(ctx, name) {
