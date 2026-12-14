@@ -1,4 +1,5 @@
 import { LAST_SIGN_KEY, myodEnabled } from '../domain/design-experiment.js';
+import { compactHome } from './myod-home.js';
 import { ANIMAL_SLUG } from '../engine/core.js';
 import { tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
@@ -35,6 +36,8 @@ export function initMyod() {
     document.querySelectorAll('.myod-only').forEach(node => node.remove());
     return;
   }
+  const sample = document.querySelector('.home-reading:not(.m-sample)');
+  if (sample) compactHome(sample);
   // Use the existing product link so the catalog and artwork share a single destination.
   for (const card of document.querySelectorAll('.fortune-shop .fortune-product')) {
     const link = card.querySelector('[data-commerce-select]');

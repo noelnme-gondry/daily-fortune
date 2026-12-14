@@ -30,6 +30,41 @@ for(const variant of ['A','B']) test(`디자인 ${variant} 유지와 기본 이�
   for(const {params} of events) expect(params).toMatchObject({design_variant:variant,design_experiment:DESIGN_ID});
   expect(JSON.stringify(events)).not.toContain('1990');
 });
+for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내에서 기존 풀이와 링크 유지 ${prefix || 'ko'}`, async ({page})=>{
+  await seed(page,'A');
+  await page.goto(prefix + '/');
+  await expect(page.locator('.home-reading dd:visible')).toHaveCount(7);
+  await expect(page.locator('.home-intro')).toBeVisible();
+  const values = () => page.locator('.home-reading [data-example-score], .home-reading [data-example-area-score], .home-reading dd').allTextContents();
+  const original = await values();
+  const answers = await page.locator('.faq-item p').allTextContents();
+  const links = await page.locator('.home-services a,.reading-guides a,.reading-guide-links a,.foot-groups a').evaluateAll(nodes=>nodes.map(a=>a.href));
+  await page.evaluate(key=>localStorage.setItem(key,'B'),DESIGN_KEY);
+  await page.reload();
+  await expect(page.locator('.m-sample')).toBeVisible();
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('.m-sample dd:visible')).toHaveCount(1);
+  await expect(page.locator('.m-sample [data-example-area-score="career"]')).toBeVisible();
+  await expect(page.locator('.m-questions p:visible')).toHaveCount(0);
+  const faq = page.locator('.m-questions summary').first();
+  await faq.press('Enter');
+  await expect(page.locator('.m-questions p').first()).toBeVisible();
+  expect(await page.locator('.m-questions p').allTextContents()).toEqual(answers);
+  await faq.press('Space');
+  expect(await page.evaluate(()=>window.events.filter(e=>e.name==='faq_open' && e.params.design_variant==='B').length)).toBe(1);
+  for (const part of ['.m-sample','.m-resources','.m-directory']) await page.locator(part+' summary').press('Enter');
+  await expect(page.locator('.m-sample dd:visible')).toHaveCount(7);
+  expect(await values()).toEqual(original);
+  const visible = await page.locator('main a:visible, .site-foot a:visible').evaluateAll(nodes=>nodes.map(a=>a.href));
+  expect(visible).toEqual(expect.arrayContaining(links));
+  for (const width of [320,390,768,1024]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.locator('.m-sample-start').click();
+  await expect(page).toHaveURL(new RegExp(prefix + '/today/$'));
+  await expect(page.locator('#tool-form')).toBeVisible();
+});
 test('저장 거부 시 원본을 사용하고 실험 노출로 기록하지 않는다',async ({page})=>{
   await page.addInitScript(()=>{ Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}}); });
   await page.goto('/');

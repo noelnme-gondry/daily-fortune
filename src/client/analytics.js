@@ -49,8 +49,10 @@ export function initAutoEvents() {
       track('reading_detail_open', { detail_type: kind, tool: summary.closest('[data-tool]')?.dataset.tool });
     }
     if (e.target.closest('#result .chapter-card')) track('story_card_open', { tool: 'story' });
-    const faq = e.target.closest('.faq-button');
-    if (faq?.getAttribute('aria-expanded') === 'false') track('faq_open', { question: faq.textContent.slice(0, 90) });
+    const faq = e.target.closest('.faq-button, .m-questions summary');
+    if (faq && (faq.matches('summary') ? !faq.parentElement.open : faq.getAttribute('aria-expanded') === 'false')) {
+      track('faq_open', { question: faq.textContent.slice(0, 90) });
+    }
     const a = e.target.closest('a');
     if (a?.hasAttribute('data-zodiac-handoff')) {
       track('zodiac_personal_click', { area: a.dataset.zodiacHandoff, reading_date: a.dataset.readingDateIso, reading_target: a.dataset.readingTarget, tool: a.dataset.readingPeriod });
