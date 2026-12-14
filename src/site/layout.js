@@ -162,10 +162,10 @@ ${page.noindex ? '' : `<link rel="alternate" hreflang="ko" href="${attr(`${ctx.s
 <meta name="twitter:description" content="${attr(page.description)}">
 <meta name="twitter:image" content="${img}">
 ${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#f4f1ea">
-<link rel="icon" href="/favicon.ico?v=seal" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/favicon.svg?v=seal" type="image/svg+xml">
-<link rel="icon" href="/favicon-48.png?v=seal" type="image/png" sizes="48x48">
-<link rel="icon" href="/favicon-32.png?v=seal" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.ico?v=myod1" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon-48.png?v=myod1" type="image/png" sizes="48x48">
+<link rel="icon" href="/favicon-32.png?v=myod1" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.svg?v=myod1" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=seal">
 <link rel="manifest" href="${ctx.lang === 'en' ? '/en' : ''}/site.webmanifest?v=seal">
 <link rel="preconnect" href="https://fonts.googleapis.com">

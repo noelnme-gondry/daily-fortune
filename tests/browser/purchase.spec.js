@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
+import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { NICEPAY_PAYMENT_METHODS } from '../../src/domain/payment-methods.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000001';
-const methods = ['card', 'naverpayCard', 'kakaopay'];
+const methods = NICEPAY_PAYMENT_METHODS.map(m => m.id);
 test.beforeEach(async ({ page }) => {
   // 회귀 검증이 실제 결제 상점 설정에 영향을 주지 않도록 공개 설정만 고정한다.
   await page.route('**/api/commerce/config', route => route.fulfill({ json: { enabled: false, mode: 'sandbox', methods } }));
@@ -31,6 +33,42 @@ test('홈 상품군은 두 개이고 각각 990원 단건 구매 경로로 연�
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('.shop-order-summary')).toContainText('990원');
 });
+test('B 주문 확인은 활성 설정에서 결제 수단을 노출하고 실제 결제 전 멈춘다', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key, 'B'), DESIGN_KEY);
+  await mockCheckout(page);
+  await page.goto('/shop/bundle/');
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await fillPerson(page, 'a');
+  await page.locator('[data-purchase-submit]').click();
+  await expect(page.locator('#purchase-method option')).toHaveText(NICEPAY_PAYMENT_METHODS.map(m => m.label));
+  await expect(page.locator('#purchase-method option[value="samsungpayCard"]')).toHaveText('삼성페이(카드)');
+  await expect(page.locator('#purchase-method option[value="bank"]')).toHaveText('계좌이체');
+  await expect(page.locator('[data-purchase-pay]')).toBeEnabled();
+  await expect(page.locator('[data-purchase-status]')).toContainText('테스트 결제');
+});
+
+test('B 운세책 미리보기는 동의 후 직장운 최고 달과 풀이를 보여주고 수정 시 초기화한다', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key, 'B'), DESIGN_KEY);
+  await page.goto('/shop/bundle/');
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await fillPerson(page, 'a');
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
+  await page.locator('[data-preview-options] summary').click();
+  await page.locator('[data-preview-request]').click();
+  const frame = page.frameLocator('[data-preview-summary] iframe');
+  await expect(frame.locator('.book-month-card')).toHaveCount(1);
+  await expect(frame.locator('.book-month-areas')).toContainText(/직장운 \d+점/);
+  await expect(frame.locator('.book-month-bars span')).toHaveCount(7);
+  await expect(page.locator('.shop-order-summary, .fortune-shop .shop-nav, .purchase-method:visible')).toHaveCount(0);
+  await expect(page.locator('[data-purchase-status]')).toContainText('지금은 결제할 수 없어요');
+  await expect(page.locator('[data-preview-request]')).toBeHidden();
+  await page.locator('[data-purchase-edit]').click();
+  await expect(page.locator('[data-preview-summary]')).toBeEmpty();
+  await page.getByRole('button', { name: /주문 내용 확인/ }).click();
+  await page.locator('[data-preview-options] summary').click();
+  await expect(page.locator('[data-preview-request]')).toBeVisible();
+});
+
 for (const product of ['bundle', 'compatibility']) test(`${product}: 정보 입력에서 서버 미리보기·주문 확인까지, 결제 미설정 시 구매 차단`, async ({ page }) => {
   await page.goto(`/shop/${product}/`);
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
@@ -88,13 +126,19 @@ test('320px에서도 상품 선택과 궁합 입력이 가로로 넘치지 않�
 });
 
 for (const method of methods) test(`${method}: 선택한 결제수단이 서버 요청과 NICEPAY 호출까지 유지된다`, async ({ page }) => {
+  await page.addInitScript(() => {
+    window.paymentSteps = [];
+    window.gtag = (cmd, event, data) => {
+      if (cmd === 'event' && ['payment_attempt', 'add_payment_info'].includes(event)) window.paymentSteps.push([event, data.payment_type]);
+    };
+  });
   await mockCheckout(page);
   await page.goto('/shop/lifetime/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await fillPerson(page, 'a');
   await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   const select = page.locator('[data-purchase-review]').getByLabel('결제수단', { exact: true });
-  await expect(select.locator('option')).toHaveCount(3);
+  await expect(select.locator('option')).toHaveCount(methods.length);
   await select.selectOption(method);
   const button = page.getByRole('button', { name: '동의하고 990원 결제하기', exact: true });
   await expect(button).toBeEnabled();
@@ -102,19 +146,20 @@ for (const method of methods) test(`${method}: 선택한 결제수단이 서버 
   await button.click();
   expect((await requested).postDataJSON()).toEqual({ method });
   await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method, amount: 990, orderId });
+  expect(await page.evaluate(() => window.paymentSteps)).toEqual([['payment_attempt', method], ['add_payment_info', method]]);
   await expect(button).toBeEnabled();
 });
 
-test('미결제 주문도 설정된 간편결제만 표시하고 다른 수단으로 다시 시도한다', async ({ page }) => {
-  await mockCheckout(page, ['naverpayCard', 'kakaopay']);
+for (const [initial, next] of [['naverpayCard', 'kakaopay'], ['samsungpayCard', 'bank']]) test(`미결제 주문도 설정된 수단만 표시하고 ${initial}에서 ${next}로 변경할 수 있다`, async ({ page }) => {
+  await mockCheckout(page, [initial, next]);
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PENDING', amount: 990, title: '평생 사주', canPay: true } }));
   await page.goto(`/shop/result/?orderId=${orderId}`);
   const select = page.getByLabel('결제수단', { exact: true });
   await expect(select.locator('option')).toHaveCount(2);
-  await expect(select).toHaveValue('naverpayCard');
-  await select.selectOption('kakaopay');
+  await expect(select).toHaveValue(initial);
+  await select.selectOption(next);
   await page.getByRole('button', { name: '990원 결제 다시 시도', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method: 'kakaopay', amount: 990, orderId });
+  await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method: next, amount: 990, orderId });
   await expect(select).toBeEnabled();
 });
 

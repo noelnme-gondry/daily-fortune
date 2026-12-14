@@ -10,6 +10,18 @@ import { withLanguage } from '../src/i18n/runtime.js';
 const today = { y: 2026, m: 12, d: 2 };
 const person = { name: '책 검증', y: 1991, m: 7, d: 21, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '09:15' };
 
+test('결제 전 직장운 한 쪽은 운세책 3부에 실리는 카드 원문 하나만 사용한다', () => {
+  const input = { productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true };
+  const { excerpt } = createFortuneReport({ ...input, previewArea: 'career' }, today);
+  const paid = createFortuneReport(input, today);
+  const card = excerpt.match(/<body>([\s\S]+)<\/body>/)[1];
+  assert.equal((card.match(/<article/g) || []).length, 1);
+  assert.match(card, /직장운이 가장 높은 달/);
+  const third = paid.reports.book.split('id="part-3"')[1].split('id="part-4"')[0];
+  assert.ok(third.includes(card));
+  assert.equal(paid.excerpt, undefined);
+});
+
 test('운세책은 표지·목차와 네 파트를 담고 목차의 모든 링크가 책 안의 위치로 이어진다', () => {
   const { reports, title } = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true }, today);
   const html = reports.book;

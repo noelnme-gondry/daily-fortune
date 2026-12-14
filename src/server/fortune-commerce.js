@@ -254,7 +254,13 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
     res.json({ enabled, mode: config.mode, methods: config.methods || ['card'] });
   });
   router.post('/preview', (req, res, next) => {
-    try { requireSaleProduct(req.body); if (req.body.quantity !== undefined && req.body.quantity !== 1) throw new PurchaseError('미리보기는 한 사람의 운세에서 이용할 수 있습니다.'); const r = createFortuneReport(req.body); res.json({ productId: r.product.id, title: r.title, summary: r.summary, amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear }); } catch (e) { next(e); }
+    try {
+      requireSaleProduct(req.body);
+      if (req.body.quantity !== undefined && req.body.quantity !== 1) throw new PurchaseError('미리보기는 한 사람의 운세에서 이용할 수 있습니다.');
+      const r = createFortuneReport(req.body);
+      res.json({ productId: r.product.id, title: r.title, summary: r.careerPreview || r.summary,
+        ...(r.excerpt ? { excerpt: r.excerpt } : {}), amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear });
+    } catch (e) { next(e); }
   });
   router.post('/orders', async (req, res, next) => { try { const order = await service.create(req.body, req.fortuneOwner); res.status(201).json(publicOrder(order)); } catch (e) { next(e); } });
   router.get('/orders', async (req, res, next) => { try { res.json(await service.list(req.fortuneOwner)); } catch (e) { next(e); } });

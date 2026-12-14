@@ -10,6 +10,7 @@ import { createOrderStore, createCommerceService, createCommerceRouter } from '.
 import { createFortuneReport } from '../src/server/fortune-report.js';
 import { nicepayConfig, createNicepayGateway, sha256, verifyNicepayPayment } from '../src/server/nicepay.js';
 import { FORTUNE_PRODUCTS } from '../src/domain/fortune-products.js';
+import { NICEPAY_PAYMENT_METHODS } from '../src/domain/payment-methods.js';
 import { createSite } from '../src/site/render.js';
 
 const person = { name: '테스트', calendar: 'solar', y: 1990, m: 5, d: 17, gender: 'M', noTime: true, timeMode: 'exact' };
@@ -17,7 +18,7 @@ const input = (productId = 'bundle') => ({ productId, people: productId === 'com
 async function fixture(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fortune-commerce-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const config = { enabled: true, mode: 'sandbox', origin: 'https://fortune.example', clientId: 'S2_test_only', secretKey: 'unit-test-key', directory: dir, methods: ['card', 'naverpayCard', 'kakaopay'] };
+  const config = { enabled: true, mode: 'sandbox', origin: 'https://fortune.example', clientId: 'S2_test_only', secretKey: 'unit-test-key', directory: dir, methods: NICEPAY_PAYMENT_METHODS.map(m => m.id) };
   const store = createOrderStore(dir), payments = new Map();
   let approvals = 0, cancellations = 0, failApproval = false, failCancel = false;
   const payment = (order, status = 'ready') => { const p = { resultCode: '0000', tid: 'TEST_TID', orderId: order.id, amount: 990, balanceAmt: status === 'cancelled' ? 0 : 990, currency: 'KRW', ediDate: '2026-11-16T12:00:00+09:00', status }; p.signature = sha256(`${p.tid}${p.amount}${p.ediDate}${config.secretKey}`); return p; };
@@ -279,6 +280,17 @@ test('PG 네트워크·비 JSON 오류도 내부 응답을 노출하지 않는 �
   }
 });
 
+test('운영 결제수단 5개를 함께 설정해도 삼성페이와 계좌이체를 포함해 결제가 열린다', () => {
+  const config = nicepayConfig({
+    NICEPAY_MODE: 'live', PAYMENTS_LIVE_ENABLED: 'true', NICEPAY_CLIENT_ID: 'R2_test', NICEPAY_SECRET_KEY: 'test',
+    SITE_URL: 'https://fortune.example', FORTUNE_ORDERS_DIR: '/tmp/fortune-test',
+    NICEPAY_METHODS: 'card,naverpayCard,kakaopay,samsungpayCard,bank',
+  });
+  assert.equal(config.enabled, true);
+  assert.equal(config.mode, 'live');
+  assert.deepEqual(config.methods, NICEPAY_PAYMENT_METHODS.map(m => m.id));
+});
+
 test('결제수단 설정은 세 SDK 값을 보존하고 간편결제만 허용한 상점도 열며 잘못된 목록은 닫는다', () => {
   const env = { NICEPAY_CLIENT_ID: 'S2_test', NICEPAY_SECRET_KEY: 'test', SITE_URL: 'https://fortune.example', FORTUNE_ORDERS_DIR: '/tmp/fortune-test', NICEPAY_METHODS: 'card,naverpayCard,kakaopay' };
   const config = nicepayConfig(env);
@@ -287,10 +299,12 @@ test('결제수단 설정은 세 SDK 값을 보존하고 간편결제만 허용�
   const easyOnly = nicepayConfig({ ...env, NICEPAY_METHODS: ' NAVERPAYCARD, kakaopay,naverpayCard ' });
   assert.equal(easyOnly.enabled, true);
   assert.deepEqual(easyOnly.methods, ['naverpayCard', 'kakaopay']);
+  const added = nicepayConfig({ ...env, NICEPAY_METHODS: ' SAMSUNGPAYCARD, Bank, samsungpayCard ' });
+  assert.deepEqual(added.methods, ['samsungpayCard', 'bank']);
   for (const invalid of ['', 'card,', 'card,vbank', 'NICEPAY_METHODS']) assert.equal(nicepayConfig({ ...env, NICEPAY_METHODS: invalid }).enabled, false);
 });
 
-for (const method of ['card', 'naverpayCard', 'kakaopay']) test(`${method}: 선택한 결제수단을 SDK 요청에 전달하고 가격·주문·서버 복귀 주소를 유지한다`, async t => {
+for (const { id: method } of NICEPAY_PAYMENT_METHODS) test(`${method}: 선택한 결제수단을 SDK 요청에 전달하고 가격·주문·서버 복귀 주소를 유지한다`, async t => {
   const f = await fixture(t);
   const payment = await f.service.payment(f.order.id, 'owner-a', method);
   assert.equal(payment.method, method);
@@ -304,7 +318,7 @@ for (const method of ['card', 'naverpayCard', 'kakaopay']) test(`${method}: 선�
 test('미설정 결제수단·잘못된 SDK 값·타인 주문은 결제 요청을 만들지 못한다', async t => {
   const f = await fixture(t);
   const restricted = createCommerceService({ config: { ...f.config, methods: ['naverpayCard'] }, store: f.store });
-  for (const method of ['card', 'kakaopay', 'naverpaycard', 'card,naverpayCard,kakaopay', '', null, ['naverpayCard']]) await assert.rejects(restricted.payment(f.order.id, 'owner-a', method), e => e.status === 400);
+  for (const method of ['card', 'kakaopay', 'samsungpayCard', 'bank', 'naverpaycard', 'card,naverpayCard,kakaopay', '', null, ['naverpayCard']]) await assert.rejects(restricted.payment(f.order.id, 'owner-a', method), e => e.status === 400);
   await assert.rejects(restricted.payment(f.order.id, 'owner-a'), e => e.status === 400);
   await assert.rejects(restricted.payment(f.order.id, 'owner-b', 'naverpayCard'), e => e.status === 404);
 });
@@ -313,7 +327,7 @@ test('실제 API: 공개 수단 목록과 선택한 결제수단을 연결하고
   const f = await fixture(t);
   const app = createCommerceRouter({ config: f.config, store: f.store });
   const config = await request(app, '/config');
-  assert.deepEqual(config.json(), { enabled: true, mode: 'sandbox', methods: ['card', 'naverpayCard', 'kakaopay'] });
+  assert.deepEqual(config.json(), { enabled: true, mode: 'sandbox', methods: f.config.methods });
   assert.doesNotMatch(config.text, /unit-test-key|S2_test_only/);
   const cookie = String(config.headers['set-cookie']).split(';')[0];
   const created = await request(app, '/orders', { method: 'POST', cookie, body: input() });

@@ -24,7 +24,7 @@ export function syncTime(form, who, want) {
   f('branch').hidden = mode !== 'branch';
   f('time').disabled = f('branch').disabled = noTime;
   form.querySelectorAll(`input[name="${who}-tmode"]`).forEach((r) => { r.disabled = noTime; });
-  $(`#${who}-time-hint`, form).textContent = noTime ? TIME_HINT.none : mode === 'exact' ? TIME_HINT.exact : `${TIME_HINT.branch}${note ? ` ${note}` : ''}`;
+  ($(`#${who}-time-hint`, form) || document.getElementById(`${who}-time-hint`)).textContent = noTime ? TIME_HINT.none : mode === 'exact' ? TIME_HINT.exact : `${TIME_HINT.branch}${note ? ` ${note}` : ''}`;
   return off;
 }
 export function fillForm(form, who, p) {

@@ -6,7 +6,7 @@ import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
 import { fortuneProduct } from '../domain/fortune-products.js';
-import { bundleBook } from './bundle-book.js';
+import { bundleBook, bookExcerpt } from './bundle-book.js';
 import { tojeongPlain } from '../domain/tojeong-plain.js';
 import { tojeongPremium, lifetimePremium, compatibilityPremium, reportDocument } from './premium-report.js';
 import { annualPassages, lifetimePassages, pairPassages, tojeongPassages, paidPassages } from './reading-passages.js';
@@ -60,7 +60,10 @@ export function createFortuneReport(input, today = todayKST()) {
       const chart = buildChart(engineInput(people[0]));
       const tj = calculateTojeong(people[0], tojeongYear);
       const book = bundleBook({ chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
-      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${targetYear}년`, summary: book.summary, reports: { book: book.html } };
+      const peak = input.previewArea === 'career' && book.peak;
+      const careerPreview = peak && `${targetYear}년 직장운이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;
+      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${targetYear}년`, summary: book.summary,
+        ...(peak ? { careerPreview, excerpt: bookExcerpt(book.career) } : {}), reports: { book: book.html } };
     }
     let targetYear = null, title, summary, body, passages;
     if (product.id === 'tojeong') {

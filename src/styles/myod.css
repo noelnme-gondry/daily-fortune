@@ -1,5 +1,6 @@
 @import "./myod-rank.css";
 @import "./myod-home.css";
+@import "./myod-reading.css";
 @font-face { font-family: Pretendard; src: url('/myod/Medium.woff2') format('woff2'); font-weight: 400 599; font-display: swap; }
 @font-face { font-family: Pretendard; src: url('/myod/ExtraBold.woff2') format('woff2'); font-weight: 600 950; font-display: swap; }
 .myod-only, [data-pillar-board]:empty, [data-sign-match]:empty { display: none; }

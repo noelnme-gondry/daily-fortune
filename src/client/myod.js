@@ -36,6 +36,17 @@ export function initMyod() {
     document.querySelectorAll('.myod-only').forEach(node => node.remove());
     return;
   }
+  document.querySelectorAll('a[href$="#today-birth-time-comparison"]').forEach(link => link.closest('p')?.remove());
+  document.querySelector('[aria-labelledby="today-birth-time-comparison"]')?.remove();
+  const profile = document.querySelector('.profiles-tab');
+  if (profile) profile.textContent = tr('마이페이지', 'My page');
+  const coach = document.querySelector('[data-profile-coach] p');
+  if (coach) coach.textContent = tr('마이페이지에서 저장한 사람을 고르거나 수정하고 구매한 운세도 볼 수 있어요.', 'Open My page to edit people and find your purchased reports.');
+  document.querySelectorAll('.site-menu a[href$="/shop/orders/"], .site-foot a[href$="/shop/orders/"]').forEach(link => (link.closest('li') || link).remove());
+  if (document.querySelector('[data-fortune-product], .fortune-shop .shop-hero')) {
+    document.querySelector('.fortune-shop .shop-nav')?.remove();
+    document.querySelector('[data-fortune-product="bundle"] .shop-order-summary')?.remove();
+  }
   const sample = document.querySelector('.home-reading:not(.m-sample)');
   if (sample) compactHome(sample);
   // Use the existing product link so the catalog and artwork share a single destination.
