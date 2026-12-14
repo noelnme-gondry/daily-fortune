@@ -24,6 +24,8 @@ import { zodiacHandoff } from './zodiac-handoff.js';
 import { observeView } from './view-tracking.js';
 import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
+import { myodEnabled } from '../domain/design-experiment.js';
+import { arrangeReadingForm, personalizeOffer } from './myod-reading.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const scrollBehavior = event => event.detail === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -84,6 +86,8 @@ export async function mount(root) {
   const lifeTool = mode === 'lifetime' ? await import('./life-tool.js') : null;
   const form = $('#tool-form', root);
   const daily = mode === 'today' || mode === 'tomorrow';
+  const compact = myodEnabled() && ['today', 'tomorrow', 'week', 'month', 'year'].includes(mode);
+  const refreshSaveButton = compact ? arrangeReadingForm(form) : null;
   const handoff = daily ? zodiacHandoff(location.search, location.hash) : null;
   // 띠별 상세에서 넘어온 입력·계산·결과는 entry_point=zodiac으로 묶어 집계한다(주소 쿼리는 GA로 보내지 않는다).
   if (handoff) originEntry = 'zodiac';
@@ -123,6 +127,7 @@ export async function mount(root) {
   function syncFormVisibility() {
     if (!root.classList.contains('has-result')) return;
     form.hidden = !editing;
+    if (compact) out.hidden = editing;
     root.querySelectorAll('[data-edit-profile]').forEach(button => button.setAttribute('aria-expanded', String(!form.hidden)));
   }
 
@@ -198,7 +203,9 @@ export async function mount(root) {
     }
     showError('');
     const details = p => `${p.name ? `${profileLabel(p)} · ` : ''}${p.calendar === 'lunar' ? tr('음력', 'Lunar') : tr('양력', 'Solar')}${p.leap ? tr(' 윤달', ' leap month') : ''} ${p.y}.${p.m}.${p.d} · ${p.gender === 'F' ? tr('여성', 'Female') : tr('남성', 'Male')} · ${p.noTime ? tr('시간 모름', 'Time unknown') : p.timeMode === 'branch' ? tr('시진 입력', 'Hour-period input') : p.time || tr('시간 모름', 'Time unknown')}`;
-    let html = `<section class="applied-profile" aria-label="${tr('이 풀이에 적용한 출생 정보', 'Birth details used for this reading')}"><div><strong>${tr('이 풀이의 출생 정보', 'Details used for this reading')}</strong><p>${esc(details(a))}${b ? `<br>${esc(details(b))}` : ''}</p></div><button type="button" class="sbtn result-edit-top" data-edit-profile aria-controls="tool-form" aria-expanded="false">${tr('출생 정보 수정', 'Edit birth details')}</button></section>` + readingNavigation(tabMode, today) + readingControls();
+    const profileActions = `<button type="button" class="sbtn result-edit-top" data-edit-profile aria-controls="tool-form" aria-expanded="false">${tr('출생 정보 수정', 'Edit birth details')}</button>`;
+    const switchPerson = `<button type="button" class="sbtn" data-manage-profiles aria-controls="profile-manager" aria-haspopup="dialog">${tr('다른 사람 선택', 'Choose a person')}</button>`;
+    let html = `<section class="applied-profile" aria-label="${tr('이 풀이에 적용한 출생 정보', 'Birth details used for this reading')}"><div><strong>${tr('이 풀이의 출생 정보', 'Details used for this reading')}</strong><p>${esc(details(a))}${b ? `<br>${esc(details(b))}` : ''}</p></div>${compact ? `<div class="m-profile-actions">${profileActions}${switchPerson}</div>` : profileActions}</section>` + readingNavigation(tabMode, today, compact) + (compact ? '' : readingControls());
     let res;
     let leaderRank;
     if (daily) {
@@ -206,7 +213,7 @@ export async function mount(root) {
       const target = handoff?.date || (mode === 'today' ? today : tomorrow);
       const dayType = isoDate(target) === isoDate(tomorrow) ? 'tomorrow' : isoDate(target) === isoDate(today) ? 'today' : 'dated';
       res = day(ca, target, dayType);
-      html += dayView(res, { scope: 'reading' });
+      html += dayView(res, { scope: 'reading', identity: ca.key });
     }
     else if (mode === 'week') { res = week(ca, today); html += weekView(res, today); }
     else if (mode === 'month') { res = month(ca, today.y, today.m); html += monthView(res, today); }
@@ -221,7 +228,7 @@ export async function mount(root) {
       leaderRank = rankTool.sajuRank(buildChart(toEngine({ ...a, noTime: true })), rankTool.RANK_TABLE);
       html += rankTool.rankView(res, ca, leaderRank);
     }
-    if (!pair && mode !== 'manseryeok') html += `<section class="chart-disclosure">${chartCard(ca, a, today)}</section>`;
+    if (!pair && mode !== 'manseryeok') html += `<section class="chart-disclosure">${chartCard(ca, a, today, { compact })}</section>`;
     html += '<div class="result-action-group">';
     const share = shareFor(mode, res, ca, cb, today, yr);
     if (share) {
@@ -229,14 +236,16 @@ export async function mount(root) {
       html += rankTool ? `<div class="rank-share" id="rank-share" data-rank-locked hidden>${shareHtml}</div>` : shareHtml;
     }
     html += nextToolsHtml(mode, today);
-    html += `<div class="result-actions"><button type="button" class="sbtn" data-save-result>${tr('다음에 바로 보기: 이 기기에 저장', 'Save on this device for next time')}</button><span class="hint" data-result-storage role="status"></span></div>`;
+    if (compact) html += '<span class="hint" data-result-storage role="status"></span>';
+    else html += `<div class="result-actions"><button type="button" class="sbtn" data-save-result>${tr('다음에 바로 보기: 이 기기에 저장', 'Save on this device for next time')}</button><span class="hint" data-result-storage role="status"></span></div>`;
     if (a.noTime || b?.noTime) html += `<p class="hint">${tr('시간 모름으로 시주를 제외했습니다. 시간을 알면 입력 정보에서 추가할 수 있어요.', 'The unknown birth time omits the hour pillar. Add the time in your details when available.')}</p>`;
     html += '</div>';
     if (pair) html += compatTool.compatMatchesShell(ca, cb);
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
     const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key);
-    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea);
+    const customize = compact && daily && !isEnglish() ? offer => personalizeOffer(offer, ca, today.y + 1) : null;
+    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, customize);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
     const saveRow = out.querySelector('.result-actions'), summaryBox = out.querySelector('[data-result-summary]');
     if (saveRow && summaryBox && summaryBox.parentElement === out) { saveRow.classList.add('is-top'); summaryBox.after(saveRow); }
@@ -244,7 +253,7 @@ export async function mount(root) {
     if (banner) {
       out.append(banner);
     }
-    applyReadingPreferences(out);
+    if (!compact) applyReadingPreferences(out);
     if (handoff) {
       stopHandoffView?.();
       const body = out.querySelector('#reading-' + handoff.key + ' .daily-outlook');
@@ -287,6 +296,7 @@ export async function mount(root) {
   finally { form.inert = false; }
   persist.checked = !!savedA;
   try { const preference = sessionStorage.getItem('ohaeng:save-device'); if (preference !== null) persist.checked = preference === 'true'; } catch { /* 접근 제한 */ }
+  refreshSaveButton?.();
   persist.addEventListener('change', () => { track('profile_save_toggle', { tool: mode, save_enabled: persist.checked }); try { sessionStorage.setItem('ohaeng:save-device', String(persist.checked)); } catch { /* 접근 제한 */ } });
   const legacy = ['a', 'b'].map(takeLegacy);
   if (legacy.some(Boolean)) storageStatus.textContent = tr("이전 버전에서 자동 저장된 입력을 불러왔습니다. 다음 방문에도 쓰려면 ‘이 기기에 저장’을 선택하세요.", "Loaded details saved by an earlier version. Select “Save on this device” to keep them for future visits.");
@@ -305,12 +315,13 @@ export async function mount(root) {
   const savedEntry = $('[data-saved-entry]', root);
   if (savedEntry && a0 && !check(a0)) {
     const restored = readForm(form, 'a');
+    if (compact) $('[data-edit-profile]', savedEntry).textContent = tr('정보 수정', 'Edit details');
     savedEntry.hidden = false;
     form.hidden = true;
     const calendar = a0.calendar === 'lunar' ? tr('음력', 'Lunar') : tr('양력', 'Solar');
     const gender = a0.gender === 'F' ? tr('여성', 'Female') : tr('남성', 'Male');
     const time = a0.noTime ? tr('시간 모름', 'Time unknown') : a0.timeMode === 'branch' ? tr('시진 입력', 'Hour-period input') : a0.time;
-    $('[data-saved-summary]', savedEntry).textContent = `${calendar} ${a0.y}.${a0.m}.${a0.d} · ${gender} · ${time}`;
+    $('[data-saved-summary]', savedEntry).textContent = `${compact && a0.name ? a0.name + ' · ' : ''}${calendar} ${a0.y}.${a0.m}.${a0.d} · ${gender} · ${time}`;
     $('[data-saved-result]', savedEntry).addEventListener('click', () => {
       track('saved_result_open', { tool: mode });
       if (render(restored, null, restoreOrigin)) focusResult();
@@ -322,9 +333,15 @@ export async function mount(root) {
     const people = await listPeople();
     for (const slot of slots) {
       const select = picker(slot), selected = select.value || (slot === 'a' ? a0 : b0)?.profileId;
-      select.closest('.profile-picker').hidden = people.length === 0;
+      const recent = compact && sessionLoad(slot);
+      const temporary = recent && !recent.profileId && !check(recent);
+      select.closest('.profile-picker').hidden = people.length === 0 && !temporary;
       select.innerHTML = `<option value="">${tr('직접 입력 · 새 사람', 'Enter details · new person')}</option>${people.map(person => `<option value="${esc(person.id)}">${esc(profileLabel(person.profile))} · ${person.profile.y}.${person.profile.m}.${person.profile.d}</option>`).join('')}`;
-      select.value = people.some(person => person.id === selected) ? selected : '';
+      if (temporary) {
+        const label = tr('최근 입력', 'Last entry') + ' · ' + profileLabel(recent);
+        select.add(new window.Option(label, 'recent'), 0);
+      }
+      select.value = temporary && (!selected || selected === 'recent') ? 'recent' : people.some(person => person.id === selected) ? selected : '';
       if (selected && change.deleted === selected) {
         if (slot === 'a') a0 = null; else b0 = null;
       }
@@ -346,9 +363,19 @@ export async function mount(root) {
     if (slot === 'a') a0 = profile; else b0 = profile;
     fillForm(form, slot, profile); picker(slot).value = profile.profileId || '';
     showError('');
+    if (compact && !profile.profileId) {
+      picker(slot).value = 'recent';
+      storageStatus.textContent = tr('이 탭에서 마지막으로 본 정보를 불러왔어요.', 'Restored the latest details in this tab.');
+      return;
+    }
     storageStatus.textContent = tr('저장한 사람을 입력창에 불러왔습니다. 아래 보기 버튼을 눌러야 새 정보가 운세에 반영됩니다.', 'Loaded this person into the form. Press the reading button to apply these details.');
   }
   for (const slot of slots) picker(slot).addEventListener('change', async event => {
+    if (compact && event.target.value === 'recent') {
+      const recent = sessionLoad(slot);
+      if (recent) applyPerson(recent, slot);
+      return;
+    }
     if (!event.target.value) {
       fillForm(form, slot, { gender: '', calendar: 'solar', y: 0, m: 0, d: 0 });
       $(`#${slot}-time`, form).value = '';
@@ -394,6 +421,7 @@ export async function mount(root) {
     if (event.target.closest('[data-edit-profile]')) {
       editing = true;
       form.hidden = false;
+      if (compact) out.hidden = true;
       if (savedEntry) savedEntry.hidden = true;
       root.querySelectorAll('[data-edit-profile]').forEach(button => button.setAttribute('aria-expanded', 'true'));
       // 저장한 정보를 고치러 온 사람에게는 이름·저장·삭제 칸을 접지 않고 보여 준다.
@@ -408,7 +436,7 @@ export async function mount(root) {
       const panel = $('#calendar-day-detail', out);
       selectedDateButton = dateButton;
       out.querySelectorAll('[data-reading-date]').forEach(button => button.setAttribute('aria-pressed', String(button === dateButton)));
-      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(day(currentChart, { y, m, d }), { banner: false, scope: `detail-${isoDate({ y, m, d })}` })}`;
+      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(day(currentChart, { y, m, d }), { banner: false, identity: currentChart.key, scope: `detail-${isoDate({ y, m, d })}` })}`;
       panel.hidden = false;
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ behavior: scrollBehavior(event), block: 'nearest' });
@@ -422,6 +450,7 @@ export async function mount(root) {
   });
   const checkDate = () => {
     const detail = $('#calendar-day-detail', out);
+    if (compact && editing) return;
     if (document.visibilityState !== 'visible' || submitting || !currentInputs || document.querySelector('dialog[open]') || (detail && !detail.hidden)) return;
     if (isoDate(todayKST()) !== root.dataset.date) render(currentInputs.a, currentInputs.b, 'date_refresh');
   };
@@ -432,11 +461,16 @@ export async function mount(root) {
   $('[data-delete-profile]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = false; $('[data-confirm-delete-all]', form).focus(); });
   $('[data-cancel-delete-all]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); });
   $('[data-confirm-delete-all]', form).addEventListener('click', async () => {
-    try { await removeSaved(); a0 = b0 = null; persist.checked = false; if (savedEntry) savedEntry.hidden = true; try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* 접근 제한 */ } storageStatus.textContent = tr("이 기기의 저장한 사람과 나·상대 정보를 모두 삭제했습니다. 토정비결 정보는 유지됩니다. 화면의 입력은 다음 이동까지만 남습니다.", "Deleted all saved people and both saju profiles. Your Tojeong details are unchanged. The current form remains until you leave this page."); $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); }
+    try { await removeSaved(); a0 = b0 = null; if (compact) await refreshPeople(); persist.checked = false; refreshSaveButton?.(); if (savedEntry) savedEntry.hidden = true; try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* 접근 제한 */ } storageStatus.textContent = tr("이 기기의 저장한 사람과 나·상대 정보를 모두 삭제했습니다. 토정비결 정보는 유지됩니다. 화면의 입력은 다음 이동까지만 남습니다.", "Deleted all saved people and both saju profiles. Your Tojeong details are unchanged. The current form remains until you leave this page."); $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); }
     catch { storageStatus.textContent = tr("삭제에 실패했습니다. 저장소 접근을 허용한 뒤 다시 시도해 주세요.", "Could not delete saved details. Allow browser storage and try again."); }
   });
   async function remember(a, b) {
     const temporary = sessionSave('a', a) && (!b || sessionSave('b', b));
+    if (compact && temporary && !persist.checked) {
+      a0 = a;
+      picker('a').value = '';
+      try { await refreshPeople(); } catch { /* Session storage still works without IndexedDB. */ }
+    }
     if (!persist.checked) { storageStatus.textContent = temporary ? tr("현재 탭에만 임시로 유지됩니다. 기존 기기 저장본은 삭제 버튼으로 지울 수 있습니다.", "Kept temporarily in this tab. Use Delete to remove any existing saved profiles.") : tr("이 브라우저는 저장을 제한하고 있습니다. 현재 화면에서만 결과를 볼 수 있습니다.", "This browser restricts storage. Results are available on this page only."); return temporary; }
     try {
       a0 = await save('a', a); if (b) b0 = await save('b', b);
@@ -474,6 +508,10 @@ export async function mount(root) {
     }
     if (render(a, b, 'form')) {
       await remember(a, b);
+      if (compact) {
+        const status = $('[data-result-storage]', out);
+        if (status && (persist.checked || !sessionLoad('a'))) status.textContent = storageStatus.textContent;
+      }
       focusResult();
     }
     } finally { submitting = false; }

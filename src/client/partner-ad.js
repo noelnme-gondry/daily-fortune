@@ -32,7 +32,7 @@ export function clearResultWithPartnerAd(out) {
   initCommerceLists();
 }
 
-export function renderResultWithPartnerAd(out, html, resultParams = {}, offerArea) {
+export function renderResultWithPartnerAd(out, html, resultParams = {}, offerArea, customizeOffer) {
   stopSectionTracking.forEach(stop => stop?.());
   stopSectionTracking = [];
   stopResultTracking?.();
@@ -56,6 +56,7 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}, offerAre
         || premium.content.querySelector('[data-daily-offer="contents"]');
       const offer = variant.content.firstElementChild.cloneNode(true);
       offer.dataset.readingOffer = key;
+      if (currentEdition) customizeOffer?.(offer);
       area.after(offer);
     }
   } else if (premium) out.append(premium.content.cloneNode(true));

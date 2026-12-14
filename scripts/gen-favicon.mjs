@@ -1,35 +1,37 @@
-// 파비콘은 작게 보이므로 로고의 여백과 반짝이를 빼고 해 얼굴만 꽉 차게 만든다.
+// M.Y.O.D 탭 아이콘. 16px에는 첫 글자와 마침표만 남긴다.
 // 재생성: node scripts/gen-favicon.mjs (gen-brand.mjs도 함께 실행한다)
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 
-const source = new URL('../assets/brand/sun-logo.png', import.meta.url).pathname;
 const publicDir = new URL('../public/', import.meta.url);
-
-// 원본 1254px 기준 반짝이 영역과 해의 외곽
-const SPARKLE = { x0: 755, x1: 891, y0: 252, y1: 386 };
-const SUN = { x0: 184, x1: 1071, y0: 187, y1: 1035 };
-const MARGIN = 0.04;
-
-const { data, info } = await sharp(source).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-const bg = [data[0], data[1], data[2]];
-for (let y = SPARKLE.y0; y < SPARKLE.y1; y++) {
-  for (let x = SPARKLE.x0; x < SPARKLE.x1; x++) {
-    const i = (y * info.width + x) * 3;
-    // 남색 반짝이와 그 경계(파란 기가 도는 픽셀)만 배경색으로 덮고, 주황 햇살은 그대로 둔다.
-    if (data[i + 2] - data[i] > -10) bg.forEach((v, k) => { data[i + k] = v; });
-  }
-}
-
-const side = Math.round(Math.max(SUN.x1 - SUN.x0, SUN.y1 - SUN.y0) * (1 + MARGIN * 2));
-const left = Math.round((SUN.x0 + SUN.x1 - side) / 2);
-const top = Math.round((SUN.y0 + SUN.y1 - side) / 2);
-const icon = await sharp(data, { raw: info }).extract({ left, top, width: side, height: side }).png().toBuffer();
-const png = (size) => sharp(icon).resize(size, size, { kernel: 'lanczos3' }).png().toBuffer();
+const background = '<rect width="96" height="96" rx="21" fill="#d5ff48"/>';
+// Draw the slanted lettering as paths so a favicon never needs the page font.
+const letterM = '<path d="M0 0H11L17 17L23 0H34V32H25V15L19 30H15L9 15V32H0Z"/>';
+const wordmark = `<g transform="translate(8 0) skewX(-10)">
+    <g transform="translate(8 13)">${letterM}</g>
+    <circle cx="48" cy="41" r="4.5"/>
+    <path d="M44 13H55L61 25 67 13H78L66 34V45H56V34Z"/>
+    <circle cx="77" cy="41" r="4.5"/>
+    <path fill-rule="evenodd" d="M32 50a16.5 16.5 0 1 0 0 33 16.5 16.5 0 1 0 0-33M32 58a6.5 8.5 0 1 0 0 17 6.5 8.5 0 1 0 0-17"/>
+    <circle cx="54" cy="78.5" r="4.5"/>
+    <path fill-rule="evenodd" d="M61 51H74C96 51 96 83 74 83H61ZM71 59V75H73C83 75 83 59 73 59Z"/>
+  </g>`;
+const monogram = `<g transform="translate(19 21) skewX(-11) scale(1.64 1.69)">${letterM}</g>
+  <circle cx="78" cy="67" r="8"/>`;
+const svg = content => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="#15151e">
+  <title>M.Y.O.D</title>
+  ${background}
+  ${content}
+</svg>\n`;
+const responsive = svg(`<style>.small{display:none}@media(max-width:23px){.small{display:inline}.full{display:none}}</style>
+  <g class="full">${wordmark}</g>
+  <g class="small">${monogram}</g>`);
+const png = size => sharp(Buffer.from(svg(size === 16 ? monogram : wordmark)), { density: 288 })
+  .resize(size, size).png().toBuffer();
 
 await fs.writeFile(new URL('favicon-32.png', publicDir), await png(32));
 await fs.writeFile(new URL('favicon-48.png', publicDir), await png(48));
-await fs.writeFile(new URL('favicon.svg', publicDir), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><image width="96" height="96" href="data:image/png;base64,${(await png(96)).toString('base64')}"/></svg>\n`);
+await fs.writeFile(new URL('favicon.svg', publicDir), responsive);
 
 // favicon.ico: PNG 이미지를 그대로 담은 ICO(16·32·48px)
 const sizes = [16, 32, 48];

@@ -7,6 +7,10 @@ import { annualPlan } from './annual-plan.js';
 import { TIPS } from '../content/tips.js';
 import { pillarTable } from './pillar-table.js';
 import { chartRelations } from './reading-explorer.js';
+import { myodEnabled } from '../domain/design-experiment.js';
+import { dailySituation } from '../domain/daily-reading.js';
+import { readingCycle } from '../domain/reading.js';
+import { bandOf } from '../engine/fortune.js';
 import { tr } from '../i18n/runtime.js';
 import { term, elementName, weekdayName } from '../i18n/terms.js';
 import { chartColorPalettes, reportColorPalettes } from '../domain/lucky-colors.js';
@@ -37,7 +41,7 @@ export function ring(score) {
 }
 
 /* ── 원국 카드 ───────────────────────────── */
-export function chartCard(c, profile, today) {
+export function chartCard(c, profile, today, { compact = false } = {}) {
   const max = Math.max(...c.counts, 3);
   const elbars = c.counts.map((n, e) => `<div class="elbar el-${e}"><b>${elementName(e)} ${EL_H[e]}</b><div class="track"><i style="width:${(n / max) * 100}%"></i></div><span class="num">${n}</span></div>`).join('');
   const si = STRENGTHS.indexOf(c.strengthLabel);
@@ -46,7 +50,7 @@ export function chartCard(c, profile, today) {
   const p = profile;
   const birth = `${p.calendar === 'lunar' ? tr(`음력 ${p.leap ? '윤' : ''}`, `Lunar ${p.leap ? 'leap ' : ''}`) : tr('양력 ', 'Solar ')}${p.y}.${String(p.m).padStart(2, '0')}.${String(p.d).padStart(2, '0')} · ${esc(c.timeLabel)}`;
   const day = c.pillars.day;
-  return `<section class="chart-card card" aria-label="${tr('사주 원국', 'Saju birth chart')}">
+  const table = `<section class="chart-card card" aria-label="${tr('사주 원국', 'Saju birth chart')}">
     <div class="chart-head"><h2>${tr(`${esc(c.name || '나')}의 사주 원국`, c.name ? `${esc(c.name)}'s saju birth chart` : 'Your saju birth chart')} ${tip(TIPS.chart, tr('사주 원국 보는 법', 'How to read your birth chart'))}</h2><span class="muted">${birth}${p.calendar === 'lunar' ? tr(` (양력 ${isoDate(c.birth)})`, ` (Solar ${isoDate(c.birth)})`) : ` · ${c.lunarText}`} · ${c.gender === 'F' ? tr('여성', 'Female') : tr('남성', 'Male')}${c.dst ? tr(' · 서머타임 보정', ' · Daylight saving adjustment') : ''}</span></div>
     <div class="chart-body">
       <p class="chart-start">${tr('일간은 나를 읽는 기준 글자예요.', 'The Day Master is the reference character for reading you.')} <b>${STEM_H[c.dm]} · ${elementName(STEM_EL[c.dm])}</b> ${tip(tr('일간은 태어난 날의 위 글자입니다. 나머지 글자를 이 글자와 비교해 성향과 관계를 읽습니다.', 'The Day Master is the upper character of your birth day. Other characters are compared with it to interpret traits and relationships.'), tr('일간이란?', 'What is a Day Master?'))}</p>${pillarTable(c, tip)}
@@ -57,8 +61,17 @@ export function chartCard(c, profile, today) {
         <div><h3>${tr('일주 · 신살 · 대운', 'Day pillar, symbolic stars & luck cycle')} ${tip(TIPS.extras, tr('일주·신살·대운 설명', 'Pillars, stars and cycles'))}</h3><div class="chips"><a class="chip" href="/saju/ilju/${iljuSlug(day)}/"><em>${tr('일주', 'Day pillar')}</em><b class="hz">${hz(day)}</b> ${tr(`${pillarKo(day)}일주`, pillarLabel(day))}</a>${ss.map((n) => (SS_LINK[n] ? `<a class="chip" href="/saju/sinsal/${SS_LINK[n]}/">${term(n)}</a>` : `<span class="chip">${term(n)}</span>`)).join('')}${cur ? `<span class="chip"><em>${tr('현재 대운', 'Current luck cycle')}</em><b class="hz">${hz(cur)}</b> ${tr(`${cur.age}세~`, `Age ${cur.age}+`)}</span>` : ''}</div></div>
       </div>
     </div>
-    ${chartBasis(c, today)}${chartRelations(c)}
+    ${compact ? '' : chartBasis(c, today) + chartRelations(c)}
   </section>`;
+  if (compact) {
+    return `<div class="m-chart">
+      <div class="m-chart-head"><img alt="" src="/myod/chart.webp" width="76" height="76" loading="lazy">
+      <div><h2>${tr('내 사주 한눈에 보기', 'Your chart at a glance')}</h2>
+      <p>${tr(`${pillarKo(day)}일주 · 일간 ${STEM_H[c.dm]} · ${elementName(STEM_EL[c.dm])}`, pillarLabel(day))}</p></div></div>
+      ${chartBasis(c, today, true)}
+      <details class="m-pillars"><summary>${tr('원국표와 오행 분포 보기', 'Birth chart and element distribution')}</summary>${table}</details></div>`;
+  }
+  return table;
 }
 
 /* ── 공통 리포트 ───────────────────────────── */
@@ -73,10 +86,16 @@ export function catList(cats, withText = true, scope = null) {
 export function readingAreaLinks(cats, scope = 'reading') {
   return `<nav class="daily-links area-switch${scope === 'reading' ? ' reading-area-nav' : ''}" aria-label="${tr('분야별 운세 바로가기', 'Jump to a reading area')}">${scope === 'reading' ? `<a href="#reading-summary" data-reading-area>${tr('종합', 'Overview')}</a>` : ''}${cats.map(cat => `<a href="#${scope}-${cat.key}"${scope === 'reading' ? ' data-reading-area' : ''}>${esc(cat.name)}<b>${cat.score}${tr('점', ' pts')}</b></a>`).join('')}</nav>`;
 }
-function dailyCategories(cats, id) {
+function situationText(cat, date, identity) {
+  if (!myodEnabled() || !identity) return '';
+  const { opportunity, caution } = dailySituation(cat.key, bandOf(cat.score), readingCycle(date), identity);
+  const situation = [opportunity, caution].join(' ').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+  return `<p class="m-daily-scene">${esc(situation)}</p>`;
+}
+function dailyCategories(cats, id, date, identity) {
   return `<section class="daily-cats" aria-labelledby="${id}-title"><div class="daily-intro"><h2 id="${id}-title">${tr('일곱 분야의 운세', 'Seven areas of your reading')}</h2></div>
     ${cats.map(cat => `<article class="daily-cat card" id="${id}-${cat.key}" tabindex="-1" aria-labelledby="${id}-${cat.key}-title"><header class="daily-cat-head"><h3 class="daily-cat-name" id="${id}-${cat.key}-title">${esc(cat.name)}</h3><b class="num">${cat.score}${tr('점', ' points')}</b>${band(cat.score)}</header>
-      ${cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}<p class="daily-action" data-daily-action><b>이렇게 하세요</b> ${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
+      ${cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}${situationText(cat, date, identity)}<p class="daily-action" data-daily-action><b>${myodEnabled() ? '이럴 땐 이렇게' : '이렇게 하세요'}</b> ${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
       <div class="daily-aspects"><section><h4>${tr('이렇게 드러날 수 있어요', 'How it may show up')}</h4><p data-daily-opportunity>${esc(cat.reading.opportunity)}</p></section><section><h4>${tr('치우치기 쉬운 쪽', 'When the balance tips')}</h4><p data-daily-caution>${esc(cat.reading.caution)}</p></section></div>
       <p class="daily-action" data-daily-action>${esc(cat.reading.action)}</p>
       <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>`}
@@ -92,8 +111,8 @@ function periodOverview(r, when, banner = true, scope = 'reading') {
 }
 
 let dailySequence = 0;
-export function dayView(r, { banner = true, scope = `daily-${++dailySequence}` } = {}) {
-  return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}日</span><span>${r.lunar}</span>`, false, scope) + dailyCategories(r.cats, scope) + (banner ? luckyBanner(reportColorPalettes(r.lucky)) : '');
+export function dayView(r, { banner = true, identity, scope = `daily-${++dailySequence}` } = {}) {
+  return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}日</span><span>${r.lunar}</span>`, false, scope) + dailyCategories(r.cats, scope, r.date, identity) + (banner ? luckyBanner(reportColorPalettes(r.lucky)) : '');
 }
 export function weekView(r, today) {
   const best = Math.max(...r.days.map((d) => d.score));

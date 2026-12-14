@@ -4,13 +4,31 @@ import { languagePath } from '../site/locale.js';
 import { personFields } from '../site/birth-form.js';
 import { buildChart } from '../engine/index.js';
 import { wireBirthForm, fillForm, readForm, check, syncTime } from './birth-form.js';
-import { listPeople, savePerson, deletePerson, selectPerson, profileLabel, toEngine } from './profile.js';
+import { listPeople, removeSaved, savePerson, deletePerson, selectPerson, profileLabel, toEngine } from './profile.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 import { showProfileGuide } from './profile-navigation.js';
 import { track } from './analytics.js';
 
 export async function openProfiles(opener) {
   const dialog = document.getElementById('profile-manager');
   dialog.innerHTML = `<div class="profile-manager-head"><div><p class="eyebrow">${tr('나와 가족의 운세', 'Readings for you and your family')}</p><h2 id="profile-manager-title">${tr('저장한 사람', 'Saved people')}</h2></div><button class="sbtn" type="button" data-close-dialog autofocus>${tr('닫기 ×', 'Close ×')}</button></div><p class="hint">${tr('이 브라우저에만 저장합니다. 다른 기기와 동기화되지 않으며 사이트 데이터를 지우면 사라집니다.', 'Saved only in this browser. People do not sync across devices and are removed if you clear site data.')}</p><div data-profile-content></div><p class="profile-feedback" role="status" data-profile-feedback></p>`;
+  if (myodEnabled()) {
+    dialog.querySelector('.eyebrow').textContent = 'M.Y.O.D';
+    dialog.querySelector('#profile-manager-title').textContent = tr('마이페이지', 'My page');
+    dialog.querySelector('.profile-manager-head').insertAdjacentHTML('afterend', `
+      <a class="m-orders" href="${languagePath('/shop/orders/', isEnglish() ? 'en' : 'ko')}">${tr('구매 보관함', 'Purchased reports')} <span aria-hidden="true">→</span></a>
+      <h3 class="m-people-title">${tr('저장한 사람', 'Saved people')}</h3>`);
+    dialog.insertAdjacentHTML('beforeend', `<details class="m-manage-data"><summary>${tr('저장 정보 삭제', 'Clear saved details')}</summary>
+      <p>${tr('이 브라우저의 저장한 사람과 최근 입력을 모두 삭제할까요? 구매 내역과 토정비결 정보는 남아요.', 'Clear saved people and recent birth details? Purchases and Tojeong data will remain.')}</p>
+      <button class="sbtn" type="button" data-clear-people>${tr('모두 삭제', 'Delete all')}</button></details>`);
+    dialog.querySelector('[data-clear-people]').onclick = async () => {
+      try {
+        await removeSaved();
+        try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* Optional preference. */ }
+        location.reload();
+      } catch { dialog.querySelector('[data-profile-feedback]').textContent = tr('브라우저에서 저장 정보를 지우지 못했어요.', 'Could not clear saved details.'); }
+    };
+  }
   dialog.onclose = () => { if (opener.isConnected) opener.focus({ preventScroll: true }); };
   if (!dialog.open) dialog.showModal();
   const content = dialog.querySelector('[data-profile-content]');

@@ -1,5 +1,5 @@
 import { TOOLS, yearTool } from '../content/pages.js';
-import { tr } from '../i18n/runtime.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { esc } from './util.js';
 
 // 도구의 주소·이름은 기존 콘텐츠 계약에서 파생한다.
@@ -10,9 +10,10 @@ export function toolNavigation(today) {
     ...['lifetime', 'story', 'rank', 'compatibility', 'manseryeok'].map(key => ({ key, group: 'chart', ...TOOLS[key] })),
   ];
 }
-export function readingNavigation(mode, today) {
+export function readingNavigation(mode, today, compact = false) {
   const tools = toolNavigation(today);
-  return `<section class="reading-navigation" aria-label="${tr('기간 선택', 'Choose a period')}"><nav class="period-switch" aria-label="${tr('날짜별 운세', 'Fortunes by date')}"><b>${tr('날짜별 운세', 'By date')}</b><div>${tools.filter(t => t.group === 'period').map(t => `<a href="${t.path}#reading-summary" data-period-link${t.key === mode ? ' aria-current="page"' : ''}>${esc(t.nav)}</a>`).join('')}</div></nav></section>`;
+  const labels = compact && !isEnglish() ? ['오늘', '내일', '이번 주', '이달', today.y + '년'] : [];
+  return `<section class="reading-navigation" aria-label="${tr('기간 선택', 'Choose a period')}"><nav class="period-switch" aria-label="${tr('날짜별 운세', 'Fortunes by date')}"><b>${tr('날짜별 운세', 'By date')}</b><div>${tools.filter(t => t.group === 'period').map((t, i) => `<a href="${t.path}#reading-summary" data-period-link${t.key === mode ? ' aria-current="page"' : ''}>${esc(labels[i] || t.nav)}</a>`).join('')}</div></nav></section>`;
 }
 export function nextTools(mode, today) {
   const order = {

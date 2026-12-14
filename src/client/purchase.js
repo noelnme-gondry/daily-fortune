@@ -1,4 +1,5 @@
 import { wireProductSamples } from './product-samples.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 import { wireBundlePurchase, won } from './bundle-purchase.js';
 import { mountCredits } from './bundle-credits.js';
 import { LEGACY_BUNDLE_READINGS, fortuneProduct } from '../domain/fortune-products.js';
@@ -56,8 +57,39 @@ async function mountProduct(root) {
   const slots = pair ? ['a', 'b'] : ['a'];
   const form = $('#purchase-form'), review = $('[data-purchase-review]');
   const pay = $('[data-purchase-pay]'), preview = $('[data-preview-request]'), summary = $('[data-preview-summary]');
+  const careerPreview = id === 'bundle' && myodEnabled();
+  const previewOptions = $('[data-preview-options]');
+  const status = $('[data-purchase-status]');
+  let excerptObserver;
+  if (careerPreview) {
+    review.classList.add('m-payment');
+    const heading = document.createElement('header');
+    heading.className = 'm-payment-head';
+    heading.append($('#purchase-title'), $('[data-purchase-edit]'));
+    review.prepend(heading);
+    review.querySelector('.purchase-method').before(previewOptions);
+    previewOptions.querySelector('summary').textContent = '내년 직장운 한 쪽 무료로 보기';
+    previewOptions.querySelector('.hint').textContent = '직장운이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.';
+    preview.textContent = '정보 처리에 동의하고 직장운 보기';
+    form.querySelector('h2').textContent = '내 운세책 주문';
+    const quantityNote = form.querySelector('#purchase-discount');
+    const bulkDetails = document.createElement('details');
+    bulkDetails.className = 'm-bulk-note';
+    bulkDetails.innerHTML = '<summary>여러 명 구매 · 할인 안내</summary>';
+    quantityNote.after(bulkDetails);
+    bulkDetails.append(quantityNote);
+    form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `직장운을 포함한 3부는 ${root.dataset.readingYear}년 기준이에요.`;
+    const price = document.createElement('strong');
+    price.className = 'm-payment-price';
+    price.textContent = `PDF 한 권 · ${won(fortuneProduct(id).price)}`;
+    heading.querySelector('h2').after(price);
+  }
   const method = $('#purchase-method');
   const bulk = id === 'bundle' ? wireBundlePurchase(form) : null;
+  if (careerPreview) {
+    bulk.quantity.addEventListener('input', update);
+    form.querySelectorAll('[data-quantity-increase], [data-quantity-decrease]').forEach(button => button.addEventListener('click', update));
+  }
   let people = [], confirmed = null, busy = false, started = false;
   let config = { enabled: false };
   const picker = slot => form.querySelector(`[data-profile-picker="${slot}"]`);
@@ -90,7 +122,9 @@ async function mountProduct(root) {
     if (busy) return;
     confirmed = null;
     form.hidden = false; review.hidden = true;
+    excerptObserver?.disconnect();
     summary.hidden = true; summary.textContent = '';
+    if (careerPreview) { summary.classList.remove('m-excerpt'); preview.hidden = false; previewOptions.querySelector('.hint').hidden = false; }
     $('[data-preview-options]').open = false;
     error('');
     update();
@@ -98,7 +132,10 @@ async function mountProduct(root) {
   function update() {
     pay.disabled = !confirmed || !config.enabled || !method.value || busy;
     method.disabled = !config.enabled || !config.methods?.length || busy;
-    if (bulk) { bulk.method.disabled = method.disabled; form.querySelector('[data-purchase-submit]').disabled = busy; }
+    if (bulk) {
+      bulk.method.disabled = method.disabled;
+      form.querySelector('[data-purchase-submit]').disabled = busy || (careerPreview && bulk.many() && !config.enabled);
+    }
     preview.disabled = busy;
     $('[data-purchase-edit]').disabled = busy;
   }
@@ -181,8 +218,31 @@ async function mountProduct(root) {
     if (!confirmed || busy) return;
     busy = true; update(); error('');
     try {
-      const p = await api('/preview', { ...confirmed, privacyConsent: true });
+      const p = await api('/preview', { ...confirmed, privacyConsent: true, ...(careerPreview ? { previewArea: 'career' } : {}) });
       summary.hidden = false; summary.textContent = p.summary;
+      if (careerPreview) {
+        if (p.excerpt) {
+          const frame = document.createElement('iframe');
+          frame.title = '내 운세책 3부 · 직장운 미리보기';
+          frame.setAttribute('sandbox', 'allow-same-origin');
+          frame.addEventListener('load', () => {
+            if (!frame.isConnected || !frame.contentDocument?.body) return;
+            excerptObserver?.disconnect();
+            excerptObserver = new window.ResizeObserver(() => {
+              const body = frame.contentDocument?.body;
+              if (body) frame.style.height = Math.ceil(body.getBoundingClientRect().height) + 2 + 'px';
+            });
+            excerptObserver.observe(frame.contentDocument.body);
+          });
+          frame.srcdoc = p.excerpt;
+          summary.classList.add('m-excerpt');
+          summary.replaceChildren(frame);
+        }
+        preview.hidden = true;
+        previewOptions.querySelector('.hint').hidden = true;
+        summary.tabIndex = -1;
+        summary.focus({ preventScroll: true });
+      }
       trackCommerceStep('begin_checkout', id);
     } catch (e) { trackCheckoutError(id, 'preview', errorCode(e)); error(e.message); }
     finally { busy = false; update(); }
@@ -212,8 +272,14 @@ async function mountProduct(root) {
     config = await api('/config');
     fillPaymentMethods(method, config);
     if (bulk) fillPaymentMethods(bulk.method, config);
-    $('[data-purchase-status]').textContent = !config.enabled ? '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.' : config.mode === 'sandbox' ? '나이스페이 테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
-  } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); $('[data-purchase-status]').textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
+    const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 직장운은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
+    status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '나이스페이 테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
+  } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); status.textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
+  if (careerPreview && !config.enabled) {
+    review.querySelector('.purchase-method').hidden = true;
+    review.querySelector('.form-actions').hidden = true;
+    review.querySelector(':scope > .hint').hidden = true;
+  }
   update(); root.dataset.ready = 'true';
 }
 async function mountOrders(root) {

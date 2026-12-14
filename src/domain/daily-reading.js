@@ -33,8 +33,8 @@ export function personalPractices(cat, factor, topic, cycle, identity) {
 }
 
 // 해석과 활용 예시를 구분한다. 요인·전날 대비는 엔진이 계산한 값을 그대로 받는다.
-export function dailyReading(cat, band, { action, basis, change, cycle, identity, main, counter }) {
-  const [outlook, bandOpportunity, bandCaution] = DAILY_OUTLOOK[cat][band].map(pair => tr(...pair));
+export function dailySituation(cat, band, cycle, identity) {
+  const [, bandOpportunity, bandCaution] = DAILY_OUTLOOK[cat][band].map(pair => tr(...pair));
   // Every fourth date uses the actual score band. Only the other dates
   // advance the scene sequence, including across month and year boundaries.
   const scenes = DAILY_SCENES[cat];
@@ -46,6 +46,12 @@ export function dailyReading(cat, band, { action, basis, change, cycle, identity
     ? scenes[((sceneIndex % scenes.length) + scenes.length) % scenes.length] : null;
   const opportunity = scene ? tr(scene[0], scene[1]) : bandOpportunity;
   const caution = scene ? tr(scene[2], scene[3]) : bandCaution;
+  return { opportunity, caution };
+}
+
+export function dailyReading(cat, band, { action, basis, change, cycle, identity, main, counter }) {
+  const outlook = tr(...DAILY_OUTLOOK[cat][band][0]);
+  const { opportunity, caution } = dailySituation(cat, band, cycle, identity);
   const phrase = factor => factor && DAILY_FACTOR_OUTLOOK[cat]?.[factorTheme(factor[0])]?.[factor[1] > 0 ? 0 : 1];
   const first = phrase(main), other = phrase(counter);
   let personal = first;

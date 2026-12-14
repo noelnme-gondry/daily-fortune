@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, tenGod, STEM_EL, BR_EL, josa, pillarLabel } from '../engine/core.js';
 import { natalProfile, lifeCycles, yearBook, ROLE_KO } from '../engine/book.js';
+import { bookPreview } from '../domain/book-preview.js';
 import { lunarOf } from '../engine/calendar.js';
 import { esc } from '../site/util.js';
 import {
@@ -123,7 +124,34 @@ function partLife(c, cycles, today) {
     + cycles.map(d => cyclePart(c, d)).join('');
 }
 
-function partYear(c, yb) {
+const monthArea = (cat, label, color) => `<section class="is-${color}"><h5>${label} · ${esc(cat.name)} ${cat.score}점</h5>${p(cat.text)}</section>`;
+const monthBars = m => `<div class="book-month-bars">${m.cats.map(cat => `<span class="is-${tone(cat.score)}"><em>${esc(cat.name.replace(/운$/, ''))}</em><b>${cat.score}</b></span>`).join('')}</div>`;
+
+// 구매 전에 허용하는 범위는 가장 높은 한 달의 한 분야와 그 달의 점수표다.
+function careerCard(year, peak, name) {
+  const month = year.months.find(row => row.m === peak.m);
+  const months = [peak.m, ...peak.tied].join('월, ') + '월';
+  const color = peak.score < 50 ? 'bad' : peak.score >= 60 ? 'good' : 'mid';
+  return `<article class="book-month-card is-${tone(peak.score)}">
+    <header><div><small>${esc(name || '나')}의 운세책 · 3부</small><h4>${year.y}년 ${peak.m}월</h4></div>
+    <div class="book-month-score"><b>${peak.score}점</b><small>직장운</small></div></header>
+    <p class="book-lead">직장운이 가장 높은 달은 ${months}이에요.</p>
+    <div class="book-month-areas" style="grid-template-columns:1fr">${monthArea(peak, peak.m + '월', color)}</div>
+    ${monthBars(month)}</article>`;
+}
+
+export function bookExcerpt(card) {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <style>${BOOK_STYLE}
+      html, body { background:var(--paper); }
+      .book-month-card { padding:16px; }
+      .book-month-card h4 { font-size:22px; }
+      .book-month-score { white-space:nowrap; }
+    </style></head><body>${card}</body></html>`;
+}
+
+function partYear(c, yb, career) {
   const good = yb.overall >= 55;
   const rels = yb.palace.map(r => `<li><b>${PALACE[r.pos]} 자리와 ${r.rel}</b> ${esc(PALACE_REL[r.rel][r.pos])}</li>`).join('');
   // 한 달씩 넓은 카드: 이달의 흐름 → 좋은 분야(결론·이유·할 일) → 조심할 분야 → 일곱 분야 점수
@@ -135,13 +163,13 @@ function partYear(c, yb) {
     const summary = `${m.m}월은 ${verdict}입니다. ${top.name}(${top.score}점)이 가장 좋고, ${low.name}(${low.score}점)은 ${low.score < 50 ? '조심해야 합니다' : '상대적으로 약합니다'}.`;
     return `<article class="book-month-card is-${tone(m.score)}"><header><div><h4>${m.m}월</h4><small>${esc(m.pillarText)}월 · ${esc(m.tgS)}·${esc(m.tgB)}</small></div><div class="book-month-score"><span class="book-badge is-${tone(m.score)}">${verdict}</span><b>${m.score}점</b></div></header>
       <p class="book-lead">${esc(summary)}</p>${p(MONTH_TG[m.tgB][helps ? 0 : 1])}
-      <div class="book-month-areas"><section class="is-good"><h5>잘 풀리는 분야 · ${esc(top.name)} ${top.score}점</h5>${p(top.text)}</section><section class="is-${low.score < 50 ? 'bad' : 'mid'}"><h5>${low.score < 50 ? '조심할 분야' : '살펴볼 분야'} · ${esc(low.name)} ${low.score}점</h5>${p(low.text)}</section></div>
-      <div class="book-month-bars">${m.cats.map(cat => `<span class="is-${tone(cat.score)}"><em>${esc(cat.name.replace(/운$/, ''))}</em><b>${cat.score}</b></span>`).join('')}</div></article>`;
+      <div class="book-month-areas">${monthArea(top, '잘 풀리는 분야', 'good')}${monthArea(low, low.score < 50 ? '조심할 분야' : '살펴볼 분야', low.score < 50 ? 'bad' : 'mid')}</div>
+      ${monthBars(m)}</article>`;
   }).join('');
   return partHead(3, `${yb.y}년 운세`, `${yb.y}년 ${pillarLabel(yb.pillar)}년 한 해의 흐름을 분야별·달별로 정리했습니다. 월은 양력 기준입니다.`)
     + section('year-summary', '한눈에 보는 한 해', `<div class="book-year-head"><div><b>${yb.overall}</b><span>점</span></div><div><p class="book-lead">${esc(yb.headline)}</p>${badge(yb.overall)}</div></div>${p(`${yb.y}년은 ${pillarLabel(yb.pillar)}년입니다. 천간은 ${yb.tgS}(${ROLE_KO[yb.roleS]}), 지지는 ${yb.tgB}(${ROLE_KO[yb.roleB]})으로 들어옵니다. ${good ? '나를 돕는 기운이 들어와 해 볼 만한 한 해입니다.' : '부담되는 기운이 섞여 있어 속도를 조절하며 지켜 가는 한 해입니다.'} 이 해의 주제는 ‘${DAEUN_TG[yb.tgB].theme}’입니다.`)}${p(DAEUN_TG[yb.tgB][good ? 'good' : 'bad'].replace('시기입니다', '해입니다'))}${(() => { const r = [...yb.cats].sort((a, b) => b.score - a.score); return p(`분야별로는 ${r[0].name}(${r[0].score}점)이 가장 좋고, ${r.at(-1).name}(${r.at(-1).score}점)은 가장 조심해야 합니다.`); })()}${rels ? `<ul class="book-rels">${rels}</ul>` : ''}<p class="book-peaks"><span>좋은 달 <b>${yb.bestMonths.map(m => m + '월').join(' · ')}</b></span><span>조심할 달 <b>${yb.lowMonths.map(m => m + '월').join(' · ')}</b></span></p>`, '3-1')
     + section('year-areas', '분야별 운', yb.cats.map(cat => `<article class="book-area">${bar(cat.name, cat.score)}${p(CAT_TEXT[cat.key][bandKey(cat.score)])}</article>`).join(''), '3-2')
-    + section('year-months', '열두 달 운세', `<div class="book-month-list">${months}</div>`, '3-3');
+    + section('year-months', '열두 달 운세', `<div class="book-month-list">${career}${months}</div>`, '3-3');
 }
 
 // 사주(양력 달)와 토정비결(음력 달)을 같은 달끼리 겹쳐 읽는다. 양력 15일이 속한 음력 달을 짝으로 삼는다.
@@ -187,11 +215,13 @@ export function bundleBook({ chart: c, person, today, targetYear, tojeong }) {
   const profile = natalProfile(c);
   const cycles = lifeCycles(c, today);
   const yb = yearBook(c, targetYear);
+  const peak = bookPreview(yb.months, 'career');
+  const career = peak ? careerCard(yb, peak, person.name) : '';
   const name = person.name || '나';
   const body = cover(c, person, profile, targetYear, today, tojeong) + toc(cycles, targetYear, tojeong)
-    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
+    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb, career)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
     + '<footer class="book-footer"><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${targetYear}년`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;
-  return { html, title, summary: DAEUN_TG[yb.tgB].theme, profile, cycles, year: yb };
+  return { html, title, summary: DAEUN_TG[yb.tgB].theme, profile, cycles, year: yb, peak, career };
 }

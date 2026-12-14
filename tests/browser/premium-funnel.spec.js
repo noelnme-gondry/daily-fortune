@@ -317,7 +317,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
 });
 
-for (const arm of ['A', 'B']) test(arm + ' 무료 직장운에서 실제 공개 예시를 열고 뒤로 가면 다시 무료 결과를 읽을 수 있다', async ({ page }) => {
+for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세책을 확인하고 뒤로 가면 무료 결과로 돌아온다', async ({ page }) => {
   await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [DESIGN_KEY, arm]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tomorrow/');
@@ -328,11 +328,25 @@ for (const arm of ['A', 'B']) test(arm + ' 무료 직장운에서 실제 공개 
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool form button[type="submit"]').first().click();
   const link = page.locator('#result [data-reading-offer="career"] [data-commerce-select]');
-  await expect(link).toHaveAttribute('href', '/shop/bundle/#sample-annual-career');
+  const destination = arm === 'B' ? '/shop/bundle/#book-contents' : '/shop/bundle/#sample-annual-career';
+  await expect(link).toHaveAttribute('href', destination);
   await expect(page.locator('#result [data-reading-offer]')).toHaveCount(1);
-  const excerpt = await page.locator('.daily-product-example p').textContent();
+  let excerpt;
+  if (arm === 'B') {
+    const preview = page.locator('.m-book-page');
+    await page.locator('[data-dialog="m-book-dialog"]').click();
+    await expect(preview.locator('article')).toContainText('직장운');
+    await expect(preview.locator('li')).toHaveCount(3);
+    await preview.locator('[data-close-dialog]').click();
+    await expect(page.locator('.daily-product-example')).toHaveCount(0);
+  } else excerpt = await page.locator('.daily-product-example p').textContent();
   await link.click();
-  await expect(page).toHaveURL('/shop/bundle/#sample-annual-career');
+  await expect(page).toHaveURL(destination);
+  if (arm === 'B') {
+    await expect(page.locator('#book-contents')).toBeInViewport();
+    await expect(page.locator('[data-book-samples]')).toBeHidden();
+    await page.locator('#book-contents [data-book-chapter="year"]').click();
+  }
   await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');
   const sample = page.locator('[data-sample-passage="annual-career"]');
   await expect(sample.getByRole('heading').first()).toBeInViewport();
@@ -346,7 +360,7 @@ for (const arm of ['A', 'B']) test(arm + ' 무료 직장운에서 실제 공개 
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
     await expect(sample.getByText(/8월 61점에서/)).toBeVisible();
   }
-  await expect(sample).toContainText(excerpt.trim().replace(/^\d+월 · \d+점\s+/, ''));
+  if (arm === 'A') await expect(sample).toContainText(excerpt.trim().replace(/^\d+월 · \d+점\s+/, ''));
   await expect.poll(() => events(page, 'product_sample_view')).toMatchObject([{ product_id: 'bundle', sample_reading: 'annual-career' }]);
   expect(await events(page, 'view_item')).toMatchObject([{ items: [{ item_id: 'bundle' }] }]);
   await page.goBack();
