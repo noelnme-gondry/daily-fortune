@@ -5,6 +5,7 @@ import { siteText, siteValue } from './copy.js';
 // 결과를 전사하지 않고 실제 계산기와 같은 엔진으로 HTML을 생성한다.
 import { buildChart, day, addDays, isoDate, year, yearMonths, lifetime, compat, pillarLabel, TG, TG_SLUG } from '../engine/index.js';
 import { UNKNOWN_TIME } from '../content/calculation-notes.js';
+import { homePick } from '../domain/myod-home.js';
 import { esc } from './util.js';
 
 export const EXAMPLE_INPUT = Object.freeze({ gender: 'M', calendar: 'solar', y: 1990, m: 5, d: 17, time: '14:30' });
@@ -17,8 +18,10 @@ export const MANSE_BOUNDARIES = Object.freeze([
 const inputText = (p) => `${p.calendar === 'solar' ? siteText('양력') : siteText('음력')} ${p.y}${siteText("년 ")}${p.m}${siteText("월 ")}${p.d}${siteText("일, ")}${p.time || siteText('시간 모름')}, ${p.gender === 'M' ? siteText('남성') : siteText('여성')}`;
 
 export function homeReadingPreview(date) {
-  const reading = day(buildChart({ ...EXAMPLE_INPUT }), date);
-  return `<section class="home-reading" aria-labelledby="home-reading-title" data-reading-example-date="${isoDate(date)}">
+  const chart = buildChart({ ...EXAMPLE_INPUT });
+  const reading = day(chart, date);
+  const pick = !isEnglish() && homePick(chart, reading);
+  return `<section class="home-reading" aria-labelledby="home-reading-title" data-reading-example-date="${isoDate(date)}"${pick ? ` data-pick="${pick.key}" data-pick-tag="${pick.tag}" data-pick-copy="${esc(pick.copy)}"` : ''}>
     <header><p class="note">${tr('가상 생년월일로 미리 읽는 운세', 'A reading from fictional birth details')}</p><h2 id="home-reading-title">${tr('오늘의 풀이를 먼저 만나보세요', 'A first look at today’s reading')}</h2><p class="home-reading-input">${esc(inputText(EXAMPLE_INPUT))}</p></header>
     <div class="home-reading-overview"><div><p class="note">${isoDate(date)}</p><h3>${esc(reading.overall.headline)}</h3></div><p class="home-reading-score"><b data-example-score>${reading.overall.score}</b><span>${tr('종합 점수', 'Overall score')}</span></p><p data-example-outlook>${esc(reading.overall.outlook)}</p></div>
     <dl class="home-reading-areas">${reading.cats.map(cat => `<div><dt>${esc(cat.name)}<span class="num" data-example-area-score="${cat.key}">${cat.score}${tr('점', ' pts')}</span></dt><dd>${esc(cat.reading.outlook)}</dd></div>`).join('')}</dl>

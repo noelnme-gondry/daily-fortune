@@ -168,7 +168,8 @@ for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내�
   await expect(page.locator('.m-sample')).toBeVisible();
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('.m-sample dd:visible')).toHaveCount(1);
-  await expect(page.locator('.m-sample [data-example-area-score="career"]')).toBeVisible();
+  const pick = prefix ? 'career' : await page.locator('.m-sample').getAttribute('data-pick');
+  await expect(page.locator(`.m-featured-area [data-example-area-score="${pick}"]`)).toBeVisible();
   await expect(page.locator('.m-questions p:visible')).toHaveCount(0);
   const faq = page.locator('.m-questions summary').first();
   await faq.press('Enter');
@@ -178,7 +179,17 @@ for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내�
   expect(await page.evaluate(()=>window.events.filter(e=>e.name==='faq_open' && e.params.design_variant==='B').length)).toBe(1);
   for (const part of ['.m-sample','.m-resources','.m-directory']) await page.locator(part+' summary').press('Enter');
   await expect(page.locator('.m-sample dd:visible')).toHaveCount(7);
-  expect(await values()).toEqual(original);
+  if (prefix) expect(await values()).toEqual(original);
+  else {
+    // Only the selected area's prose changes. All scores and remaining areas stay intact.
+    const featured = await page.locator('.m-featured-area .num').innerText();
+    const featuredIndex = ['career','money','love','move','health','social','study'].indexOf(pick);
+    expect(featured).toBe(original[1 + 2 * featuredIndex]);
+    original.splice(1 + 2 * featuredIndex, 2);
+    const [overall, , copy, ...rest] = await values();
+    expect([overall, ...rest]).toEqual(original);
+    expect(copy).toEqual(await page.locator('.m-sample').getAttribute('data-pick-copy'));
+  }
   const visible = await page.locator('main a:visible, .site-foot a:visible').evaluateAll(nodes=>nodes.map(a=>a.href));
   await expect(page.locator('.site-foot a[href$="/shop/orders/"]')).toHaveCount(0);
   await page.locator('.profiles-tab').click();
@@ -255,4 +266,52 @@ test('랭킹 공개, 실제 저장 일주, 공동 순위와 60개 항목, 인생
   await expect(page.locator('.m-rows [aria-pressed=true]')).toContainText('임오일주');
   await page.goto('/life-story/');
   await expect(page.locator('.chapter-grid img[src*="/myod/cast/"]')).toHaveCount(9);
+});
+
+test('한국어 홈에선 유효한 저장 정보가 있을 때만 두 진입 버튼에서 바로 열기', async ({ page }) => {
+  await seed(page, 'B');
+  const labels = page.locator('[data-start-label]');
+  const defaultTitle = '내 생일로 무료 운세 열기';
+  await expect(labels).toHaveText([defaultTitle, defaultTitle]);
+  const person = { y: 1990, m: 5, d: 17, calendar: 'solar', gender: 'M', noTime: true };
+  await page.evaluate(async p => {
+    const { save } = await import('/src/client/profile.js');
+    await save('a', p);
+    sessionStorage.removeItem('ohaeng:profile');
+  }, person);
+  await page.reload();
+  await expect(labels).toHaveText(['내 운세 바로 보기', '내 운세 바로 보기']);
+  await page.locator('.m-hero').click();
+  await expect(page.locator('.m-profile-actions')).toBeVisible();
+  await page.goBack();
+  await page.evaluate(p => {
+    sessionStorage.setItem('ohaeng:profile', JSON.stringify({ ...p, m: 2, d: 31 }));
+    document.dispatchEvent(new window.CustomEvent('profiles-changed'));
+  }, person);
+  await expect(labels).toHaveText([defaultTitle, defaultTitle]);
+});
+
+test('홈 하단 전체 보기와 복구 모드 상품 목차, 선택 경로', async ({ page }) => {
+  await seed(page, 'B');
+  await expect(page.locator('.m-picks small span + em')).toHaveText('예시');
+  await expect(page.locator('.m-picks')).not.toContainText('↗');
+  await expect(page.locator('.m-zodiac [data-rank]').first()).toBeVisible();
+  await expect(page.locator('.m-banner')).toHaveAttribute('href', '/shop/bundle/');
+  const all = page.locator('.m-link[href="/shop/"]');
+  await expect(all).toHaveAttribute('data-ga-cta', 'card');
+  await expect(all).toHaveAccessibleName('운세책 · 궁합 전체 보기');
+  await all.press('Enter');
+  await expect(page.locator('h1')).toHaveText('운세책 · 궁합');
+  await expect(page.locator('.m-catalog-card details')).toHaveCount(0);
+  for (const width of [320, 360, 390, 430, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('.m-contents li p:visible')).toHaveCount(11);
+    const boxes = await page.locator('.m-catalog-card').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()));
+    expect(boxes[0].y === boxes[1].y).toBe(width > 740);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole('link', { name: '궁합', exact: true }).and(page.locator('.m-book-link')).press('Enter');
+  await expect(page).toHaveURL(/\/shop\/compatibility\/$/);
+  await expect(page.locator('.m-contents li:visible')).toHaveCount(7);
+  await expect(page.locator('details.shop-contents')).toHaveCount(0);
 });

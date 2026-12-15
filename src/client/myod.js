@@ -35,6 +35,38 @@ function initMatch(root) {
   show();
 }
 
+function mountCatalog() {
+  const hero = document.querySelector('.fortune-shop .shop-hero');
+  if (hero) {
+    hero.className = 'm-catalog-heading';
+    hero.innerHTML = '<h1>운세책 · 궁합</h1><i aria-hidden="true">M.Y.O.D</i>';
+  }
+  for (const card of document.querySelectorAll('.fortune-shop .fortune-product')) {
+    const template = card.querySelector('[data-catalog-card]');
+    const link = card.querySelector('[data-commerce-select]');
+    if (!template || !link) continue;
+    const title = template.content.querySelector('h2');
+    link.className = 'm-book-link';
+    link.textContent = title.textContent;
+    title.replaceChildren(link);
+    card.className = 'm-catalog-card';
+    card.replaceChildren(template.content);
+  }
+  const contents = document.querySelector('[data-compatibility-chapters]');
+  const toggle = document.querySelector('details.shop-contents');
+  if (contents && toggle) {
+    const section = document.createElement('section');
+    section.className = 'm-catalog-card m-compatibility';
+    section.innerHTML = '<h2>궁합 목차</h2>';
+    section.append(contents.content);
+    toggle.replaceWith(section);
+    contents.remove();
+  }
+  for (const node of document.querySelectorAll('[data-myod-question]')) {
+    node.textContent = node.dataset.myodQuestion;
+  }
+}
+
 export function initMyod() {
   if (!myodEnabled()) {
     document.querySelectorAll('.myod-only').forEach(node => node.remove());
@@ -58,23 +90,7 @@ export function initMyod() {
   }
   const sample = document.querySelector('.home-reading:not(.m-sample)');
   if (sample) compactHome(sample);
-  // Use the existing product link so the catalog and artwork share a single destination.
-  for (const card of document.querySelectorAll('.fortune-shop .fortune-product')) {
-    const link = card.querySelector('[data-commerce-select]');
-    if (!link || card.parentElement.querySelector('.m-product[data-commerce-item="'+card.dataset.commerceItem+'"]')) continue;
-    const photo = document.createElement('a');
-    photo.className = 'm-tile';
-    photo.href = link.href;
-    photo.dataset.commerceSelect = '';
-    photo.textContent = card.querySelector('h3').textContent + ' ↗';
-    const parent = card.closest('.fortune-products');
-    const wrapper = document.createElement('div');
-    wrapper.dataset.commerceItem = card.dataset.commerceItem;
-    wrapper.dataset.commerceList = card.dataset.commerceList;
-    wrapper.className = 'm-product';
-    parent.insertBefore(wrapper, parent.querySelector('.fortune-product'));
-    wrapper.append(photo);
-  }
+  if (document.querySelector('.fortune-shop[lang=ko]')) mountCatalog();
   const sign = document.querySelector('.m-daily')?.dataset.sign;
   if (sign) {
     try { sessionStorage.setItem(LAST_SIGN_KEY, sign); } catch { /* optional */ }

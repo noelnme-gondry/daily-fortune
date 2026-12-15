@@ -1,4 +1,37 @@
-import { tr } from '../i18n/runtime.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
+
+const portraits = {
+  career: 'accountant', money: 'treasurehunter', love: 'diplomat', move: 'courier',
+  health: 'healer', social: 'innkeeper', study: 'scribe',
+};
+
+function bindStartLabels() {
+  const labels = document.querySelectorAll('[data-start-label]');
+  const original = labels[0].textContent;
+  let revision = 0;
+  async function refresh() {
+    const current = ++revision;
+    let ready = false;
+    try {
+      const { sessionLoad, load, toEngine } = await import('./profile.js');
+      const person = sessionLoad('a') || await load('a');
+      if (person) {
+        const { check } = await import('./birth-form.js');
+        if (!check(person)) {
+          const { buildChart } = await import('../engine/chart.js');
+          buildChart(toEngine(person));
+          ready = true;
+        }
+      }
+    } catch { /* Leave the regular entry available on invalid data or blocked storage. */ }
+    if (current === revision) {
+      for (const label of labels) label.textContent = ready ? '내 운세 바로 보기' : original;
+    }
+  }
+  document.addEventListener('profiles-changed', refresh);
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  refresh();
+}
 
 function fold(label, ...content) {
   const details = document.createElement('details');
@@ -31,7 +64,16 @@ export function compactHome(sample) {
     sample.querySelector(':scope > .note'), sample.querySelector('a'));
   const feature = document.createElement('dl');
   feature.className = 'm-featured-area';
-  feature.append(areas.querySelector('[data-example-area-score="career"]').closest('div'));
+  const { pick, pickTag, pickCopy } = sample.dataset;
+  const row = areas.querySelector(`[data-example-area-score="${pick || 'career'}"]`).closest('div');
+  if (pick) {
+    const tag = document.createElement('small');
+    tag.textContent = pickTag;
+    row.querySelector('dt').append(tag);
+    row.querySelector('dd').textContent = pickCopy;
+    feature.style.setProperty('--portrait', `url('/myod/cast/${portraits[pick]}.webp')`);
+  }
+  feature.append(row);
   overview.replaceChildren(badge, headline, score);
   const start = document.querySelector('.m-hero');
   const action = start.cloneNode(false);
@@ -45,6 +87,7 @@ export function compactHome(sample) {
   hero.querySelector('.home-intro').remove();
   sample.replaceChildren(header, overview, feature, more, action);
   sample.classList.add('m-sample');
+  if (!isEnglish()) bindStartLabels();
 
   // The hero and footer already cover the service directory. Retain the monthly calendar and guides.
   const services = document.querySelector('.home-services');

@@ -2,7 +2,8 @@ import { TOOLS, yearTool } from '../content/pages.js';
 import { fortuneProduct } from '../domain/fortune-products.js';
 import { ANIMAL_SLUG } from '../engine/core.js';
 import { animalName } from '../i18n/terms.js';
-import { tr } from '../i18n/runtime.js';
+import { ttiDay } from '../engine/tti.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { uiIcon } from './icons.js';
 
 const ranks = () => [['/saju-ranking/', tr('내 사주 랭킹', 'My ranking')], ['/saju/ilju-ranking/', tr('60일주 랭킹', '60 day pillars')]];
@@ -22,6 +23,12 @@ export function myodMenu(mobile = false) {
 }
 
 export function myodHome({ today: day }) {
+  const ko = !isEnglish();
+  const scores = ko ? ANIMAL_SLUG.map((_, i) => ttiDay(i, day).score) : [];
+  const badge = i => {
+    const rank = 1 + scores.filter(score => score > scores[i]).length;
+    return ko && rank <= 3 ? `<em data-rank="${rank}">${rank}위</em>` : '';
+  };
   const book = fortuneProduct('bundle');
   const year = day.y + 1;
   const picks = [
@@ -36,21 +43,21 @@ export function myodHome({ today: day }) {
     <div class="m-front">
       <a class="m-hero" data-ga-cta="home_personal" href="${TOOLS.today.path}">
         <span class="m-photo"><em>GOOD<br>LUCK!</em><strong>${tr('오늘 운세<br>도착!', 'Today’s<br>fortune!')}</strong><small>VOL. ${day.m}/${day.d}</small></span>
-        <span class="m-start">${uiIcon('sparkle')} ${tr('내 생일로 무료 운세 열기','My free birth reading')}<b>↗</b></span>
+        <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 무료 운세 열기','My free birth reading')}</span><b>↗</b></span>
       </a>
       <div class="m-signs">
         <div class="m-heading"><h2>${tr('내 띠는?','My sign')}</h2><a data-ga-cta="home_zodiac_entry" href="/tti/today/">${tr('입력 없이 바로 보기','No birth date needed')}</a></div>
-        <div class="m-zodiac">${ANIMAL_SLUG.map((slug,i)=>`<a data-ga-cta="home_zodiac_entry" href="/tti/today/${slug}/"><span style="background-image:url('/myod/zodiac/${slug}.webp')"></span>${tr(animalName(i)+'띠',animalName(i))}</a>`).join('')}</div>
+        <div class="m-zodiac">${ANIMAL_SLUG.map((slug,i)=>`<a data-ga-cta="home_zodiac_entry" href="/tti/today/${slug}/"><span style="background-image:url('/myod/zodiac/${slug}.webp')"></span>${tr(animalName(i)+'띠',animalName(i))}${badge(i)}</a>`).join('')}</div>
         <div data-commerce-list="home_reports" data-commerce-item="${book.id}"><a class="m-banner" data-commerce-select href="/shop/bundle/">
           <span class="m-cover" data-edition="${year}">${year}</span><span><small>${year} EDITION</small><b>${tr(book.name+' · '+book.price+'원','Fortune book · KRW '+book.price)}</b>${tr('일이 잘 풀릴 달, 미리 볼래요?','Preview your career outlook')}</span><i>↗</i>
         </a></div>
       </div>
     </div>
     <div class="m-heading"><h2>${tr('지금 궁금한 건','What’s on your mind?')}</h2><a href="#site-menu" data-dialog="site-menu">${tr('전체 보기','Explore')} ↗</a></div>
-    <div class="m-picks">${picks.map(([url,title,img],i)=>`<a style="background-image:url('/myod/${img}.webp')" href="${url}" data-ga-cta="fun_card">${!i ? `<small>${tr('은둔의 연금술사','Hermit alchemist')}</small>` : ''}<b>${title} <span>↗</span></b></a>`).join('')}</div>
+    <div class="m-picks">${picks.map(([url,title,img],i)=>`<a style="background-image:url('/myod/${img}.webp')" href="${url}" data-ga-cta="fun_card">${!i ? `<small>${tr('<span>은둔의 연금술사</span><em>예시</em>','Hermit alchemist')}</small>` : ''}<b>${title}${ko ? '' : ' <span>↗</span>'}</b></a>`).join('')}</div>
     <div class="m-heading"><h2>${tr('조금 더 멀리 보면','Looking ahead')}</h2></div>
     <div class="m-periods">${periods.map(([url,title])=>`<a data-ga-cta="period" href="${url}">${title}</a>`).join('')}</div>
     <div class="m-ranks">${ranks().map(([url,title])=>`<a data-ga-cta="fun_card" href="${url}">${uiIcon('trophy')} ${title} ↗</a>`).join('')}</div>
-    ${[['/shop/',tr('프리미엄 운세','Premium readings'),'chart'],['/saju/guide/',tr('사주, 어디서부터 볼까?','Getting started with Saju'),'night']].map(([url,title,img])=>`<a class="m-link" href="${url}" data-ga-cta="card"><span style="background-image:url('/myod/${img}.webp')"></span>${title}<b>›</b></a>`).join('')}
+    ${[['/shop/',tr('운세책 · 궁합','Premium readings'),'chart'],['/saju/guide/',tr('사주, 어디서부터 볼까?','Getting started with Saju'),'night']].map(([url,title,img])=>`<a class="m-link" href="${url}" data-ga-cta="card"${ko && url === '/shop/' ? ' aria-label="운세책 · 궁합 전체 보기"' : ''}><span style="background-image:url('/myod/${img}.webp')"></span>${title}<b>${ko && url === '/shop/' ? '<strong>전체 보기</strong> ' : ''}›</b></a>`).join('')}
   </div>`;
 }
