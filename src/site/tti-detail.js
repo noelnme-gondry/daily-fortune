@@ -5,7 +5,11 @@ import { term } from '../i18n/terms.js';
 import T from '../content/text.js';
 import { esc } from './util.js';
 import { animalIcon } from './icons.js';
-import { tr } from '../i18n/runtime.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
+import { myodZodiacDetail } from '../domain/myod-zodiac.js';
+
+// A와 스크립트 없는 화면에는 기존 본문을 남긴다.
+export const zodiacCopy = text => text ? ` data-myod-zodiac="${esc(text)}"` : '';
 function personalAreaLabel(key) {
   return tr(`내 ${T.catName[key]}부터 보기`, `Start with my ${T.catName[key]}`);
 }
@@ -53,20 +57,21 @@ export function ttiDailyDetail(t, o, period = 'today', { preview = false } = {})
   const word = period === 'tomorrow' ? siteText('내일') : siteText('오늘');
   const r = ttiDay(t, o), details = ttiDayDetails(t, o);
   const { story, areas } = zodiacDayDetail(r);
+  const copy = isEnglish() ? null : myodZodiacDetail(r, o, period, preview);
   const id = (key) => `zodiac-${ANIMAL_SLUG[t]}-${key}`;
   const fieldTitle = tr('분야별 운세', 'Fortune by area');
   const header = preview ? `<div class="tti-detail-head">${animalIcon(t)}<div><p class="eyebrow">${fmtDate(o)}${siteText(" · 띠별 ")}${word}${siteText("의 운세")}</p><h2 id="tti-detail-title-${ANIMAL_SLUG[t]}">${siteValue(r.animal)}${siteText("띠의 ")}${word} · ${r.score}${siteText("점")}</h2></div></div>
-    <h3 class="tti-reading-headline">${esc(r.headline)}</h3>`
-    : `<h2 class="tti-reading-headline" id="tti-detail-title-${ANIMAL_SLUG[t]}">${esc(r.headline)}</h2>`;
+    <h3 class="tti-reading-headline"${zodiacCopy(copy?.title)}>${esc(r.headline)}</h3>`
+    : `<h2 class="tti-reading-headline"${zodiacCopy(copy?.title)} id="tti-detail-title-${ANIMAL_SLUG[t]}">${esc(r.headline)}</h2>`;
   return `${header}
-    <p class="tti-story">${esc(story)}</p>
+    <p class="tti-story"${zodiacCopy(copy?.story)}>${esc(story)}</p>
     ${personalInlineLink(r.focus, o, period, 'story',
       preview ? personalAreaLabel(r.focus) : tr(`내 생일로 ${word} ${T.catName[r.focus]} 확인`, `Check my ${T.catName[r.focus]} for ${word.toLowerCase()}`), !preview)}
-    <p class="tti-day-context">${esc(dayInterpretation(r, o))}</p>
+    <p class="tti-day-context"${zodiacCopy(copy?.context)}>${esc(dayInterpretation(r, o))}</p>
     ${preview ? '' : `<section class="tti-daily-fields" aria-labelledby="${id('areas')}">
       <h3 id="${id('areas')}">${fieldTitle}</h3>
       <nav class="chips" aria-label="${tr('읽고 싶은 분야', 'Jump to a reading')}">${areas.map(({ key }) => `<a class="chip" data-zodiac-area="${key}" data-personal-label="${esc(personalAreaLabel(key))}" href="#${id(key)}">${T.catName[key]}</a>`).join('')}</nav>
-      ${areas.map(({ key, text }) => `<section class="tti-daily-field" aria-labelledby="${id(key)}"><h4 id="${id(key)}" tabindex="-1">${T.catName[key]}</h4><p>${esc(text)}</p>${personalInlineLink(key, o, period, 'area_inline', tr(`내 생일로 ${T.catName[key]} 보기`, `My own ${T.catName[key]} reading`))}</section>`).join('')}
+      ${areas.map(({ key, text }) => `<section class="tti-daily-field" aria-labelledby="${id(key)}"><h4 id="${id(key)}" tabindex="-1">${T.catName[key]}</h4><p${zodiacCopy(copy?.areas[key])}>${esc(text)}</p>${personalInlineLink(key, o, period, 'area_inline', tr(`내 생일로 ${T.catName[key]} 보기`, `My own ${T.catName[key]} reading`))}</section>`).join('')}
     </section>`}
     <div class="chips"><span class="chip">${siteText("행운의 색 ")}${r.color}</span><span class="chip">${siteText("행운의 숫자 ")}${r.number}</span></div>
     <section class="tti-reading-basis"><h3>${tr('점수와 해석의 근거 보기', 'How the score and reading were derived')}</h3><div class="tti-factors">${details.map((d) => `<section><h3>${d.label.replace(siteText('오늘'), word)}</h3><p>${esc(d.text)}</p><small>${siteText("점수 기여 ")}${d.value > 0 ? '+' : ''}${d.value.toFixed(1)}</small></section>`).join('')}</div><p class="hint">${siteText("기본 60점에 위 요인을 더한 점수입니다. 같은 띠는 같은 결과를 보며, 개인의 생년월일시는 반영하지 않은 재미용 해석입니다.")}</p></section>

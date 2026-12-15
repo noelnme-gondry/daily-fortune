@@ -104,7 +104,7 @@ export function ttiYear(tti, y) {
   };
 }
 
-function ttiDayState(tti, dp) {
+export function ttiDayState(tti, dp) {
   const rel = relKey(dp.b, tti);
   const e = elRel(BR_EL[tti], BR_EL[dp.b]);
   const es = elRel(BR_EL[tti], STEM_EL[dp.s]);

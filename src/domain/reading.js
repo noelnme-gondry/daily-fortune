@@ -103,9 +103,11 @@ export function zodiacElementText(e, es) {
     : tr(`지지의 오행은 ${branch}, 천간의 오행은 ${josa(stem, "을/를")} 함께 살피게 합니다.`, `The branch element emphasizes ${branch}, alongside ${stem} from the stem element.`);
 }
 
+export const zodiacTone = score => score >= 60 ? 'favorable' : 'careful';
+
 export function zodiacDayReading(focus, score, reading) {
   const headline = localized(reading.headline);
-  const beat = localized(score >= 60 ? reading.favorable : reading.careful);
+  const beat = localized(reading[zodiacTone(score)]);
   const outlook = `${localized(ZODIAC_DAY_TOPICS[focus])} · ${beat}`;
   const advice = localized(reading.advice), caution = localized(reading.caution);
   return { headline, outlook, outlookBody: beat, advice, caution, text: `${outlook} ${advice} ${caution}` };

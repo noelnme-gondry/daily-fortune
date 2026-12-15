@@ -4,6 +4,7 @@ import { buildChart, day, week, ttiDay, ttiMonths, todayKST, isoDate, addDays } 
 import { withLanguage } from '../../src/i18n/runtime.js';
 import { zodiacDayDetail } from '../../src/domain/zodiac-day-detail.js';
 import { readingHeadlines } from '../../src/domain/reading.js';
+import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
 
 test.beforeEach(async ({ context }) => { await context.route('https://**/*', (route) => route.abort()); });
 
@@ -39,6 +40,7 @@ for (const lang of ['ko', 'en']) {
   });
 
   test(`${lang}: 띠 목록·상세·출생 연도 선택에도 같은 해설이 연결된다`, async ({ page }) => {
+    await page.addInitScript(key => localStorage.setItem(key, 'A'), DESIGN_KEY);
     await page.setViewportSize({ width: 320, height: 900 });
     const today = todayKST();
     await page.goto(`${prefix}/tti/today/`);

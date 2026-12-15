@@ -1789,6 +1789,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .home-hero .field-gender .seg { max-inline-size: none; }
   .home-hero .seg span { min-height: 38px; }
   .home-hero .input { height: 46px; }
+  :root:lang(en) .home-hero .seg-time { grid-template-columns: 2fr 3fr; }
   .home-hero .home-explore { margin-block: 6px 0; }
 }
 .form-more { display: grid; gap: 12px; }

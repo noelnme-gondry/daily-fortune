@@ -8,7 +8,7 @@ import { esc } from '../site/util.js';
 const hat = slug => `<img alt="" src="/myod/zodiac/${slug}.webp" width="64" height="64">`;
 const signName = i => tr(animalName(i) + '띠', animalName(i));
 
-// The explanation and score come from the already localized, server-rendered pair table.
+// Keep the selected order for names, and use the same reading in either direction.
 function initMatch(root) {
   const choices = ANIMAL_SLUG.map((slug,i) => `<option value="${slug}">${signName(i)}</option>`).join('');
   root.innerHTML = `<div class="m-pair">${[tr('내 띠','My sign'),tr('상대 띠','Other sign')].map(name =>
@@ -24,8 +24,12 @@ function initMatch(root) {
     if (!row) return;
     const [,rel,score,reading] = row.cells;
     const relation = rel.textContent === tr('없음','None') ? '' : esc(rel.textContent) + ' · ';
-    root.querySelector('.m-match').innerHTML = `<b>${signName(a.selectedIndex)} × ${signName(b.selectedIndex)} · ${esc(score.textContent)}${tr('점',' pts')}</b>
-      <p>${relation}${esc(reading.textContent)}</p>`;
+    const match = root.querySelector('.m-match');
+    const key = a.selectedIndex <= b.selectedIndex ? a.value + '-' + b.value : b.value + '-' + a.value;
+    const copy = document.getElementById('pair-' + key);
+    match.innerHTML = `<b>${signName(a.selectedIndex)} × ${signName(b.selectedIndex)} · ${esc(score.textContent)}${tr('점',' pts')}</b>`;
+    if (copy) match.append(copy.content.cloneNode(true));
+    else match.insertAdjacentHTML('beforeend', `<p>${relation}${esc(reading.textContent)}</p>`);
   }
   root.addEventListener('change', show);
   show();
@@ -35,6 +39,11 @@ export function initMyod() {
   if (!myodEnabled()) {
     document.querySelectorAll('.myod-only').forEach(node => node.remove());
     return;
+  }
+  // 띠별 부분 이동 뒤에도 새 본문만 바꿔 연결 버튼과 포커스를 보존한다.
+  for (const node of document.querySelectorAll('[data-myod-zodiac]')) {
+    node.textContent = node.dataset.myodZodiac;
+    node.removeAttribute('data-myod-zodiac');
   }
   document.querySelectorAll('a[href$="#today-birth-time-comparison"]').forEach(link => link.closest('p')?.remove());
   document.querySelector('[aria-labelledby="today-birth-time-comparison"]')?.remove();

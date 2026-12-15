@@ -8,10 +8,9 @@ import { TIPS } from '../content/tips.js';
 import { pillarTable } from './pillar-table.js';
 import { chartRelations } from './reading-explorer.js';
 import { myodEnabled } from '../domain/design-experiment.js';
-import { dailySituation } from '../domain/daily-reading.js';
-import { readingCycle } from '../domain/reading.js';
-import { bandOf } from '../engine/fortune.js';
-import { tr } from '../i18n/runtime.js';
+import { myodDailyReadings } from '../domain/myod-daily.js';
+import { myodSymbols, myodDailyBody } from './myod-daily.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, elementName, weekdayName } from '../i18n/terms.js';
 import { chartColorPalettes, reportColorPalettes } from '../domain/lucky-colors.js';
 import { chartColors, luckyBanner } from './lucky-colors.js';
@@ -86,16 +85,10 @@ export function catList(cats, withText = true, scope = null) {
 export function readingAreaLinks(cats, scope = 'reading') {
   return `<nav class="daily-links area-switch${scope === 'reading' ? ' reading-area-nav' : ''}" aria-label="${tr('분야별 운세 바로가기', 'Jump to a reading area')}">${scope === 'reading' ? `<a href="#reading-summary" data-reading-area>${tr('종합', 'Overview')}</a>` : ''}${cats.map(cat => `<a href="#${scope}-${cat.key}"${scope === 'reading' ? ' data-reading-area' : ''}>${esc(cat.name)}<b>${cat.score}${tr('점', ' pts')}</b></a>`).join('')}</nav>`;
 }
-function situationText(cat, date, identity) {
-  if (!myodEnabled() || !identity) return '';
-  const { opportunity, caution } = dailySituation(cat.key, bandOf(cat.score), readingCycle(date), identity);
-  const situation = [opportunity, caution].join(' ').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
-  return `<p class="m-daily-scene">${esc(situation)}</p>`;
-}
-function dailyCategories(cats, id, date, identity) {
+function dailyCategories(cats, id, stories, symbols) {
   return `<section class="daily-cats" aria-labelledby="${id}-title"><div class="daily-intro"><h2 id="${id}-title">${tr('일곱 분야의 운세', 'Seven areas of your reading')}</h2></div>
-    ${cats.map(cat => `<article class="daily-cat card" id="${id}-${cat.key}" tabindex="-1" aria-labelledby="${id}-${cat.key}-title"><header class="daily-cat-head"><h3 class="daily-cat-name" id="${id}-${cat.key}-title">${esc(cat.name)}</h3><b class="num">${cat.score}${tr('점', ' points')}</b>${band(cat.score)}</header>
-      ${cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}${situationText(cat, date, identity)}<p class="daily-action" data-daily-action><b>${myodEnabled() ? '이럴 땐 이렇게' : '이렇게 하세요'}</b> ${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
+    ${cats.map((cat, i) => `<article class="daily-cat card" id="${id}-${cat.key}" tabindex="-1" aria-labelledby="${id}-${cat.key}-title"><header class="daily-cat-head"><h3 class="daily-cat-name" id="${id}-${cat.key}-title">${esc(cat.name)}</h3><b class="num">${cat.score}${tr('점', ' points')}</b>${band(cat.score)}</header>
+      ${stories ? myodDailyBody(stories[i], symbols) : cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}<p class="daily-action" data-daily-action><b>${myodEnabled() ? '이럴 땐 이렇게' : '이렇게 하세요'}</b> ${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
       <div class="daily-aspects"><section><h4>${tr('이렇게 드러날 수 있어요', 'How it may show up')}</h4><p data-daily-opportunity>${esc(cat.reading.opportunity)}</p></section><section><h4>${tr('치우치기 쉬운 쪽', 'When the balance tips')}</h4><p data-daily-caution>${esc(cat.reading.caution)}</p></section></div>
       <p class="daily-action" data-daily-action>${esc(cat.reading.action)}</p>
       <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>`}
@@ -111,8 +104,9 @@ function periodOverview(r, when, banner = true, scope = 'reading') {
 }
 
 let dailySequence = 0;
-export function dayView(r, { banner = true, identity, scope = `daily-${++dailySequence}` } = {}) {
-  return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}日</span><span>${r.lunar}</span>`, false, scope) + dailyCategories(r.cats, scope, r.date, identity) + (banner ? luckyBanner(reportColorPalettes(r.lucky)) : '');
+export function dayView(r, { banner = true, chart, dayType = 'today', scope = `daily-${++dailySequence}` } = {}) {
+  const stories = chart && myodEnabled() && !isEnglish() ? myodDailyReadings(chart, r, dayType) : null;
+  return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}日</span><span>${r.lunar}</span>`, false, scope) + dailyCategories(r.cats, scope, stories, stories ? myodSymbols(r, dayType) : '') + (banner ? luckyBanner(reportColorPalettes(r.lucky)) : '');
 }
 export function weekView(r, today) {
   const best = Math.max(...r.days.map((d) => d.score));

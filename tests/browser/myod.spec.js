@@ -16,11 +16,19 @@ async function seed(page, variant) {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-design',variant);
 }
+async function expectLuckyTitles(root, title) {
+  await expect(root.getByRole('complementary', { name: title, exact: true })).toHaveCount(7);
+  await expect(root.locator('.m-symbols strong')).toHaveText(Array(7).fill('✦ ' + title));
+}
+
 test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운세책 한 페이지를 이어 준다', async ({ page }) => {
   await seed(page, 'B');
   await page.goto('/today/');
   await expect(page.locator('[data-tool]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('a[href="#today-birth-time-comparison"]')).toHaveCount(0);
+  const inputLead = page.locator('.calculator-intro .lead');
+  await expect(inputLead).toHaveText('생년월일을 입력하면 직장운부터 연애운까지 일곱 분야의 점수와 풀이를 볼 수 있어.');
+  await expect(inputLead).toBeVisible();
   const form = page.locator('#tool-form');
   await expect(form.locator('.m-remember')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.result-empty, .search-supplement:visible, .info-panels:visible, [data-delete-profile]:visible')).toHaveCount(0);
@@ -36,6 +44,12 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await form.locator('#a-name').fill('하늘');
   await form.locator('[type=submit]').click();
   await expect(page.locator('#result .m-daily-scene')).toHaveCount(7);
+  await expect(inputLead).toBeHidden();
+  await expectLuckyTitles(page.locator('#result'), '오늘의 행운 조합');
+  await expect(page.locator('#result .m-symbols dt')).toHaveCount(21);
+  await expect(page.locator('#result .m-daily-advice[data-daily-action]')).toHaveCount(7);
+  await expect(page.locator('#result .m-tickets b')).toHaveCount(14);
+  expect(await page.locator('#result .m-symbols').evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
   await expect(page.locator('#result .reading-controls, #result [data-save-result], #result .chart-relations')).toHaveCount(0);
   await expect(page.locator('.m-profile-actions button')).toHaveCount(2);
   const active = page.locator('.reading-area-nav [aria-current]');
@@ -69,7 +83,9 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   }
   await page.locator('.period-switch a[href*="/tomorrow/"]').click();
   await expect(page.locator('#m-page-title')).toContainText('하늘의 운세책');
+  await expectLuckyTitles(page.locator('#result'), '내일의 행운 조합');
   await expect(form).toBeHidden();
+  await expect(page.locator('.calculator-intro .m-input-lead')).toHaveCount(0);
   await page.locator('.m-profile-actions [data-edit-profile]').click();
   await expect(form.locator('#a-saved-person')).toHaveValue('recent');
   await form.locator('#a-saved-person').selectOption('');
@@ -89,6 +105,28 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await expect(page.locator('#profile-manager .m-orders')).toHaveAttribute('href', '/shop/orders/');
   await expect(page.locator('.profiles-tab')).toHaveText('마이페이지');
   await page.keyboard.press('Escape');
+  for (const period of ['week', 'month']) {
+    await page.goto('/' + period + '/');
+    if (period === 'week') {
+      const readings = page.locator('#result .cats .cat > p');
+      await expect(readings).toHaveCount(7);
+      for (const reading of await readings.all()) {
+        await expect(reading).toContainText('한 주야.');
+        await expect(reading).not.toContainText(/니다\.|세요\./);
+      }
+    }
+    const dates = page.locator('#result [data-reading-date]');
+    for (const button of [dates.first(), dates.last()]) {
+      const [, m, d] = (await button.getAttribute('data-reading-date')).split('-').map(Number);
+      await button.click();
+      await expectLuckyTitles(page.locator('#calendar-day-detail'), `${m}월 ${d}일 행운 조합`);
+    }
+  }
+  await page.goto('/today/');
+  await expect(page.locator('#result .m-daily-scene')).toHaveCount(7);
+  await expect(inputLead).toBeHidden();
+  await page.locator('.m-profile-actions [data-edit-profile]').click();
+  await expect(inputLead).toBeVisible();
   await page.goto('/');
   await expect(page.locator('[data-saved-entry]')).toContainText('열매');
   await expect(page.locator('#tool-form')).toBeHidden();
@@ -97,10 +135,17 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
 
 for(const variant of ['A','B']) test(`디자인 ${variant} 유지와 기본 이벤트의 실험군 전송`,async ({page})=>{
   await seed(page,variant);
+  if (variant === 'A') {
+    await page.goto('/today/');
+    await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+    await expect(page.locator('.calculator-intro .lead')).toHaveText('내 생년월일로 오늘의 흐름을 읽어보세요.');
+    await page.goto('/');
+  }
   await expect(page.locator(variant==='A' ? '#tool-form' : '.m-home')).toBeVisible();
   await expect(page.locator(variant==='A' ? '.m-home' : '#tool-form')).toBeHidden();
   await page.goto('/en/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
+  await expect(page.locator('.calculator-intro .lead')).toHaveText('Explore today through your birth chart.');
   await expect(page.locator('html')).toHaveAttribute('data-design',variant);
   await page.locator('#a-y').fill('1990');
   const events = await page.evaluate(()=>window.events);

@@ -137,6 +137,9 @@
 :root[data-design="B"] .m-match { background:var(--paper); padding:20px; border-radius:16px; margin-block:16px; }
 :root[data-design="B"] .m-match b { font-size:21px; }
 :root[data-design="B"] .m-match p { margin:7px 0 0; }
+:root[data-design="B"] .m-match .m-pair-story { margin-top:12px; line-height:1.8; }
+:root[data-design="B"] .m-match .m-pair-tip { margin-top:14px; padding:12px 14px; background:var(--accent-soft); color:var(--ink); border-radius:10px; font-weight:700; }
+:root[data-design="B"] .m-match .m-pair-basis { display:block; margin-top:16px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; line-height:1.6; color:var(--ink-2); }
 :root[data-design="B"] .book-product-head { display:flex; align-items:center; justify-content:flex-start; padding:20px; gap:24px; border:0; border-radius:16px; background:var(--blue); color:white; }
 :root[data-design="B"] .book-product-head .m-cover { order:-1; width:clamp(77px,21vw,122px); font-size:clamp(30px,8vw,45px); }
 :root[data-design="B"] .book-product-head img { display:none; }
@@ -185,6 +188,7 @@
 :root[data-design="B"] .daily-reading-body .reading-basis { border:0; }
 :root[data-design="B"] .m-daily { margin:4px 0; }
 :root[data-design="B"] .tti-content:has(.m-daily) > article:has(.tti-story) { order:-1; }
+:root[data-design="B"]:lang(ko) .tti-story { white-space:pre-line; }
 :root[data-design="B"] .tti-content .m-daily { order:-2; }
 :root[data-design="B"] .tti-content:has(.m-daily) { gap:15px; }
 :root[data-design="B"] .m-pair { margin:4px 0; }
