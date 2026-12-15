@@ -1,4 +1,6 @@
-import { tr } from '../../i18n/runtime.js';
+import { isEnglish, tr } from '../../i18n/runtime.js';
+import { myodZodiacSummary } from '../../domain/myod-zodiac.js';
+import { pairStories } from '../../content/myod-pairs.js';
 import { animalName, branchName, weekdayName, term } from '../../i18n/terms.js';
 import { siteText, siteValue } from '../copy.js';
 // 띠별 운세: 허브, 연도별 12띠, 띠별 상세(출생 연도별), 삼재, 띠 궁합표, 띠별 오늘의 운세
@@ -9,7 +11,7 @@ import { ANIMAL, ANIMAL_SLUG, BR_H, pillarLabel, yearPillar, ttiYear, ttiDay, tt
 import { esc, faqBlock, faqLd, factTable } from '../util.js';
 import { hero, bandChip, dayBox } from './tools.js';
 import { animalIcon, uiIcon } from '../icons.js';
-import { ttiDailyDetail, zodiacPersonalLinks } from '../tti-detail.js';
+import { ttiDailyDetail, zodiacCopy, zodiacPersonalLinks } from '../tti-detail.js';
 import { ttiMonthCards } from '../tti-months.js';
 import { yearGuide } from '../year-guide.js';
 import { zodiacBirthEvidence } from '../forecast-evidence.js';
@@ -168,6 +170,7 @@ export function samjae(ctx) {
 
 export function compat(ctx) {
   const c = TTI_COPY.compat;
+  const stories = [];
   const head = `<tr><th scope="col">${siteText("띠")}</th>${ANIMAL.map((a) => `<th scope="col">${siteValue(a)}</th>`).join('')}</tr>`;
   const rows = ANIMAL.map((a, i) => `<tr><th scope="row"><a href="#tti-${ANIMAL_SLUG[i]}">${siteValue(a)}</a></th>${ANIMAL.map((_, j) => { const r = ttiCompat(i, j); return `<td class="hm" style="--s:${r.score}" title="${siteValue(a)}${siteText("띠·")}${animalName(j)}${siteText("띠 ")}${r.score}${siteText("점")}">${r.score}</td>`; }).join('')}</tr>`).join('');
   const sections = ANIMAL.map((a, i) => {
@@ -176,6 +179,12 @@ export function compat(ctx) {
     const examples = new Map();
     const pairRows = ANIMAL.map((_, j) => {
       const pair = ttiCompat(i, j, usedPractices);
+      if (!isEnglish() && i <= j) {
+        const key = ANIMAL_SLUG[i] + '-' + ANIMAL_SLUG[j];
+        const [story, tip] = pairStories[key];
+        const relation = pair.rel === '합' ? '육합' : pair.rel === '없음' ? '뚜렷한 합충 없음' : pair.rel === '같음' ? '같은 띠' : pair.rel;
+        stories.push(`<template id="pair-${key}"><p class="m-pair-story">${esc(story)}</p><p class="m-pair-tip">${esc(tip)}</p><small class="m-pair-basis">점수 근거 · ${relation}<br>${esc(pair.basis)}</small></template>`);
+      }
       if (!examples.has(pair.rel)) examples.set(pair.rel, pair.reading);
       return `<tr><th scope="row">${animalName(j)}</th><td>${siteValue(pair.rel)}</td><td class="num">${pair.score}</td><td>${esc(pair.basis)} ${esc(pair.practice)}</td></tr>`;
     }).join('');
@@ -187,7 +196,7 @@ export function compat(ctx) {
   };
   page.ld = [article(ctx, page), faqLd(c.faq)];
   page.body = `<article class="article">${hero(c.h1, c.lead)}<div data-sign-match></div><div class="table-wrap"><table class="grid-table heat small"><caption>${siteText("세로 띠와 가로 띠가 만나는 칸이 궁합 점수입니다 (100점 만점)")}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-    <p class="cta"><a class="btn" href="/compatibility/">${tr("두 사람의 전체 사주로 비교하기", "Compare both full charts")}</a></p>${sections}${faqBlock(c.faq)}<p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p></article>`;
+    <p class="cta"><a class="btn" href="/compatibility/">${tr("두 사람의 전체 사주로 비교하기", "Compare both full charts")}</a></p>${sections}${faqBlock(c.faq)}<p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p>${stories.join('')}</article>`;
   return page;
 }
 
@@ -197,7 +206,10 @@ function ttiDayList(o, period) {
   const signAttributes = t => period === 'tomorrow'
     ? 'data-ga-cta="zodiac_week_detail"'
     : `data-dialog="tti-day-${t}" aria-haspopup="dialog" aria-controls="tti-day-${t}"`;
-  const items = rows.map((r) => `<li class="tti-row"><a href="${detailPath(r.tti)}" class="tti-name" ${signAttributes(r.tti)}>${animalIcon(r.tti)}${siteValue(r.animal)}${siteText("띠")}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline">${esc(r.headline)}</strong><br>${esc(r.outlook)}</p></li>`).join('');
+  const items = rows.map((r) => {
+    const copy = isEnglish() ? null : myodZodiacSummary(r, period);
+    return `<li class="tti-row"><a href="${detailPath(r.tti)}" class="tti-name" ${signAttributes(r.tti)}>${animalIcon(r.tti)}${siteValue(r.animal)}${siteText("띠")}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline"${zodiacCopy(copy?.title)}>${esc(r.headline)}</strong><br><span${zodiacCopy(copy?.outlook)}>${esc(r.outlook)}</span></p></li>`;
+  }).join('');
   const list = `<ol class="tti-list">${items}</ol>`;
   if (period === 'tomorrow') return list;
   return `${list}${rows.map((r) => `<dialog class="character-dialog tti-dialog" data-zodiac-period="${period}" id="tti-day-${r.tti}" aria-labelledby="tti-detail-title-${ANIMAL_SLUG[r.tti]}"><div class="dialog-bar"><span>${siteValue(r.animal)}${siteText("띠 일별 운세")}</span><button class="sbtn" type="button" data-close-dialog autofocus>${siteText("닫기 ×")}</button></div><div class="box"><a class="btn ghost" data-ga-cta="zodiac_week_detail" href="${detailPath(r.tti)}">${tr(`${r.animal}띠 분야별 상세 풀이와 7일 흐름`, `${siteValue(r.animal)} seven-day outlook and full reading`)}</a>${ttiDailyDetail(r.tti, o, period, { preview: true })}</div></dialog>`).join('')}`;

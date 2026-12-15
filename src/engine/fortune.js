@@ -219,14 +219,16 @@ function buildReport(c, comb, kind, ctx) {
     if (!isEnglish()) {
       // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
       const factors = plainFactors(topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]), sc.cats[i]);
-      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat), elW: ctx.dayEl || comb.elW, used: usedReasons });
+      // B 주간은 다른 분야에 같은 근거가 있어도 이 분야의 풀이에서 지우지 않는다.
+      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat), elW: ctx.dayEl || comb.elW, used: ctx.formatWeek ? undefined : usedReasons });
       if (kind === 'day') {
         const change = dayChangeText(sc.cats[i], ctx.previous.cats[i]);
         const reading = { outlook: plain.conclusion, reason: plain.reason, action: plain.action, change, text: [plainText(plain), change].join(' ') };
         return { ...base, focus: plain.title, reading, text: reading.text };
       }
       const rhythm = weekRhythm(ctx.days, i);
-      return { ...base, focus: weekPrefix(plain.band, rhythm.kind) + plain.title, text: [rhythm.text, plainText(plain)].join(' ') };
+      const text = ctx.formatWeek?.(plain, rhythm, cat) ?? [rhythm.text, plainText(plain)].join(' ');
+      return { ...base, focus: weekPrefix(plain.band, rhythm.kind) + plain.title, text };
     }
     // 일간 해설은 매일 달라지는 일진의 요인을 먼저 읽는다. 월·년 배경에 가려지지 않게 한다.
     const factors = topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]);
@@ -317,6 +319,16 @@ function dayComb(c, o) {
   const dEv = evalPillar(c, dayPillar(o));
   return { dEv, comb: combine([[dEv, DAY_WEIGHTS.day], [evalPillar(c, dayPillar(addDays(o, -1))), DAY_WEIGHTS.previousDay], [evalPillar(c, monthPillar(o)), DAY_WEIGHTS.month], [evalPillar(c, yearPillarOfDate(o)), DAY_WEIGHTS.year]]) };
 }
+// 일간 문구 달력을 재구성할 때 전체 리포트나 영문 행동 달력을 재귀적으로 만들지 않는다.
+export function dayReadingFactors(c, date) {
+  const { dEv, comb } = dayComb(c, date);
+  const scores = scoresOf(comb, 'day').cats;
+  return CATS.map((key, i) => ({
+    key, score: scores[i], elW: dEv.elW,
+    ...plainFactors(topFactors(c, key, dEv.acc[i]), scores[i]),
+  }));
+}
+
 export function day(c, o, which = 'today') {
   const { dEv, comb } = dayComb(c, o);
   const previous = scoresOf(dayComb(c, addDays(o, -1)).comb, 'day');
@@ -329,7 +341,7 @@ export function day(c, o, which = 'today') {
   r.date = o; r.pillar = dEv.p; r.pillarText = tr(`${pillarLabel(dEv.p)}일`, `${pillarLabel(dEv.p)} day`); r.lunar = lunarText(o);
   return r;
 }
-export function week(c, o) {
+export function week(c, o, { formatWeek } = {}) {
   const start = addDays(o, -((dow(o) + 6) % 7));
   const days = [];
   const parts = [];
@@ -344,7 +356,7 @@ export function week(c, o) {
   const end = addDays(start, 6);
   const r = buildReport(c, comb, 'week', {
     key: `w${start.y}-${start.m}-${start.d}`, P: tr('이번 주는', 'This week'), unit: tr('한 주', 'Week'), label: `${fmtShort(start)} ~ ${fmtShort(end)}`,
-    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text,
+    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek,
   });
   r.start = start; r.days = days;
   r.bestByCat = CATS.map((cat, i) => { const b = days.slice().sort((x, y) => y.cats[i] - x.cats[i])[0]; return { cat, name: T.catName[cat], day: b.label, short: b.short }; });

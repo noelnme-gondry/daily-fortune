@@ -25,6 +25,7 @@ import { observeView } from './view-tracking.js';
 import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
 import { myodEnabled } from '../domain/design-experiment.js';
+import { myodWeekText } from '../domain/myod-week.js';
 import { arrangeReadingForm, personalizeOffer } from './myod-reading.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -213,9 +214,12 @@ export async function mount(root) {
       const target = handoff?.date || (mode === 'today' ? today : tomorrow);
       const dayType = isoDate(target) === isoDate(tomorrow) ? 'tomorrow' : isoDate(target) === isoDate(today) ? 'today' : 'dated';
       res = day(ca, target, dayType);
-      html += dayView(res, { scope: 'reading', identity: ca.key });
+      html += dayView(res, { scope: 'reading', chart: ca, dayType });
     }
-    else if (mode === 'week') { res = week(ca, today); html += weekView(res, today); }
+    else if (mode === 'week') {
+      res = week(ca, today, compact && !isEnglish() ? { formatWeek: myodWeekText } : undefined);
+      html += weekView(res, today);
+    }
     else if (mode === 'month') { res = month(ca, today.y, today.m); html += monthView(res, today); }
     else if (mode === 'year') { res = year(ca, yr); html += yearView(res, yearMonths(ca, yr), today, { detailed: root.dataset.annualTier === 'full' }); }
     else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
@@ -436,7 +440,7 @@ export async function mount(root) {
       const panel = $('#calendar-day-detail', out);
       selectedDateButton = dateButton;
       out.querySelectorAll('[data-reading-date]').forEach(button => button.setAttribute('aria-pressed', String(button === dateButton)));
-      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(day(currentChart, { y, m, d }), { banner: false, identity: currentChart.key, scope: `detail-${isoDate({ y, m, d })}` })}`;
+      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(day(currentChart, { y, m, d }), { banner: false, chart: currentChart, dayType: 'dated', scope: `detail-${isoDate({ y, m, d })}` })}`;
       panel.hidden = false;
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ behavior: scrollBehavior(event), block: 'nearest' });

@@ -1,12 +1,19 @@
 import { yearMonths } from '../engine/fortune.js';
 import { bookPreview } from '../domain/book-preview.js';
 import { esc } from '../site/util.js';
-import { tr } from '../i18n/runtime.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
 
 export function arrangeReadingForm(form) {
   const tool = form.closest('.tool');
   const home = tool.classList.contains('tool-home');
   tool.classList.add('m-reading-tool');
+  if (tool.dataset.tool === 'today' && !isEnglish()) {
+    const lead = tool.previousElementSibling?.querySelector('.page-hero .lead');
+    if (lead) {
+      lead.classList.add('m-input-lead');
+      lead.textContent = '생년월일을 입력하면 직장운부터 연애운까지 일곱 분야의 점수와 풀이를 볼 수 있어.';
+    }
+  }
   const submit = form.querySelector('.form-actions');
   const person = form.querySelector('.person');
   const name = form.querySelector('.field-name');

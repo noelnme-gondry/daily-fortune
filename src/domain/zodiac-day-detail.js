@@ -9,12 +9,17 @@ const relationshipTheme = {
   합: 0, 삼합: 0, 같음: 1, 형: 1, 원진: 2, 해: 2, 충: 3, 파: 3, 없음: 4,
 };
 
-export function zodiacDayDetail({ tti, rel, behavior, outlookBody, advice, caution, detailContext: { branch, stem, dayBranch, cycle } }) {
+export function zodiacDayFields(rel, branch, stem) {
   const relationship = relationshipTheme[rel];
-  const fields = {
+  return {
     money: branch, career: stem, love: relationship, social: relationship,
     study: stem, health: branch, move: relationship === 3 ? 3 : branch,
   };
+}
+
+export function zodiacDayDetail({ tti, rel, behavior, outlookBody, advice, caution, detailContext: { branch, stem, dayBranch, cycle } }) {
+  const fields = zodiacDayFields(rel, branch, stem);
+  const relationship = fields.social;
   // Up to three signs can share all seven calculated field themes on one day.
   // Four combinations of love/social editions keep their paragraphs distinct.
   let peer = 0;
