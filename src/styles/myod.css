@@ -1,5 +1,6 @@
 @import "./myod-rank.css";
 @import "./myod-home.css";
+@import "./myod-catalog.css";
 @import "./myod-reading.css";
 @font-face { font-family: Pretendard; src: url('/myod/Medium.woff2') format('woff2'); font-weight: 400 599; font-display: swap; }
 @font-face { font-family: Pretendard; src: url('/myod/ExtraBold.woff2') format('woff2'); font-weight: 600 950; font-display: swap; }
@@ -194,9 +195,6 @@
 :root[data-design="B"] .m-pair { margin:4px 0; }
 :root[data-design="B"] .tti-nav .link-card b { font-size:13px; }
 :root[data-design="B"] .fortune-shop .fortune-products { gap:12px; border:0; }
-:root[data-design="B"] .m-product { background:var(--blue); border-radius:14px; overflow:hidden; }
-:root[data-design="B"] .m-product .m-tile { display:flex; align-items:flex-end; width:100%; aspect-ratio:1; padding:14px; background:linear-gradient(transparent 55%,#0d0f3ecc),url('/myod/cover.webp') center/auto 82% no-repeat; color:white; text-decoration:none; font-size:clamp(17px,4vw,24px); font-weight:850; }
-:root[data-design="B"] .m-product[data-commerce-item=compatibility] .m-tile { background:linear-gradient(transparent 55%,#0d0f3ecc),url('/myod/pair.webp') center/cover; }
 :root[data-design="B"] .fortune-products .fortune-product { border:0; border-radius:14px; padding:20px; }
 :root[data-design="B"] .shop-hero { margin-bottom:18px; }
 @media (max-width:740px) {

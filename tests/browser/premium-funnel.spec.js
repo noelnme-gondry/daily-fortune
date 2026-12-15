@@ -367,3 +367,19 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(link).toBeInViewport();
   await expect(link).toBeFocused();
 });
+
+test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 유지', async ({page}) => {
+  await page.addInitScript(key => localStorage.setItem(key, 'B'), DESIGN_KEY);
+  await page.goto('/shop/');
+  const books = page.locator('[data-commerce-list="shop_catalog"]');
+  await expect(books).toHaveCount(2);
+  await expect(books.first().locator('li:visible')).toHaveCount(4);
+  await expect(books.last().locator('li:visible')).toHaveCount(7);
+  await expect(books.last().locator('[data-commerce-select]')).toHaveAttribute('href','/compatibility/');
+  await books.first().locator('[data-commerce-select]').click();
+  await expect(page).toHaveURL(/\/shop\/bundle\/$/);
+  await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
+  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('내년에는 몇 월에 일이 가장 잘 풀릴까?');
+  await page.locator('[data-book-chapter="year"]').click();
+  await expect(page.locator('[data-book-samples]')).toBeVisible();
+});

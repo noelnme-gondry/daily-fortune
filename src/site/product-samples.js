@@ -1,3 +1,4 @@
+import { chapterQuestions } from './myod-shop.js';
 import { entryQuestions } from '../domain/product-entry.js';
 import { createFortuneReport } from '../server/fortune-report.js';
 import { passageBody } from '../server/reading-passages.js';
@@ -54,7 +55,7 @@ export function bookContents(product, today) {
   };
   const chapterButtons = product.chapters.map(chapter => {
     const [sample, description] = choices[chapter.id];
-    return `<button type="button" data-book-chapter="${chapter.id}" data-book-default="${sample}" aria-controls="book-samples" aria-expanded="false"><strong>${chapter.id === 'year' ? `${year}년 운세` : esc(chapter.title)}</strong><span>${description}</span></button>`;
+    return `<button type="button" data-book-chapter="${chapter.id}" data-book-default="${sample}" aria-controls="book-samples" aria-expanded="false"><strong>${chapter.id === 'year' ? `${year}년 운세` : esc(chapter.title)}</strong><span data-myod-question="${esc(chapterQuestions[chapter.id])}">${description}</span></button>`;
   }).join('');
   const article = (chapter, key, body) => `<article data-book-panel="${chapter}" data-sample-passage="${key}" hidden>${body}</article>`;
   const panel = (chapter, p) => article(chapter, p.id, `<p class="sample-caption">가상 인물의 운세책 예시</p><h3>${esc(p.title)}</h3>${passageBody(p)}`);
