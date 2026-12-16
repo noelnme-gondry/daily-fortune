@@ -1,11 +1,12 @@
 import { READINGS as readings } from '../content/tojeong-readings.js';
+import { dialogue, dialogueKeys } from '../content/partner-dialogue.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { readFileSync } from 'node:fs';
 import { READING_CHAPTERS, READING_TOPICS, topicEvidence, monthPractices, readingSentences, ELEMENT_PRACTICE, TEN_GOD_PRACTICE, COMPAT_PRACTICE } from '../domain/premium-reading.js';
 import { lifeEventDetails } from '../domain/life-event-detail.js';
 import { chartCard } from '../client/views.js';
 import { STEM_EL, josa, pillarLabel } from '../engine/core.js';
-import { year } from '../engine/fortune.js';
+import { yearOverview } from '../engine/fortune.js';
 import { compatReasons } from '../engine/compat.js';
 import T from '../content/text.js';
 import { esc } from '../site/util.js';
@@ -74,7 +75,7 @@ function elementTable(charts, names) {
   return `<div class="reading-table-wrap"><table class="reading-table"><caption>원국 글자에 나타난 오행 개수</caption><thead><tr><th scope="col">오행</th>${names.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead><tbody>${ELEMENT_PRACTICE.map((e, i) => `<tr><th scope="row">${e.name}</th>${charts.map(c => `<td>${c.counts[i]}개</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function annualTable(charts, names, today, count) {
-  return `<div class="reading-table-wrap" tabindex="0" role="region" aria-label="연도별 점수 비교"><table class="reading-table"><caption>${today.y}–${today.y + count - 1}년 전체 흐름 · 흐름을 비교하는 점수이며 일이 일어날 확률이 아닙니다</caption><thead><tr><th scope="col">연도</th>${names.map(n => `<th scope="col">${esc(n)} 종합</th><th scope="col">금전</th><th scope="col">애정</th>`).join('')}</tr></thead><tbody>${Array.from({ length: count }, (_, i) => { const y = today.y + i; return `<tr><th scope="row">${y}</th>${charts.map(c => { const r = year(c, y, 'next'); return `<td>${r.overall.score}</td><td>${r.cats.find(v => v.key === 'money').score}</td><td>${r.cats.find(v => v.key === 'love').score}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+  return `<div class="reading-table-wrap" tabindex="0" role="region" aria-label="연도별 점수 비교"><table class="reading-table"><caption>${today.y}–${today.y + count - 1}년 전체 흐름 · 흐름을 비교하는 점수이며 일이 일어날 확률이 아닙니다</caption><thead><tr><th scope="col">연도</th>${names.map(n => `<th scope="col">${esc(n)} 종합</th><th scope="col">금전</th><th scope="col">애정</th>`).join('')}</tr></thead><tbody>${Array.from({ length: count }, (_, i) => { const y = today.y + i; return `<tr><th scope="row">${y}</th>${charts.map(c => { const r = yearOverview(c, y); return `<td>${r.overall.score}</td><td>${r.cats.find(v => v.key === 'money').score}</td><td>${r.cats.find(v => v.key === 'love').score}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
 }
 export function lifetimePremium(r, c, person, today) {
   const dm = r.dayMaster, nature = ELEMENT_PRACTICE[STEM_EL[c.dm]], balance = ELEMENT_PRACTICE[r.roles.yong];
@@ -95,6 +96,37 @@ export function lifetimePremium(r, c, person, today) {
     + closingView('lifetime', [{ basis: `내 성향에서 다듬을 점: ${dm.weaknesses.join(', ')}`, action: dm.advice }, { basis: `균형을 살펴볼 주제: ${balance.focus}`, action: periodPractice(['study-routine', 'study-explain', 'career-priority', 'career-scope', 'love-listening'][r.roles.yong], c.dm) }]);
 }
 
+const practicePrompts = {
+  talk: ['서운했던 말 한마디를 골라, 말한 쪽의 의도와 들은 쪽이 받아들인 뜻을 차례로 얘기해 보세요.', '그때 어떤 말을 먼저 들었으면 안심이 됐을까요?'],
+  love: ['각자 최근에 마음을 알아줬다고 느낀 순간을 하나씩 떠올려 보세요. 상대가 예상한 장면과 같은지도 물어보세요.', '다음에 다시 해 줬으면 하는 표현은 무엇인가요?'],
+  money: ['함께 쓰는 비용 하나를 골라 누가 먼저 내고 어떻게 나눌지 정해 보세요.', '어느 정도 지출부터 미리 의논하면 두 사람 모두 편할까요?'],
+  family: ['다가오는 가족 일정을 놓고 꼭 함께할 자리와 각자 다녀와도 편한 자리를 나눠 보세요.', '일정이 겹치면 누구에게 어떻게 알릴까요?'],
+  personality: ['둘이 쉬는 하루를 각자 그려 보세요. 함께 보내고 싶은 시간과 혼자 있고 싶은 시간을 맞춰 보세요.', '상대에게 맞추면서도 꼭 지키고 싶은 습관은 무엇인가요?'],
+};
+
+// Each partner gets a concrete part in the conversation. Count only the
+// pillars present in the chart, and do not infer traits from missing time.
+const roleByTopic = {
+  personality: ['비견', '겁재'], love: ['정인', '상관'], talk: ['식신', '편인'],
+  money: ['편재', '정재'], family: ['정관', '편관'],
+};
+function conversation(chart, partner, focus, prior) {
+  const counts = Object.entries(chart.tenGodCount).filter(([key]) => dialogueKeys.includes(key));
+  const max = Math.max(...counts.map(([, n]) => n));
+  const options = counts.filter(([, n]) => n === max).map(([k]) => k);
+  const relevance = focus.flatMap(cat=>roleByTopic[cat.key]);
+  // Among equally strong roles prefer what is distinctive about this
+  // partner. Never pretend there is a difference on a tied chart.
+  const key = options.sort((x,y)=>Number(x===prior)-Number(y===prior) ||
+    (partner.tenGodCount[x]||0)-(partner.tenGodCount[y]||0) ||
+    Number(relevance.includes(y))-Number(relevance.includes(x)))[0];
+  return key;
+}
+function partnerPrompt(chart,name,key,other,scene,reply,partner) {
+  if (!key || !other) return '';
+  return p(name+' · '+key+' — '+dialogue(key,other,scene,chart.roles.yong,reply,partner.roles.yong));
+}
+
 export function compatibilityPremium(r, a, b, people, today) {
   const reasons = compatReasons(a, b);
   // 추천 탐색용 근거의 호칭을 실제 구매 대상 이름으로 바꾼다. 계산값은 그대로 둔다.
@@ -106,15 +138,43 @@ export function compatibilityPremium(r, a, b, people, today) {
   const dates = marriage.some(v => v.y === r.events.bestYear) ? (r.events.weddingDates.length ? list(r.events.weddingDates.map(d => `${d.label} · ${pillarLabel(d.pillar)}일 · ${d.lunar}`)) : p('해당 연도에 남아 있는 추천 날짜가 없습니다.')) : p('결혼 신호가 선정 기준을 넘지 않아 날짜를 추천하지 않습니다.');
   const minimum = Math.min(...r.cats.map(cat => cat.score));
   const topics = { love: 'love-plans', talk: 'social-reply', personality: 'social-boundary', money: 'money-shared', family: 'social-roles' };
-  const lowest = r.cats.filter(cat => cat.score === minimum).map(cat => ({
+  const lower = r.cats.filter(cat => cat.score === minimum);
+  const strongest = Math.max(...r.cats.map(cat => cat.score));
+  const upper = r.cats.filter(cat => cat.score === strongest);
+  const approach = strongest === minimum ? '다섯 분야의 점수가 같아 어느 한 분야를 우선할 필요는 없어요.'
+    : `둘이 상대적으로 편한 부분은 ${upper.map(x=>x.name).join('·')}(${strongest}점), 조금 더 대화해 볼 부분은 ${lower.map(x=>x.name).join('·')}(${minimum}점)이에요.`;
+  const first = conversation(a,b,lower);
+  const second = conversation(b,a,lower,first);
+  const scene = lower[0].key;
+  const replyScene = first===second ? scene : (lower.find(x=>roleByTopic[x.key].includes(second))?.key ?? scene);
+  const prompts = lower.map(x => exercise(...practicePrompts[x.key])).join('') +
+    '<h3>각자 한마디씩</h3>' + p('각자의 사주에서 가장 자주 나온 십신을 하나씩 골라 대화 주제를 정했어요.') +
+    partnerPrompt(a,r.nameA,first,second,scene,false,b) + partnerPrompt(b,r.nameB,second,first,replyScene,true,a);
+  const moneyYears = r.events.moneyYears.map(x => x.y + '년').join('·');
+  const spendingPlan = r.events.moneyYears.map(({y}) => {
+    const [left, right] = [a,b].map(c => yearOverview(c,y).cats.find(x => x.key === 'money').score);
+    const plan = Math.min(left,right) < 45
+      ? '평균에 기대기보다 각자 무리 없이 낼 수 있는 몫을 따로 확인해 보세요.'
+      : Math.abs(left-right) >= 10
+        ? '같은 지출도 부담이 다를 수 있어요. 같은 금액을 내는 것과 비율로 나누는 방법을 비교해 보세요.'
+        : '두 점수가 가까워요. 각자 먼저 쓰고 싶은 곳을 적고 겹치는 항목부터 계획해 보세요.';
+    return {y,left,right,plan};
+  });
+  const comparison = spendingPlan.map((x,i) =>
+    x.y + '년 금전운은 ' + r.nameA + ' ' + x.left + '점, ' + r.nameB + ' ' + x.right + '점이에요.' +
+    (i && spendingPlan[0].plan === x.plan ? '' : ' ' + x.plan)).join(' ');
+  const yearsNote = marriage.length
+    ? `두 사람의 결혼 신호를 함께 살펴볼 해는 ${marriage.map(x => x.y + '년').join('·')}이에요. 금전운 평균이 높은 ${josa(moneyYears, '과/와')} 겹치는지 살펴보고, 생활비 준비와 함께할 일정은 나눠서 의논해 보세요.`
+    : `두 사람의 금전운 평균이 상대적으로 높은 해는 ${moneyYears}이에요. 두 사람이 함께 세운 계획에 필요한 준비 기간을 거꾸로 짚어 보세요.`;
+  const lowest = lower.map(cat => ({
     basis: `${cat.name} ${cat.score}점 · 다섯 분야 중 가장 낮은 점수`,
     action: periodPractice(topics[cat.key], [a.dm, b.dm, cat.key].join('|')),
   }));
   return chapter('compatibility', 'together', `<div class="reading-score-head"><p class="reading-intro">${esc(r.headline)}</p><p><strong>${r.total}</strong>점</p></div>${r.lines.map(p).join('')}<div class="reading-duo">${[a, b].map((c, i) => `<article><h3>${esc(people[i].name || (i ? '상대' : '나'))}의 기본 성향</h3>${p(T.dayMaster[c.dm].summary)}${p(T.dayMaster[c.dm].advice)}</article>`).join('')}</div><p class="hint">종합과 분야별 점수는 원국 관계를 해석한 값이며 관계 만족도나 결혼 성공 확률이 아닙니다.</p>`)
     + chapter('compatibility', 'areas', areas)
     + chapter('compatibility', 'balance', elementTable([a, b], [r.nameA, r.nameB]) + r.complement.map(p).join('') + `<div class="reading-duo">${[a, b].map((c, i) => { const e = ELEMENT_PRACTICE[c.roles.yong]; return `<article><h3>${esc(i ? r.nameB : r.nameA)}에게 필요한 균형</h3>${p(`${e.name} · ${e.focus}`)}${p(e.text)}</article>`; }).join('')}</div>` + p('한쪽이 다른 쪽에게 필요한 오행을 갖고 있다는 해석과 실제로 상대를 돌볼 책임은 별개입니다. 각자의 생활을 지키면서 서로 원하는 도움을 확인해 보세요.'))
-    + chapter('compatibility', 'practice', r.cautions.map(item => `<article class="reading-topic"><h3>${esc(item.title)}</h3>${p(item.text)}</article>`).join('') + exercise('의견이 갈리는 일 하나를 정해 각자의 이유를 먼저 말해 보세요. 바로 합의하기 어렵다면 지금 동의할 수 있는 작은 약속부터 정하고, 다시 이야기할 시간을 남겨 두세요.', '이번 주에 서로에게 덜 부담스럽게 바꿀 수 있는 약속은 무엇인가요?'))
-    + chapter('compatibility', 'years', p(`결혼·재물은 ${today.y}–${today.y + 9}년, 자녀는 ${r.events.bestYear}–${r.events.bestYear + 10}년의 11개 연도를 비교했습니다. 신호는 전통 해석의 비교값이며 실제 사건의 예측이 아닙니다.`) + fold('두 사람의 10년 흐름 비교', '각자의 종합·금전·애정 점수를 나란히 보기', annualTable([a, b], [r.nameA, r.nameB], today, 10)) + `<article class="reading-event-group"><h3>결혼·인연의 신호</h3>${eventList(marriage)}${p('두 사람 중 한쪽에만 두드러지는 신호가 있을 수도 있습니다. 일정과 의사를 함께 확인하는 참고로 읽어 주세요.')}</article><article class="reading-event-group"><h3>자녀·돌봄의 신호</h3>${eventList(child)}${p('자녀에 관한 신호는 임신 가능성을 나타내는 점수가 아닙니다. 실제 계획은 두 사람의 의사와 생활 여건을 먼저 살펴보세요.')}</article><article class="reading-event-group"><h3>금전 점수가 상대적으로 높은 해</h3>${eventList(r.events.moneyYears)}${p('비교 기간 안에서 상대적으로 높다는 뜻이며 실제 수익을 보장하지 않습니다.')}</article>` + fold(`${r.events.bestYear}년 결혼 날짜 참고`, '두 사람의 일지·띠와 충돌 없는 주말 비교', dates + p('날짜의 전통적 조건만 비교한 값입니다. 실제 일정과 두 사람의 선택을 우선하며 결혼 결과를 보장하지 않습니다.')))
+    + chapter('compatibility', 'practice', r.cautions.map(item => `<article class="reading-topic"><h3>${esc(item.title)}</h3>${p(item.text)}</article>`).join('') + p(approach) + prompts)
+    + chapter('compatibility', 'years', p(yearsNote) + p(comparison) + p(`결혼·재물은 ${today.y}–${today.y + 9}년, 자녀는 ${r.events.bestYear}–${r.events.bestYear + 10}년의 11개 연도를 비교했습니다. 신호는 전통 해석의 비교값이며 실제 사건의 예측이 아닙니다.`) + fold('두 사람의 10년 흐름 비교', '각자의 종합·금전·애정 점수를 나란히 보기', annualTable([a, b], [r.nameA, r.nameB], today, 10)) + `<article class="reading-event-group"><h3>결혼·인연의 신호</h3>${eventList(marriage)}${p('두 사람 중 한쪽에만 두드러지는 신호가 있을 수도 있습니다. 일정과 의사를 함께 확인하는 참고로 읽어 주세요.')}</article><article class="reading-event-group"><h3>자녀·돌봄의 신호</h3>${eventList(child)}${p('자녀에 관한 신호는 임신 가능성을 나타내는 점수가 아닙니다. 실제 계획은 두 사람의 의사와 생활 여건을 먼저 살펴보세요.')}</article><article class="reading-event-group"><h3>금전 점수가 상대적으로 높은 해</h3>${eventList(r.events.moneyYears)}${p('비교 기간 안에서 상대적으로 높다는 뜻이며 실제 수익을 보장하지 않습니다.')}</article>` + fold(`${r.events.bestYear}년 결혼 날짜 참고`, '두 사람의 일지·띠와 충돌 없는 주말 비교', dates + p('날짜의 전통적 조건만 비교한 값입니다. 실제 일정과 두 사람의 선택을 우선하며 결혼 결과를 보장하지 않습니다.')))
     + chapter('compatibility', 'basis', [a, b].map((c, i) => p(`${people[i].name || (i ? '상대' : '나')}: ${timeNote(c)}`) + chartCard(c, people[i], today)).join(''))
     + closingView('compatibility', [...lowest, ...r.cautions.slice(0, 1).map(c => ({ basis: c.title, action: c.text }))]);
 }

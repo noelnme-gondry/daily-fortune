@@ -7,7 +7,7 @@ import {
   elRel, stemHe, branchRels, relKey, pillarLabel,
 } from './core.js';
 import { dayPillar, lunarText } from './calendar.js';
-import { year } from './fortune.js';
+import { yearOverview } from './fortune.js';
 import { yearSignals, signalLabel } from './lifetime.js';
 
 const DAY_REL_W = { '합': 3, '삼합': 2, '같음': 0.5, '없음': 0, '충': -3, '원진': -2.5, '형': -2, '해': -1.2, '파': -1 };
@@ -168,7 +168,7 @@ export function compat(a, b, today) {
     let pen = 0;
     if (branchRels(sa.yp.b, a.pillars.day.b).includes('충')) pen -= 1;
     if (branchRels(sa.yp.b, b.pillars.day.b).includes('충')) pen -= 1;
-    years.push({ y, yp: sa.yp, sa, sb, marriage: sa.marriage + sb.marriage + pen, money: year(a, y, 'next').cats[1].score + year(b, y, 'next').cats[1].score });
+    years.push({ y, yp: sa.yp, sa, sb, marriage: sa.marriage + sb.marriage + pen, money: yearOverview(a, y).cats[1].score + yearOverview(b, y).cats[1].score });
   }
   const why = (s, n) => (s.length ? `${n}: ${s.map(signalLabel).join('·')}` : '');
   const mYears = years.slice().sort((x, y) => y.marriage - x.marriage || x.y - y.y).slice(0, 3).sort((x, y) => x.y - y.y);

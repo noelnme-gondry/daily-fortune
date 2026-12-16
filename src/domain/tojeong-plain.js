@@ -1,5 +1,6 @@
 // 토정비결 쉬운 풀이: 괘의 옛 해설에서 길흉의 방향과 다루는 주제만 뽑고, 문장은 이 사이트의 말로 새로 쓴다.
 // 옛 해설 문장을 그대로 옮기지 않는다. 한문 사자 구절(원구절)과 괘 번호·계산식만 원래 형태로 보여 준다.
+import { READINGS } from '../content/tojeong-readings.js';
 import { hash } from '../engine/core.js';
 
 // 부정어가 붙어 오히려 좋은 뜻이 되는 표현 (근심이 사라지고, 재앙이 물러가고 …)
@@ -11,6 +12,8 @@ const ALTERNATIVE = /(만일|만약)?\s?(이같지|그렇지|이와 같지)\s?�
 const POS = /길(?!을)|복[이을]|큰복|만복|다복|여의|웃음|윤택|풍족|넉넉|기쁠|도움|활기|흥성|늘고|늘겠|늘어|순탄|살길|우러러|해결되|번영|성공|이롭|이로움|이익|이득|얻|성취|성사|기쁨|기쁜|기쁘|경사|형통|영화|복락|복록|수복|안락|평안|편안|태평|순조|왕성|번창|흥왕|이루|대통|화평|화목|발전|도우|돕|귀인|부귀|횡재|명랑|화기/g;
 const NEG = /곤욕|도둑|흉|불리|해롭|해로움|해를|손해|손재|잃|근심|우환|질병|구설|시비|관재|송사|횡액|액운|조심|주의|삼가|피하|막히|막힘|곤란|고단|고생|낭패|실패|슬픔|슬프|소복|상복|두렵|불안|편치 않|이롭지 않|이로움이 없|되지 않|없으리|이별|도적|실물|다툼|싸움|원망|탄식|외롭|쓸쓸/g;
 const count = (re, text) => (text.match(re) || []).length;
+
+import { observations } from '../content/tojeong-observations.js';
 
 const THEMES = {
   money: /재물|재수|재록|재성|이익|이득|횡재|가산|부귀|금전|돈|토지|전답/,
@@ -46,9 +49,33 @@ const BAD = {
 };
 // 달마다 덧붙이는 할 일 한 문장
 const ADVICE = {
-  good: ['미뤄 둔 계획이 있다면 이달에 시작하세요.', '좋은 흐름일 때 중요한 약속과 결정을 잡으세요.', '도움을 준 사람에게 고마움을 전하면 운이 더 커집니다.', '들어온 이득은 일부를 꼭 남겨 두세요.'],
-  mid: ['무리하게 벌이기보다 하던 일을 차분히 이어 가세요.', '좋은 일과 조심할 일이 섞여 있으니 큰 결정은 한 번 더 따져 보세요.', '작은 약속부터 지키면 흐름이 좋아집니다.', '이달에는 계획을 정리하고 다음 달을 준비하세요.'],
-  low: ['새 일은 미루고 지금 가진 것을 지키는 데 집중하세요.', '말과 돈은 한 번 더 확인하고 움직이세요.', '몸과 마음을 쉬게 하는 시간을 꼭 챙기세요.', '급하게 결정하지 말고 믿을 만한 사람과 상의하세요.'],
+  good: ['미뤄 둔 계획이 있다면 이달에 시작하세요.', '좋은 흐름일 때 중요한 약속과 결정을 잡으세요.', '도움을 준 사람에게 고마움을 전하면 운이 더 커집니다.', '들어온 이득은 일부를 꼭 남겨 두세요.',
+    '함께하고 싶은 사람이 있다면 먼저 가능한 날짜를 건네 보세요.',
+    '아껴 둔 아이디어가 있다면 작은 시도부터 사람들에게 보여 주세요.',
+    '좋은 제안을 받았다면 내가 원하는 조건도 함께 이야기해 보세요.',
+    '공들인 일이 있다면 결과를 기다리기만 하지 말고 먼저 소식을 물어보세요.',
+    '손에 익은 일에서 한 단계 더 해 보고 싶은 부분을 골라 보세요.',
+    '뜻이 맞는 사람과 함께라면 혼자서 엄두가 안 났던 일도 작게 시작해 보세요.',
+    '순조롭게 끝난 일은 어떤 준비가 도움이 됐는지 남겨 두세요.',
+    '오래 고민해 온 선택이라면 마음이 기운 쪽을 직접 경험해 보세요.'],
+  mid: ['무리하게 벌이기보다 하던 일을 차분히 이어 가세요.', '좋은 일과 조심할 일이 섞여 있으니 큰 결정은 한 번 더 따져 보세요.', '작은 약속부터 지키면 흐름이 좋아집니다.', '이달에는 계획을 정리하고 다음 달을 준비하세요.',
+    '새로운 부탁을 받으면 이미 잡힌 일정부터 살펴보세요.',
+    '처음부터 길게 약속하기보다 한 번 해 본 뒤 다음 일정을 잡으세요.',
+    '먼저 시작한 일 중 마무리가 가까운 것부터 끝내 보세요.',
+    '여러 사람이 얽힌 일은 누가 어디까지 맡을지 다시 맞춰 보세요.',
+    '답을 기다리는 동안 혼자서도 준비할 수 있는 부분을 찾아보세요.',
+    '한 번에 결론 내기 어렵다면 지금 정할 일과 나중에 정할 일을 나눠 보세요.',
+    '달라진 사정이 있다면 약속한 상대에게 먼저 알려 주세요.',
+    '시간을 많이 쓰고도 남는 게 적은 일은 순서를 바꿔 보세요.'],
+  low: ['새 일은 미루고 지금 가진 것을 지키는 데 집중하세요.', '말과 돈은 한 번 더 확인하고 움직이세요.', '몸과 마음을 쉬게 하는 시간을 꼭 챙기세요.', '급하게 결정하지 말고 믿을 만한 사람과 상의하세요.',
+    '돌이키기 어려운 결정이라면 답을 줄 기한부터 넉넉히 잡으세요.',
+    '내가 감당할 수 있는 범위를 넘는 부탁은 사정을 말하고 거절하세요.',
+    '계획이 틀어질 때를 생각해 일정에 여유를 남겨 두세요.',
+    '중요한 약속은 기억에 맡기지 말고 서로 확인할 수 있게 적어 두세요.',
+    '예상보다 부담이 크면 처음 계획을 고집하지 말고 규모부터 줄이세요.',
+    '결정을 재촉하는 말에 마음이 급해지면 잠시 자리를 비우고 생각해 보세요.',
+    '혼자 수습하기 어려운 일은 더 커지기 전에 도움을 요청하세요.',
+    '소식이 늦더라도 확인되지 않은 이야기를 다른 사람에게 옮기지 마세요.'],
 };
 const TURN = { up: '처음에는 고생스러워도 뒤로 갈수록 좋아집니다.', down: '처음에는 좋아도 끝에 방심하지 마세요.' };
 
@@ -60,43 +87,102 @@ function analyzeText(text) {
   const score = count(POS, main) - count(NEG, main) + (count(POS, alt) - count(NEG, alt)) / 2;
   // 문장 단위로 주제별 길흉을 센다.
   const themes = {};
+  const clauses={good:[],low:[]};
   for (const sentence of relieved.split(/(?<=[.!?。])\s*|,\s*/)) {
     const s = count(POS, sentence) - count(NEG, sentence);
+    if (s) clauses[s>0?'good':'low'].push(sentence);
     for (const [key, re] of Object.entries(THEMES)) if (re.test(sentence)) {
-      themes[key] ??= { key, pos: 0, neg: 0, hits: 0 };
+      themes[key] ??= { key, pos: 0, neg: 0, hits: 0, good:[], low:[] };
       themes[key].hits++;
+      if (s) themes[key][s>0?'good':'low'].push(sentence);
       if (s > 0) themes[key].pos += s; else if (s < 0) themes[key].neg -= s;
     }
   }
   const turn = /(처음|먼저|초).{0,12}(고단|고생|잃|불리|어렵).{0,30}(뒤|나중|후).{0,8}(좋|얻|길|이롭)/.test(relieved) ? 'up'
     : /(처음|먼저|초).{0,12}(좋|얻|길|이롭).{0,30}(뒤|나중|후).{0,8}(잃|불리|어렵|흉)/.test(relieved) ? 'down' : null;
-  return { score, themes: Object.values(themes), turn };
+  return { score, themes: Object.values(themes), turn, clauses };
 }
 const toneOf = score => score >= 2 ? 'good' : score <= -1 ? 'low' : 'mid';
 const MONTH_LABEL = { good: '좋은 달', mid: '무난한 달', low: '조심할 달' };
 
-function monthLine(code, m, text) {
+// Match each hint to the source topic first. Resolve collisions within a
+// book and across different readings for the same lunar month together.
+const themedAdvice = {
+  career: ['진행 중인 일에서 상대의 답이 있어야 할 부분부터 확인해 보세요.', '이미 한 일과 남은 일을 나눠 적으면 다음 순서가 보입니다.'],
+  money: ['받을 돈과 먼저 나갈 돈의 날짜를 나란히 적어 보세요.', '새 지출이 생긴다면 정기적으로 나가는 비용까지 함께 살펴보세요.'],
+  loss: ['큰돈이 오가는 약속이라면 서로 정한 조건을 글로 남겨 두세요.', '예정에 없던 비용이 생겨도 지킬 수 있는 계획인지 따져 보세요.'],
+  move: ['처음 가는 곳이라면 도착한 뒤의 동선까지 알아 두세요.', '출발 시간을 정할 때 돌아오는 길에 쉴 여유도 남겨 두세요.'],
+  family: ['집안일이 한 사람에게 몰려 있다면 한 가지씩 나눠 맡아 보세요.', '가까운 사람과 방해받지 않고 얘기할 시간을 따로 잡아 보세요.'],
+  health: ['활동이 많은 날의 다음 일정에는 쉴 틈을 남겨 두세요.', '식사나 휴식이 자주 밀리는 시간대부터 일정을 줄여 보세요.'],
+  helper: ['조언이 필요하면 지금 막힌 부분만 추려서 물어보세요.', '도움을 받았다면 그 뒤에 달라진 점을 상대에게 알려 주세요.'],
+  dispute: ['전해 들은 말은 당사자에게 확인할 때까지 옮기지 마세요.', '입장이 갈리면 서로 동의한 부분부터 짚어 보세요.'],
+};
+function chooseTip(pool, seed, allowed) {
+  const start = hash(seed) % pool.length;
+  for (let i = 0; i < pool.length; i++) {
+    const text = pool[(start + i) % pool.length];
+    if (allowed(text)) return text;
+  }
+}
+let calendar;
+function editions() {
+  if (calendar) return calendar;
+  const byMonth = Array.from({length: 12}, () => new Set());
+  calendar = new Map();
+  for (const [code, source] of Object.entries(READINGS)) {
+    const seen = new Set();
+    calendar.set(code, Array.from({length: 12}, (_, i) =>
+      monthLine(i + 1, source.months[i + 1], seen, byMonth[i])));
+  }
+  return calendar;
+}
+
+function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
   const a = analyzeText(text), tone = toneOf(a.score);
   const goodThemes = a.themes.filter(t => t.pos > t.neg && t.key !== 'loss' && t.key !== 'dispute').sort((x, y) => (y.pos - y.neg) - (x.pos - x.neg));
   const badThemes = a.themes.filter(t => t.neg > t.pos || t.key === 'loss' || t.key === 'dispute' && t.neg >= t.pos).sort((x, y) => (y.neg - y.pos) - (x.neg - x.pos));
-  const key = `${code}-${m}`;
+  const key = text.trim().replace(/\s+/g,' ');
+  // Keep the dominant topic of each sign. Match a finer clue only in
+  // the sentence that supplied the evidence for that topic.
   const lines = [];
-  if (tone === 'good') {
-    lines.push(pickOf(GOOD[goodThemes[0]?.key] || GOOD.general, key));
-    if (badThemes[0]) lines.push(pickOf(BAD[badThemes[0].key] || BAD.general, key + 'b'));
-    else if (goodThemes[1]) lines.push(pickOf(GOOD[goodThemes[1].key], key + 'g').replace(/달입니다\./, '때입니다.'));
-  } else if (tone === 'low') {
-    lines.push(pickOf(BAD[badThemes[0]?.key] || BAD.general, key));
-    if (badThemes[1]) lines.push(pickOf(BAD[badThemes[1].key], key + 'b'));
-    else if (goodThemes[0]) lines.push(`그래도 ${THEME_NAME[goodThemes[0].key]} 쪽은 괜찮습니다.`);
+  const observe = (kind, theme) => {
+    const bank = kind==='good' ? GOOD : BAD;
+    const id = bank[theme?.key] ? theme.key : 'general';
+    // Never match a warning against the positive half of an unrelated
+    // sentence (or vice versa), including the general fallback.
+    const source = theme ? theme[kind] : a.clauses[kind];
+    const variants = observations[kind][id] || [];
+    const matched = variants.filter(([re])=>re && source.some(s=>re.test(s))).map(x=>x[1]);
+    const broad = [...bank[id],...variants.filter(([re])=>!re).map(x=>x[1])];
+    const parts = t=>t.split(/(?<=[.!?])\s+/);
+    const fresh = t=>parts(t).every(s=>!usedAdvice.has(s));
+    const line = matched.find(fresh) || matched[0] || chooseTip(broad,key+kind+id,fresh) || pickOf(broad,key);
+    parts(line).forEach(s=>usedAdvice.add(s));
+    lines.push(line);
+  };
+  if (tone==='good') {
+    observe('good',goodThemes[0]);
+    if (badThemes[0]) observe('low',badThemes[0]);
+    else if (goodThemes[1]) observe('good',goodThemes[1]);
+  } else if (tone==='low') {
+    observe('low',badThemes[0]);
+    if (badThemes[1]) observe('low',badThemes[1]);
+    else if (goodThemes[0]) observe('good',goodThemes[0]);
   } else {
-    if (goodThemes[0]) lines.push(pickOf(GOOD[goodThemes[0].key], key).replace(/달입니다\./, '때가 있습니다.'));
-    lines.push(pickOf(BAD[badThemes[0]?.key] || BAD.general, key + 'b'));
+    if (goodThemes[0]) observe('good',goodThemes[0]);
+    observe('low',badThemes[0]);
   }
   if (a.turn) lines.push(TURN[a.turn]);
-  lines.push(pickOf(ADVICE[tone], key + 'a'));
+  const subject = tone === 'good' ? goodThemes[0] : badThemes[0] ?? goodThemes[0];
+  const guidance = themedAdvice[subject?.key] ?? [];
+  const fits = t => !usedAdvice.has(t) && !otherReadings.has([...lines, t].join(' '));
+  const tip = chooseTip(guidance, key, fits) || chooseTip(ADVICE[tone], key + 'a', fits)
+    || chooseTip(ADVICE[tone], key, t => !usedAdvice.has(t));
+  otherReadings.add([...lines, tip].join(' '));
+  usedAdvice.add(tip);
+  lines.push(tip);
   const themes = [...goodThemes.slice(0, 2), ...badThemes.slice(0, 2)].map(t => THEME_NAME[t.key]).filter((n, i, all) => all.indexOf(n) === i).slice(0, 3);
-  return { m, tone, label: MONTH_LABEL[tone], line: [...new Set(lines)].slice(0, 4).join(' '), themes, score: a.score };
+  return { m, tone, label: MONTH_LABEL[tone], line: lines.join(' '), themes, score: a.score };
 }
 
 // 원구절: 해설 첫머리의 사자성어 두 마디(예: "만리장공 일월명랑이라,")
@@ -108,7 +194,10 @@ const phraseOf = text => {
 const plainGloss = text => (text || '').replace(/(해|때|풀이)로 읽습니다\./g, '$1입니다.').replace(/는 풀이입니다\./g, '는 뜻입니다.');
 
 export function tojeongPlain(r, reading) {
-  const months = Array.from({ length: 12 }, (_, i) => monthLine(r.code, i + 1, reading.months[i + 1]));
+  const usedAdvice = new Set();
+  const months = reading === READINGS[r.code]
+    ? editions().get(String(r.code)).map(row => ({ ...row, themes: [...row.themes] }))
+    : Array.from({ length: 12 }, (_, i) => monthLine(i + 1, reading.months[i + 1], usedAdvice));
   const chongun = analyzeText(reading.chongun);
   const good = months.filter(m => m.tone === 'good').length, low = months.filter(m => m.tone === 'low').length;
   // 한 해의 판정은 총운의 방향을 크게, 달별 좋고 나쁨의 차이를 함께 본다.

@@ -33,7 +33,10 @@ test('한국어 B · 행동별 점수대 원고와 12월 15일 말띠 승인본'
   assert.match(b.areas.career, /처음 부탁받을 때/);
   assert.match(b.areas.health, /다음에 할 일 하나/);
   assert.match(b.context, /계\(癸\)와 해\(亥\)/);
-  assert.ok(ttiDailyDetail(6, ref).includes(zodiacDayDetail(r).story));
+  const html = ttiDailyDetail(6, ref);
+  assert.ok(html.includes(b.story));
+  assert.ok(!html.includes(zodiacDayDetail(r).story));
+  assert.doesNotMatch(html,/data-myod-zodiac/);
   withLanguage('en', () => assert.doesNotMatch(ttiDailyDetail(6, ref), /data-myod-zodiac/));
   const tomorrow = myodZodiacDetail(r, ref, 'tomorrow');
   assert.doesNotMatch(JSON.stringify(tomorrow), /오늘/);

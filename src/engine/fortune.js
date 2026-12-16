@@ -12,7 +12,9 @@ import { daeunAt } from './chart.js';
 import { readingAction, readingCycle, readingHeadline, dayChangeText, weekRhythm } from '../domain/reading.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { practiceCalendar } from '../domain/practice-calendar.js';
-import { plainReading, plainText } from '../domain/plain-reading.js';
+import { bandOf } from '../domain/score-band.js';
+import { readingContext } from '../domain/reading-context.js';
+import { locateEffects, periodFocus, yearRhythm, periodReading, plainReading, plainText } from '../domain/plain-reading.js';
 import { weekPrefix } from '../content/plain-reading.js';
 import { personalPractices, dailyOverview, dailyReading } from '../domain/daily-reading.js';
 
@@ -114,7 +116,8 @@ export function scoresOf(comb, kind) {
   const overallRaw = raws.reduce((s, r, i) => s + r * CAT_W[i], 0) / wsum * 1.35;
   return { raws, cats, overall: scoreOf(overallRaw, CAL[kind].all) };
 }
-export const bandOf = (s) => (s >= 75 ? 'high' : s >= 60 ? 'good' : s >= 45 ? 'mid' : 'low');
+export { bandOf };
+
 
 /* ── 문장 ───────────────────────────── */
 function factorText(c, cat, k, sign) {
@@ -137,8 +140,20 @@ function plainFactors(factors, score) {
   const other = main && main[1] > 0 ? neg : pos;
   return { main, counter: other && Math.abs(other[1]) > 0.6 ? other : null };
 }
-export function catText(c, cat, m, score, P, key, used, elW, usedReasons) {
-  if (!isEnglish()) return plainText(plainReading(cat, score, { ...plainFactors(topFactors(c, cat, m), score), unit: unitOf(P), seed: hash(key + cat), elW, used: usedReasons }));
+// Secondary support must come from the same calculation, with the same
+// sign. Never replace a selected counterweight to make two texts different.
+function withSupport(selected, weights) {
+  const { main, counter } = selected;
+  if (!main || counter) return selected;
+  let support;
+  for (const [id, value] of weights) {
+    if (id === main[0] || main[1] * value <= 0 || Math.abs(value) <= 0.25) continue;
+    if (!support || Math.abs(value) > Math.abs(support[1])) support = [id, value];
+  }
+  return { ...selected, support };
+}
+export function catText(c, cat, m, score, P, key, used, elW, rhythm, timeline) {
+  if (!isEnglish()) return plainText(periodReading(cat, score, { ...withSupport(plainFactors(topFactors(c, cat, m), score), m), unit: unitOf(P), seed: hash(key + cat), actionSeed: hash(cat + '|action|' + key), elW, rhythm, timeline }));
   const band = bandOf(score);
   const C = T.cat[cat];
   // 보조 문장(다만/그래도)은 같은 요인이 한 리포트 안에서 두 번까지만 나오게 한다
@@ -215,18 +230,31 @@ function buildReport(c, comb, kind, ctx) {
   const shortPeriod = kind === 'day' || kind === 'week';
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
-    if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, usedReasons) };
+    if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, !isEnglish() && ctx.rhythm?.(i, cat), !isEnglish() && ctx.timeline?.(i)) };
     if (!isEnglish()) {
       // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
       const factors = plainFactors(topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]), sc.cats[i]);
       // B 주간은 다른 분야에 같은 근거가 있어도 이 분야의 풀이에서 지우지 않는다.
-      const plain = plainReading(cat, sc.cats[i], { ...factors, unit: kind === 'day' ? '날' : '한 주', seed: (ctx.cycle ?? 0) + hash(c.key + '|' + cat), elW: ctx.dayEl || comb.elW, used: ctx.formatWeek ? undefined : usedReasons });
+      const seed = (ctx.cycle ?? 0) + hash(c.key + '|' + cat);
+      const plain = plainReading(cat, sc.cats[i], {
+        ...factors, unit: kind === 'day' ? '날' : '한 주', seed, actionSeed: seed * 3 + 2,
+        elW: ctx.dayEl || comb.elW, used: ctx.formatWeek ? undefined : usedReasons,
+      });
       if (kind === 'day') {
         const change = dayChangeText(sc.cats[i], ctx.previous.cats[i]);
         const reading = { outlook: plain.conclusion, reason: plain.reason, action: plain.action, change, text: [plainText(plain), change].join(' ') };
         return { ...base, focus: plain.title, reading, text: reading.text };
       }
       const rhythm = weekRhythm(ctx.days, i);
+      if (ctx.formatWeek) {
+        const timeline = ctx.timeline(i);
+        const context = readingContext(cat,sc.cats[i],factors,timeline);
+        context.previous=timeline.previous;
+        periodFocus(plain,cat,'한 주',context);
+        plain.context = context;
+        plain.reason = locateEffects(plain.reason,[factors.main,factors.counter],{...timeline,context});
+        ctx.trace?.({cat,score:sc.cats[i],...factors,shape:context.shape});
+      }
       const text = ctx.formatWeek?.(plain, rhythm, cat) ?? [rhythm.text, plainText(plain)].join(' ');
       return { ...base, focus: weekPrefix(plain.band, rhythm.kind) + plain.title, text };
     }
@@ -317,15 +345,26 @@ function introFor(c, ev, first) {
 export const DAY_WEIGHTS = Object.freeze({ day: 0.5, previousDay: 0.2, month: 0.2, year: 0.1 });
 function dayComb(c, o) {
   const dEv = evalPillar(c, dayPillar(o));
-  return { dEv, comb: combine([[dEv, DAY_WEIGHTS.day], [evalPillar(c, dayPillar(addDays(o, -1))), DAY_WEIGHTS.previousDay], [evalPillar(c, monthPillar(o)), DAY_WEIGHTS.month], [evalPillar(c, yearPillarOfDate(o)), DAY_WEIGHTS.year]]) };
+  const background = {
+    previousDay: evalPillar(c, dayPillar(addDays(o, -1))),
+    month: evalPillar(c, monthPillar(o)),
+    year: evalPillar(c, yearPillarOfDate(o)),
+  };
+  const parts = Object.entries(background).map(([source, ev]) => [ev, DAY_WEIGHTS[source]]);
+  return { dEv, background, comb: combine([[dEv, DAY_WEIGHTS.day], ...parts]) };
 }
 // 일간 문구 달력을 재구성할 때 전체 리포트나 영문 행동 달력을 재귀적으로 만들지 않는다.
 export function dayReadingFactors(c, date) {
-  const { dEv, comb } = dayComb(c, date);
+  const { dEv, comb, background } = dayComb(c, date);
   const scores = scoresOf(comb, 'day').cats;
   return CATS.map((key, i) => ({
     key, score: scores[i], elW: dEv.elW,
-    ...plainFactors(topFactors(c, key, dEv.acc[i]), scores[i]),
+    stage: dEv.stage,
+    background: Object.entries(background).flatMap(([source, ev]) =>
+      [...ev.acc[i]].filter(([,v]) => Math.abs(v) > 0.25)
+        .map(([id,value]) => ({ source, id, value, elements: ev.elW })),
+    ).sort((a,b) => Math.abs(b.value) * DAY_WEIGHTS[b.source] - Math.abs(a.value) * DAY_WEIGHTS[a.source]),
+    ...withSupport(plainFactors(topFactors(c, key, dEv.acc[i]), scores[i]), dEv.acc[i]),
   }));
 }
 
@@ -341,8 +380,7 @@ export function day(c, o, which = 'today') {
   r.date = o; r.pillar = dEv.p; r.pillarText = tr(`${pillarLabel(dEv.p)}일`, `${pillarLabel(dEv.p)} day`); r.lunar = lunarText(o);
   return r;
 }
-export function week(c, o, { formatWeek } = {}) {
-  const start = addDays(o, -((dow(o) + 6) % 7));
+function weekEvidence(c,start) {
   const days = [];
   const parts = [];
   for (let i = 0; i < 7; i++) {
@@ -353,60 +391,135 @@ export function week(c, o, { formatWeek } = {}) {
     parts.push([comb, 1 / 7]);
   }
   const comb = combine(parts);
+  return {days,parts,comb};
+}
+const recentWeeks = new WeakMap();
+function priorWeek(c,start) {
+  if (!recentWeeks.has(c)) recentWeeks.set(c,new Map());
+  const cache=recentWeeks.get(c);
+  const key=readingCycle(start,'week');
+  if (cache.has(key)) return cache.get(key);
+  const {days,parts,comb}=weekEvidence(c,start);
+  const scores=scoresOf(comb,'week').cats;
+  const facts=CATS.map((cat,i)=>readingContext(cat,scores[i],plainFactors(topFactors(c,cat,comb.acc[i]),scores[i]),
+    {scores:days.map(d=>d.cats[i]),rows:parts.map(([ev])=>['',ev.acc[i]])}));
+  if (cache.size>=14) cache.delete(cache.keys().next().value);
+  cache.set(key,facts);
+  return facts;
+}
+export function week(c,o,{formatWeek,trace}={}) {
+  const start = addDays(o, -((dow(o) + 6) % 7));
+  const {days,parts,comb}=weekEvidence(c,start);
+  const prior=[];
+  if (formatWeek && !isEnglish()) for (let i=1;i<=12;i++) {
+    const previous=addDays(start,-7*i);
+    if (previous.y<1900) break;
+    prior.push(priorWeek(c,previous));
+  }
   const end = addDays(start, 6);
   const r = buildReport(c, comb, 'week', {
     key: `w${start.y}-${start.m}-${start.d}`, P: tr('이번 주는', 'This week'), unit: tr('한 주', 'Week'), label: `${fmtShort(start)} ~ ${fmtShort(end)}`,
-    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek,
+    timeline: i=>({ field:CATS[i], previous:prior.map(row=>row[i]), scores:days.map(day=>day.cats[i]), rows:parts.map(([ev],j)=>[days[j].label+'요일',ev.acc[i]]) }),
+    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace,
   });
   r.start = start; r.days = days;
   r.bestByCat = CATS.map((cat, i) => { const b = days.slice().sort((x, y) => y.cats[i] - x.cats[i])[0]; return { cat, name: T.catName[cat], day: b.label, short: b.short }; });
   return r;
 }
-export function month(c, y, m) {
+// Reconstruct prior forecasts from the same chart, not page visits. Cache
+// only calculated inputs for comparisons. Never return the cached days.
+const observations = new WeakMap();
+function monthEvidence(c,y,m) {
+  if (!observations.has(c)) observations.set(c,new Map());
+  const recent=observations.get(c);
+  const key=y*12+m;
+  if (recent.has(key)) return recent.get(key);
   const mp = monthPillar({ y, m, d: 15 });
   const mEv = evalPillar(c, mp);
   const n = daysIn(y, m);
   const days = [];
-  const dParts = [];
+  const dParts = [], fieldScores = [];
   for (let d = 1; d <= n; d++) {
     const o = { y, m, d };
     const { dEv, comb } = dayComb(c, o);
-    days.push({ date: o, pillar: dEv.p, score: scoresOf(comb, 'day').overall, dow: dow(o) });
+    const scores = scoresOf(comb, 'day');
+    fieldScores.push(scores.cats);
+    days.push({ date: o, pillar: dEv.p, score: scores.overall, dow: dow(o) });
     dParts.push([dEv, 1 / n]);
   }
   const comb = combine([[mEv, 0.6], [combine(dParts), 0.25], [evalPillar(c, yearPillarOfDate({ y, m, d: 15 })), 0.15]]);
+  const scores=scoresOf(comb,'month').cats;
+  const facts=CATS.map((cat,i)=>{
+    const factors=withSupport(plainFactors(topFactors(c,cat,comb.acc[i]),scores[i]),comb.acc[i]);
+    const timeline={field:cat,month:mEv.acc[i],scores:fieldScores.map(s=>s[i]),rows:dParts.map(([ev],j)=>[(j+1)+'일',ev.acc[i]])};
+    return {timeline,context:readingContext(cat,scores[i],factors,timeline)};
+  });
+  const data={mp,mEv,comb,days,facts};
+  if (recent.size>=11) recent.delete(recent.keys().next().value);
+  recent.set(key,data);
+  return data;
+}
+export function month(c,y,m,{trace}={}) {
+  const {mp,mEv,comb,days:raw,facts}=monthEvidence(c,y,m);
+  const days=raw.map(row=>({...row,date:{...row.date},pillar:{...row.pillar}}));
+  const previous=[];
+  if (!isEnglish()) for (let back=1;back<=9;back++) {
+    const prior=m-back;
+    if (y===1900 && prior<=0) break;
+    previous.push(monthEvidence(c,prior>0?y:y-1,prior>0?prior:prior+12).facts);
+  }
   const r = buildReport(c, comb, 'month', {
+    timeline: i=>({...facts[i].timeline,trace,previous:previous.map(row=>row[i].context)}),
     key: `m${y}-${m}`, P: tr('이번 달은', 'This month'), unit: tr('한 달', 'Month'), label: tr(`${y}년 ${m}월`, `${y}-${String(m).padStart(2, '0')}`),
     intro: introFor(c, mEv, tr(`이번 달은 ${pillarLabel(mp)}월입니다.`, `This is a ${pillarLabel(mp)} month.`)),
   });
-  r.pillar = mp; r.pillarText = tr(`${pillarLabel(mp)}월`, `${pillarLabel(mp)} month`); r.days = days;
+  r.pillar = {...mp}; r.pillarText = tr(`${pillarLabel(mp)}월`, `${pillarLabel(mp)} month`); r.days = days;
   const sorted = days.slice().sort((a, b) => b.score - a.score || a.date.d - b.date.d);
   r.goodDays = sorted.slice(0, 4).sort((a, b) => a.date.d - b.date.d);
   r.badDays = sorted.slice(-3).sort((a, b) => a.date.d - b.date.d);
   return r;
 }
-export function year(c, y, which = 'this') {
+function annualBasis(c, y) {
   const yp = yearPillar(y);
   const yEv = evalPillar(c, yp);
   const dy = daeunAt(c, y);
   const parts = [[yEv, dy ? 0.68 : 1]];
   if (dy) parts.push([evalPillar(c, dy), 0.32]);
-  const comb = combine(parts);
+  return { yp, yEv, dy, comb: combine(parts) };
+}
+// Chart tables and life stages use scores alone. They must not generate
+// twelve additional monthly readings for every year in a person's life.
+export function yearOverview(c, y) {
+  const sc = scoresOf(annualBasis(c, y).comb, 'year');
+  return {
+    overall: { score: sc.overall, headline: headline(sc, tr('한 해', 'Year')) },
+    cats: CATS.map((key, i) => ({ key, name: T.catName[key], score: sc.cats[i] })),
+  };
+}
+export function year(c, y, which = 'this') {
+  const { yp, yEv, dy, comb } = annualBasis(c, y);
   let intro = introFor(c, yEv, tr(`${y}년은 ${pillarLabel(yp)}년입니다.`, `${y} is a ${pillarLabel(yp)} year.`));
   if (dy) intro += tr(` 이 해는 ${dy.age}세부터 이어지는 ${pillarLabel(dy)} 대운(${tenGod(c.dm, dy.s)}·${tenGod(c.dm, BR_MAIN[dy.b])})의 영향 아래 있습니다.`, ` This year falls within the ${pillarLabel(dy)} major luck cycle that begins at age ${dy.age}, associated with ${term(tenGod(c.dm, dy.s))} and ${term(tenGod(c.dm, BR_MAIN[dy.b]))}.`);
-  const r = buildReport(c, comb, 'year', { key: `y${y}`, P: isEnglish() ? `In ${y}` : which === 'next' ? '내년에는' : `${y}년에는`, unit: tr('한 해', 'Year'), label: tr(`${y}년`, String(y)), intro });
+  const projections = !isEnglish() && Array.from({ length: 12 }, (_, j) => projectedMonth(c,y,j+1));
+  const months = projections && projections.map(x=>x.sc.cats);
+  const rhythm = (i, cat) => yearRhythm(months, i, cat);
+  const r = buildReport(c, comb, 'year', { timeline:i=>({ field:CATS[i], rows: projections.map((x,j)=>[(j+1)+'월',x.comb.acc[i]]) }), rhythm, key: `y${y}`, P: isEnglish() ? `In ${y}` : which === 'next' ? '내년에는' : `${y}년에는`, unit: tr('한 해', 'Year'), label: tr(`${y}년`, String(y)), intro });
   r.year = y; r.pillar = yp; r.pillarText = tr(`${pillarLabel(yp)}년`, `${pillarLabel(yp)} year`); r.daeun = dy;
   return r;
 }
 const firstTwo = (s) => s.split(/(?<=\.)\s+/).slice(0, 2).join(' ');
+// The quarterly guidance and the printed month table share the same blend.
+function projectedMonth(c, y, m) {
+  const mp = monthPillar({ y, m, d: 15 });
+  const mEv = evalPillar(c, mp);
+  const yEv = evalPillar(c, yearPillarOfDate({ y, m, d: 15 }));
+  const comb = combine([[mEv, 0.65], [yEv, 0.35]]);
+  return { mp, mEv, comb, sc: scoresOf(comb, 'ym') };
+}
 export function yearMonths(c, y, { areaReadings = false } = {}) {
   const out = [];
   for (let m = 1; m <= 12; m++) {
-    const mp = monthPillar({ y, m, d: 15 });
-    const mEv = evalPillar(c, mp);
-    const yEv = evalPillar(c, yearPillarOfDate({ y, m, d: 15 }));
-    const comb = combine([[mEv, 0.65], [yEv, 0.35]]);
-    const sc = scoresOf(comb, 'ym');
+    const {mp, mEv, comb, sc} = projectedMonth(c, y, m);
     const key = `${c.key}|ym${y}-${m}`;
     const ranked = CATS.map((cat, i) => [cat, sc.cats[i], i]).sort((a, b) => b[1] - a[1]);
     const top = ranked[0], low = ranked[ranked.length - 1];

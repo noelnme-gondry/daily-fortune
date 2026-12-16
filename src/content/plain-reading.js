@@ -221,6 +221,46 @@ const leadElement = (elW, sign) => {
   return best < 0 ? '' : EL_PLAIN[best] + ' ';
 };
 
+// A second reading of the same position can reinforce or limit the
+// first. Keep the named position, relation, element and signed outcome.
+export function pairedReason(cat,primary,other,elW) {
+  if (!primary || !other || !primary[1] || !other[1]) return null;
+  const [id,value]=other;
+  const pos=value>0;
+  const same=value*primary[1]>0;
+  const strength=Math.abs(value)/Math.abs(primary[1]);
+  const rel=/^(년지|월지|일지|시지)(합|삼합|충|형|원진|해|파)$/.exec(id);
+  if (rel) {
+    const effect=(REL_CAT[rel[2]]?.[cat] || REL_EFFECT[rel[2]])[pos?0:1];
+    const place=PALACE_NAME[rel[1]]+' 자리';
+    const shift=same ? (pos?'힘을 더하는':'부담을 더하는') :
+      (pos?'부담을 덜어 주는':'좋은 흐름에 제동을 거는');
+    return place+'에 '+shift+' '+rel[2]+(['해','파'].includes(rel[2])?'가':'이')+' 있어 '+effect+'.';
+  }
+  if (id!=='오행') return null;
+  const el=leadElement(elW,pos?1:-1).trim();
+  if(!el) return null;
+  const source=(pos?'내게 필요한 ':'내게 버거운 ')+el+' 기운';
+  const effect=ELEMENT_EFFECT[cat][pos?0:1].split('기운이 들어와 ')[1];
+  if (!effect) return null;
+  if (!same) {
+    const scope=strength<0.5 ? (pos?'작게나마 힘을 보태는':'조금 부담이 되는') :
+      (pos?'부담을 덜어 주는':'좋은 흐름을 약하게 만드는');
+    return scope+' '+el+' 기운'+(pos?' 덕분에 ':' 때문에 ')+effect+'.';
+  }
+  const link={
+    career:{편재:'새 기회가 왔을 때',정관:'맡은 일을 마무리할 때',식신:'생각을 결과물로 옮길 때',상관:'새 방법을 제안할 때'},
+    money:{편재:'큰돈이 오갈 때',정재:'받을 돈을 정산할 때',식신:'일한 대가를 정할 때',겁재:'다른 사람과 비용을 나눌 때'},
+    love:{상관:'속마음을 말할 때',식신:'상대를 챙길 때',겁재:'서로의 마음을 비교할 때',정재:'꾸준히 안부를 주고받을 때'},
+    move:{역마:'낯선 곳을 찾아갈 때',편재:'새로운 제안으로 움직일 때'},
+    health:{식신:'잘 먹고 쉴 때',편관:'긴장이 오래 이어질 때',정인:'충분히 쉴 때'},
+    social:{비견:'동료와 함께할 때',식신:'가진 것을 나눌 때',정관:'서로 정한 약속을 지킬 때',겁재:'상대와 경쟁할 때'},
+    study:{정인:'배운 걸 다시 읽을 때',편인:'혼자 깊이 파고들 때',식신:'익힌 걸 직접 해 볼 때',정관:'시험이나 서류를 준비할 때'},
+  }[cat]?.[primary[0]];
+  if (!link || pos===['겁재','편관'].includes(primary[0])) return null;
+  return link+' '+source+(pos?'도 힘을 보태 ':'까지 겹쳐 ')+effect+'.';
+}
+
 // 요인 이름(엔진의 기여 항목)과 방향으로 이유 한 문장을 만든다.
 // second: 두 번째 이유는 '함께 들어온 ○○ 덕분에/때문에'로 이어 같은 말머리를 반복하지 않는다.
 export function reasonText(key, sign, cat, second = false, elW = null) {

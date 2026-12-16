@@ -6,7 +6,7 @@ import { DAY_MASTER, STRENGTH, GYEOK, WEALTH, SPOUSE_PALACE, HEALTH } from '../c
 import { EL_H, BR_MAIN, tenGod, branchRels, pillarLabel, josa } from './core.js';
 import { yearPillar } from './calendar.js';
 import { daeunAt } from './chart.js';
-import { CATS, year, daeunScores } from './fortune.js';
+import { CATS, yearOverview, daeunScores } from './fortune.js';
 
 export const SPOUSE = { M: ['정재', '편재'], F: ['정관', '편관'] };
 const CHILD = { M: ['편관', '정관'], F: ['식신', '상관'] };
@@ -94,7 +94,7 @@ export function lifetime(c, today) {
   const sig = [];
   for (let y = today.y; y < today.y + 15; y++) {
     const s = yearSignals(c, y);
-    const yr = year(c, y, 'next');
+    const yr = yearOverview(c, y);
     s.money = yr.cats[1].score; s.overall = yr.overall.score;
     sig.push(s);
   }

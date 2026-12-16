@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { ttiDay, addDays, CATS } from '../src/engine/index.js';
+import { myodZodiacDetail } from '../src/domain/myod-zodiac.js';
 import { zodiacDayDetail } from '../src/domain/zodiac-day-detail.js';
 import { ZODIAC_DAY_SCENES } from '../src/content/zodiac-day-scenes.js';
 import { ZODIAC_DAY_STORIES } from '../src/content/zodiac-day-stories.js';
@@ -94,8 +95,9 @@ test('뱀·용·토끼의 다른 조언이 같은 날짜의 오늘·내일 목�
       const ctx = { today: period === 'today' ? date : addDays(date, -1) };
       const list = dailyList(ctx, period).body;
       const body = animalDay(sign, ctx, period === 'tomorrow').body;
-      for (const text of [row.headline, row.outlook]) assert.ok(list.includes(text), text);
-      for (const text of [row.headline, row.outlookBody, row.advice, row.caution]) assert.ok(body.includes(text), text);
+      const copy = myodZodiacDetail(row,date,period);
+      for (const text of [copy.title,copy.outlook]) assert.ok(list.includes(text), text);
+      for (const text of [copy.title,copy.story,copy.context,...Object.values(copy.areas)]) assert.ok(body.includes(text), text);
     }
   }
 });

@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { buildChart, week, todayKST, isoDate, addDays } from '../../src/engine/index.js';
+import { myodWeekText } from '../../src/domain/myod-week.js';
 import { DESIGN_KEY } from './helpers/design.js';
 import { contrastRatios } from './helpers/contrast.js';
 
@@ -110,9 +112,28 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
     if (period === 'week') {
       const readings = page.locator('#result .cats .cat > p');
       await expect(readings).toHaveCount(7);
-      for (const reading of await readings.all()) {
-        await expect(reading).toContainText('한 주야.');
-        await expect(reading).not.toContainText(/니다\.|세요\./);
+      const today=todayKST();
+      const chart=buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
+      const expected=week(chart,today,{formatWeek:myodWeekText});
+      const dates=await page.locator('#result .week [data-reading-date]').evaluateAll(nodes=>nodes.map(n=>n.dataset.readingDate));
+      const day=new Date(Date.UTC(today.y,today.m-1,today.d)).getUTCDay();
+      const monday=addDays(today,-((day+6)%7));
+      expect(dates).toEqual(Array.from({length:7},(_,i)=>isoDate(addDays(monday,i))));
+      const cards=page.locator('#result .cats .cat');
+      await expect(cards.locator('h3')).toHaveText(expected.cats.map(c=>c.name));
+      await expect(cards.locator('.num')).toHaveText(expected.cats.map(c=>String(c.score)));
+      await expect(readings).toHaveText(expected.cats.map(c=>c.text));
+      for (const [i,reading] of (await readings.allTextContents()).entries()) {
+        const values=expected.days.map(d=>d.cats[i]);
+        expect(reading).toMatch(/^.+한 주(?:야\.|라 |지만 |인데 )/);
+        expect(reading).not.toMatch(/니다\.|세요\.|오늘|이번 달|undefined|NaN/);
+        for (const extreme of new Set([Math.min(...values),Math.max(...values)])) {
+          expect(reading).toContain(extreme+'점');
+          if (Math.min(...values)!==Math.max(...values)) {
+            const names=expected.days.filter((_,j)=>values[j]===extreme).map(d=>d.label+'요일');
+            expect(reading).toContain(names.join('·'));
+          }
+        }
       }
     }
     const dates = page.locator('#result [data-reading-date]');

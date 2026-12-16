@@ -11,7 +11,7 @@ import { ANIMAL, ANIMAL_SLUG, BR_H, pillarLabel, yearPillar, ttiYear, ttiDay, tt
 import { esc, faqBlock, faqLd, factTable } from '../util.js';
 import { hero, bandChip, dayBox } from './tools.js';
 import { animalIcon, uiIcon } from '../icons.js';
-import { ttiDailyDetail, zodiacCopy, zodiacPersonalLinks } from '../tti-detail.js';
+import { ttiDailyDetail, zodiacPersonalLinks } from '../tti-detail.js';
 import { ttiMonthCards } from '../tti-months.js';
 import { yearGuide } from '../year-guide.js';
 import { zodiacBirthEvidence } from '../forecast-evidence.js';
@@ -208,7 +208,7 @@ function ttiDayList(o, period) {
     : `data-dialog="tti-day-${t}" aria-haspopup="dialog" aria-controls="tti-day-${t}"`;
   const items = rows.map((r) => {
     const copy = isEnglish() ? null : myodZodiacSummary(r, period);
-    return `<li class="tti-row"><a href="${detailPath(r.tti)}" class="tti-name" ${signAttributes(r.tti)}>${animalIcon(r.tti)}${siteValue(r.animal)}${siteText("띠")}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline"${zodiacCopy(copy?.title)}>${esc(r.headline)}</strong><br><span${zodiacCopy(copy?.outlook)}>${esc(r.outlook)}</span></p></li>`;
+    return `<li class="tti-row"><a href="${detailPath(r.tti)}" class="tti-name" ${signAttributes(r.tti)}>${animalIcon(r.tti)}${siteValue(r.animal)}${siteText("띠")}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline">${esc(copy?.title ?? r.headline)}</strong><br><span>${esc(copy?.outlook ?? r.outlook)}</span></p></li>`;
   }).join('');
   const list = `<ol class="tti-list">${items}</ol>`;
   if (period === 'tomorrow') return list;
@@ -277,7 +277,7 @@ export function animalDay(t, ctx, tomorrow = false) {
   const m = ttiMatches(t);
   const y = ctx.today.y;
   const births = ttiYear(t, y).cohorts.filter((c) => c.age >= 6 && c.age <= 90).map((c) => c.birthYear);
-  const first = r.text.split(/(?<=[.!?])\s+/)[0];
+  const first = (isEnglish() ? r.text : myodZodiacSummary(r,period).story).split(/(?<=[.!?])\s+/)[0];
   return {
     path: `/tti/${period}/${slug}/`, section: '/tti/', dailySign: slug,
     title: tr(`${animal}띠 ${word}의 운세 — ${date.m}월 ${date.d}일 ${r.score}점`, `${dailyTitle} — ${date.m}/${date.d} · ${r.score} points`),

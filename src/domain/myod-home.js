@@ -1,4 +1,5 @@
-import { addDays } from '../engine/core.js';
+import { dailyStories } from '../content/myod-daily.js';
+import { addDays, hash, isoDate } from '../engine/core.js';
 import { bandOf, day, dayReadingFactors } from '../engine/fortune.js';
 import { sampleCopy, followUp } from '../content/myod-home.js';
 
@@ -26,7 +27,8 @@ function featured(chart, reading) {
   return { pick, today };
 }
 
-export function homePick(chart, reading) {
+const drafts = new WeakMap();
+function draft(chart, reading) {
   const { pick, today } = featured(chart, reading);
   const { key, score, reading: { outlook } } = pick;
   const tag = pick !== today.top ? '오늘의 픽' : score === today.alternate?.score ? '공동 최고점' : '최고점';
@@ -42,5 +44,46 @@ export function homePick(chart, reading) {
   const copy = versions
     ? versions[occurrence % versions.length]
     : outlook.replace(/입니다\.$/, '이야.') + ' ' + followUp[key][['high', 'good'].includes(bandOf(score)) ? 1 : 0];
-  return { key, tag, copy };
+  return { key, tag, copy, score };
+}
+
+// Use the public example's real area and band. Preserve approved feature
+// copy on first use, even across month boundaries and cold page renders.
+export function homePick(chart, reading) {
+  if (!drafts.has(chart)) drafts.set(chart, new Map());
+  const cached = drafts.get(chart);
+  const at = date => {
+    const k = isoDate(date);
+    if (!cached.has(k)) {
+      if (cached.size >= 32) cached.delete(cached.keys().next().value);
+      cached.set(k, draft(chart, date === reading.date ? reading : day(chart, date)));
+    }
+    return cached.get(k);
+  };
+  const parts = text => text.split(/(?<=[.?!])\s+/);
+  const firstDay=Math.floor(Date.UTC(reading.date.y,reading.date.m-1,reading.date.d)/86400000);
+  // Replay only the neighboring slots of the immutable calendar. Reserve
+  // published alternatives too, including at the boundary of a fortnight.
+  const memo = new Map();
+  function select(i) {
+    if (memo.has(i)) return memo.get(i);
+    const {key, tag, score, copy}=at(addDays(reading.date,i));
+    const blocked = new Set();
+    const position = ((firstDay+i)%28+28)%28;
+    for(let j=1;j<=14;j++) {
+      const row = j<=position ? select(i-j) : at(addDays(reading.date,i-j));
+      for(const line of parts(row.copy)) blocked.add(line);
+      if(j+position>=28) for (const line of parts(select(i+j).copy)) blocked.add(line);
+    }
+    const fresh = text => parts(text).every(s=>!blocked.has(s));
+    const band=['low','mid','good','high'].indexOf(bandOf(score));
+    const options = fresh(copy) ? [copy] : dailyStories[key]
+      .filter(([span])=>band>=+span[0]&&band<=+span[1])
+      .map(([, , , title, , action])=>title+' '+action)
+      .filter(t=>parts(t).length===2 && fresh(t));
+    const pick = { key, tag, copy: options[(hash(key)+firstDay+i)%options.length] ?? copy };
+    memo.set(i,pick);
+    return pick;
+  }
+  return select(0);
 }

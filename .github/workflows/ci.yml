@@ -1,6 +1,9 @@
 name: CI
 
 on:
+  schedule:
+    - cron: "20 18 * * 0" # Monday 03:20 KST
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -25,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: Check reading quality across users, dates and purchased chapters
+        run: npm run test:readings
       - run: npm run build:release
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
