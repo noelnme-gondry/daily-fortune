@@ -1,5 +1,4 @@
 // GA4 이벤트. GA_MEASUREMENT_ID가 없으면 아무것도 하지 않는다. 이름·생년월일 같은 개인정보는 보내지 않는다.
-import { designParams } from '../domain/design-experiment.js';
 import { adExperimentParams } from './ad-experiment.js';
 import { todayKST, isoDate } from '../engine/core.js';
 
@@ -20,7 +19,7 @@ export function track(name, params = {}) {
     }
     if (typeof window.gtag !== 'function') return false;
     window.gtag('event', name, {
-      ...adExperimentParams(), measurement_version: '4', usage_date: isoDate(todayKST()), ...safeParams, ...designParams(),
+      ...adExperimentParams(), measurement_version: '4', usage_date: isoDate(todayKST()), ...safeParams,
       ...(entrySource ? { entry_source: entrySource } : {}),
     });
     return true;
@@ -40,7 +39,6 @@ export function trackInputStart(form, tool, entryPoint = tool) {
 
 // 페이지 공통 클릭 이벤트: 카드·CTA·탭·FAQ
 export function initAutoEvents() {
-  if (designParams().design_variant) track('design_exposure');
   if (document.querySelector('.share-cta')) track('share_landing_view', { content_type: 'shared_result' });
   document.addEventListener('click', (e) => {
     const summary = e.target.closest('#result details > summary');

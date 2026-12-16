@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { buildChart, lifeStory } from '../../src/engine/index.js';
 import { characterCode, shareUrl } from '../../src/site/share-codec.js';
 import { withLanguage } from '../../src/i18n/runtime.js';

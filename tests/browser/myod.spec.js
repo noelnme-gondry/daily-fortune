@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DESIGN_KEY, DESIGN_ID } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { contrastRatios } from './helpers/contrast.js';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: {width:390,height:844} });
@@ -133,25 +133,21 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   expect(JSON.stringify(await page.evaluate(() => window.events))).not.toMatch(/하늘|열매|1990/);
 });
 
-for(const variant of ['A','B']) test(`디자인 ${variant} 유지와 기본 이벤트의 실험군 전송`,async ({page})=>{
-  await seed(page,variant);
-  if (variant === 'A') {
-    await page.goto('/today/');
-    await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
-    await expect(page.locator('.calculator-intro .lead')).toHaveText('내 생년월일로 오늘의 흐름을 읽어보세요.');
-    await page.goto('/');
-  }
-  await expect(page.locator(variant==='A' ? '#tool-form' : '.m-home')).toBeVisible();
-  await expect(page.locator(variant==='A' ? '.m-home' : '#tool-form')).toBeHidden();
+for(const variant of ['A','B']) test(`기존 ${variant} 방문자도 M.Y.O.D를 보고 실험 데이터는 보내지 않는다`,async ({page})=>{
+  await page.addInitScript(value=>localStorage.setItem('myod:design:myod_v1',value),variant);
+  await page.goto('/');
+  await expect(page.locator('.m-home')).toBeVisible();
+  await expect(page.locator('#tool-form')).toBeHidden();
+  expect(await page.evaluate(()=>localStorage.getItem('myod:design:myod_v1'))).toBeNull();
   await page.goto('/en/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
   await expect(page.locator('.calculator-intro .lead')).toHaveText('Explore today through your birth chart.');
-  await expect(page.locator('html')).toHaveAttribute('data-design',variant);
+  await expect(page.locator('html')).toHaveAttribute('data-design','B');
   await page.locator('#a-y').fill('1990');
   const events = await page.evaluate(()=>window.events);
-  expect(events.filter(e=>e.name==='design_exposure')).toHaveLength(1);
+  expect(events.filter(e=>e.name==='design_exposure')).toHaveLength(0);
   expect(events.some(e=>e.name==='calc_start')).toBeTruthy();
-  for(const {params} of events) expect(params).toMatchObject({design_variant:variant,design_experiment:DESIGN_ID});
+  expect(JSON.stringify(events)).not.toMatch(/design_variant|design_experiment/);
   expect(JSON.stringify(events)).not.toContain('1990');
 });
 for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내에서 기존 풀이와 링크 유지 ${prefix || 'ko'}`, async ({page})=>{
@@ -176,7 +172,7 @@ for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내�
   await expect(page.locator('.m-questions p').first()).toBeVisible();
   expect(await page.locator('.m-questions p').allTextContents()).toEqual(answers);
   await faq.press('Space');
-  expect(await page.evaluate(()=>window.events.filter(e=>e.name==='faq_open' && e.params.design_variant==='B').length)).toBe(1);
+  expect(await page.evaluate(()=>window.events.filter(e=>e.name==='faq_open').length)).toBe(1);
   for (const part of ['.m-sample','.m-resources','.m-directory']) await page.locator(part+' summary').press('Enter');
   await expect(page.locator('.m-sample dd:visible')).toHaveCount(7);
   if (prefix) expect(await values()).toEqual(original);
@@ -207,11 +203,11 @@ for (const prefix of ['', '/en']) test(`M.Y.O.D 홈 맛보기와 접힌 안내�
   await expect(page).toHaveURL(new RegExp(prefix + '/today/$'));
   await expect(page.locator('#tool-form')).toBeVisible();
 });
-test('저장 거부 시 원본을 사용하고 실험 노출로 기록하지 않는다',async ({page})=>{
+test('저장 거부 시 M.Y.O.D을 사용하고 실험 노출로 기록하지 않는다',async ({page})=>{
   await page.addInitScript(()=>{ Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}}); });
   await page.goto('/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
-  await expect(page.locator('#tool-form')).toBeVisible();
+  await expect(page.locator('.m-home')).toBeVisible();
   expect(await page.evaluate(()=>window.events.some(e=>e.name==='design_exposure'))).toBe(false);
 });
 test('띠별 상세의 모듈 로딩 전에 궁합으로 이동해도 선택한 띠가 유지된다',async ({page})=>{
