@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { ANIMAL_SLUG, todayKST, ttiDay, addDays } from '../../src/engine/index.js';
 import { withLanguage } from '../../src/i18n/runtime.js';
 import { myodZodiacDetail } from '../../src/domain/myod-zodiac.js';

@@ -1,5 +1,6 @@
 import { track } from './analytics.js';
 import { fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
+import { watchPremiumLinks } from './premium-routes.js';
 import { observeView } from './view-tracking.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 
@@ -42,7 +43,7 @@ function listParams(card) {
 }
 export function initCommerceLists() {
   stops.forEach(stop => stop?.());
-  stops = [];
+  stops = watchPremiumLinks();
   for (const card of document.querySelectorAll('[data-commerce-item]')) {
     const params = listParams(card), cta = card.querySelector('[data-commerce-select]');
     if (params && cta) stops.push(observeView(cta, 'view_item_list', listViews, params, `${location.pathname}:${params.item_list_id}:${card.dataset.commerceItem}:${card.dataset.readingOffer || ''}`));

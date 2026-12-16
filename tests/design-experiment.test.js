@@ -3,40 +3,35 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import { createSite } from '../src/site/render.js';
-import { DESIGN_KEY, DESIGN_ID } from '../src/domain/design-experiment.js';
 import { ANIMAL_SLUG } from '../src/engine/core.js';
 import { JOB_BY_ID } from '../src/content/character-jobs.js';
 
-test('디자인 배정은 페이지뷰보다 먼저 실행하고, 재방문 및 언어 전환에 보존한다', t => {
+test('저장 상태와 언어에 관계없이 GA 초기화 전에 M.Y.O.D를 적용한다', t => {
   const old = process.env.GA_MEASUREMENT_ID;
   process.env.GA_MEASUREMENT_ID = 'G-TEST123';
   t.after(() => { if (old) process.env.GA_MEASUREMENT_ID = old; else delete process.env.GA_MEASUREMENT_ID; });
   const site = createSite({site:'https://example.org', assets:{}});
-  function visit(path, localStorage, seed) {
+  function visit(path, localStorage) {
     const html = site.render(path);
-    const ctx = { document: { documentElement:{ dataset:{} } }, crypto:{getRandomValues: () => [seed]}, localStorage, location:{href:'https://example.org'+path}, URL, URLSearchParams };
+    const ctx = { document: { documentElement:{ dataset:{} } }, localStorage, location:{href:'https://example.org'+path}, URL, URLSearchParams };
     ctx.window = ctx;
     for (const [,script] of html.matchAll(/<script>(.*?)<\/script>/gs)) {
-      if (script.includes(DESIGN_KEY) || script.includes('window.dataLayer')) vm.runInNewContext(script,ctx);
+      if (script.includes('myod:design:') || script.includes('window.dataLayer')) vm.runInNewContext(script,ctx);
     }
-    assert.ok(ctx.dataLayer.some(e=>e[0]==='config'));
+    assert.equal(ctx.document.documentElement.dataset.design, 'B');
+    assert.doesNotMatch(html, /design_experiment|design_variant|design_exposure/);
     return Array.from(ctx.dataLayer, e=>[...e]);
   }
-  for (const [seed,variant] of [[0,'A'],[4294967295,'B']]) {
-    const m = new Map();
-    const storage = { getItem:k=>m.get(k), setItem:(k,v)=>m.set(k,v) };
-    for (const [route,n] of [['/',seed],['/en/today/',seed+1],['/shop/bundle/',seed+1]]) {
-      const commands = visit(route, storage, n);
+  for (const arm of [null, 'A', 'B']) {
+    const key = 'myod:design:myod_v1';
+    const m = new Map([[key,arm],['profile','keep']]);
+    for (const route of ['/', '/en/today/', '/shop/bundle/']) {
+      const commands = visit(route, { removeItem:k=>m.delete(k) });
       assert.deepEqual(commands.map(e=>e[0]),['js','config']);
-      const config = commands[1][2];
-      assert.equal(config.design_experiment, DESIGN_ID);
-      assert.equal(config.design_variant, variant);
-      assert.deepEqual([...m],[[DESIGN_KEY,variant]]);
+      assert.deepEqual([...m],[['profile','keep']]);
     }
   }
-  const blocked = visit('/', { getItem(){ throw new Error('blocked'); } }, 3);
-  assert.deepEqual(blocked.map(e=>e[0]),['js','config']);
-  assert.ok(!('design_variant' in blocked[1][2]) && !('design_experiment' in blocked[1][2]));
+  visit('/', { removeItem(){ throw new Error('blocked'); } });
 });
 test('B 이미지가 모든 띠와 인생 캐릭터에 대응한다', () => {
   for(const [dir,ids] of [['cast',Object.keys(JOB_BY_ID)],['zodiac',ANIMAL_SLUG]]) {

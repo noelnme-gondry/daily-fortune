@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/core.js';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000011';
 
@@ -336,6 +336,7 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     const preview = page.locator('.m-book-page');
     await page.locator('[data-dialog="m-book-dialog"]').click();
     await expect(preview.locator('article')).toContainText('직장운');
+    expect(await events(page, 'premium_preview')).toEqual([expect.objectContaining({ content_group: '/tomorrow/|after_career|book' })]);
     await expect(preview.locator('li')).toHaveCount(3);
     await preview.locator('[data-close-dialog]').click();
     await expect(page.locator('.daily-product-example')).toHaveCount(0);
@@ -344,6 +345,7 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(page).toHaveURL(destination);
   if (arm === 'B') {
     await expect(page.locator('#book-contents')).toBeInViewport();
+    await expect.poll(() => events(page, 'premium_entry')).toEqual([expect.objectContaining({ content_group: '/tomorrow/|after_career|book' })]);
     await expect(page.locator('[data-book-samples]')).toBeHidden();
     await page.locator('#book-contents [data-book-chapter="year"]').click();
   }

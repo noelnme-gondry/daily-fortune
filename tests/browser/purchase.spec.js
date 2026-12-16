@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { NICEPAY_PAYMENT_METHODS } from '../../src/domain/payment-methods.js';
 
 const orderId = 'fortune_00000000-0000-4000-8000-000000000001';

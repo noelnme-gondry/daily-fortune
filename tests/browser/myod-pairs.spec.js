@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { ANIMAL_SLUG, ttiCompat } from '../../src/engine/index.js';
 import { animalName } from '../../src/i18n/terms.js';
 import { pairStories } from '../../src/content/myod-pairs.js';

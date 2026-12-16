@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { ILJU_TAG } from '../../src/content/knowledge.js';
 
 test('한국어 B안의 일주 별칭과 풀이가 랭킹·목록·상세·공유에서 이어진다', async ({ page }) => {

@@ -4,7 +4,7 @@ import { buildChart, day, week, ttiDay, ttiMonths, todayKST, isoDate, addDays } 
 import { withLanguage } from '../../src/i18n/runtime.js';
 import { zodiacDayDetail } from '../../src/domain/zodiac-day-detail.js';
 import { readingHeadlines } from '../../src/domain/reading.js';
-import { DESIGN_KEY } from '../../src/domain/design-experiment.js';
+import { DESIGN_KEY } from './helpers/design.js';
 
 test.beforeEach(async ({ context }) => { await context.route('https://**/*', (route) => route.abort()); });
 
