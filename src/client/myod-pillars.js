@@ -1,4 +1,6 @@
-import { tr } from '../i18n/runtime.js';
+import { myodIlju } from '../content/myod-ilju.js';
+import { iljuCopy } from './myod-ilju.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { esc } from '../site/util.js';
 import { buildChart } from '../engine/chart.js';
 import { pillarH } from '../engine/core.js';
@@ -38,8 +40,11 @@ export async function mountBoard(root) {
   function choose(row, initial = false) {
     selected = row;
     select.value = String(row.index);
+    const copy = isEnglish() || !row.iljuIndex
+      ? esc(row.description) + ' ↗'
+      : iljuCopy(myodIlju(Number(row.iljuIndex)));
     root.querySelector('.m-current').innerHTML = `<div>${photo(row)}<span>${row === mine ? tr('내 일주','My day pillar') : row.pillar}<strong>${esc(row.label)}</strong></span>
-      <span><strong>${place(row)}</strong>${points(row)}</span></div><a href="${esc(row.url)}">${esc(row.description)} ↗</a>`;
+      <span><strong>${place(row)}</strong>${points(row)}</span></div><a href="${esc(row.url)}">${copy}</a>`;
     page(initial ? 0 : Math.floor(row.index/10));
   }
   select.addEventListener('change', () => { touched = true; choose(data[select.value]); });

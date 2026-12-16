@@ -1,14 +1,17 @@
-import { tr } from '../i18n/runtime.js';
+import { myodEnabled } from '../domain/design-experiment.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { term } from '../i18n/terms.js';
-import { ADJ } from '../content/story.js';
+import { ADJ_FLAT } from '../site/share-codec.js';
 import { esc, characterImg } from '../site/util.js';
 import { jobCatalog } from './job-catalog.js';
 import { uiIcon } from '../site/icons.js';
 const BADGES = ['crown', 'sun', 'rise', 'sparkle', 'arrow', 'hammer', 'moon', 'umbrella'];
-const adjectives = () => Object.values(ADJ).flat();
+const BADGE_NAMES = ['전설', '황금기', '성장', '활약', '여정', '수련', '재정비', '시련'];
 const storyParagraphs = (story) => story.split(/ (?=제\d+장|Chapter \d+)/).map((p) => `<p>${esc(p)}</p>`).join('');
 export function portrait(s, small = false) {
-  return `<div class="portrait portrait-${s.band} prefix-${adjectives().indexOf(s.character.adj)}">${characterImg(s.character.portrait, tr(`${s.character.full} 캐릭터`, `${s.character.full} character`), { thumb: small })}<span class="portrait-badge" role="img" aria-label="${esc(s.character.adj)}">${uiIcon(BADGES[adjectives().indexOf(s.character.adj)])}</span>${small ? '' : `<span class="portrait-caption">${esc(s.character.adj)} · ${s.skill.name}</span>`}</div>`;
+  const index = ADJ_FLAT.indexOf(s.character.adj);
+  const badge = myodEnabled() && !isEnglish() ? BADGE_NAMES[index] : s.character.adj;
+  return `<div class="portrait portrait-${s.band} prefix-${index}">${characterImg(s.character.portrait, tr(`${s.character.full} 캐릭터`, `${s.character.full} character`), { thumb: small })}<span class="portrait-badge" role="img" aria-label="${esc(badge)}">${uiIcon(BADGES[index])}</span>${small ? '' : `<span class="portrait-caption">${esc(badge)} · ${s.skill.name}</span>`}</div>`;
 }
 export function storyDeck(st) {
   const cards = st.stages.map((s, i) => `<button class="chapter-card card${s.now ? ' now' : ''}" type="button" data-dialog="story-${s.key}" aria-haspopup="dialog" aria-controls="story-${s.key}"><span class="chapter-k">${tr(`제${i + 1}장`, `Chapter ${i + 1}`)}${s.now ? tr(" · 지금", " · Now") : ''}</span>${portrait(s, true)}<span class="chapter-age">${s.ages}</span><b>${esc(s.character.full)}</b><span class="muted">${term({high: '전성기', good: '성장기', mid: '수련기', low: '시련기'}[s.band])} · ${tr(`흐름 ${s.score}점 · 자세히 보기 ↗`, `Flow ${s.score} pts · View details ↗`)}</span></button>`).join('');

@@ -7,6 +7,7 @@ import T from '../../content/text.js';
 import { BRAND } from '../../content/brand.js';
 import { ILJU_TAG } from '../../content/knowledge.js';
 import { CLASSES, ARCS } from '../../content/story.js';
+import { storyNameAttribute } from '../story-name.js';
 import { JOB_BY_ID } from '../../content/character-jobs.js';
 import { READINGS } from '../../content/tojeong-readings.js';
 import { tojeongHeadline } from '../../content/tojeong.js';
@@ -78,7 +79,7 @@ export function parseShare(q) {
   } else if (k === 'life' || k === 'manse') {
     const il = ILJU.get(q.get('i'));
     if (!il) return null;
-    card.kicker = `${who}${siteText("의 일주")}`; card.big = `${displayPillar(il.p)}${siteText("일주")}`; card.title = ILJU_TAG[il.n]; card.hz = pillarH(il.p);
+    card.kicker = `${who}${siteText("의 일주")}`; card.big = `${displayPillar(il.p)}${siteText("일주")}`; card.title = ILJU_TAG[il.n]; card.iljuIndex = il.n; card.hz = pillarH(il.p);
     card.more = [`/saju/ilju/${iljuSlug(il.p)}/`, `${displayPillar(il.p)}${siteText("일주 풀이 보기")}`];
   } else if (k === 'compat') {
     const s = int(q.get('s'), 0, 100), h = q.get('h'), n2 = cleanName(q.get('n2'));
@@ -132,8 +133,8 @@ export function sharePage(q, ctx) {
         <img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48">
         <p class="sc-kicker">${esc(c.kicker)}</p>
         <p class="sc-big">${esc(c.big)}${c.hz ? ` <span class="hz">${esc(c.hz)}</span>` : ''}</p>
-        <h1 class="sc-title">${esc(c.title)}</h1>
-        ${c.lines.length ? `<dl class="sc-lines">${c.lines.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+        <h1 class="sc-title"${c.iljuIndex == null ? '' : ` data-myod-ilju="${c.iljuIndex}"`}>${esc(c.title)}</h1>
+        ${c.lines.length ? `<dl class="sc-lines">${c.lines.map(([k, v], i) => `<div><dt>${esc(k)}</dt><dd${c.kind === 'story' ? storyNameAttribute(v, c.lines.length === 9 ? i * 10 : undefined) : ''}>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <p class="sc-foot">${esc(generic ? desc : c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
       </article>
       <div class="share-cta">

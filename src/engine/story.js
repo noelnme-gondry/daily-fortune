@@ -31,7 +31,7 @@ function segments(c) {
   return segs;
 }
 
-export function lifeStory(c, today) {
+export function lifeStory(c, today, displayName = full => full) {
   const segs = segments(c);
   const nowAge = today.y - c.birth.y - (today.m < c.birth.m || (today.m === c.birth.m && today.d < c.birth.d) ? 1 : 0);
   const key = c.key;
@@ -83,6 +83,7 @@ export function lifeStory(c, today) {
     const stats = gameStats(rawStats, tg, job.stats);
     const skill = { name: job.skill[0], desc: job.skill[1], from: job.name };
     const name = job.name;
+    const full = displayName(`${adj} ${name}`, a0);
     const years = Array.from({ length: 10 }, (_, i) => {
       const y = c.birth.y + a0 + i;
       const report = year(c, y);
@@ -106,12 +107,12 @@ export function lifeStory(c, today) {
     const chapterBasis = sk === 'late' && !c.pillars.hour ? tr('출생 시각을 몰라 이 장의 바탕은 일주로 읽었습니다. 여기에 이 나이 구간의 대운을 겹쳐 캐릭터를 정했습니다.', 'With the birth time unknown, this chapter uses the day pillar as its base and combines it with the major cycles for these ages.') : meta.root;
     const story = [
       `${chapterBasis} ${STAGE_BAND[sk][band]}`,
-      tr(`제${index + 1}장, ${CHAPTERS[index]}. 이야기 속 당신은 "${adj} ${name}"입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${adj} ${name}". ${job.desc}`),
+      tr(`제${index + 1}장, ${CHAPTERS[index]}. 이야기 속 당신은 "${full}"입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${full}". ${job.desc}`),
       isEnglish() ? `${dSeg.length ? `Major luck cycles in this chapter: ${dSeg.join(', ')}. ` : ''}The strongest theme is ${term(tg)} (${T.tgKeyword[tg]}).` : dSeg.length ? `이 시기를 지나는 대운은 ${dSeg.join(', ')}이며, 가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.` : `가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.`,
     ].join(' ');
     return {
       key: `decade-${a0}`, label: tr(`${a0}대`, a0 === 0 ? 'Ages 0–9' : `${a0}s`), title: CHAPTERS[index], ages: tr(`${a0}~${a1}세`, `Ages ${a0}–${a1}`), range: [a0, a1], now: nowAge >= a0 && nowAge <= a1,
-      score, band, tg, character: { adj, name, full: `${adj} ${name}`, icon: job.id, portrait: job.id, focus: job.focus }, skill, passive, stats, rawStats, cautions, years, events, story, quest: job.quest,
+      score, band, tg, character: { adj, name, full, icon: job.id, portrait: job.id, focus: job.focus }, skill, passive, stats, rawStats, cautions, years, events, story, quest: job.quest,
     };
   });
   const [s1, s2, s3] = [0, 3, 6].map((i) => stages.slice(i, i + 3).reduce((n, s) => n + s.score, 0) / 3);

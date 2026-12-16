@@ -1,8 +1,14 @@
 // 캐릭터 결과와 도감은 캐릭터 도구에서만 로드한다.
-import { tr } from '../i18n/runtime.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
 import { esc, characterImg } from '../site/util.js';
 import { storyDeck } from './story-view.js';
-export { lifeStory } from '../engine/story.js';
+import { lifeStory as calculateStory } from '../engine/story.js';
+import { myodEnabled } from '../domain/design-experiment.js';
+import { myodCharacterTitle } from '../content/myod-character-names.js';
+
+export function lifeStory(chart, today) {
+  return calculateStory(chart, today, myodEnabled() && !isEnglish() ? myodCharacterTitle : undefined);
+}
 
 /* ── 사주로 본 내 인생 ───────────────────────────── */
 function arcChart(stages) {

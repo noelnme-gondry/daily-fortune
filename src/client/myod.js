@@ -72,6 +72,11 @@ export function initMyod() {
     document.querySelectorAll('.myod-only').forEach(node => node.remove());
     return;
   }
+  if (document.querySelector('[data-myod-ilju]')) {
+    import('./myod-ilju.js').then(m => m.initIljuCopy()).catch(() => {
+      // 연결이 끊겨도 서버가 그린 일주 풀이를 계속 읽을 수 있다.
+    });
+  }
   // 띠별 부분 이동 뒤에도 새 본문만 바꿔 연결 버튼과 포커스를 보존한다.
   for (const node of document.querySelectorAll('[data-myod-zodiac]')) {
     node.textContent = node.dataset.myodZodiac;
@@ -79,6 +84,10 @@ export function initMyod() {
   }
   document.querySelectorAll('a[href$="#today-birth-time-comparison"]').forEach(link => link.closest('p')?.remove());
   document.querySelector('[aria-labelledby="today-birth-time-comparison"]')?.remove();
+  for (const node of document.querySelectorAll('[data-myod-character]')) {
+    node.textContent = node.dataset.myodCharacter;
+    node.removeAttribute('data-myod-character');
+  }
   const profile = document.querySelector('.profiles-tab');
   if (profile) profile.textContent = tr('마이페이지', 'My page');
   const coach = document.querySelector('[data-profile-coach] p');
