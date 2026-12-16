@@ -52,6 +52,10 @@ export async function drawCard(data) {
   y += 96;
   ctx.fillStyle = C.ink; ctx.font = `700 ${isEnglish() ? 46 : 54}px ${DISPLAY}`;
   for (const l of wrap(ctx, data.title, maxW).slice(0, 3)) { ctx.fillText(l, x, y); y += isEnglish() ? 62 : 74; }
+  if (data.subtitle) {
+    ctx.font = `500 38px ${BODY}`;
+    for (const line of wrap(ctx, data.subtitle, maxW)) { ctx.fillText(line, x, y); y += 52; }
+  }
   if (data.lines && data.lines.length) {
     y += 30;
     ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + maxW, y); ctx.stroke();

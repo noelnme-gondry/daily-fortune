@@ -28,7 +28,7 @@ const article = (ctx, page, extra = {}) => ({
 function articlePage(ctx, p) {
   const page = { ogType: 'article', modified: ctx.buildDate, section: '/saju/', ...p };
   page.ld = [article(ctx, page, p.about ? { about: p.about } : {}), faqLd(p.faq), ...(p.ld || [])];
-  page.body = `<article class="article">${hero(p.h1, p.lead, p.eyebrow)}<p class="note editorial-note">${tr('전통 명리 용어와 이 서비스의 해석을 설명하는 글입니다. 성격·직업·관계·건강을 판정하거나 미래 사건을 보장하지 않습니다.', 'This article explains traditional saju terms and this service’s interpretations. It does not establish personality, career fit, relationships, health or future events.')} <a href="/editorial/">${tr('작성·출처 기준', 'Editorial and source policy')}</a></p>${p.content}${adSlot(ctx, 'inline')}${faqBlock(p.faq)}${p.after || ''}<p class="note"><a href="/guides/">${tr('실제 계산 예시로 읽는 이용 가이드', 'Reading guides with worked calculations')}</a> · <a href="/contact/">${tr('오류·출처 문제 제보', 'Report a correction or source concern')}</a></p><p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate} · ${esc(SITE.publisher)} · <a href="/about/">${siteText("계산 방법")}</a></p></article>`;
+  page.body = `<article class="article"${p.iljuData || ''}>${hero(p.h1, p.lead, p.eyebrow)}<p class="note editorial-note">${tr('전통 명리 용어와 이 서비스의 해석을 설명하는 글입니다. 성격·직업·관계·건강을 판정하거나 미래 사건을 보장하지 않습니다.', 'This article explains traditional saju terms and this service’s interpretations. It does not establish personality, career fit, relationships, health or future events.')} <a href="/editorial/">${tr('작성·출처 기준', 'Editorial and source policy')}</a></p>${p.content}${adSlot(ctx, 'inline')}${faqBlock(p.faq)}${p.after || ''}<p class="note"><a href="/guides/">${tr('실제 계산 예시로 읽는 이용 가이드', 'Reading guides with worked calculations')}</a> · <a href="/contact/">${tr('오류·출처 문제 제보', 'Report a correction or source concern')}</a></p><p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate} · ${esc(SITE.publisher)} · <a href="/about/">${siteText("계산 방법")}</a></p></article>`;
   return page;
 }
 const tool = (href, text) => `<p class="cta"><a class="btn" href="${href}">${esc(text)}</a></p>`;
@@ -65,10 +65,15 @@ function iljuGrid() {
 }
 
 /* ── 60일주 ───────────────────────────── */
+function iljuListItem(p) {
+  const n = [...Array(60).keys()].find(i => i % 10 === p.s && i % 12 === p.b);
+  return `<li>${iljuLink(p)}<span data-myod-ilju="${n}"> — ${esc(ILJU_TAG[n])}</span></li>`;
+}
+
 export function iljuIndex(ctx) {
   const groups = [...Array(10).keys()].map((s) => {
     const rows = [...Array(60).keys()].map(sexagenary).filter((p) => p.s === s);
-    return `<section class="ilju-group"><h2><a href="/saju/ilgan/${STEM_SLUG[s]}/">${stemName(s)}${siteText(" 일주")}</a></h2><ul class="plain">${rows.map((p) => `<li>${iljuLink(p)} — ${esc(ILJU_TAG[[...Array(60).keys()].find((n) => n % 10 === p.s && n % 12 === p.b)])}</li>`).join('')}</ul></section>`;
+    return `<section class="ilju-group"><h2><a href="/saju/ilgan/${STEM_SLUG[s]}/">${stemName(s)}${siteText(" 일주")}</a></h2><ul class="plain">${rows.map(iljuListItem).join('')}</ul></section>`;
   }).join('');
   return {
     path: '/saju/ilju/', title: siteText('60일주 총정리 — 갑자일주부터 계해일주까지'), section: '/saju/',
@@ -131,6 +136,7 @@ export function iljuPage(n, ctx) {
   if (stage === '목욕') love.push(tr('목욕은 낯선 환경과 감각에 민감해지는 장면을 빗댄 이름입니다. 여기서는 마음을 표현할 때의 분위기를 읽습니다.', 'Bath is a traditional image of heightened sensitivity in unfamiliar surroundings. Here it adds context to how affection is expressed.'));
   const y = ctx.today.y;
   const dates = [y, y + 1].map((yy) => `<p><b>${yy}${siteText("년:")}</b> ${datesOf(p, yy).map((o) => `${o.m}/${o.d}`).join(', ')}</p>`).join('');
+  const facts = `${name}(${hz}日柱)는 천간 ${displayJosa(stemName(p.s), '과/와')} 지지 ${displayJosa(brName(p.b), '이/가')} 만난 일주입니다. 일지의 십신은 ${siteValue(tg)}, 12운성은 ${siteValue(stage)}입니다. ${GANJI_REL[rel]}`;
   const lead = `${name}(${hz}${siteText("日柱)는 천간 ")}${displayJosa(stemName(p.s), '과/와')}${siteText(" 지지 ")}${displayJosa(brName(p.b), '이/가')}${siteText(" 만난 일주로, ")}"${ILJU_TAG[n]}"${siteText("으로 상징됩니다. 일지에 ")}${displayJosa(tg, '을/를')}${siteText(" 깔고 있고 12운성으로는 ")}${siteValue(stage)}${siteText("에 해당합니다. ")}${GANJI_REL[rel]}`;
   const faq = [
     { q: tr(`같은 ${name}인데도 풀이가 달라지는 이유는 무엇인가요?`, `Why can two people with the ${name} receive different readings?`),
@@ -172,6 +178,7 @@ export function iljuPage(n, ctx) {
     title: `${name}${siteText(" 성격·연애·직업·궁합 총정리")}`,
     description: tr(`${name}(${hz})의 일지 본기 십신 ${josa(tg, "과/와")} 12운성 ${josa(stage, "을/를")} 같은 일간·다른 일지와 비교합니다. 성격·직업·관계의 전통 해석과 실제 판단의 범위를 구분해 읽으세요.`, `${name} (${hz}): compare ${siteValue(tg)} and ${siteValue(stage)} with shared stems and branches. Distinguish traditional personality, career and relationship symbolism from real-world assessment.`),
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주'), '/saju/ilju/'], [name, `/saju/ilju/${iljuSlug(p)}/`]],
+    iljuData: isEnglish() ? '' : ` data-myod-ilju="${n}" data-ilju-facts="${esc(facts)}"`,
     lead, content, faq, about: { '@type': 'Thing', name: `${name}(${hz}日柱)` },
     after: `<nav class="pager" aria-label="${siteText("이전·다음 일주")}"><a href="/saju/ilju/${iljuSlug(prev)}/">← ${iljuName(prev)}</a><a href="/saju/ilju/">${siteText("60일주 목록")}</a><a href="/saju/ilju/${iljuSlug(next)}/">${iljuName(next)} →</a></nav>`,
   });
@@ -205,7 +212,7 @@ export function ilganPage(s, ctx) {
     lead: `${dm.title}${siteText("은 천간 열 개 가운데 ")}${s + 1}${siteText("번째로, 오행은 ")}${elementName(e)}(${EL_H[e]}${siteText("), 음양은 ")}${yinYang(s)}${siteText("입니다. ")}${dm.summary}`,
     content: `${factTable([[siteText('오행'), elSpan(e, `${elementName(e)}(${EL_H[e]})`)], [siteText('음양'), yinYang(s)], [siteText('상징'), dm.image], [siteText('천간합'), `${STEM_H[s]}${STEM_H[partner]}${siteText("합 → ")}<a href="/saju/ilgan/${STEM_SLUG[partner]}/">${T.dayMaster[partner].title}</a>`], [siteText('계절'), T.element[e].season], [siteText('방향 · 색'), `${T.element[e].dir} · ${T.element[e].color.join('·')}`]], `${name}${siteText(" 일간 핵심 정리")}`)}
       <section class="prose"><h2>${siteText("타고난 강점")}</h2><ul>${dm.strengths.map((x) => `<li>${siteValue(x)}</li>`).join('')}</ul><h2>${siteText("다듬을 점")}</h2><ul>${dm.weaknesses.map((x) => `<li>${siteValue(x)}</li>`).join('')}</ul><p>${dm.advice}</p></section>
-      <section class="prose"><h2>${name}${siteText(" 일간의 일주 6가지")}</h2><ul>${iljus.map((p) => `<li>${iljuLink(p)} — ${esc(ILJU_TAG[[...Array(60).keys()].find((n) => n % 10 === p.s && n % 12 === p.b)])}</li>`).join('')}</ul></section>
+      <section class="prose"><h2>${name}${siteText(" 일간의 일주 6가지")}</h2><ul>${iljus.map(iljuListItem).join('')}</ul></section>
       <section class="prose"><h2>${elementName(e)}(${EL_H[e]}${siteText(") 기운 더 알아보기")}</h2><p>${OHAENG[e].persona} <a href="/saju/ohaeng/${EL_SLUG[e]}/">${elementName(e)}${siteText(" 오행 자세히 보기")}</a></p></section>`,
     faq,
   });
@@ -473,7 +480,7 @@ export function iljuRanking(ctx) {
     description: `${siteText("60갑자 일주별 평균 사주 점수 순위. 1위 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점)부터 60위까지, 518,400가지 사주를 같은 규칙으로 계산한 결과와 이유를 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주 랭킹'), '/saju/ilju-ranking/']],
     lead: `${siteText("60일주 랭킹은 가능한 모든 사주 518,400가지를 같은 규칙으로 점수화한 뒤 일주별 평균을 비교한 순위입니다. 1위는 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점), 2위는 ")}${iljuName(top[1].p)}(${top[1].mean}${siteText("점), 3위는 ")}${iljuName(top[2].p)}(${top[2].mean}${siteText("점)이며 전체 평균은 ")}${avg}${siteText("점입니다.")}`,
-    content: `<div data-pillar-board></div><p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a data-pillar="${pillarH(r.p)}" data-sign="${ANIMAL_SLUG[r.p.b]}" data-label="${esc(iljuName(r.p))}" data-description="${esc(ILJU_TAG[r.n])}" href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
+    content: `<div data-pillar-board></div><p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a data-pillar="${pillarH(r.p)}" data-sign="${ANIMAL_SLUG[r.p.b]}" data-label="${esc(iljuName(r.p))}" data-ilju-index="${r.n}" data-description="${esc(ILJU_TAG[r.n])}" href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
       <section class="prose"><h2>${siteText("점수 계산 기준")}</h2><p>${siteText("오행 균형(25점), 일간 강약의 중화(20점), 용신·희신의 힘(15점), 천을귀인·문창·식신 등 길신(15점), 지지의 합(15점)을 더하고 충·형·원진을 뺍니다. 일주 하나만으로는 사주가 정해지지 않으므로, 같은 일주의 모든 조합을 평균했습니다.")}</p>
       <p class="cta"><a class="btn" href="/saju-ranking/">${siteText("내 사주는 518,400가지 중 몇 위?")}</a></p></section>`,
     faq,

@@ -6,6 +6,7 @@ import {
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { term } from '../i18n/terms.js';
 import { languagePath } from '../site/locale.js';
+import { myodIlju } from '../content/myod-ilju.js';
 import { ILJU_TAG } from '../content/knowledge.js';
 import { load, save, removeSaved, sessionLoad, sessionSave, takeLegacy, toEngine, listPeople, profileLabel, withProfileReference } from './profile.js';
 import { showProfileGuide } from './profile-navigation.js';
@@ -54,9 +55,11 @@ function shareFor(mode, res, ca, cb, today, yr) {
   }
   if (mode === 'lifetime' || mode === 'manseryeok') {
     const p = ca.pillars.day; const k = mode === 'lifetime' ? 'life' : 'manse';
-    const tag = ILJU_TAG[sexIdx(p)];
-    return { kind: k, url: shareUrl(o, { k, n, i: iljuSlug(p) }), title: tr(`${josa(who(n), '은/는')} ${pillarKo(p)}일주 — ${tag.split(' — ')[0]}`, `${owner(n)} day pillar: ${pillarLabel(p)} — ${tag.split(' — ')[0]}`), text: tag,
-      card: { kicker: tr(`${who(n)}의 사주`, `${owner(n)} saju`), big: tr(`${pillarKo(p)}일주 ${pillarH(p)}`, pillarLabel(p)), title: tag, lines: [[tr('원국', 'Birth chart'), ca.cols.slice().reverse().map((x) => pillarH(x)).join(' ')], [tr('일간 강약', 'Day Master strength'), term(ca.strengthLabel)]] } };
+    const index = sexIdx(p);
+    const reading = myodEnabled() && !isEnglish() ? myodIlju(index) : null;
+    const tag = ILJU_TAG[index];
+    return { kind: k, url: shareUrl(o, { k, n, i: iljuSlug(p) }), title: tr(`${josa(who(n), '은/는')} ${pillarKo(p)}일주 — ${reading?.alias ?? tag.split(' — ')[0]}`, `${owner(n)} day pillar: ${pillarLabel(p)} — ${tag.split(' — ')[0]}`), text: reading?.text ?? tag,
+      card: { kicker: tr(`${who(n)}의 사주`, `${owner(n)} saju`), big: tr(`${pillarKo(p)}일주 ${pillarH(p)}`, pillarLabel(p)), title: reading?.alias ?? tag, subtitle: reading?.text, lines: [[tr('원국', 'Birth chart'), ca.cols.slice().reverse().map((x) => pillarH(x)).join(' ')], [tr('일간 강약', 'Day Master strength'), term(ca.strengthLabel)]] } };
   }
   if (mode === 'compatibility') {
     const r = res; const n2 = cleanName(cb.name);
