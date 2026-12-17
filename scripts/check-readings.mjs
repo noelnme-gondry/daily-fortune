@@ -1,4 +1,5 @@
 // Exercise the shipping generators with synthetic profiles. No accounts, orders or network.
+import { compareReadings } from './reading-regression.mjs';
 import assert from 'node:assert/strict';
 import * as E from '../src/engine/index.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
@@ -330,7 +331,12 @@ distinct('띠 궁합 해설',Object.values(pairStories).map(([story])=>story),'7
 distinct('띠 궁합 행동',Object.values(pairStories).map(([,tip])=>tip),'78쌍');
 for (const key of ['alias','text']) distinct('60일주 '+key, Array.from({length:60},(_,i)=>myodIlju(i)[key]), '60일주');
 const current = Number(new Date(Date.now()+9*3600000).getUTCFullYear());
-for (const y of new Set([2026,current])) run(y);
+run(2026);
+for (const r of compareReadings(totals,samples,review)) {
+  console.log(r.status,'db4655f',r.label,r.limit+'/'+r.n,'→',r.hits+'/'+r.actualN);
+  if (r.status!=='OK') process.exitCode=1;
+}
+if (current!==2026) run(current);
 for (const [k,row] of review) {
   console.log('REVIEW', k,'절 앞 9음절 재사용',row.hits+'/'+row.n,(100*row.hits/row.n).toFixed(2)+'%');
 }

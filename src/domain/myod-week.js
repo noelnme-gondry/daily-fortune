@@ -3,7 +3,7 @@ import { myodVoice } from './myod-daily.js';
 
 // 기존 행동 원고의 의미를 보존하고 주간 기준으로 시점과 어미만 바꾼다.
 const endings = Object.entries({
-  '손을 드세요': '손을 들어 봐', '챙겨 드세요': '챙겨 먹어',
+  '하지 마세요':'하지 마', '짜 보세요':'짜 봐', '손을 드세요': '손을 들어 봐', '챙겨 드세요': '챙겨 먹어',
   하세요: '해 봐', 내세요: '내 봐', 잡으세요: '잡아 봐', 알리세요: '알려 줘',
   주세요: '줘', 보세요: '봐', 두세요: '둬', 세우세요: '세워 봐', 내리세요: '내려 봐',
   마세요: '마', 챙기세요: '챙겨', 사세요: '사 봐', 지키세요: '지켜', 미루세요: '미뤄 봐',
@@ -24,21 +24,44 @@ const pacing = {
   health:'쉴 틈을 남겨 두고', study:'막혔던 부분을 표시하고',
 };
 function advice(action, rhythm, cat, context) {
+  if (!action) return '';
   if (action === '함께 일하는 사람에게 먼저 진행 상황을 공유하세요.') {
     const when = rhythm.kind !== 'steady' && rhythm.best.length === 1 ? rhythm.best[0].label + '요일엔' : '이번 주엔';
     if (!context) return when+' 동료에게 지금까지 해 놓은 일을 먼저 보여 줘.';
-    const follow = rhythm.best[0].label==='일' || rhythm.kind==='falling'
+    if (context.continues) return '지난주에 이어 협업이 중요해. '+when+' 동료에게 지금까지 해 놓은 일을 먼저 보여 줘.';
+    const follow = rhythm.kind==='falling'
       ? '한꺼번에 수정할 일이 쌓이기 전에 ' : '다음 단계도 같이 정할 수 있게 ';
     return follow+when+' 동료에게 지금까지 해 놓은 일을 먼저 보여 줘.';
   }
-  const week = action.replaceAll('오늘은', '이번 주엔').replaceAll('오늘', '이번 주');
+  const timed=context && rhythm.kind!=='steady';
+  const week=timed ? action.replace('오늘의 할 일','우선 할 일').replace('오늘 배운','새로 배운')
+    .replace(/오늘(?:은)? |지금 (?!관계)|이때 /g,'') :
+    action.replaceAll('오늘은','이번 주엔').replaceAll('오늘','이번 주');
   const pair = endings.find(([suffix]) => week.endsWith(suffix + '.'));
   const line = pair ? week.slice(0, -pair[0].length - 1) + pair[1] + '.' : myodVoice(week);
   if (!context) return line;
+  // A factor can peak on a different day from the overall score.
+  // Never postpone a precaution to the best day of the week.
+  if (cat==='health' && !context.main && action==='충분히 자는 것이 오늘의 할 일입니다.') {
+    return names(rhythm.quiet)+'에 잠을 줄이지 않도록 저녁 일정을 하나 비워 둬.';
+  }
+  if (context.manuscript?.scope && (cat==='health' || cat==='love')) {
+    const day=context.peak;
+    const negative=context.main[1]<0;
+    const emphasis=negative ? '의 부담이 큰 ' : '의 도움이 큰 ';
+    if (context.continues) return context.main[0]+(negative?'의 부담이':'의 도움이')+' 지난주에 이어지니 '+line;
+    if (day && (negative || cat==='health' || day.split('·').every(t=>context.scores['월화수목금토일'.indexOf(t[0])]>=60))) {
+      return context.main[0]+emphasis+day+'엔 '+line;
+    }
+    if (negative || rhythm.kind==='steady' || rhythm.high<60) return line;
+    return names(rhythm.best)+'에 '+line;
+  }
+  if (context.continues) return context.main[0]+(context.main[1]>0?'의 도움이':'의 부담이')+' 지난주에 이어지니 '+line;
   if (rhythm.kind==='steady') {
     const main=context.main;
     const driver = main && context.peak;
     if (!driver) return line;
+    if (main[1]<0 && /면[ ,]/.test(line)) return driver+'에 '+main[0]+'의 부담이 커져. '+line;
     return (main[1]>0 ? driver+'에 '+main[0]+' 기운을 살려 ' : driver+'에 '+main[0]+'의 부담을 덜려면 ')+line;
   }
   const {scores} = context;
@@ -74,20 +97,25 @@ function advice(action, rhythm, cat, context) {
       const first=Math.min(peak,alternative);
       const prepare=scores.flatMap((s,i)=>i<first && s===rhythm.low && s<60 ? [label(i)] : []);
       const prep=prepare.length ? prepare.join('·')+'엔 동선부터 알아봐. ' : '';
+      if (context.manuscript?.condition || /면[ ,]/.test(practice)) return prep+label(peak)+'이 어렵다면 '+backup+'도 괜찮아. '+practice;
       return prep+label(peak)+'이 어렵다면 '+backup+'에 '+practice;
     }
   }
-  if (context.peak && driver && driver[1]>0 && rhythm.high>=60 && context.peak!==label(peak) &&
-      context.peak.split('·').every(day=>scores['월화수목금토일'.indexOf(day[0])]>=60)) {
+  if (context.peak && driver && driver[1]>0 && rhythm.high>=60 && !context.peak.split('·').includes(label(peak)) &&
+      context.peak.split('·').every(day=>scores['월화수목금토일'.indexOf(day[0])]>=60 && scores['월화수목금토일'.indexOf(day[0])]>rhythm.low)) {
     const timing=driver[0]==='운성'?'활력이 높아지는':driver[0]+' 기운이 강한';
-    return timing+' '+context.peak+'도 괜찮고, 하루만 고른다면 '+label(peak)+'에 '+practice.replace('있다면','있을 때');
+    return timing+' '+context.peak+'도 괜찮지만 점수가 가장 높은 '+label(peak)+'에 '+practice.replace('있다면','있을 때');
   }
+  if (cat==='health' && practice.includes('병원에')) return practice;
   if (context.peak && driver && driver[1]<0 && context.peak!==soft && rhythm.low<60) {
     const what=driver[0]==='운성'?'기운이 약해질 때':driver[0]+'의 부담이 커질 때';
-    return context.peak+'에 '+what+'를 생각해서 미리 '+practice;
+    return context.peak+'에 '+what+'를 생각해서 '+(practice.includes('미리') || /에는 |다면 |하면 /.test(practice)?'':'미리 ')+practice;
+  }
+  if (context.decision?.timing==='spike' && end===start && rhythm.low>=45) {
+    return label(peak)+' 하루에만 흐름이 좋아지니 '+practice;
   }
   if (rhythm.low>=60) {
-    const prep= floor<peak?'미리 준비할 일이 있다면 '+soft+'에 챙기고, ':'여러 날에 나눠 할 수 있어도 ';
+    const prep= floor<peak?'준비할 일은 '+soft+'에 챙기고, ':'여러 날에 나눠 할 수 있어도 ';
     if (end>start) return prep+label(peak)+'엔 '+practice;
     return soft+'도 괜찮지만 '+when+' '+practice;
   }
@@ -97,6 +125,8 @@ function advice(action, rhythm, cat, context) {
   }
   if (floor<start) return soft+'엔 '+pacing[cat]+', '+when+' '+practice;
   if (rhythm.quiet.length>1 || rhythm.best.length>1) return soft+'보다 '+label(peak)+'에 '+practice;
+  if (rhythm.high>=60 && end>start && peak===start)
+    return soft+'까지 기다리지 말고 '+when+' '+practice;
   if (rhythm.high>=60 && end>start) return soft+'까지 미루기보단 '+when+' 여유를 두고 '+practice;
   return soft+'까지 미루기보단 '+label(peak)+'에 '+practice;
 }
@@ -121,7 +151,16 @@ function outlook(conclusion, context) {
   const short = conclusion.replace(/한 주입니다\.$/,'한 주야.');
   if (!context || !short.endsWith('한 주야.')) return short;
   const {scores,shape:[good,low,spread]}=context;
-  const base=short.slice(0,-2);
+  const before=context.previous?.[0];
+  const prior=before?.main,main=context.main;
+  const same=main && prior && main[0]===prior[0] && main[1]*prior[1]>0;
+  const change=before && good-before.shape[0];
+  const shifted=same && change ? scores.flatMap((v,i)=>
+    (change>0 ? v>=60 && before.scores[i]<60 : v<60 && before.scores[i]>=60)
+      ? ['월화수목금토일'[i]+'요일'] : []) : [];
+  const when=shifted.length>3 ? shifted[0]+'과 '+shifted.at(-1)+'을 비롯해 여러 날에' : shifted.join('·')+'에';
+  const transition=shifted.length ? when+(change>0?' 지난주와 달리 여유가 생겼고, ':' 지난주보다 여유가 줄었고, ') : '';
+  const base=transition+short.slice(0,-2);
   const consecutive=limit=>scores.some((x,i)=>limit(x) && i>0 && limit(scores[i-1]));
   if (spread<8) return short;
   const windows = limit => {
@@ -138,12 +177,40 @@ function outlook(conclusion, context) {
     const [a,b]=candidates[0], label=j=>'월화수목금토일'[j]+'요일';
     return a===b?label(a):label(a)+'부터 '+label(b)+'까지';
   };
+  if (context.manuscript?.scope && ['love','health'].includes(context.decision.domain)) {
+    const days=limit=>scores.flatMap((x,i)=>limit(x)?['월화수목금토일'[i]+'요일']:[]);
+    const quiet=days(x=>x<45);
+    const open=days(x=>x>=60);
+    if (quiet.length===1 && open.length && main[1]<0) {
+      return base+'인데 '+quiet[0]+'엔 여유가 적고 '+days(x=>x===Math.max(...scores)).join('·')+'엔 한결 여유가 있어.';
+    }
+    if (quiet.length && quiet.length<=3) return base+'인데 '+quiet.join('·')+'엔 평소보다 여유를 둬.';
+    if (main[1]<0 && context.peak) {
+      const peak=context.peak.split('·');
+      const overlap=peak.filter(t=>open.includes(t));
+      if (overlap.length && Math.min(...scores)<60 && context.manuscript.scope==='space') {
+        const rest=days(x=>x===Math.min(...scores)).join('·');
+        return base+'인데 '+rest+'은 물론 흐름이 좋은 '+overlap.join('·')+'에도 마음이 지치면 쉬어 가.';
+      }
+      if (overlap.length) return base+'인데 '+overlap.join('·')+'은 전체 흐름이 좋아도 이 점은 조심해.';
+    }
+    if (main[1]>0 && open.length && open.length<=3) return base+'인데 '+open.join('·')+'에 특히 여유가 있어.';
+    const top=days(x=>x===Math.max(...scores)).join('·');
+    const bottom=days(x=>x===Math.min(...scores)).join('·');
+    if (quiet.length>=4) return base+'라 '+bottom+'엔 특히 무리하지 않는 게 좋아.';
+    if (main[1]<0 || !open.length) return base+'인데 '+bottom+'엔 한층 더 신경 써 봐.';
+    const run=windows(x=>x>=60);
+    if (run && run.includes('부터') && open.length<7) {
+      return base+'라 '+run+' 여유가 이어지고 가장 좋은 날은 '+top+'이야.';
+    }
+    return base+'라 '+top+'에 가장 여유가 있어.';
+  }
   if (low) {
     const dip=windows(x=>x<45);
     const recovery=windows(x=>x>=60);
-    if (dip && recovery) return base+'인데 '+dip+(dip.includes('부터')?'는':'엔')+' 쉬어 가고 '+recovery+(recovery.includes('부터')?'는':'엔')+' 속도를 내도 좋아.';
-    if (dip) return base+'인데 '+dip+(dip.includes('부터')?'는':'만큼은')+' 속도를 늦춰 봐.';
-    return base+'라 중간중간 부담이 커질 때 쉬어 가는 게 좋아.';
+    if (dip && recovery) return base+'인데 '+dip+(dip.includes('부터')?'는':'엔')+' 여유가 적고 '+recovery+(recovery.includes('부터')?'는':'엔')+' 한결 여유가 있어.';
+    if (dip) return base+'인데 '+dip+(dip.includes('부터')?'는':'만큼은')+' 부담이 커질 수 있어.';
+    return base+'인데 부담이 커지는 날이 띄엄띄엄 있어.';
   }
   if (good===7) {
     const strong=windows(x=>x>=75);
@@ -153,8 +220,18 @@ function outlook(conclusion, context) {
   if (good===1) return base+'인데 흐름이 분명하게 좋아지는 건 하루뿐이야.';
   if (good>1) {
     const open=windows(x=>x>=60);
-    if (open && consecutive(x=>x>=60)) return base+'라 '+open+' 일정을 나눠 잡기 좋아.';
-    return base+'인데 기회가 하루씩 띄엄띄엄 찾아와.';
+    if (open && consecutive(x=>x>=60)) {
+      const goal=context.intent?.id;
+      const plan=goal==='credit' ? '성과가 드러난 과정을 짚어 보기 좋아.' :
+        context.main?.[0]==='귀인' && context.decision.domain==='career' ?
+        '도움이 필요한 부분을 물어보고 답을 듣기 좋아.' : '';
+      const strong=windows(x=>x>=75);
+      if (!plan && strong && !strong.includes('부터')) {
+        return base+'인데 '+open+' 여유가 이어지고 특히 '+strong+'에 힘이 실려.';
+      }
+      return base+'인데 '+open+' '+(plan||'여유 있는 날이 이어져.');
+    }
+    return base+(consecutive(x=>x>=60)?'라 여유 있는 날이 이틀 이상 이어지는 구간이 있어.':'인데 여유 있는 날이 하루씩 띄엄띄엄 있어.');
   }
   return short;
 }
@@ -163,5 +240,32 @@ export function myodWeekText({ conclusion, reason, action, context }, rhythm, ca
   const basis = reason
     ? reason.split(/(?<=[.!?])\s+/).map(myodVoice).join(' ')
     : '이번 주 점수를 한 가지 기운만으로 설명하긴 어려워.';
-  return [outlook(conclusion,context), basis, timing(rhythm, cat), advice(action, rhythm, cat, context)].filter(Boolean).join(' ');
+  let practice=action;
+  if (context?.manuscript?.via!=='purpose') practice=advice(action,rhythm,cat,context);
+  else if (context.main) {
+    const {main,peak,shape,intent}=context;
+    const supported=main[1]>0;
+    const high=names(rhythm.best);
+    if (intent.id==='expansion' && shape[0]>=5 && rhythm.best.length===1) {
+      practice=high+'엔 동료와 새로 맡을 일의 범위와 필요한 인력을 의논해 봐.';
+    } else if (peak && !supported) {
+      practice=main[0]+'의 부담이 큰 '+peak+'엔 '+action;
+    } else if (peak && peak!==high && supported) {
+      practice=peak+'에 '+main[0]+'의 도움을 살려 '+action;
+    } else if (supported && rhythm.high>=60 && rhythm.best.length<=2) {
+      practice=high+'엔 '+action;
+    } else if (!supported && rhythm.quiet.length<=2 && rhythm.low<45) {
+      practice=names(rhythm.quiet)+'엔 특히 '+action;
+    }
+  }
+  if (context) context.renderedAction=practice;
+  let interpretation=basis;
+  if (!reason && context && rhythm.high!==rhythm.low) {
+    const [good,low]=context.shape;
+    const range=good && low ? '힘이 실리는 날과 쉬어 갈 날이 섞여 있어' :
+      good ? names(rhythm.best)+'에 힘이 가장 많이 실려' :
+      low ? names(rhythm.quiet)+'에 여유를 두는 편이 좋아' : '매일 흐름이 무난해';
+    interpretation='이번 주 점수를 한 가지 기운만으로 설명하긴 어려워서 일별 흐름을 보면, '+range+'.';
+  }
+  return [outlook(conclusion,context), interpretation, timing(rhythm,cat), practice].filter(Boolean).join(' ');
 }

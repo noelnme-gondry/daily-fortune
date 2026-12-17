@@ -4,7 +4,7 @@ export const DAILY_SCENES = {
     ['막힌 일이 있다면 어디까지 해봤는지 말하는 것만으로 실마리가 보일 수 있어요.', 'If something is stuck, saying how far you got can reveal a way in.', '도움을 청할 때 일 전체를 넘길 필요는 없어요. 막힌 한 곳이면 충분해요.', 'When asking for help, name the sticking point; the whole task need not change hands.'],
     ['함께 하는 일이 있다면 오늘 먼저 할 것 하나를 맞춰 보세요.', 'If you are working with someone, agree on one thing to start with today.', '서로 고개를 끄덕여도 생각한 순서는 다를 수 있어요.', 'Two nods of agreement can still hide two different orders of work.'],
     ['초안이 있다면 가장 보여주고 싶은 한 부분부터 꺼내 보세요.', 'If you have a draft, start with the part you most want someone to see.', '첫 반응 하나로 나머지 아이디어까지 접을 필요는 없어요.', 'One first reaction need not decide the fate of the whole idea.'],
-    ['마칠 일이 있다면 어디까지 하면 끝인지 먼저 정해 보세요.', 'If you hope to finish something, decide what finished would look like.', '거의 끝낸 일을 마지막에 크게 고치면 마무리가 더 멀어질 수 있어요.', 'A sweeping change at the end can move the finish line away.'],
+    ['마칠 일이 있다면 어디까지가 끝인지 먼저 정해 보세요.', 'If you hope to finish something, decide what finished would look like.', '거의 끝낸 일을 마지막에 크게 고치면 마무리가 더 멀어질 수 있어요.', 'A sweeping change at the end can move the finish line away.'],
     ['익숙한 순서가 바뀌었다면 그대로 써도 될 부분 하나를 찾아보세요.', 'If the usual order has changed, find one part that can stay familiar.', '새 부탁의 기한까지 혼자 짐작해 두면 괜히 바빠질 수 있어요.', 'Guessing the deadline for a new request can create needless urgency.'],
     ['내가 해놓은 일 하나를 돌아보면 다음에 맡고 싶은 몫이 보일 수 있어요.', 'Looking back at something you finished may reveal what you would like to take on next.', '잘하는 일이라고 해서 매번 내가 맡아야 하는 건 아니에요.', 'Being good at a task does not oblige you to take it every time.'],
     ['배울 일이 있다면 완성된 모습보다 첫 단계부터 보여 달라고 해보세요.', 'When learning something, ask to see the first step as well as the finished result.', '남이 익숙하게 하는 속도를 내 첫 시도의 기준으로 삼지 마세요.', 'Someone else’s practised speed is a poor yardstick for a first attempt.'],
@@ -111,7 +111,7 @@ export const DAILY_SCENES = {
 export const DAILY_ACTION_ALTERNATIVES = {
   'career-brief': [
     ['하고 싶은 말이 있다면 가장 전하고 싶은 한 문장으로 시작해 보세요.', 'If you have something to say, start with the one sentence you want remembered.', 'lead-with-conclusion'],
-    ['들려줄 상대가 한 가지만 기억한다면 무엇이면 좋을까요? 그 얘기를 맨 앞에 두세요.', 'What would you want someone to remember tomorrow? Put that idea first.', 'lead-with-conclusion'],
+    ['들려줄 상대가 한 가지만 기억한다면 무엇을 남기고 싶나요? 그 얘기를 맨 앞에 두세요.', 'What would you want someone to remember tomorrow? Put that idea first.', 'lead-with-conclusion'],
     ['설명이 길어졌다면 예시 하나를 골라 보세요. 듣는 사람이 자기 말로 되짚어 보면 어디가 통했는지 알 수 있어요.', 'If an explanation runs long, try one example. Let the listener tell you what they took from it.', 'ask-for-teachback'],
   ],
   'career-handoff': [
@@ -202,7 +202,7 @@ export const DAILY_ACTION_ALTERNATIVES = {
   'move-route': [
     ['낯선 곳으로 간다면 돌아올 때 눈에 띌 표지 하나를 기억해 두세요.', 'On an unfamiliar route, note one landmark you will recognise on the way back.', 'note-return-landmark'],
     ['평소와 다른 길이 궁금한 날에는 시간에 쫓기지 않는 구간 하나만 바꿔 보세요.', 'If a different route appeals, try it on the one stretch where you have time to spare.', 'try-alternate-route'],
-    ['길을 설명할 때 방향만 말하기 어렵다면 도착하면 보이는 것을 알려 주세요.', 'When directions are hard to describe, tell the person what they should see on arrival.', 'describe-arrival-landmark'],
+    ['길을 설명할 때 방향만 말하기 어렵다면 도착 지점에서 보이는 것을 알려 주세요.', 'When directions are hard to describe, tell the person what they should see on arrival.', 'describe-arrival-landmark'],
     ['낯선 길에서 인터넷이 끊길까 걱정된다면 필요한 구간의 지도를 미리 저장해 두세요.', 'If reception may be patchy on an unfamiliar route, save that section of the map offline.', 'download-offline-map'],
   ],
   'move-booking': [
@@ -269,7 +269,7 @@ export const DAILY_ACTION_ALTERNATIVES = {
     ['부탁을 꺼낼 때 상대가 부담 없이 거절할 수 있는 말도 함께 건네 보세요.', 'When asking for help, give the other person an easy way to decline.', 'leave-room-to-decline'],
     ['도움이 필요하다면 함께 해줄 사람과 방법을 알려줄 사람 중 어느 쪽이 필요한지 생각해 보세요.', 'Before asking, decide whether you want a companion for the task or someone to show you how.', 'specify-help-needed'],
     ['도와준 사람에게 일이 어떻게 됐는지 짧게 알려 주세요. 긴 인사보다 반가울 수 있어요.', 'Give the person who helped a short update on how things turned out.', 'report-outcome-to-helper'],
-    ['혼자 할지 부탁할지 망설여진다면, 도움이 있으면 달라지는 부분을 하나만 꼽아 보세요.', 'If you are undecided about asking for help, identify the one part another person could change.', 'specify-help-needed'],
+    ['혼자 할지 부탁할지 망설여진다면, 다른 사람의 도움으로 달라지는 부분을 하나만 꼽아 보세요.', 'If you are undecided about asking for help, identify the one part another person could change.', 'specify-help-needed'],
   ],
   'social-roles': [
     ['같이 준비하는 일이 있다면 아무도 맡지 않은 마지막 정리까지 한번 살펴보세요.', 'If you are preparing something together, check who will handle the clearing up.', 'assign-cleanup'],

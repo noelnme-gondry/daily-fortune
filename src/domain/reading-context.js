@@ -1,21 +1,11 @@
 // Match the interpretation to a scored cause, never to a person's name,
 // a calendar offset or the position of a text in a rotation.
+import { bestEligible, decide, sameJudgment } from './reading-decision.js';
+import { practiceScope, scopedTag } from '../content/grounded-practice.js';
+import { actionTag, clauses } from '../content/decision-tags.js';
 import { bandOf } from './score-band.js';
 import { hash } from '../engine/core.js';
 
-const focus = [
-  [/비견|합|삼합|귀인/, /동료|같이|함께|협력|공유|상대|도움|나누|부탁|약속|동행|협업/],
-  [/겁재|충|형|원진|간충/, /비교|경쟁|정산|갚|입금|돌려|지출|갈등|말|충돌|변경|여유|조심|다툼|늦|거리/],
-  [/식신|상관|문창/, /기술|표현|아이디어|제안|설명|초안|발표|생각|대화|먹|알리|전달|연습/],
-  [/편인|정인|화개/, /자료|검토|집중|혼자|복습|배우|배운|확인|충전|쉬|휴식|잠|조용|기록/],
-  [/정관|편관/, /평가|보고|맡|책임|약속|기한|마감|부담|조정|정리|우선|실수|압박|무리/],
-  [/정재/, /꾸준|고정|수입|일정|지키|예산|습관|계획|반복|평소/],
-  [/편재|역마/, /기회|넓|새로|이동|멀리|낯선|길|방문|여행|바깥|제안|거래/],
-  [/도화|홍란/, /관심|눈길|마음|인연|첫인상|소개|연락/],
-];
-export function topicFit(text,id) {
-  return Number(focus.some(([key,words])=>key.test(id) && words.test(text)));
-}
 export function readingContext(cat,score,{main,counter,support},timeline) {
   const scores = timeline.scores;
   const factors = [main,counter,support].map(f=>f && [f[0],Math.sign(f[1])]);
@@ -23,32 +13,46 @@ export function readingContext(cat,score,{main,counter,support},timeline) {
     Math.max(...scores)-Math.min(...scores), Math.sign(scores.at(-1)-scores[0])];
   const presence = [main,counter,support].map(f=>f && timeline.rows.filter(([,row])=>
     Math.sign(f[1])*(row.get(f[0])||0)>0.25).length);
+  const decision=decide(cat,score,main,counter,scores,support);
   const key=JSON.stringify([cat,score,factors,shape,presence]);
   const strength = main && timeline.rows.map(([,row])=>(row.get(main[0])||0)*Math.sign(main[1]));
   const max = strength && Math.max(...strength);
   const peaks = max>0.25 ? timeline.rows.filter((_,i)=>strength[i]===max) : [];
   const peak = peaks.length && peaks.length<=2 ? peaks.map(x=>x[0]).join('·') : '';
-  return {score,main,counter,support,scores,shape,key,peak};
+  return {score,main,counter,support,scores,shape,key,peak,decision};
 }
 // Rank only the candidates for this role, direction and score band.
-function rankOptions(context, choices, role, seen) {
-  const {main,counter,support,scores,shape,key} = context;
-  const [good,low,spread] = shape;
-  const sustained = scores.some((x,i)=>x>=60 && scores[i+1]>=60);
-  const aim = low && spread>=15 ? /여유|미리|확인|한 번|쉬|줄이|피하|살펴/ :
-    sustained ? /같이|다음|계획|이어|나눠|꾸준|진행/ :
-    good ? /하나|먼저|짧|바로|잠깐|한 가지/ : /하던|평소|정리/;
-  // Penalise a repeated decision, including one clause of a multi-sentence
-  // action. Never delete any clause from the selected action.
-  let best=-Infinity, chosen;
-  for (const option of choices) {
-    const fit = topicFit(option,main?.[0])*2 + topicFit(option,(counter||support)?.[0])
-      + Number(aim.test(option));
-    const reused = option.split(/(?<=[.!?])\s+/).some(line=>seen.has(line));
-    const value = fit*0.26 + hash(option+'|'+role+'|'+key)/4294967296 - (reused ? 2.1 : 0);
-    if (value>best) { chosen=option; best=value; }
-  }
-  return chosen;
+const actions=new Set(['practice','conflict','stretch']);
+export function rankOptions(context, choices, role, seen, repeat) {
+  const {decision,key}=context;
+  // Equal counts of favourable days need not mean equally steady
+  // progress. Use the band distribution, not dates or participant IDs.
+  const distribution=(role==='practice' && context.scores.length>7) || (role==='conclusion' && context.intent) ?
+    JSON.stringify([key,context.scores.filter(n=>n>=75).length,
+      context.scores.reduce((n,v,i,a)=>n+Number(i>0 && bandOf(v)!==bandOf(a[i-1])),0)]) : key;
+  // For weekly introductions distinguish runs of sustained support
+  // from isolated high days, without using the date or the reader.
+  const tieKey=role==='conclusion' && context.intent && context.scores.length===7 ?
+    JSON.stringify([distribution,context.scores.map(bandOf)]) : distribution;
+  const isAction=actions.has(role);
+  const candidates=choices.map(option=>{
+    const specific=role==='practice' && scopedTag(option);
+    if (specific) {
+      const fit=specific.scope===practiceScope(context)?3:0;
+      const tag={...specific,fit,generic:false,via:'driver',requires:{domain:decision.domain,main:context.main[0],direction:context.main[1]>0?'help':'burden'},...clauses(option)};
+      return {option,tag,fit};
+    }
+    const tag=isAction?actionTag(decision,option):null;
+    // Non-action pools already correspond to a specific domain, band
+    // or signed effect. They are alternatives within that same claim.
+    return {option,tag,fit:isAction ? tag?.fit??0 : 1};
+  });
+  const top=bestEligible(candidates);
+  const winner=top.find(x=>x.option===repeat) ?? top.map(x=>({
+    ...x,used:(x.option.text??x.option).split(/(?<=[.!?])\s+/).some(line=>seen.has(line)),
+    tie:hash((x.option.text??x.option)+'|'+role+'|'+tieKey),
+  })).sort((a,b)=>a.used-b.used || b.tie-a.tie)[0];
+  return {choice:winner?.option??'',tag:winner?.tag,eligible:candidates.filter(x=>x.fit>0).length,top:top.length};
 }
 
 // Reconstruct accepted choices in chronological order. The previous
@@ -61,7 +65,7 @@ export function selectFor(context, choices, role, poolForEarlier) {
   const decisions=[];
   for (const p of periods) {
     const past=decisions.slice(-window);
-    const same=past.findLast(t=>t.key===p.key);
+    const same=role.startsWith('intent:') ? null : past.findLast(t=>t.key===p.key && t.timing===p.decision?.timing);
     let bank=choices;
     if (p!==context) {
       if (poolForEarlier) bank=poolForEarlier(p);
@@ -71,9 +75,17 @@ export function selectFor(context, choices, role, poolForEarlier) {
       } else if (role!=='calendar' && bandOf(context.score)!==bandOf(p.score)) bank=null;
     }
     if (!bank?.length) { decisions.push({key:p.key});continue; }
-    const used=new Set(past.flatMap(t=>t.choice?.split(/(?<=[.!?])\s+/)??[]));
-    const choice=same && bank.includes(same.choice) ? same.choice : rankOptions(p,bank,role,used);
-    decisions.push({key:p.key,choice});
+    const used=new Set(past.flatMap(t=>(t.choice?.text??t.choice)?.split(/(?<=[.!?])\s+/)??[]));
+    const selected=rankOptions(p,bank,role,used,same?.choice);
+    const {choice}=selected;
+    if (p===context && actions.has(role)) {
+      const slot=role==='stretch'?'interval':'manuscript';
+      context[slot]=selected.tag ?? {id:null,omitted:true};
+      context.selection??={};
+      context.selection[slot]={eligible:selected.eligible,top:selected.top,fit:selected.tag?.fit??0};
+      if (slot==='manuscript') context.continues=!!choice && sameJudgment(context) && choice===past.at(-1)?.choice;
+    }
+    decisions.push({key:p.key,timing:p.decision?.timing,choice});
   }
   return decisions.at(-1).choice;
 }

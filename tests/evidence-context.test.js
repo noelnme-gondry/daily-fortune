@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerExtra } from '../src/content/decision-tags.js';
 import { month, week, buildChart, bandOf } from '../src/engine/index.js';
 import { myodWeekText } from '../src/domain/myod-week.js';
 import { readingContext, selectFor } from '../src/domain/reading-context.js';
@@ -64,6 +65,7 @@ test('공동 최고점일 때 첫날만 추천하거나 낮은 날까지 묶지 
 
 test('직전 선택이 밀렸을 때는 실제 채택한 조언을 비교하고 같은 근거는 재사용한다',()=>{
   const choices=['함께 계획을 세워 봐.','동료와 계획을 나눠 봐.','함께 계획을 이어 가.'];
+  choices.forEach((t,i)=>registerExtra('career','handoff',i,t));
   const ctx=score=>readingContext('career',score,{main:['비견',.5]},
     {scores:Array(7).fill(score),rows:Array(7).fill(['',new Map([['비견',.5]])])});
   const cases=Array.from({length:14},(_,i)=>ctx(i+60));

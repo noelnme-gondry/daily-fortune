@@ -37,7 +37,8 @@ test('B 주간 · 일곱 분야의 요일과 점수를 보존하고 원래 보�
   assert.match(next.cats[4].text, /월요일·화요일\(60점\)/);
   assert.deepEqual(next.days, original.days);
   for (const [i, cat] of next.cats.entries()) {
-    assert.deepEqual({ ...cat, text: original.cats[i].text }, original.cats[i]);
+    assert.ok(cat.focus.endsWith('하기') && cat.text.includes(cat.focus.slice(0,-2)));
+    assert.deepEqual({ ...cat, focus: original.cats[i].focus, text: original.cats[i].text }, original.cats[i]);
     assert.doesNotMatch(cat.text, /니다\.|세요\.|오늘|이번 주은/);
   }
 });
