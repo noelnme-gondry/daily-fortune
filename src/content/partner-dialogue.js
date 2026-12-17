@@ -84,27 +84,98 @@ const replies = {
   식신:['내가 먼저 할 수 있는 작은 배려는 뭘까요?','내가 받았던 배려 중 지금 말해 주고 싶은 건 뭔가요?','매번 애쓰지 않고도 서로를 챙길 방법은요?','상대가 부담 없이 받아들일 수 있는 배려는 어디까지일까요?','당시에는 당연하게 여겼던 배려가 있었나요?'],
   상관:['그 답을 듣고 새로 떠오른 방법이 있나요?','내가 가장 듣고 싶었던 말과 어디가 달랐나요?','긴 설명 없이 한마디로 답한다면요?','어느 말부터 마음이 불편해졌나요?','상대의 말에서 다시 물어보고 싶은 대목은요?'],
   편재:['처음 계획을 바꾸려면 먼저 어떤 대안을 제안할까요?','같이 하면 즐거울 만한 선택지를 하나 더 보탤까요?','제안대로 하려면 시간이나 비용은 얼마나 들까요?','일이 커지기 전에 무엇부터 정하면 좋을까요?','둘 다 생각해 보지 않은 대안이 있을까요?'],
-  정재:['다음에 만날 때까지 하나만 실천한다면요?','잊지 않았으면 하는 약속을 어떻게 알려 줄까요?','그렇게 해도 평소 일정에 무리가 없을까요?','지키기 힘든 날에는 어떻게 알릴까요?','이미 잘 지키고 있는 약속을 떠올리면 비결이 뭔가요?'],
+  정재:['다음에 만날 때까지 하나만 실천한다면요?','잊지 않았으면 하는 약속을 어떻게 알려 줄까요?','평소 일정을 지키면서 상대에게 어느 정도 시간을 낼 수 있을까요?','지키기 힘든 날에는 어떻게 알릴까요?','이미 잘 지키고 있는 약속을 떠올리면 비결이 뭔가요?'],
   편관:['그중 내가 맡아도 될 일은 뭔가요?','어떤 말이 재촉처럼 들렸나요?','지금 한 사람에게만 몰려 있는 일은 없나요?','부담을 덜려면 어디까지 할 수 있다고 말할까요?','혼자서 감당해야 한다고 느낀 순간이 있었나요?'],
   정관:['다음번에는 어떤 순서로 정하면 좋을까요?','서로 같은 뜻으로 이해했는지 어떻게 확인할까요?','약속을 바꿀 때 미리 정할 게 있나요?','그 답에서 내가 꼭 지키고 싶은 선은 어디인가요?','합의한 줄 알았는데 다르게 이해한 건 뭔가요?'],
   편인:['추측한 내용을 확인하려면 무엇부터 물어볼까요?','상대의 뜻을 제대로 이해했는지 어떤 말로 확인할까요?','직접 들은 말만 놓고 보면 어떤 뜻인가요?','아직 결론을 내리기엔 모르는 게 있나요?','그때의 상황을 바꿔 생각하면 이해되는 부분이 있나요?'],
   정인:['지금 곁에서 해 줄 수 있는 일은 뭘까요?','상대가 안심할 수 있도록 어떤 말로 답할까요?','마음을 놓으려면 상대에게 어떤 도움을 청하고 싶나요?','지금은 어디까지 도와주는 게 편할까요?','말하지 못한 걱정이 남아 있다면 뭔가요?'],
 };
-export function dialogue(key,other,area,element,reply,partner) {
-  if (reply && key===other) return replies[key][element];
+// A second, present role can give two speakers with the same primary
+// role a different problem to discuss. Keep the question in the same area.
+export function dialogue(key,other,area,element,reply,partner,detail) {
+  const context=detail?.secondary;
+  const situation=detail?.situation ?? other;
+  const setting=situations[area][situation];
+  // The two turns share a dilemma, but the reply asks for the next step.
+  const follow={
+    money:{
+      비견:'서로에게 알리지 않고 쓸 수 있는 금액은 얼마가 편할까요?',
+      겁재:'같은 금액 대신 각자의 여유에 맞추려면 어떤 기준으로 나눌까요?',
+      식신:'시간을 더 들인 쪽이 다음번에 덜 맡아도 되는 일은 뭘까요?',
+      상관:'다음부터 결제 전에 꼭 공유할 정보는 뭘까요?',
+      편재:'여행에서 포기할 수 있는 항목과 꼭 남길 항목은 뭘까요?',
+      정재:'수입이 줄어든 달에는 각자 얼마까지 모을 수 있을까요?',
+      편관:'다음 결제는 누가 맡고 언제까지 정산하면 좋을까요?',
+      정관:'기준보다 큰돈이 급히 필요하면 어떤 방법으로 알릴까요?',
+      편인:'비용이 부담될 때 편하게 고를 수 있는 대안은 뭘까요?',
+      정인:'지금 보탤 수 있는 금액은 얼마고, 나머지는 언제 다시 의논할까요?',
+    },
+    family:{
+      비견:'두 집의 일정이 겹치면 다음 방문은 언제로 잡을까요?',
+      겁재:'횟수 말고 오가는 시간까지 고려하면 무엇을 바꾸고 싶나요?',
+      식신:'다음 가족 모임에서 먼저 맡을 수 있는 준비는 무엇인가요?',
+      상관:'가족에게 어떤 뜻으로 다시 전하면 오해가 풀릴까요?',
+      편재:'여행에 함께할 수 있는 기간을 어디까지로 잡을까요?',
+      정재:'정해 둔 날을 지키기 어려우면 어떻게 알릴까요?',
+      편관:'이번에 돌봄을 맡은 사람이 쉴 수 있도록 무엇을 대신할까요?',
+      정관:'둘 중 한 사람만 참석해도 괜찮은 자리는 어디까지인가요?',
+      편인:'가족에게 직접 물어보고 나서 정해도 되는 부분은 뭘까요?',
+      정인:'오늘은 이야기를 듣는 것과 일을 대신하는 것 중 무엇이 도움이 될까요?',
+    },
+    talk:{
+      정관:'다음부터 제안과 확정된 약속을 어떤 말로 구분할까요?',
+      편인:'문자로 뜻이 잘 안 통할 때 언제 통화하면 괜찮을까요?',
+      편관:'바로 답하기 어려우면 언제 다시 이야기할 수 있을까요?',
+    },
+    love:{식신:'내가 고마웠던 행동을 지금 한 가지 이야기한다면요?'},
+    personality:{식신:'이번 주에 각자 취미에 쓸 시간을 얼마나 비워 둘까요?'},
+  };
+  if (reply && follow[area]?.[situation]) return follow[area][situation];
+  if (!reply && area==='love' && situation==='식신')
+    return setting+', 어떤 마음으로 그 일을 했는지 들려줄 수 있나요?';
+  if (!reply && area==='talk' && situation==='정관')
+    return setting+', 어떤 말을 듣고 약속이 정해졌다고 생각했나요?';
+  if (!reply && area==='money' && situation==='정인')
+    return setting+', 이번에 혼자 낼 수 있는 범위는 어디까지인가요?';
+  if (!reply && area==='family' && situation==='상관')
+    return setting+', 가장 먼저 바로잡고 싶은 말은 뭔가요?';
+  const focus={
+    talk:{비견:'대화 끝에 결정한 일',겁재:'옳고 그름을 따지게 된 순간',식신:'말로도 전하고 싶은 마음',상관:'지적으로 들린 말',편재:'답하지 못한 질문',정재:'연락할 시간',정인:'고민을 들어 주는 방식'},
+    love:{비견:'혼자 쉴 시간',겁재:'먼저 연락하는 일',상관:'농담과 상처의 경계',편재:'갑작스러운 만남',정재:'안부를 묻는 습관',편관:'만날 시간을 내는 일',정관:'기념일을 보내는 법',편인:'답장을 기다리는 시간',정인:'위로가 필요한 순간'},
+    personality:{비견:'휴일 계획',겁재:'생활 속도',상관:'바꾸고 싶은 습관',편재:'친구와의 약속',정재:'계획을 바꿀 때의 기준',편관:'결정을 맡는 순서',정관:'함께 쓰는 공간',편인:'혼자 생각할 시간',정인:'지친 날의 위로'},
+  };
+  const topic=focus[area]?.[situation];
+  const opening=reply && topic ? topic+'에 관해, ' : setting+', ';
+  if ((detail?.fieldGap??detail?.gap)<0 && context && key!==other) {
+    // Where one side has a stronger signal, ask about the second role
+    // in the other person's situation rather than assuming agreement.
+    const next={
+      비견:'내가 알아서 해도 될 일과 같이 정할 일을 어떻게 나눌까요?',
+      겁재:'서로 양보한 부분을 하나씩 꼽아 보면 어디서 차이가 날까요?',
+      식신:'말로만 약속하지 않고 바로 보여 줄 수 있는 행동은 뭘까요?',
+      상관:'내 의도와 다르게 들릴 만한 표현을 어떻게 바꿔 말할까요?',
+      정재:'다음에도 지킬 수 있는 작은 약속을 하나 정한다면요?',
+      편재:'지금 떠오른 방법 말고 어떤 선택지를 더 꺼내 볼까요?',
+      정관:'둘 다 동의할 수 있는 기준을 한 문장으로 정하면 어떨까요?',
+      편관:'한 사람이 감당하기 벅찬 부분을 어떻게 나누면 좋을까요?',
+      정인:'상대가 원할 때 어떤 도움부터 줄 수 있을까요?',
+      편인:'내가 짐작한 것과 직접 들은 말을 구분하면 무엇이 남을까요?',
+    };
+    return opening+next[context];
+  }
+  if (reply && key===other) return opening+replies[key][element];
   // In a controlling pair of elements, hear the concern before proposing terms.
   const distance = Math.abs(element-partner);
-  const listening = distance===2 || distance===3;
+  const listening = detail?.elements ? detail.elements==='tension' : distance===2 || distance===3;
   const bank = listening!==reply ? replies : questions;
-  const setting=situations[area][other];
   // Inferring intent from a delayed reply calls for a check-in, not a
   // negotiation about money or the size of a plan.
-  if (area==='love' && other==='편인' && key==='편재')
+  if (!reply && setting===situations[area][other] && area==='love' && other==='편인' && key==='편재')
     return setting+', 기다리는 동안 내 일정을 어떻게 정하면 마음이 편할까요?';
-  if (area==='talk' && other==='편인' && key==='편관')
+  if (!reply && setting===situations[area][other] && area==='talk' && other==='편인' && key==='편관')
     return setting+', 어느 부분부터 다시 설명해 달라고 부탁할까요?';
-  if (area==='talk' && other==='편관' && key==='편인')
+  if (!reply && setting===situations[area][other] && area==='talk' && other==='편관' && key==='편인')
     return setting+', 언제 다시 얘기할 수 있는지 어떻게 물어볼까요?';
-  return setting+', '+bank[key][element];
+  return opening+bank[key][element];
 }
 export const dialogueKeys = Object.keys(questions);

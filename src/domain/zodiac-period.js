@@ -69,8 +69,12 @@ function catalogue(key, favorable) {
       if (key === 'money' && row[0] === 'receipt' && !favorable) {
         scene = '기다리던 정산이 늦어지면 쓸 돈의 순서도 달라질 수 있어요.';
       }
+      if (key==='career' && row[0]==='brief' && !favorable)
+        scene='설명할 내용이 많을수록 정작 필요한 답을 얻기까지 시간이 걸릴 수 있어요.';
+      if (key==='social' && row[0]==='reply' && !favorable)
+        scene='짧은 연락일수록 서로 질문의 뜻을 다르게 받아들이기 쉬워요.';
       return periodChoices(key + '-' + row[0]).map(([practice], i) => ({
-        scene: i % 2 ? decisions[row[0]][favorable ? 0 : 1] : scene, practice,
+        themes:row[1], scene: i % 2 ? decisions[row[0]][favorable ? 0 : 1] : scene, practice,
       }));
     });
     const rows = [];
@@ -87,7 +91,8 @@ function catalogue(key, favorable) {
     }
     if (extra[key]) unique.push({scene:extra[key][favorable?0:1],practice:extra[key][2]});
     if (key==='health') {
-      unique.push({scene:decisions.sleep[favorable?0:1],practice:'잠들기 직전까지 하던 일 하나를 저녁 식사 전으로 옮겨 보세요.'},
+      unique.push({themes:['duty'],scene:decisions.rest[favorable?0:1],practice:'평소 무리하기 쉬운 일정 뒤에는 약속을 비워 두고 쉴 시간을 먼저 잡아 보세요.'},
+        {scene:decisions.sleep[favorable?0:1],practice:'잠들기 직전까지 하던 일 하나를 저녁 식사 전으로 옮겨 보세요.'},
         {scene:decisions.pace[favorable?0:1],practice:'함께 움직일 때 잠깐 쉬어 갈 지점을 미리 정해 보세요.'});
     }
     editions.set(name, [...unique,...rest]);
@@ -95,27 +100,43 @@ function catalogue(key, favorable) {
   return editions.get(name);
 }
 
-// One independent axis per comparison. Advancing a month, sign or cohort
-// advances exactly one slot, including across the end of the catalogue.
-export function monthStory(key, label, score, year, month, sign, cohortIndex) {
-  const rows = catalogue(key, score >= 60);
-  const slot = (year * 7 + month + sign + cohortIndex) % (rows.length + 1);
-  if (!slot) return ZODIAC_MONTH[key][score >= 60 ? 0 : 1];
-  const {scene, practice} = rows[slot - 1];
-  return label + ' · ' + scene + ' ' + practice;
+// Allocate the whole comparison set before returning any one reading.
+// Only the two uniqueness ledgers, never a sign/month number, break ties.
+export function monthStory(key,label,score,{relation,element,cohort},earlier,peers) {
+  const rows=catalogue(key,score>=60);
+  const weight=({themes=[]})=>Number(themes.includes(relation))*4+
+    Number(themes.includes(cohort))*2+Number(themes.includes(element));
+  let best=-1,chosen;
+  for (const row of rows) {
+    const text=label+' · '+row.scene+' '+row.practice;
+    if (earlier.has(text) || peers.has(text)) continue;
+    if (peers.has(row.scene) || peers.has(row.practice)) continue;
+    const value=weight(row);
+    if (value>best) { best=value; chosen=text; }
+  }
+  const text=chosen ?? ZODIAC_MONTH[key][score>=60?0:1];
+  earlier.add(text);
+  peers.add(text);
+  if (chosen) {
+    const row=rows.find(r=>label+' · '+r.scene+' '+r.practice===text);
+    peers.add(row.scene);
+    peers.add(row.practice);
+  }
+  return text;
 }
 
-export function periodTip(key, score, slot, withScene = false) {
-  const rows = catalogue(key, score >= 60);
-  if (withScene) {
-    const unique = [...new Map(rows.map(r=>[r.scene,r])).values()];
-    const n=slot%12;
-    const choice=unique[n] || rows[n%rows.length];
-    return choice.scene+' '+choice.practice;
-  }
-  if (key === 'health' && slot % (rows.length + 1) === rows.length) {
-    return '평소 무리하기 쉬운 일정 뒤에는 약속을 비워 두고 쉴 시간을 먼저 잡아 보세요.';
-  }
-  const row = rows[slot % (rows.length + Number(key === 'health'))];
-  return row.practice;
+// The caller owns one ledger per comparison set. Filter duplicates
+// before choosing the closest relation. No year, sign or cohort ordinal.
+export function periodTip(key,score,basis,withScene=false,used=new Set()) {
+  const rows=catalogue(key,score>=60);
+  const fit=({themes=[]})=>Number(themes.includes(basis.relation))*4+
+    Number(themes.includes(basis.cohort))*2+Number(themes.includes(basis.element));
+  const text=r=>withScene?r.scene+' '+r.practice:r.practice;
+  const available=rows.filter(row=>!used.has(text(row)));
+  const fresh=available.filter(row=>!used.has(row.scene) && !used.has(row.practice));
+  const choice=(fresh.length?fresh:available).sort((a,b)=>fit(b)-fit(a))[0];
+  if (!choice) throw Error('No eligible annual example: '+key);
+  used.add(text(choice));
+  if (withScene) { used.add(choice.scene);used.add(choice.practice); }
+  return text(choice);
 }

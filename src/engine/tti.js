@@ -10,7 +10,7 @@ import {
 } from './core.js';
 import { yearPillar, monthPillar, dayPillar } from './calendar.js';
 import { bandOf } from './fortune.js';
-import { readingAction, readingCycle, zodiacReading, zodiacDayReading, zodiacFocus, zodiacRelationText, zodiacElementText } from '../domain/reading.js';
+import { factorTheme, readingAction, readingCycle, zodiacReading, zodiacDayReading, zodiacFocus, zodiacRelationText, zodiacElementText } from '../domain/reading.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { zodiacDayCalendar } from '../domain/zodiac-day-calendar.js';
 import { TITLE } from '../content/plain-reading.js';
@@ -69,7 +69,17 @@ const youngFocus = {
   편인:'궁금한 걸 혼자 파고드는 재미가 큰 해예요.',
   정인:'어른과 같이 살펴본 내용이 오래 기억에 남아요.',
 };
-export function ttiYear(tti, y) {
+const annualEditions=new Map();
+export function ttiYear(tti,y) {
+  if (isEnglish()) return annualReading(tti,y);
+  if (!annualEditions.has(y)) {
+    if (annualEditions.size>=3) annualEditions.delete(annualEditions.keys().next().value);
+    const peers=new Set();
+    annualEditions.set(y,Array.from({length:12},(_,sign)=>annualReading(sign,y,peers)));
+  }
+  return globalThis.structuredClone(annualEditions.get(y)[tti]);
+}
+function annualReading(tti, y, peers) {
   const yp = yearPillar(y);
   const rel = relKey(yp.b, tti);
   const e = elRel(BR_EL[tti], BR_EL[yp.b]);
@@ -93,7 +103,7 @@ export function ttiYear(tti, y) {
       : rel === '없음' || rel === '같음' ? ['비견', '식신', '정재', '정관', '정인'][e] : rel;
     const tip = isEnglish()
       ? periodPractice(readingAction(cat, s, { ...context, factor }).id, tti + '|' + y)
-      : periodTip(cat, s, y * 7 + tti, true);
+      : periodTip(cat,s,{relation:factorTheme(factor),element:factorTheme(['비견','식신','정재','정관','정인'][es])},true,peers);
     return { key: cat, name: T.catName[cat], score: s, text: isEnglish() ? `${zodiacCategoryOutlook(cat, s)} ${tip}` : tip };
   });
   const a = animalName(tti);
@@ -111,7 +121,7 @@ export function ttiYear(tti, y) {
   const luckyEl = (BR_EL[tti] + 4) % 5;
   const E = T.element[luckyEl];
   // 기준 해에서 100년 전까지의 출생 연도를 매년 다시 구성한다.
-  const cohorts = [];
+  const cohorts = [], examples=new Set();
   for (let by = y - 100; by <= y; by++) {
     const bp = yearPillar(by);
     if (bp.b !== tti) continue;
@@ -121,7 +131,7 @@ export function ttiYear(tti, y) {
     const adjusted = clamp(Math.round(base + COHORT_W[tg]), 25, 96);
     const opening = age<20 ? youngFocus[tg] : cohorts.some(c=>c.tg===tg) ? nextStep[tg] : TT.cohort[tg];
     const focus = isEnglish() ? periodPractice(topic.id, by + '|' + y)
-      : periodTip(age<20 ? 'study' : zodiacFocus(rel, e, es), adjusted, y + tti + cohorts.length);
+      : periodTip(age<20 ? 'study' : zodiacFocus(rel, e, es), adjusted,{relation:factorTheme(rel),cohort:factorTheme(tg),element:['peer','expression','wealth','duty','learning'][e]},false,examples);
     cohorts.push({ birthYear: by, pillar: bp, pillarText: pillarLabel(bp), age, tg, score: adjusted, text: `${isEnglish() ? TT.cohort[tg] : opening} ${focus}` });
   }
   const focus = zodiacReading({ rel, e, es, score, ...context });
@@ -182,24 +192,55 @@ export function ttiDayDetails(tti, o) {
   ];
 }
 
+function monthFacts(annual,mp,adjustment) {
+  const rel=relKey(mp.b,annual.tti), e=elRel(BR_EL[annual.tti],BR_EL[mp.b]);
+  const score=clamp(Math.round(annual.score*0.35+(60+REL_W[rel]+ELEM_W[e])*0.65+adjustment),22,97);
+  return {rel,e,score,focus:zodiacFocus(rel,e)};
+}
+const editions=new Map();
+function zodiacEdition(y,annual,cohort) {
+  if (!editions.has(y)) {
+    if (editions.size>=3) editions.delete(editions.keys().next().value);
+    const pillars=Array.from({length:12},(_,i)=>monthPillar({y,m:i+1,d:15}));
+    const assign=(a,c,ledger)=>{
+      const used=new Set();
+      return pillars.map((mp,i)=>{
+        const {rel,e,score,focus}=monthFacts(a,mp,c?COHORT_W[c.tg]:0);
+        const basis={relation:factorTheme(rel)??(rel==='같음'?'peer':null),
+          element:['peer','expression','wealth','duty','learning'][e],cohort:factorTheme(c?.tg)};
+        return monthStory(focus,MONTH_TOPIC[focus][0],score,basis,used,ledger[i]);
+      });
+    };
+    const shared=pillars.map(()=>new Set());
+    const common=Array.from({length:12},(_,t)=>assign(ttiYear(t,y),null,shared));
+    editions.set(y,{assign,common,groups:new Map()});
+  }
+  const {assign,common,groups}=editions.get(y);
+  const t=annual.tti;
+  if (!cohort) return common[t];
+  if (!groups.has(t)) {
+    const peers=common[t].map(text=>new Set([text]));
+    groups.set(t,new Map(annual.cohorts.map(c=>[c.birthYear,assign(annual,c,peers)])));
+  }
+  return groups.get(t).get(cohort.birthYear);
+}
+
 export function ttiMonths(tti, y, birthYear = null) {
   const annual = ttiYear(tti, y);
   const cohort = birthYear === null ? null : annual.cohorts.find((c) => c.birthYear === birthYear);
   if (birthYear !== null && !cohort) throw new RangeError(tr('해당 띠의 출생 연도를 선택해 주세요.', 'Select a birth year that belongs to this zodiac sign.'));
-  const cohortIndex = annual.cohorts.indexOf(cohort) + 1;
+  const edition = !isEnglish() && zodiacEdition(y,annual,cohort);
   const adjustment = cohort ? COHORT_W[cohort.tg] : 0;
   const seenFocus = new Set();
   const usedScenes = new Set();
   const usedPractices = new Set();
   const months = Array.from({ length: 12 }, (_, i) => {
     const m = i + 1, mp = monthPillar({ y, m, d: 15 });
-    const rel = relKey(mp.b, tti), e = elRel(BR_EL[tti], BR_EL[mp.b]);
-    const score = clamp(Math.round(annual.score * 0.35 + (60 + REL_W[rel] + ELEM_W[e]) * 0.65 + adjustment), 22, 97);
-    const focus = zodiacFocus(rel, e);
+    const {rel,e,score,focus}=monthFacts(annual,mp,adjustment);
     const context = { cycle: y * 12 + m, offset: sceneOffset(tti, mp), identity: `zodiac-month|${birthYear ?? 'all'}` };
     let text;
     if (!isEnglish()) {
-      text = monthStory(focus, MONTH_TOPIC[focus][0], score, y, m, tti, cohortIndex);
+      text = edition[i];
     } else if (!seenFocus.has(focus)) {
       text = zodiacReading({ rel, e, score, ...context }).text;
     } else {
@@ -218,9 +259,12 @@ export function ttiMonths(tti, y, birthYear = null) {
   });
   if (!isEnglish()) {
     for (let i = 1; i < months.length; i++) {
-      const change = months[i].score - months[i - 1].score;
-      if (change >= 8) months[i].text += ` ${i}월보다 움직이기 한결 수월한 흐름입니다.`;
-      if (change <= -8) months[i].text += ` ${i}월과 같은 속도를 내려고 애쓰지 않아도 괜찮아요.`;
+      const from=months[i-1].rel,to=months[i].rel;
+      if (cohort && from!==to) months[i].transition={from,to};
+      if (!cohort && ['합','삼합'].includes(to) && ['충','형','파'].includes(from))
+        months[i].text+=' 지난달보다 합의점을 찾기 쉬우니, 어긋났던 약속이 있다면 다시 맞춰 보세요.';
+      if (!cohort && ['충','파'].includes(to) && ['합','삼합'].includes(from))
+        months[i].text+=' 지난달보다 일정이 어긋나기 쉬우니, 동행이 있다면 출발 전에 시간을 다시 확인하세요.';
     }
   }
   return months;

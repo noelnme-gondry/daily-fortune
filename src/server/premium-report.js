@@ -111,20 +111,45 @@ const roleByTopic = {
   money: ['편재', '정재'], family: ['정관', '편관'],
 };
 function conversation(chart, partner, focus, prior) {
-  const counts = Object.entries(chart.tenGodCount).filter(([key]) => dialogueKeys.includes(key));
-  const max = Math.max(...counts.map(([, n]) => n));
-  const options = counts.filter(([, n]) => n === max).map(([k]) => k);
-  const relevance = focus.flatMap(cat=>roleByTopic[cat.key]);
-  // Among equally strong roles prefer what is distinctive about this
-  // partner. Never pretend there is a difference on a tied chart.
-  const key = options.sort((x,y)=>Number(x===prior)-Number(y===prior) ||
-    (partner.tenGodCount[x]||0)-(partner.tenGodCount[y]||0) ||
-    Number(relevance.includes(y))-Number(relevance.includes(x)))[0];
-  return key;
+  const related=focus.flatMap(cat=>roleByTopic[cat.key]);
+  const options=dialogueKeys.filter(key=>chart.tenGodCount[key]>0).map(key=>({
+    key,related:related.includes(key),count:chart.tenGodCount[key],
+    gap:chart.tenGodCount[key]-(partner.tenGodCount[key]||0),
+  })).sort((a,b)=>b.related-a.related || b.count-a.count || b.gap-a.gap ||
+    Number(a.key===prior)-Number(b.key===prior));
+  const primary=options[0];
+  if (!primary) return null;
+  const secondary=options.slice(1).sort((a,b)=>b.count-a.count || b.gap-a.gap)[0]?.key;
+  return {...primary,secondary};
 }
-function partnerPrompt(chart,name,key,other,scene,reply,partner) {
+// Compare the partners' relevant counts, not a fabricated individual
+// compatibility score. The five published scores belong to the pair.
+export function pairIssue(a,b,areas) {
+  const low=Math.min(...areas.map(x=>x.score));
+  const focus=areas.filter(x=>x.score===low);
+  const first=conversation(a,b,focus);
+  const second=conversation(b,a,focus,first?.key);
+  const field=focus.find(x=>roleByTopic[x.key].includes(first?.key))?.key??focus[0].key;
+  const weight=chart=>roleByTopic[field].reduce((n,k)=>n+(chart.tenGodCount[k]??0),0);
+  const distance=Math.abs(a.roles.yong-b.roles.yong);
+  return {field,first,second,gap:weight(a)-weight(b),spread:Math.max(...areas.map(x=>x.score))-low,
+    elements:distance===0?'same':distance===2 || distance===3?'tension':'support'};
+}
+function partnerPrompt(chart,name,issue,other,scene,reply,partner,strength) {
+  const key=issue?.key;
   if (!key || !other) return '';
-  return p(name+' · '+key+' — '+dialogue(key,other,scene,chart.roles.yong,reply,partner.roles.yong));
+  const prompt=dialogue(key,other,scene,chart.roles.yong,reply,partner.roles.yong,issue);
+  // Bring a demonstrated relative strength into the exercise. With a tie
+  // there is no single basis for choosing one approach.
+  const lens={
+    personality:['각자 원하는 방식을 먼저 정한 뒤','서로 다른 점을 하나 인정하고'],
+    love:['고마웠던 순간을 떠올리며','상대가 반가워할 표현을 골라'],
+    talk:['서로의 말을 한 번씩 요약한 뒤','들은 내용을 내 말로 확인하고'],
+    money:['함께 쓸 수 있는 시간을 예산처럼 나눠 보고','시간과 비용을 나눠 적은 뒤'],
+    family:['가까운 사람을 챙기는 방법을 떠올리며','서로 맡을 수 있는 일을 나눠 보고'],
+  };
+  const start=lens[strength]?.[Number(reply)];
+  return p(name+' · '+key+' — '+(start ? start+' 답하기 · ' : '')+prompt);
 }
 
 export function compatibilityPremium(r, a, b, people, today) {
@@ -143,13 +168,16 @@ export function compatibilityPremium(r, a, b, people, today) {
   const upper = r.cats.filter(cat => cat.score === strongest);
   const approach = strongest === minimum ? '다섯 분야의 점수가 같아 어느 한 분야를 우선할 필요는 없어요.'
     : `둘이 상대적으로 편한 부분은 ${upper.map(x=>x.name).join('·')}(${strongest}점), 조금 더 대화해 볼 부분은 ${lower.map(x=>x.name).join('·')}(${minimum}점)이에요.`;
-  const first = conversation(a,b,lower);
-  const second = conversation(b,a,lower,first);
-  const scene = lower[0].key;
-  const replyScene = first===second ? scene : (lower.find(x=>roleByTopic[x.key].includes(second))?.key ?? scene);
+  const issue=pairIssue(a,b,r.cats);
+  const {first:issueA,second:issueB}=issue;
+  const first=issueA?.key,second=issueB?.key;
+  const scene=issue.field;
+  const situation=issueA?.gap>0 && issueA.secondary ? issueA.secondary : issueB?.secondary ?? second;
+  const replyScene=scene;
+  const strength=upper.length===1 && strongest>=60 ? upper[0].key : null;
   const prompts = lower.map(x => exercise(...practicePrompts[x.key])).join('') +
-    '<h3>각자 한마디씩</h3>' + p('각자의 사주에서 가장 자주 나온 십신을 하나씩 골라 대화 주제를 정했어요.') +
-    partnerPrompt(a,r.nameA,first,second,scene,false,b) + partnerPrompt(b,r.nameB,second,first,replyScene,true,a);
+    '<h3>각자 한마디씩</h3>' + p('각자의 사주에 있는 십신 중 대화할 분야와 관련된 것을 먼저 살피고, 나온 횟수와 두 사람의 차이를 함께 봤어요.') +
+    partnerPrompt(a,r.nameA,{...issueA,situation,fieldGap:issue.gap,elements:issue.elements},second,scene,false,b,strength) + partnerPrompt(b,r.nameB,{...issueB,situation,fieldGap:-issue.gap,elements:issue.elements},first,replyScene,true,a,strength);
   const moneyYears = r.events.moneyYears.map(x => x.y + '년').join('·');
   const spendingPlan = r.events.moneyYears.map(({y}) => {
     const [left, right] = [a,b].map(c => yearOverview(c,y).cats.find(x => x.key === 'money').score);

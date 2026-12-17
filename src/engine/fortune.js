@@ -10,6 +10,7 @@ import {
 import { dayPillar, monthPillar, yearPillar, yearPillarOfDate, lunarText } from './calendar.js';
 import { daeunAt } from './chart.js';
 import { readingAction, readingCycle, readingHeadline, dayChangeText, weekRhythm } from '../domain/reading.js';
+import { periodTrace } from '../domain/reading-decision.js';
 import { periodPractice } from '../domain/period-practice.js';
 import { practiceCalendar } from '../domain/practice-calendar.js';
 import { bandOf } from '../domain/score-band.js';
@@ -250,13 +251,14 @@ function buildReport(c, comb, kind, ctx) {
         const timeline = ctx.timeline(i);
         const context = readingContext(cat,sc.cats[i],factors,timeline);
         context.previous=timeline.previous;
-        periodFocus(plain,cat,'한 주',context);
         plain.context = context;
         plain.reason = locateEffects(plain.reason,[factors.main,factors.counter],{...timeline,context});
-        ctx.trace?.({cat,score:sc.cats[i],...factors,shape:context.shape});
+        periodFocus(plain,cat,'한 주',context);
+        if (ctx.trace) plain.diagnostic=()=>periodTrace(context,timeline,context.renderedAction??plain.action);
       }
       const text = ctx.formatWeek?.(plain, rhythm, cat) ?? [rhythm.text, plainText(plain)].join(' ');
-      return { ...base, focus: weekPrefix(plain.band, rhythm.kind) + plain.title, text };
+      if (plain.diagnostic) ctx.trace({...plain.diagnostic(),text});
+      return { ...base, focus: plain.context?.intent ? plain.title : weekPrefix(plain.band, rhythm.kind) + plain.title, text };
     }
     // 일간 해설은 매일 달라지는 일진의 요인을 먼저 읽는다. 월·년 배경에 가려지지 않게 한다.
     const factors = topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]);
@@ -354,12 +356,13 @@ function dayComb(c, o) {
   return { dEv, background, comb: combine([[dEv, DAY_WEIGHTS.day], ...parts]) };
 }
 // 일간 문구 달력을 재구성할 때 전체 리포트나 영문 행동 달력을 재귀적으로 만들지 않는다.
-export function dayReadingFactors(c, date) {
+export function dayReadingFactors(c, date, diagnostic=false) {
   const { dEv, comb, background } = dayComb(c, date);
   const scores = scoresOf(comb, 'day').cats;
   return CATS.map((key, i) => ({
     key, score: scores[i], elW: dEv.elW,
     stage: dEv.stage,
+    ...(diagnostic ? {drivers:[...dEv.acc[i]].map(([id,value])=>({id,value}))} : {}),
     background: Object.entries(background).flatMap(([source, ev]) =>
       [...ev.acc[i]].filter(([,v]) => Math.abs(v) > 0.25)
         .map(([id,value]) => ({ source, id, value, elements: ev.elW })),
