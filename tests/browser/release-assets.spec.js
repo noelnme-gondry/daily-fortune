@@ -18,8 +18,11 @@ const afterMidnight = '2026-11-14T00:00:01+09:00';
 function workspace(root, name) {
   const target = path.join(root, name);
   fs.mkdirSync(target);
+  // build:release runs test:chain even in this isolated checkout.
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
+  const checks = scripts['test:chain'].split(/\s+/).filter(file => /^tests\/[\w-]+\.test\.js$/.test(file));
   // No previous dist, build cache or unrelated user files are copied.
-  for (const file of ['src', 'public', 'scripts', 'package.json', 'package-lock.json', 'vite.config.js', 'server.js']) {
+  for (const file of ['src', 'public', 'scripts', 'package.json', 'package-lock.json', 'vite.config.js', 'server.js', ...checks]) {
     fs.cpSync(path.join(repo, file), path.join(target, file), { recursive: true });
   }
   fs.symlinkSync(path.join(repo, 'node_modules'), path.join(target, 'node_modules'), 'dir');
