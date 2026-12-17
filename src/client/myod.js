@@ -77,11 +77,6 @@ export function initMyod() {
       // 연결이 끊겨도 서버가 그린 일주 풀이를 계속 읽을 수 있다.
     });
   }
-  // 띠별 부분 이동 뒤에도 새 본문만 바꿔 연결 버튼과 포커스를 보존한다.
-  for (const node of document.querySelectorAll('[data-myod-zodiac]')) {
-    node.textContent = node.dataset.myodZodiac;
-    node.removeAttribute('data-myod-zodiac');
-  }
   document.querySelectorAll('a[href$="#today-birth-time-comparison"]').forEach(link => link.closest('p')?.remove());
   document.querySelector('[aria-labelledby="today-birth-time-comparison"]')?.remove();
   for (const node of document.querySelectorAll('[data-myod-character]')) {

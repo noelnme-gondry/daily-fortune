@@ -166,7 +166,7 @@ blockquote { margin: 16px 0; padding: 14px 18px; border-left: 3px solid var(--go
 .book-month-card.is-best { border-left: 5px solid var(--best); } .book-month-card.is-good { border-left: 5px solid var(--good); }
 .book-month-card.is-mid { border-left: 5px solid var(--mid); } .book-month-card.is-low { border-left: 5px solid var(--low); }
 .book-month-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
-.book-month-areas section { padding: 10px 12px; border-radius: 10px; font-size: 14.5px; line-height: 1.65; }
+.book-month-areas section { break-inside: avoid; padding: 10px 12px; border-radius: 10px; font-size: 14.5px; line-height: 1.65; }
 .book-month-areas h5 { margin: 0 0 4px; font-size: 14px; } .book-month-areas p { margin: 0; }
 .book-month-areas .is-good { background: var(--good-soft); } .book-month-areas .is-good h5 { color: var(--good); }
 .book-month-areas .is-bad { background: var(--low-soft); } .book-month-areas .is-bad h5 { color: var(--low); }

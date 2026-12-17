@@ -1,5 +1,5 @@
 import { READING_ACTIONS } from '../content/reading-actions.js';
-import { ZODIAC_MONTH } from '../content/zodiac-outlook.js';
+import { monthStory, periodTip } from '../domain/zodiac-period.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { term, animalName, elementName } from '../i18n/terms.js';
 // 띠별 운세: 해·날의 간지와 띠(년지)의 관계만으로 계산하는 대중용 운세. 개인 사주보다 단순하지만 같은 규칙으로 결정론적이다.
@@ -45,6 +45,30 @@ export function samjaeYear(y) {
   return out;
 }
 
+const nextStep = {
+  비견:'함께 하던 일에서 이제는 혼자 판단해도 될 부분이 보입니다.',
+  겁재:'여럿이 돈을 모으는 자리에서는 이득보다 각자 질 책임을 먼저 살펴보세요.',
+  식신:'오래 해 온 취미를 다른 사람에게 가르치며 보람을 느낄 수 있습니다.',
+  상관:'기존 방식을 바꾸는 이유를 차분히 설명하면 새로운 제안이 더 잘 전달됩니다.',
+  편재:'새로 만난 사람을 통해 활동 범위와 거래 규모를 넓힐 기회가 있습니다.',
+  정재:'정기적으로 들어오는 돈에서 먼저 떼어 둔 몫이 차곡차곡 쌓입니다.',
+  편관:'평소보다 무거운 과제도 작은 단위로 나누면 경험으로 남길 수 있습니다.',
+  정관:'꾸준히 맡아 온 일에서 신뢰를 얻고 역할이 넓어지기 좋습니다.',
+  편인:'새로운 자료를 접하면서 오래 품었던 질문의 답을 찾을 수 있습니다.',
+  정인:'경험 있는 사람의 조언이 문서의 중요한 조건을 짚는 데 도움이 됩니다.',
+};
+const youngFocus = {
+  비견:'친구와 역할을 나누며 스스로 해낼 수 있는 일이 늘어요.',
+  겁재:'친구와 겨루다 마음이 급해질 수 있어요.',
+  식신:'좋아하는 놀이에서 잘하는 일을 발견하기 쉬워요.',
+  상관:'기발한 생각이 떠오르면 친구들 의견도 같이 들어 보세요.',
+  편재:'새 모임에서 평소에 못 해 본 활동을 만날 수 있어요.',
+  정재:'조금씩 모으는 즐거움을 알아가는 때예요.',
+  편관:'어려운 과제일수록 도움을 청하면 배울 점이 많아요.',
+  정관:'맡은 일을 끝까지 해내서 칭찬받을 기회가 있어요.',
+  편인:'궁금한 걸 혼자 파고드는 재미가 큰 해예요.',
+  정인:'어른과 같이 살펴본 내용이 오래 기억에 남아요.',
+};
 export function ttiYear(tti, y) {
   const yp = yearPillar(y);
   const rel = relKey(yp.b, tti);
@@ -67,8 +91,10 @@ export function ttiYear(tti, y) {
     const s = clamp(Math.round(v), 25, 96);
     const factor = cat === 'love' && (dohwa || hong) ? '도화' : cat === 'move' && yeokma ? '역마'
       : rel === '없음' || rel === '같음' ? ['비견', '식신', '정재', '정관', '정인'][e] : rel;
-    const action = readingAction(cat, s, { ...context, factor });
-    return { key: cat, name: T.catName[cat], score: s, text: `${zodiacCategoryOutlook(cat, s)} ${periodPractice(action.id, tti + '|' + y)}` };
+    const tip = isEnglish()
+      ? periodPractice(readingAction(cat, s, { ...context, factor }).id, tti + '|' + y)
+      : periodTip(cat, s, y * 7 + tti, true);
+    return { key: cat, name: T.catName[cat], score: s, text: isEnglish() ? `${zodiacCategoryOutlook(cat, s)} ${tip}` : tip };
   });
   const a = animalName(tti);
   const basis = [zodiacRelationText(rel), zodiacElementText(e, es)];
@@ -92,8 +118,11 @@ export function ttiYear(tti, y) {
     const tg = tenGod(bp.s, yp.s);
     const age = y - by;
     const topic = readingAction(zodiacFocus(rel, e, es), score, { factor: tg, cycle: y, identity: String(by) });
-    const focus = periodPractice(topic.id, by + '|' + y);
-    cohorts.push({ birthYear: by, pillar: bp, pillarText: pillarLabel(bp), age, tg, score: clamp(Math.round(base + COHORT_W[tg]), 25, 96), text: `${TT.cohort[tg]} ${focus}` });
+    const adjusted = clamp(Math.round(base + COHORT_W[tg]), 25, 96);
+    const opening = age<20 ? youngFocus[tg] : cohorts.some(c=>c.tg===tg) ? nextStep[tg] : TT.cohort[tg];
+    const focus = isEnglish() ? periodPractice(topic.id, by + '|' + y)
+      : periodTip(age<20 ? 'study' : zodiacFocus(rel, e, es), adjusted, y + tti + cohorts.length);
+    cohorts.push({ birthYear: by, pillar: bp, pillarText: pillarLabel(bp), age, tg, score: adjusted, text: `${isEnglish() ? TT.cohort[tg] : opening} ${focus}` });
   }
   const focus = zodiacReading({ rel, e, es, score, ...context });
   const headline = focus.headline;
@@ -157,6 +186,7 @@ export function ttiMonths(tti, y, birthYear = null) {
   const annual = ttiYear(tti, y);
   const cohort = birthYear === null ? null : annual.cohorts.find((c) => c.birthYear === birthYear);
   if (birthYear !== null && !cohort) throw new RangeError(tr('해당 띠의 출생 연도를 선택해 주세요.', 'Select a birth year that belongs to this zodiac sign.'));
+  const cohortIndex = annual.cohorts.indexOf(cohort) + 1;
   const adjustment = cohort ? COHORT_W[cohort.tg] : 0;
   const seenFocus = new Set();
   const usedScenes = new Set();
@@ -168,8 +198,10 @@ export function ttiMonths(tti, y, birthYear = null) {
     const focus = zodiacFocus(rel, e);
     const context = { cycle: y * 12 + m, offset: sceneOffset(tti, mp), identity: `zodiac-month|${birthYear ?? 'all'}` };
     let text;
-    if (!seenFocus.has(focus)) {
-      text = isEnglish() ? zodiacReading({ rel, e, score, ...context }).text : ZODIAC_MONTH[focus][score >= 60 ? 0 : 1];
+    if (!isEnglish()) {
+      text = monthStory(focus, MONTH_TOPIC[focus][0], score, y, m, tti, cohortIndex);
+    } else if (!seenFocus.has(focus)) {
+      text = zodiacReading({ rel, e, score, ...context }).text;
     } else {
       let action = readingAction(focus, score, context);
       for (let step = 1; usedScenes.has(action.id) && step < READING_ACTIONS[focus].length; step++) {

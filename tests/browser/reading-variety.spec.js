@@ -2,6 +2,7 @@ import { completeProfile, editProfile } from './helpers/profile.js';
 import { test, expect } from '@playwright/test';
 import { buildChart, day, week, ttiDay, ttiMonths, todayKST, isoDate, addDays } from '../../src/engine/index.js';
 import { withLanguage } from '../../src/i18n/runtime.js';
+import { myodZodiacDetail } from '../../src/domain/myod-zodiac.js';
 import { zodiacDayDetail } from '../../src/domain/zodiac-day-detail.js';
 import { readingHeadlines } from '../../src/domain/reading.js';
 import { DESIGN_KEY } from './helpers/design.js';
@@ -45,8 +46,9 @@ for (const lang of ['ko', 'en']) {
     const today = todayKST();
     await page.goto(`${prefix}/tti/today/`);
     const reading = withLanguage(lang, () => ttiDay(1, today));
-    const { headline, outlook } = reading;
-    const detail = withLanguage(lang, () => zodiacDayDetail(reading));
+    const detail = lang==='ko' ? myodZodiacDetail(reading,today,'today')
+      : withLanguage(lang, () => zodiacDayDetail(reading));
+    const { headline, outlook } = lang==='ko' ? {headline:detail.title,outlook:detail.outlook} : reading;
     await expect(page.locator('.tti-list .tti-row').nth(1)).toContainText(outlook);
     await expect(page.locator('.tti-list')).not.toContainText(detail.story);
     await expect(page.locator('.tti-list .tti-reading-headline').nth(1)).toHaveText(headline);
@@ -58,7 +60,7 @@ for (const lang of ['ko', 'en']) {
     await page.locator('dialog[open] [data-ga-cta="zodiac_week_detail"]').click();
     await expect(page).toHaveURL(new RegExp(prefix + '/tti/today/ox/$'));
     await expect(page.locator('main .tti-story')).toHaveText(detail.story);
-    await expect(page.locator('.tti-daily-field p')).toHaveText(detail.areas.map(area => area.text));
+    await expect(page.locator('.tti-daily-field p')).toHaveText(lang==='ko' ? Object.values(detail.areas) : detail.areas.map(area => area.text));
     await expect(page.locator('main .tti-reading-headline')).toHaveText(headline);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.goto(`${prefix}/tti/${today.y}/rat/`);

@@ -5,7 +5,7 @@ import { ADJ, SKILL_BY_SS, STAGES, STAGE_BAND, ARCS, STAT_NAMES, CLASS_STATS, CH
 import { CHARACTER_JOBS, SETBACK_JOBS } from '../content/character-jobs.js';
 import T from '../content/text.js';
 import { BR_MAIN, tenGod, pick, hash, pillarLabel } from './core.js';
-import { CATS, evalPillar, combine, scoresOf, bandOf, year } from './fortune.js';
+import { CATS, evalPillar, combine, scoresOf, bandOf, yearOverview } from './fortune.js';
 import { yearSignals } from './lifetime.js';
 
 const RANGES = Array.from({ length: 9 }, (_, i) => [i * 10, i * 10 + 9]);
@@ -31,11 +31,26 @@ function segments(c) {
   return segs;
 }
 
+const stageChallenges = [
+  '처음엔 좋아하는 놀이로 작게 시작하고, 해낸 과정을 가까운 사람에게 보여 주세요.',
+  '친구와 각자 잘하는 걸 하나씩 맡아 둘만의 결과물을 만들어 보세요.',
+  '처음부터 진로를 정하지 않아도 돼요. 관심 있는 일을 짧게 경험해 보고 계속하고 싶은지 살펴보세요.',
+  '맡은 역할이 많아졌다면 직접 할 일과 함께할 일을 먼저 구분해 보세요.',
+  '그동안 쌓은 경험 중 누군가의 시행착오를 줄여 줄 만한 이야기를 나눠 보세요.',
+  '앞으로도 이어 가고 싶은 일에 시간을 내기 위해 덜어 낼 일을 하나 골라 보세요.',
+  '꾸준히 즐길 수 있는 모임이나 활동을 찾아 생활 속에 자리를 만들어 보세요.',
+  '오래 손에 익은 일을 처음 배우는 사람과 함께 해 보세요.',
+  '다른 사람에게 남기고 싶은 경험을 목소리나 글로 기록해 보세요.',
+];
+
 export function lifeStory(c, today, displayName = full => full) {
   const segs = segments(c);
   const nowAge = today.y - c.birth.y - (today.m < c.birth.m || (today.m === c.birth.m && today.d < c.birth.d) ? 1 : 0);
   const key = c.key;
   const usedJobs = new Set();
+  const quests = new Set();
+  const seenBands = new Set();
+  let previous;
   const stages = RANGES.map(([a0, a1], index) => {
     const sk = a0 < 30 ? 'early' : a0 < 60 ? 'mid' : 'late';
     const natalKeys = NATAL[sk].filter((k) => c.pillars[k]);
@@ -80,13 +95,15 @@ export function lifeStory(c, today, displayName = full => full) {
       .filter((cat) => cat.score < 60).sort((a, b) => a.score - b.score).slice(0, 2);
     const job = selectJob(tg, band, rawStats, usedJobs, `${key}|${a0}`);
     usedJobs.add(job.id);
+    const quest = !isEnglish() && quests.has(job.quest) ? stageChallenges[index] : job.quest;
+    quests.add(quest);
     const stats = gameStats(rawStats, tg, job.stats);
     const skill = { name: job.skill[0], desc: job.skill[1], from: job.name };
     const name = job.name;
     const full = displayName(`${adj} ${name}`, a0);
     const years = Array.from({ length: 10 }, (_, i) => {
       const y = c.birth.y + a0 + i;
-      const report = year(c, y);
+      const report = yearOverview(c, y);
       const sorted = report.cats.slice().sort((a, b) => b.score - a.score);
       return { y, age: a0 + i, score: report.overall.score, headline: report.overall.headline, strong: sorted.filter(c => c.score === sorted[0].score).map(c => c.name).join(tr('·', ', ')), careful: sorted.filter(c => c.score === sorted.at(-1).score).map(c => c.name).join(tr('·', ', ')) };
     });
@@ -105,14 +122,27 @@ export function lifeStory(c, today, displayName = full => full) {
     const dSeg = segs.filter((s) => s.daeun && overlap(a0, a1, s.from, s.to) >= 5).map((s) => tr(`${pillarLabel(s.p).slice(0, 2)} 대운(${s.from}세~)`, `${pillarLabel(s.p)} cycle (from age ${s.from})`));
     const meta = STAGES[sk];
     const chapterBasis = sk === 'late' && !c.pillars.hour ? tr('출생 시각을 몰라 이 장의 바탕은 일주로 읽었습니다. 여기에 이 나이 구간의 대운을 겹쳐 캐릭터를 정했습니다.', 'With the birth time unknown, this chapter uses the day pillar as its base and combines it with the major cycles for these ages.') : meta.root;
+    const context = [];
+    if (isEnglish() || index%3===0) context.push(chapterBasis);
+    if (isEnglish() || !seenBands.has(sk+band)) context.push(STAGE_BAND[sk][band]);
+    seenBands.add(sk+band);
+    if (!isEnglish() && previous) {
+      const changes = cs.map((value,i)=>({ name:T.catName[CATS[i]], delta:value-previous[i] }));
+      const size = Math.max(...changes.map(x=>Math.abs(x.delta)));
+      const major = changes.filter(x=>Math.abs(x.delta)===size);
+      const peak=Math.max(...cs);
+      const leading = CATS.filter((_,i)=>cs[i]===peak).map(k=>T.catName[k]).join('·');
+      context.push(size ? '이번 장에서는 '+leading+' 점수가 가장 높고, 앞 장과 차이가 가장 큰 분야는 '+major.map(x=>x.name+' '+size+'점 '+(x.delta>0?'상승':'하락')).join('·')+'입니다.' : '일곱 분야가 모두 앞 장과 같은 점수입니다.');
+    }
+    previous = cs;
     const story = [
-      `${chapterBasis} ${STAGE_BAND[sk][band]}`,
+      context.join(' '),
       tr(`제${index + 1}장, ${CHAPTERS[index]}. 이야기 속 당신은 "${full}"입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${full}". ${job.desc}`),
       isEnglish() ? `${dSeg.length ? `Major luck cycles in this chapter: ${dSeg.join(', ')}. ` : ''}The strongest theme is ${term(tg)} (${T.tgKeyword[tg]}).` : dSeg.length ? `이 시기를 지나는 대운은 ${dSeg.join(', ')}이며, 가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.` : `가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.`,
     ].join(' ');
     return {
       key: `decade-${a0}`, label: tr(`${a0}대`, a0 === 0 ? 'Ages 0–9' : `${a0}s`), title: CHAPTERS[index], ages: tr(`${a0}~${a1}세`, `Ages ${a0}–${a1}`), range: [a0, a1], now: nowAge >= a0 && nowAge <= a1,
-      score, band, tg, character: { adj, name, full, icon: job.id, portrait: job.id, focus: job.focus }, skill, passive, stats, rawStats, cautions, years, events, story, quest: job.quest,
+      score, band, tg, character: { adj, name, full, icon: job.id, portrait: job.id, focus: job.focus }, skill, passive, stats, rawStats, cautions, years, events, story, quest,
     };
   });
   const [s1, s2, s3] = [0, 3, 6].map((i) => stages.slice(i, i + 3).reduce((n, s) => n + s.score, 0) / 3);
