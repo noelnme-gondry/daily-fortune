@@ -1,3 +1,4 @@
+import { bookPromotion } from '../../src/site/book-promotion.js';
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/core.js';
 import { DESIGN_KEY } from './helpers/design.js';
@@ -297,7 +298,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
   await page.goto('/shop/bundle/');
   const preview = page.locator('[data-book-samples]');
-  const buy = page.getByRole('link', { name: '내 운세책 구매하기', exact: true });
+  const buy = page.getByRole('link', { name: '내 운세책 받기 · 990원', exact: true });
   const year = page.locator('[data-book-chapter="year"]');
   await expect(preview).toBeHidden();
   await expect(buy).toBeVisible();
@@ -355,7 +356,7 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(sample.locator('.sample-caption')).toBeInViewport();
   await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#book-contents')).toBeInViewport();
-  await expect(page.getByRole('heading', { name: '내 운세책', exact: true }).first()).toBeInViewport();
+  await expect(page.getByRole('heading', { name: bookPromotion(todayKST()).title, exact: true }).first()).toBeInViewport();
   if (todayKST().y === 2026) {
     await expect(sample.getByRole('heading', { name: /9월 · 76점/ })).toBeVisible();
     await expect(sample.getByRole('heading', { name: /6월 · 44점/ })).toBeVisible();

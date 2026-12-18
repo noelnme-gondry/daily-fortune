@@ -1,3 +1,4 @@
+import { bookPromotion } from '../../src/site/book-promotion.js';
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/index.js';
 
@@ -95,7 +96,7 @@ test('전체 메뉴의 무료·프리미엄 분류와 기간 이름이 일관되
   const menu = page.locator('#site-menu');
   const premium = menu.locator('section').filter({ has: page.getByRole('heading', { name: '프리미엄 운세', exact: true }) });
   await expect(premium).toContainText('각 990원 · 한 번 결제 · PDF로 받기');
-  for (const [id, label] of [['shop/bundle', '내 운세책'], ['compatibility', '궁합']]) await expect(premium.locator(`a[href="/${id}/"]`)).toHaveText(`${label} · 990원`);
+  for (const [id, label] of [['shop/bundle', bookPromotion(todayKST()).menu], ['compatibility', '궁합']]) await expect(premium.locator(`a[href="/${id}/"]`)).toHaveText(`${label} · 990원`);
   const free = menu.locator('section').filter({ has: page.getByRole('heading', { name: '무료 운세', exact: true }) });
   await expect(free.locator('a')).toHaveText(['오늘의 운세', '내일의 운세', '이번 주 운세', '이달의 운세', `${todayKST().y}년 운세`, '띠별 운세']);
   await expect(menu).not.toContainText('무료 토정비결');

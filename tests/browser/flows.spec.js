@@ -1,3 +1,4 @@
+import { bookPromotion } from '../../src/site/book-promotion.js';
 import { completeProfile, editProfile } from './helpers/profile.js';
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/core.js';
@@ -203,7 +204,7 @@ test('모바일에서 펼쳐진 메뉴를 바로 터치해 운세 묶음까지 �
   const menu = page.getByRole('navigation', { name: '전체 메뉴', exact: true });
   await expect(menu.locator('section')).toHaveCount(5);
   await expect(menu.getByRole('link', { name: '풀이 이용 안내', exact: true })).toBeVisible();
-  await menu.getByRole('link', { name: '내 운세책 · 990원', exact: true }).tap();
+  await menu.getByRole('link', { name: bookPromotion(todayKST()).menu + ' · 990원', exact: true }).tap();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByRole('button', { name: /예시/ })).toHaveCount(0);
