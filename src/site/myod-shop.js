@@ -20,9 +20,9 @@ export function chapterList(product) {
   ).join('')}</ol>`;
 }
 
-export function catalogTemplate(product) {
+export function catalogTemplate(product, bookTitle) {
   return `<template data-catalog-card><div class="m-book-head">
     <span><img src="/myod/${product.id === 'bundle' ? 'cover' : 'pair'}.webp" alt=""></span>
     <div><small>${product.people === 1 ? '한 사람' : '두 사람'} · ${product.chapters.length}부 구성 · PDF</small>
-    <h2>${product.name}</h2><b>${product.price}원</b></div></div>${chapterList(product)}</template>`;
+    <h2>${esc(product.id === 'bundle' ? bookTitle : product.name)}</h2><b>${product.price}원</b></div></div>${chapterList(product)}</template>`;
 }

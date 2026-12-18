@@ -180,7 +180,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
 <header class="site-head">
   <div class="wrap head-row">
     <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span><span class="myod-only myod-logo">M.Y.O.D</span></a>
-    ${myodMenu()}
+    ${myodMenu(ctx.today)}
     <button type="button" class="profiles-tab link-btn" data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager">${tr('저장한 사람', 'Saved people')}</button>
     <nav class="language-switch" aria-label="${tr('언어 선택', 'Language')}"><a data-set-language="ko" href="${attr(languagePath(page.path, 'ko'))}" hreflang="ko" lang="ko"${ctx.lang !== 'en' ? ' aria-current="true"' : ''}>한국어</a><a data-set-language="en" href="${attr(languagePath(page.path, 'en'))}" hreflang="en" lang="en"${ctx.lang === 'en' ? ' aria-current="true"' : ''}>English</a></nav>
     <button type="button" class="all-menu-button" data-dialog="site-menu" aria-haspopup="dialog" aria-controls="site-menu" aria-label="${tr('전체 메뉴', 'All menus')}"><span class="menu-icon" aria-hidden="true"></span><span>${tr('메뉴', 'Menu')}</span></button>
@@ -203,7 +203,7 @@ ${page.share === false ? '' : shareBar(page, url)}
 </main>
 ${partnerAdSlot(page)}
 <footer class="site-foot">
-${myodMenu(true)}
+${myodMenu(ctx.today, true)}
   <div class="wrap">
     <div class="foot-groups">${foot}</div>
     <p class="foot-note">${tr(`${BRAND.name}는 생년월일시와 성별만으로 사주 원국을 세우고 운세를 계산합니다. 같은 입력이면 언제나 같은 결과가 나오며, 무료 계산기의 입력은 브라우저에서 처리합니다. 운세 상품의 미리보기·구매 정보는 서버에서 처리·보관합니다. 운세는 참고용 콘텐츠입니다.`, `${BRAND.name} uses your birth date, time and gender to calculate a Korean saju reading in your browser. The same inputs produce the same results. Free tools process birth details in your browser. Paid product previews and purchased reports are processed on our server. Readings are for reflection and entertainment.`)}</p>

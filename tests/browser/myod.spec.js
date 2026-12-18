@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildChart, week, todayKST, isoDate, addDays } from '../../src/engine/index.js';
+import { bookPromotion } from '../../src/site/book-promotion.js';
 import { myodWeekText } from '../../src/domain/myod-week.js';
 import { DESIGN_KEY } from './helpers/design.js';
 import { contrastRatios } from './helpers/contrast.js';
@@ -306,6 +307,28 @@ test('한국어 홈에선 유효한 저장 정보가 있을 때만 두 진입 �
     document.dispatchEvent(new window.CustomEvent('profiles-changed'));
   }, person);
   await expect(labels).toHaveText([defaultTitle, defaultTitle]);
+});
+
+test('운세책 시즌 문구에서 같은 상품과 주문 단계로 연결된다', async ({ page }) => {
+  const { menu, title, description } = bookPromotion(todayKST());
+  await page.goto('/');
+  const banner = page.locator('.m-banner');
+  await expect(banner.locator('b')).toHaveText(title);
+  await expect(banner).toContainText(description);
+  await page.setViewportSize({ width: 861, height: 900 });
+  const link = page.locator('.m-top [data-premium-menu]');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveText(menu);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(861);
+  await link.click();
+  const book = page.locator('.m-book-link[href="/shop/bundle/"]');
+  await expect(book).toHaveText(title);
+  await book.click();
+  await expect(page.locator('.book-product-title h1')).toHaveText(title);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('link', { name: '내 운세책 받기 · 990원', exact: true }).click();
+  await expect(page.locator('#purchase-form')).toBeVisible();
 });
 
 test('홈 하단 전체 보기와 복구 모드 상품 목차, 선택 경로', async ({ page }) => {

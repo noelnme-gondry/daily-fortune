@@ -73,7 +73,7 @@ export function bookContents(product, today) {
       ${panel('tojeong', tojeong)}
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
-    <a class="btn book-buy" data-start-purchase href="#report-start">내 운세책 구매하기</a>
+    <a class="btn book-buy" data-start-purchase href="#report-start">${esc(product.name)} 받기 · ${product.price}원</a>
     <details class="book-full-example"><summary>운세책 전체 예시 보기</summary>
       <figure class="book-preview"><figcaption><span>${sampleBirth(example)}로 계산한 가상 인물의 운세책입니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="가상 인물의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>
     </details>

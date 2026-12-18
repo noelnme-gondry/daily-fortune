@@ -1,3 +1,4 @@
+import { bookPromotion } from './book-promotion.js';
 // 헤더·홈·푸터가 같은 목적별 분류와 실제 주소를 사용한다.
 import { tr } from '../i18n/runtime.js';
 import { esc } from './util.js';
@@ -9,7 +10,7 @@ export function navigationGroups(today, paidReadings) {
     { name: tr('무료 운세', 'Free fortunes'), note: tr('오늘부터 한 해까지 · 무료 풀이', 'From today to a whole year · free readings'), links: [link('/today/', '오늘의 운세', 'Today’s fortune'), link('/tomorrow/', '내일의 운세', 'Tomorrow’s fortune'), link('/week/', '이번 주 운세', 'This week’s fortune'), link('/month/', '이달의 운세', 'This month’s fortune'), link(`/year/${today.y}/`, `${today.y}년 운세`, `${today.y} fortune`), link('/tti/', '띠별 운세', 'Zodiac fortunes')] },
     { name: tr('프리미엄 운세', 'Premium reports'), path: '/shop/', note: tr('각 990원 · 한 번 결제 · PDF로 받기', 'KRW 990 each · one-time payment · PDF'), links: [...FORTUNE_PRODUCTS.map(product => {
       const p = productEdition(product, today.y + 1);
-      return link(productPath(p.id, paidReadings, today.y + 1), `${p.name} · ${p.price}원`, `${p.nameEn} · KRW ${p.price}`);
+      return link(productPath(p.id, paidReadings, today.y + 1), `${p.id === 'bundle' ? bookPromotion(today).menu : p.name} · ${p.price}원`, `${p.nameEn} · KRW ${p.price}`);
     }), link('/shop/orders/', '구매 보관함', 'Purchased reports')] },
     { name: tr('무료 사주·궁합 도구', 'Free chart & compatibility tools'), navLabel: tr('무료 도구', 'Free tools'), note: tr('내 사주 원국·오행과 띠 궁합', 'Your birth chart, elements & zodiac compatibility'), links: [link('/manseryeok/', '만세력·오행', 'Birth chart & elements'), link('/tti/compatibility/', '띠 궁합', 'Zodiac compatibility')] },
     { name: tr('재미로 보는 사주', 'Explore your saju'), navLabel: tr('캐릭터·랭킹', 'Characters & ranks'), note: tr('인생 캐릭터와 사주 순위', 'Life characters & saju rankings'), links: [link('/life-story/', '내 인생 캐릭터', 'Your life character'), link('/saju-ranking/', '내 사주 랭킹', 'Your saju ranking'), link('/saju/ilju-ranking/', '60일주 랭킹', '60 day-pillar rankings')] },
