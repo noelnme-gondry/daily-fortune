@@ -97,13 +97,13 @@ test('한국어 엑셀이 저장한 EUC-KR CSV도 읽는다', () => {
   assert.deepEqual(parsed.people.map(p => [p.name, p.gender, p.noTime]), [['홍길동', 'M', true]]);
 });
 
-test('2월에 구매한 선택권은 3월에 등록해도 2027년판과 선택한 토정비결을 유지한다', async () => {
-  const feb = { y: 2027, m: 2, d: 28 }, march = { y: 2027, m: 3, d: 1 };
+test('6월에 구매한 선택권은 7월에 등록해도 2027년판과 선택한 토정비결을 유지한다', async () => {
+  const june = { y: 2027, m: 6, d: 30 }, july = { y: 2027, m: 7, d: 1 };
   const input = { productId: 'bundle', quantity: 2, targetYear: 2027, tojeongYear: 2028 };
-  const { report } = await buildOrderReport(input, feb);
-  await assert.rejects(buildOrderReport(input, march), /연도/);
+  const { report } = await buildOrderReport(input, june);
+  await assert.rejects(buildOrderReport(input, july), /연도/);
   const people = parseRoster('첫째,1990-05-17,양력,여,모름').people;
-  const [member] = await buildMemberReports({ ...report.normalized, createdAt: Date.parse('2027-02-28T23:59:59+09:00') }, people, march);
+  const [member] = await buildMemberReports({ ...report.normalized, createdAt: Date.parse('2027-06-30T23:59:59+09:00') }, people, july);
   const { book } = memberReports(member);
   assert.match(book, /<h2>2027년 운세<\/h2>/);
   assert.match(book, /2028년/);
