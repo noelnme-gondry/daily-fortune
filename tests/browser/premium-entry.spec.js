@@ -66,3 +66,41 @@ test('영문 홈에서 상점으로 바로 이동하면 상품·개인정보와 
   await page.locator('.m-link[href="/en/shop/"]').click();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/en/|all|shop']);
 });
+
+test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫 도착까지 위치를 유지한다', async ({ page }) => {
+  const group = '/today/|reading_end_month|book';
+  await page.goto('/today/?name=private#reading-money');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#a-y').fill('1990');
+  await page.locator('#a-m').selectOption('5');
+  await page.locator('#a-d').selectOption('17');
+  await page.locator('[name="a-gender"][value="M"]').check();
+  await page.locator('#tool-form [type=submit]').click();
+  const offer = page.locator('#reading-study + [data-reading-offer="money"]');
+  await expect(offer).toHaveCount(1);
+  expect(await hits(page, 'premium_month_view')).toEqual([]);
+  const link = offer.getByRole('link');
+  await link.scrollIntoViewIfNeeded();
+  await expect.poll(() => hits(page, 'premium_month_view')).toEqual([group]);
+  await expect.poll(() => hits(page, 'premium_route_view')).toContain(group);
+  await page.locator('#reading-summary').scrollIntoViewIfNeeded();
+  await link.scrollIntoViewIfNeeded();
+  await link.evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once:true }));
+  await link.click();
+  expect(await hits(page, 'premium_route_click')).toEqual([group]);
+  expect(await hits(page, 'premium_preview')).toEqual([]);
+  expect(await hits(page, 'premium_month_view')).toEqual([group]);
+  expect((await hits(page, 'premium_route_view')).filter(x => x === group)).toHaveLength(1);
+  const commerce = await page.evaluate(() => window.hits.filter(([e]) => ['view_item_list', 'select_item'].includes(e)));
+  expect(commerce.map(([e,p]) => [e,p.item_list_id,p.reading_area])).toEqual([
+    ['view_item_list','reading_footer','money'], ['select_item','reading_footer','money'],
+  ]);
+  await link.press('Enter');
+  await expect(page).toHaveURL('/shop/bundle/#book-contents');
+  await expect.poll(() => hits(page, 'premium_entry')).toEqual([group]);
+  await expect(page.locator('#book-contents')).toBeInViewport();
+  await page.reload();
+  expect(await hits(page, 'premium_entry')).toEqual([]);
+  await page.goBack();
+  await expect(offer).toBeInViewport();
+});

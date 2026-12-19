@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { buildChart, week, todayKST, isoDate, addDays } from '../../src/engine/index.js';
+import { buildChart, day, yearMonths, week, todayKST, isoDate, addDays } from '../../src/engine/index.js';
 import { bookPromotion } from '../../src/site/book-promotion.js';
 import { myodWeekText } from '../../src/domain/myod-week.js';
 import { DESIGN_KEY } from './helpers/design.js';
@@ -58,18 +58,25 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   const active = page.locator('.reading-area-nav [aria-current]');
   await expect(active).toHaveCSS('text-decoration-line', 'none');
   await expect(active).toHaveCSS('background-color', 'rgb(40, 72, 221)');
-  const book = page.locator('.m-book-page');
   await expect(form).toBeHidden();
-  const banner = page.locator('.m-personal-book');
-  const oldHeight = (await banner.boundingBox()).height;
-  await page.locator('[data-dialog="m-book-dialog"]').click();
-  await expect(book).toBeVisible();
-  await expect(book.locator('#m-page-title')).toContainText('하늘의 운세책');
-  expect((await banner.boundingBox()).height).toBe(oldHeight);
-  await expect(book.locator('li')).toHaveCount(3);
-  await expect(book.locator('.peak b')).toHaveText(await book.locator('h4 span').innerText());
-  await book.locator('[data-close-dialog]').click();
-  await expect(book).toBeHidden();
+  const banner = page.locator('#reading-study + [data-reading-offer]');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('[data-reading-offer]')).toHaveCount(1);
+  await expect(banner.locator('button, details, dialog')).toHaveCount(0);
+  await expect(banner.getByRole('link')).toHaveAttribute('href', '/shop/bundle/#book-contents');
+  const chartForDay = buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
+  const best = day(chartForDay, todayKST()).cats.reduce((a,b) => a.score >= b.score ? a : b);
+  await expect(banner).toHaveAttribute('data-reading-offer', best.key);
+  const months = yearMonths(chartForDay, Number(await page.locator('template[data-daily-premium]').getAttribute('data-daily-premium')), { areaReadings: true });
+  for (const key of [best.key, 'money', 'health', 'study']) {
+    if (key !== best.key) await page.locator(`.reading-area-nav a[href="#reading-${key}"]`).click();
+    const rows = months.map(m => m.cats.find(c => c.key === key));
+    const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
+    await expect(banner).toHaveAttribute('data-reading-offer', key);
+    await expect(banner.locator('[data-month-reading]')).toHaveText(peak.text);
+    await expect(banner.locator('li')).toHaveCount(3);
+    await expect(banner.locator('.peak b')).toHaveText(peak.score + '점');
+  }
   await expect(page.locator('.m-chart .evidence-grid article')).toHaveCount(4);
   await expect(page.locator('.m-pillars table').first()).toBeHidden();
   await page.locator('.m-pillars summary').first().click();
@@ -77,8 +84,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   for (const width of [320, 390, 1050]) {
     await page.setViewportSize({ width, height: 870 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const split = await banner.evaluate(el => el.querySelector('.m-book-cover').offsetWidth / el.clientWidth);
-    expect(split).toBeCloseTo(.30, 2);
+    expect(await banner.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const rows = await page.locator('.m-chart .evidence-grid article').evaluateAll(nodes => nodes.map(n => n.offsetTop));
     expect(rows[0]).toBe(rows[1]);
     expect(rows[2]).toBe(rows[3]);

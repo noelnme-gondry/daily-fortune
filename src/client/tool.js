@@ -28,7 +28,8 @@ import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { myodWeekText } from '../domain/myod-week.js';
-import { arrangeReadingForm, personalizeOffer } from './myod-reading.js';
+import { initCommerceLists } from './purchase-analytics.js';
+import { arrangeReadingForm, personalizeOffer, showMonthOffer } from './myod-reading.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const scrollBehavior = event => event.detail === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -108,7 +109,10 @@ export async function mount(root) {
   });
   wireReadingExplorer(out);
   wireReadingPreferences(out);
-  wireReadingNavigation(out);
+  let updateMonthOffer;
+  wireReadingNavigation(out, key => {
+    if (updateMonthOffer?.(key)) initCommerceLists();
+  });
   rankTool?.wireRankReveal(out);
   if (handoff) {
     const notice = document.createElement('p');
@@ -252,8 +256,14 @@ export async function mount(root) {
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
     const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key);
-    const customize = compact && daily && !isEnglish() ? offer => personalizeOffer(offer, ca, bundleYear(today)) : null;
-    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, customize);
+    updateMonthOffer = null;
+    const renderOffer = compact && daily && !isEnglish() ? offer => {
+      const edition = bundleYear(today);
+      if (mode !== 'today') return personalizeOffer(offer, ca, edition);
+      const hashArea = location.hash.match(/^#reading-([a-z]+)$/)?.[1];
+      updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, hashArea || offerArea);
+    } : null;
+    renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, renderOffer);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
     const saveRow = out.querySelector('.result-actions'), summaryBox = out.querySelector('[data-result-summary]');
     if (saveRow && summaryBox && summaryBox.parentElement === out) { saveRow.classList.add('is-top'); summaryBox.after(saveRow); }

@@ -16,6 +16,8 @@ export function destination(path, paid) {
 }
 
 function placement(link) {
+  const end = link.closest('[data-reading-end]');
+  if (end) return end.dataset.readingEnd === 'month' ? 'reading_end_month' : 'reading_end_fallback';
   const area = link.closest('[data-reading-offer]')?.dataset.readingOffer;
   if (area && /^[a-z]+$/.test(area)) return 'after_' + area;
   for (const [selector, slot] of [
@@ -97,6 +99,8 @@ export function watchPremiumLinks() {
     const entry = route(a);
     if (!entry) continue;
     const data = params(entry);
+    const month = a.closest('[data-reading-end]')?.querySelector('[data-month-reading]');
+    if (month) stops.push(observeView(month, 'premium_month_view', seen, data, 'month:' + data.content_group));
     stops.push(observeView(a, 'premium_route_view', seen, data, data.content_group));
   }
   return stops;
