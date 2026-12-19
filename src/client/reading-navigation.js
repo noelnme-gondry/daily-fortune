@@ -25,7 +25,11 @@ export function syncReadingNavigation(root, hash = location.hash, focus = false)
     target.scrollIntoView({ block: 'start' });
   }
 }
-export function wireReadingNavigation(root) {
+export function wireReadingNavigation(root, onSelect) {
+  const navigate = hash => {
+    syncReadingNavigation(root, hash, true);
+    onSelect?.(hash.replace(/^#reading-/, ''));
+  };
   root.addEventListener('click', event => {
     const link = event.target.closest('.area-switch a');
     if (link) {
@@ -33,8 +37,8 @@ export function wireReadingNavigation(root) {
       event.preventDefault();
       track('reading_area_select', { area: link.hash.split('-').at(-1), tool: root.closest('[data-tool]')?.dataset.tool });
       if (location.hash !== link.hash) window.history.pushState(null, '', link.hash);
-      syncReadingNavigation(root, link.getAttribute('href'), true);
+      navigate(link.getAttribute('href'));
     }
   });
-  window.addEventListener('hashchange', () => syncReadingNavigation(root, location.hash, true));
+  window.addEventListener('hashchange', () => navigate(location.hash));
 }

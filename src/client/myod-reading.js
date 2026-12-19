@@ -76,6 +76,14 @@ const questions = {
   study: '언제 공부가 잘될까?',
 };
 
+function nearbyScores(months, area, peak) {
+  const start = Math.max(0, Math.min(peak.m - 2, months.length - 3));
+  return months.slice(start, start + 3).map(month => {
+    const cat = month.cats.find(row => row.key === area);
+    return `<li${month.m === peak.m ? ' class="peak"' : ''}>${month.m}월 <b>${cat.score}점</b></li>`;
+  }).join('');
+}
+
 export function personalizeOffer(offer, chart, year) {
   const area = offer.dataset.readingOffer;
   if (!questions[area]) return;
@@ -85,11 +93,7 @@ export function personalizeOffer(offer, chart, year) {
   const link = offer.querySelector('a');
   const price = offer.querySelector('.daily-product-meta span').textContent;
   const owner = chart.name && chart.name !== '나' ? esc(chart.name) + '의' : '내';
-  const start = Math.max(0, Math.min(peak.m - 2, months.length - 3));
-  const scores = months.slice(start, start + 3).map(month => {
-    const cat = month.cats.find(row => row.key === area);
-    return `<li${month.m === peak.m ? ' class="peak"' : ''}>${month.m}월 <b>${cat.score}점</b></li>`;
-  }).join('');
+  const scores = nearbyScores(months, area, peak);
   offer.classList.add('m-personal-book');
   offer.innerHTML = `<div class="m-book-cover">
     <img src="/myod/${year === 2027 ? 'cover' : 'chart'}.webp" width="160" height="240" alt="">
@@ -108,4 +112,37 @@ export function personalizeOffer(offer, chart, year) {
   link.setAttribute('href', link.getAttribute('href').split('#')[0] + '#book-contents');
   link.textContent = '운세책 전체 구성 보기 →';
   offer.querySelector('.m-book-copy').append(link);
+}
+
+// 오늘의 운세만 마지막 풀이 뒤에 한 달을 펼쳐 둔다. 분야를 바꿔도 같은 연도의 계산을 재사용한다.
+export function showMonthOffer(offer, chart, year, cats, preferred) {
+  const highest = cats.reduce((a, b) => a.score >= b.score ? a : b);
+  const months = yearMonths(chart, year, { areaReadings: true });
+  const link = offer.querySelector('[data-commerce-select]');
+  const price = offer.querySelector('.daily-product-meta span').textContent;
+  let selected;
+  function update(key) {
+    const area = cats.find(cat => cat.key === key) || highest;
+    if (area.key === selected) return false;
+    const peak = bookPreview(months, area.key);
+    if (!peak) return false;
+    selected = area.key;
+    const scores = nearbyScores(months, selected, peak);
+    offer.dataset.readingOffer = selected;
+    offer.classList.add('m-month-offer');
+    offer.dataset.readingEnd = 'month';
+    offer.innerHTML = `<div class="m-month-heading">
+      <div><strong>${area === highest ? '오늘 가장 높았던' : '오늘 살펴본'} ${esc(peak.name)}</strong>
+      <h3 id="daily-product-title">${year}년엔 ${peak.m}월이 가장 높아요</h3></div>
+      <img src="/myod/${year === 2027 ? 'cover' : 'chart'}.webp" width="48" height="72" alt=""></div>
+      <ul aria-label="${esc(peak.name)} 월별 점수">${scores}</ul>
+      ${peak.tied.length ? `<small>${peak.tied.join('월, ')}월도 같은 점수예요.</small>` : ''}
+      <p data-month-reading>${esc(peak.text)}</p>
+      <small>내 운세책 PDF · ${esc(price)} 단건 결제</small>`;
+    link.setAttribute('href', link.getAttribute('href').split('#')[0] + '#book-contents');
+    link.textContent = '열두 달 운세가 담긴 책 보기 →';
+    offer.lastElementChild.before(link);
+    return true;
+  }
+  return update(preferred) ? update : null;
 }
