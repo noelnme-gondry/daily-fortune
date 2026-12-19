@@ -1,3 +1,4 @@
+import { bundleYear } from '../src/domain/book-edition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,8 +113,8 @@ test('가상 사례의 발췌는 같은 입력으로 구매한 문단과 일치�
   const second = { ...first, name: '가상 상대', gender: 'F', y: 1994, m: 9, d: 12, time: '10:00' };
   for (const date of [today, { y: 2027, m: 1, d: 1 }]) {
     for (const productId of ['tojeong', 'annual', 'lifetime', 'compatibility']) {
-      const order = createFortuneReport({ productId, privacyConsent: true, targetYear: date.y + 1,
-        people: productId === 'compatibility' ? [first, second] : [first] }, date);
+      const order = createFortuneReport({ productId, privacyConsent: true, targetYear: bundleYear(date),
+        people: productId === 'compatibility' ? [first, second] : [first] }, productId === 'annual' ? { ...date, y: bundleYear(date) - 1 } : date);
       const storefront = productId === 'compatibility' ? compatibilitySamples(date) : bookContents(fortuneProduct('bundle'), date);
       if (productId === 'compatibility') assert.equal(order.title, '가상 인물과 가상 상대의 궁합');
       const excerpts = order.passages.filter(p => storefront.includes(`data-sample-passage="${p.id}"`));

@@ -1,3 +1,4 @@
+import { bundleYear } from '../domain/book-edition.js';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { setImmediate as yieldToServer } from 'node:timers/promises';
 import { todayKST } from '../engine/core.js';
@@ -10,7 +11,7 @@ export async function buildOrderReport(input, today) {
   if (!price) throw new PurchaseError(`구매 수량은 1~${BUNDLE_MAX_QUANTITY}명으로 선택해 주세요.`);
   if (price.quantity === 1) return { report: createFortuneReport(input, today), price };
   const targetYear = input.targetYear;
-  if (targetYear !== today.y + 1) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
+  if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
   const tojeongYear = input.tojeongYear ?? targetYear;
   if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
   const product = fortuneProduct('bundle');
@@ -18,7 +19,7 @@ export async function buildOrderReport(input, today) {
 }
 
 // 구매 당시 판매한 연도의 풀이를 유지한다. 해가 바뀐 뒤 등록해도 같은 신년운세 연도로 만든다.
-const redemptionDay = (order, today) => today.y + 1 === order.targetYear ? today : todayKST(order.createdAt);
+const redemptionDay = (order, today) => bundleYear(today) === order.targetYear && order.tojeongYear >= today.y ? today : todayKST(order.createdAt);
 
 export async function buildMemberReports(order, people, today) {
   if (!Array.isArray(people) || people.length < 1) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');

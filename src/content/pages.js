@@ -10,7 +10,7 @@ import { PERIOD_SCORE_LIMITS } from '../engine/fortune.js';
 // 무료 이용 범위는 첫 화면·FAQ·구조화 데이터·AI용 요약에서 함께 사용합니다.
 export const FREE_ACCESS = bilingual({
   summary: '오늘의 운세부터 내 사주까지',
-  description: '기본 운세와 만세력은 회원가입 없이 무료로 이용할 수 있습니다. 타고난 사주·평생의 인생 흐름·내년 운세·토정비결을 담은 내 운세책은 990원입니다. 두 사람의 궁합은 별도 990원이며 각 풀이를 다운로드할 수 있습니다.',
+  description: '기본 운세와 만세력은 회원가입 없이 무료로 이용할 수 있습니다. 타고난 사주·평생의 인생 흐름·연간 운세·토정비결을 담은 내 운세책은 990원입니다. 두 사람의 궁합은 별도 990원이며 각 풀이를 다운로드할 수 있습니다.',
   price: '0',
   currency: 'KRW',
 }, EN.FREE_ACCESS);
@@ -157,20 +157,20 @@ export function yearTool(y, rel) {
 
 export const HOME_ACCESS = bilingual({
   q: FREE_FAQ.q,
-  a: '오늘의 운세와 만세력, 올해 개인 신년운세, 내년 12띠 운세 비교는 무료입니다. 사주 원국으로 보는 내년 운세는 타고난 사주·인생 흐름·토정비결과 함께 990원 운세책에 담겨 있습니다. 두 사람의 궁합은 별도 990원입니다.',
+  a: '오늘의 운세와 만세력, 올해 개인 신년운세, 내년 12띠 운세 비교는 무료입니다. 사주 원국으로 보는 연간 운세는 타고난 사주·인생 흐름·토정비결과 함께 990원 운세책에 담겨 있습니다. 두 사람의 궁합은 별도 990원입니다.',
 }, {
   q: EN.FREE_FAQ.q,
-  a: 'Today’s reading, the birth chart, this year’s personal reading and next year’s twelve-sign comparison are free. A personal reading for next year comes with your birth chart, life cycles and Tojeong in the KRW 990 fortune book. Two-person compatibility is a separate KRW 990 purchase.',
+  a: 'Today’s reading, the birth chart, this year’s personal reading and next year’s twelve-sign comparison are free. A personal annual reading comes with your birth chart, life cycles and Tojeong in the KRW 990 fortune book. Two-person compatibility is a separate KRW 990 purchase.',
 });
 
 export const HOME = bilingual({
   title: `무료운세 | 오늘의 운세·사주·궁합 - ${BRAND.name}`,
   h1: '오늘의 운세, 내 사주로 읽어보세요',
-  description: '오늘의 운세·만세력·{year}년 신년운세는 무료입니다. 사주·인생 흐름·내년 운세·토정비결을 담은 운세책과 궁합은 각 990원입니다.',
+  description: '오늘의 운세·만세력·{year}년 신년운세는 무료입니다. 사주·인생 흐름·연간 운세·토정비결을 담은 운세책과 궁합은 각 990원입니다.',
   lead: '생년월일로 오늘의 일곱 분야 운세를 봅니다.',
   faq: [
     HOME_ACCESS,
-    { q: '990원 운세책에는 무엇이 들어 있나요?', a: '타고난 사주, 인생 흐름, 내년 운세, 고른 해의 토정비결 열두 달 풀이가 표지와 목차가 있는 PDF 한 권으로 들어 있습니다. 결제하면 바로 받고, 구독은 없습니다.' },
+    { q: '990원 운세책에는 무엇이 들어 있나요?', a: '타고난 사주, 인생 흐름, 연간 운세, 고른 해의 토정비결 열두 달 풀이가 표지와 목차가 있는 PDF 한 권으로 들어 있습니다. 결제하면 바로 받고, 구독은 없습니다.' },
     { q: '사주 운세는 어떻게 계산하나요?', a: '태어난 순간의 년·월·일·시 간지로 원국을 세운 뒤, 보고 싶은 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 십신·합충형·12운성·신살·용신 관계를 점수로 바꿉니다. 자세한 규칙은 계산 방법 페이지에 공개되어 있습니다.' },
     ...COMMON_FAQ,
   ],

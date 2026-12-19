@@ -1,3 +1,4 @@
+import { bundleYear } from '../src/domain/book-edition.js';
 import test from 'node:test';
 import { todayKST } from '../src/engine/core.js';
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ function embeddedPool(db) {
   return pool;
 }
 const config = { enabled: true, mode: 'sandbox', clientId: 'S2_postgres_test', secretKey: 'test-secret', origin: 'https://fortune.example' };
-const input = { productId: 'bundle', targetYear: todayKST().y + 1, people: [{ name: 'DB 검증', gender: 'F', calendar: 'solar', y: 1990, m: 5, d: 17, timeMode: 'exact', noTime: true }], privacyConsent: true, purchaseConsent: true };
+const input = { productId: 'bundle', targetYear: bundleYear(todayKST()), people: [{ name: 'DB 검증', gender: 'F', calendar: 'solar', y: 1990, m: 5, d: 17, timeMode: 'exact', noTime: true }], privacyConsent: true, purchaseConsent: true };
 
 test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작·기존 데이터 보존', async t => {
   const db = new PGlite(), pool = embeddedPool(db);

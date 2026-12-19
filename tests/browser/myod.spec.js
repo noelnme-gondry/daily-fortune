@@ -309,18 +309,36 @@ test('한국어 홈에선 유효한 저장 정보가 있을 때만 두 진입 �
   await expect(labels).toHaveText([defaultTitle, defaultTitle]);
 });
 
+test('푸터 링크와 운영 정보는 좁은 화면에서도 항목 단위로 정렬한다', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('.site-foot');
+  const links = footer.locator('.m-site-links a');
+  await expect(links).toHaveCount(5);
+  await expect(footer.locator('.foot-meta a')).toHaveAttribute('href', /^mailto:/);
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = await links.evaluateAll(items => items.map(item => item.offsetTop));
+    expect(new Set(rows).size).toBe(width < 600 ? 2 : 1);
+    expect(await footer.locator('.m-site-links a, .foot-meta > *').evaluateAll(items =>
+      items.every(item => item.offsetHeight < 2 * parseFloat(window.getComputedStyle(item).lineHeight) &&
+        item.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+  }
+});
+
 test('운세책 시즌 문구에서 같은 상품과 주문 단계로 연결된다', async ({ page }) => {
   const { menu, title, description } = bookPromotion(todayKST());
   await page.goto('/');
   const banner = page.locator('.m-banner');
   await expect(banner.locator('b')).toHaveText(title);
-  await expect(banner).toContainText(description);
+  await expect(banner).toContainText(description.split('<br>')[0]);
   await page.setViewportSize({ width: 861, height: 900 });
   const link = page.locator('.m-top [data-premium-menu]');
   await expect(link).toBeVisible();
   await expect(link).toHaveText(menu);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(861);
   await link.click();
+  await expect(page).toHaveURL(/\/shop\/bundle\/$/);
+  await page.goto('/shop/');
   const book = page.locator('.m-book-link[href="/shop/bundle/"]');
   await expect(book).toHaveText(title);
   await book.click();

@@ -17,7 +17,7 @@ export function rankTabs(path) {
 export function myodMenu(day, mobile = false) {
   const today = [TOOLS.today.path, tr('개인 운세', 'Personal'), 'sun'];
   const signs = ['/tti/today/', mobile ? tr('띠별','Zodiac') : tr('띠별 운세','Zodiac'), 'compass'];
-  const shop = ['/shop/', tr(mobile ? '운세책' : bookPromotion(day).menu,'Books'), 'book'];
+  const shop = [mobile || isEnglish() ? '/shop/' : '/shop/bundle/', tr(mobile ? '운세책' : bookPromotion(day).menu,'Books'), 'book'];
   const entries = mobile ? [['/',tr('홈','Home'),'rise'], signs, today, shop, ['#site-menu',tr('전체','More'),'plus']]
     : [today, signs, [TOOLS.manseryeok.path,tr('만세력','Chart')], ['/tti/compatibility/',tr('궁합','Match')], [ranks()[0][0],tr('랭킹','Rank')], shop];
   return `<nav class="myod-only ${mobile ? 'm-bottom' : 'm-top'}" aria-label="${tr('빠른 메뉴','Quick links')}">${entries.map(([url,title,icon]) =>
@@ -52,7 +52,7 @@ export function myodHome({ today: day }) {
         <div class="m-heading"><h2>${tr('내 띠는?','My sign')}</h2><a data-ga-cta="home_zodiac_entry" href="/tti/today/">${tr('입력 없이 바로 보기','No birth date needed')}</a></div>
         <div class="m-zodiac">${ANIMAL_SLUG.map((slug,i)=>`<a data-ga-cta="home_zodiac_entry" href="/tti/today/${slug}/"><span style="background-image:url('/myod/zodiac/${slug}.webp')"></span>${tr(animalName(i)+'띠',animalName(i))}${badge(i)}</a>`).join('')}</div>
         <div data-commerce-list="home_reports" data-commerce-item="${book.id}"><a class="m-banner" data-commerce-select href="/shop/bundle/">
-          <span class="m-cover" data-edition="${year}">${year}</span><span><small>${tr(book.price+'원 · PDF',year+' EDITION')}</small><b>${esc(tr(promotion.title,'Fortune book · KRW '+book.price))}</b>${tr(promotion.description,'Preview your career outlook')}</span><i>↗</i>
+          <span class="m-cover" data-edition="${promotion.year}">${promotion.year}</span><span><small>${tr(book.price+'원 · PDF',promotion.year+' EDITION')}</small><b>${esc(tr(promotion.title,'Fortune book · KRW '+book.price))}</b>${tr(promotion.description,'Preview your career outlook')}</span><i>↗</i>
         </a></div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { bundleYear } from '../domain/book-edition.js';
 // 계산기 페이지: 폼 ↔ 저장된 입력값 ↔ 결과 렌더링 ↔ 결과 공유
 import {
   buildChart, ChartInputError, day, week, month, year, yearMonths,
@@ -251,7 +252,7 @@ export async function mount(root) {
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
     const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key);
-    const customize = compact && daily && !isEnglish() ? offer => personalizeOffer(offer, ca, today.y + 1) : null;
+    const customize = compact && daily && !isEnglish() ? offer => personalizeOffer(offer, ca, bundleYear(today)) : null;
     renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, customize);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
     const saveRow = out.querySelector('.result-actions'), summaryBox = out.querySelector('[data-result-summary]');

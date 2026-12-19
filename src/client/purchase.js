@@ -68,7 +68,7 @@ async function mountProduct(root) {
     heading.append($('#purchase-title'), $('[data-purchase-edit]'));
     review.prepend(heading);
     review.querySelector('.purchase-method').before(previewOptions);
-    previewOptions.querySelector('summary').textContent = '내년 직장운 한 쪽 무료로 보기';
+    previewOptions.querySelector('summary').textContent = root.dataset.readingYear + '년 직장운 한 쪽 무료로 보기';
     previewOptions.querySelector('.hint').textContent = '직장운이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.';
     preview.textContent = '정보 처리에 동의하고 직장운 보기';
     form.querySelector('h2').textContent = '내 운세책 주문';
@@ -207,7 +207,7 @@ async function mountProduct(root) {
     });
     const rows = subjects.map((p, i) => [slotName(slots[i]), describe(p)]);
     pay.textContent = `동의하고 ${won(fortuneProduct(id).price)} 결제하기`;
-    if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['내년 운세', targetYear + '년']);
+    if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['연간 운세', targetYear + '년']);
     else if (targetYear) rows.push(['풀이 연도', targetYear + '년']);
     $('[data-purchase-details]').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
     form.hidden = true; review.hidden = false;

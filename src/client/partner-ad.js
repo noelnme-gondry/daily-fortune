@@ -1,3 +1,4 @@
+import { bundleYear } from '../domain/book-edition.js';
 import { tr } from '../i18n/runtime.js';
 import { localizeClientLinks } from './language.js';
 import { adExperimentParams } from './ad-experiment.js';
@@ -51,7 +52,7 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}, offerAre
     const area = areas.find(article => article.id === 'reading-' + offerArea) || areas[0];
     if (area) {
       const key = area.id.slice('reading-'.length);
-      const currentEdition = Number(premium.dataset.dailyPremium) === todayKST().y + 1;
+      const currentEdition = Number(premium.dataset.dailyPremium) === bundleYear(todayKST());
       const variant = (currentEdition && premium.content.querySelector(`[data-daily-offer="${key}"]`))
         || premium.content.querySelector('[data-daily-offer="contents"]');
       const offer = variant.content.firstElementChild.cloneNode(true);

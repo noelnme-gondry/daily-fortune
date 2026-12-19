@@ -1,3 +1,4 @@
+import { bundleYear } from '../../domain/book-edition.js';
 import { READING_GUIDES } from '../../content/reading-guides.js';
 import { GUIDE_CATEGORIES } from '../../content/guide-catalog.js';
 import { PUBLISHER } from '../../content/publisher.js';
@@ -87,8 +88,8 @@ function compatibility(ctx) {
 }
 
 function tojeong(ctx) {
-  const targetYear = ctx.today.y + 1;
-  const t = calculateTojeong(EXAMPLE_INPUT, targetYear), r = year(buildChart({ ...EXAMPLE_INPUT }), targetYear, 'next');
+  const targetYear = bundleYear(ctx.today);
+  const t = calculateTojeong(EXAMPLE_INPUT, targetYear), r = year(buildChart({ ...EXAMPLE_INPUT }), targetYear);
   const { age, taese, monthDays, wolgeon, birthDay, iljin } = t.values;
   return section('difference', tr('같은 생일이어도 서로 다른 계산입니다', 'The same birthday enters two different calculations'), [
     tr('사주 신년운세는 생년월일시와 성별로 원국·대운을 세우고 대상 연도의 세운과 비교합니다. 토정비결은 음력 출생 연도·생월·생일과 대상 연도의 수를 사용해 상괘·중괘·하괘를 정합니다. 이 사이트의 토정비결에는 생시와 성별이 필요하지 않습니다.', 'Annual saju uses birth date, time and gender to form the chart and major cycles, then compares them with the target year. Tojeong derives an upper, middle and lower number from lunar birth details and the target year. This site’s Tojeong calculator does not use birth time or gender.'),

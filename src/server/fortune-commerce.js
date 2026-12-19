@@ -1,3 +1,4 @@
+import { bundleYear } from '../domain/book-edition.js';
 import { todayKST } from '../engine/core.js';
 import { BUNDLE_MAX_QUANTITY, LEGACY_BUNDLE_READINGS, FORTUNE_PRODUCTS, fortuneProduct, productEdition } from '../domain/fortune-products.js';
 import express from 'express';
@@ -63,7 +64,7 @@ function requireSaleProduct(input) {
   if (!FORTUNE_PRODUCTS.some(p => p.id === input?.productId)) throw new PurchaseError('상품 구성이 바뀌었습니다. 운세 상품 목록에서 다시 선택해 주세요.', 409);
 }
 const retiredAnnual = (o, now) => o.productId === 'annual' && o.targetYear <= todayKST(now).y;
-const expiredBundle = (order, now) => order.productId === 'bundle' && order.targetYear !== todayKST(now).y + 1;
+const expiredBundle = (order, now) => order.productId === 'bundle' && order.targetYear !== bundleYear(todayKST(now));
 const publicOrder = (o, time = Date.now()) => ({ id: o.id, productId: o.productId, targetYear: o.targetYear, ...(o.credits ? { credits: true, tojeongYear: o.tojeongYear } : {}), freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, quantity: o.quantity ?? 1, status: o.status, mode: o.mode, createdAt: o.createdAt, canPay: !retiredAnnual(o, time) && !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000 });
 // 결제 전 명단을 받던 이전 단체 주문(members 내장)과 선택권 주문(별도 저장)을 같은 목록으로 읽는다.
 const legacyMembers = o => o.members.map((m, i) => ({ index: i + 1, name: m.name }));
@@ -302,7 +303,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       const today = todayKST(), date = `${today.y}-${today.m}-${today.d}`;
       if (sampleBook.date !== date) {
         const people = [{ name: '가상 인물', calendar: 'solar', gender: 'M', y: 1990, m: 5, d: 17, time: '14:30' }];
-        const report = createFortuneReport({ productId: 'bundle', targetYear: today.y + 1, people, privacyConsent: true }, today);
+        const report = createFortuneReport({ productId: 'bundle', targetYear: bundleYear(today), people, privacyConsent: true }, today);
         sampleBook = { date, html: presentStoredReport({ productId: 'book', html: report.reports.book }) };
       }
       res.set('X-Robots-Tag', 'noindex, nofollow');
