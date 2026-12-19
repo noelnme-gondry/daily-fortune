@@ -59,7 +59,7 @@ export function lifeCycles(c, today) {
 
 // 내년 운세: 한 해 점수와 분야별 첫 문장, 열두 달
 export function yearBook(c, y) {
-  const r = year(c, y, 'next');
+  const r = year(c, y);
   const yp = yearPillar(y);
   const tgS = tenGod(c.dm, yp.s), tgB = tenGod(c.dm, BR_MAIN[yp.b]);
   const palace = c.positions.flatMap(pos => branchRels(yp.b, c.pillars[pos].b).filter(rel => ['합', '충', '형'].includes(rel)).map(rel => ({ rel, pos })));

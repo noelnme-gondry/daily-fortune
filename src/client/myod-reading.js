@@ -67,13 +67,13 @@ export function arrangeReadingForm(form) {
 }
 
 const questions = {
-  career: '내년엔 일이 언제 풀릴까?',
-  money: '내년 금전운, 몇 월이 최고일까?',
-  love: '내년엔 언제 마음을 전할까?',
-  move: '내년엔 언제 움직일까?',
-  health: '내년엔 언제 컨디션이 좋을까?',
-  social: '내년엔 언제 사람을 만나볼까?',
-  study: '내년엔 언제 공부가 잘될까?',
+  career: '일이 언제 풀릴까?',
+  money: '금전운, 몇 월이 최고일까?',
+  love: '언제 마음을 전할까?',
+  move: '언제 움직일까?',
+  health: '언제 컨디션이 좋을까?',
+  social: '언제 사람을 만나볼까?',
+  study: '언제 공부가 잘될까?',
 };
 
 export function personalizeOffer(offer, chart, year) {

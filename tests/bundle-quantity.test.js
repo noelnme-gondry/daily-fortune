@@ -1,3 +1,4 @@
+import { bundleYear } from '../src/domain/book-edition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -96,15 +97,27 @@ test('한국어 엑셀이 저장한 EUC-KR CSV도 읽는다', () => {
   assert.deepEqual(parsed.people.map(p => [p.name, p.gender, p.noTime]), [['홍길동', 'M', true]]);
 });
 
+test('2월에 구매한 선택권은 3월에 등록해도 2027년판과 선택한 토정비결을 유지한다', async () => {
+  const feb = { y: 2027, m: 2, d: 28 }, march = { y: 2027, m: 3, d: 1 };
+  const input = { productId: 'bundle', quantity: 2, targetYear: 2027, tojeongYear: 2028 };
+  const { report } = await buildOrderReport(input, feb);
+  await assert.rejects(buildOrderReport(input, march), /연도/);
+  const people = parseRoster('첫째,1990-05-17,양력,여,모름').people;
+  const [member] = await buildMemberReports({ ...report.normalized, createdAt: Date.parse('2027-02-28T23:59:59+09:00') }, people, march);
+  const { book } = memberReports(member);
+  assert.match(book, /<h2>2027년 운세<\/h2>/);
+  assert.match(book, /2028년/);
+});
+
 test('2명 이상 묶음은 대상 없이 선택권 주문이 되고, 등록한 사람마다 구매 연도의 운세책을 만든다', async () => {
   const today = todayKST();
-  const input = { productId: 'bundle', quantity: 20, targetYear: today.y + 1, tojeongYear: today.y };
+  const input = { productId: 'bundle', quantity: 20, targetYear: bundleYear(today), tojeongYear: today.y };
   const { report, price } = await buildOrderReport(input, today);
   assert.deepEqual([price.total, report.credits, report.normalized.quantity, report.normalized.tojeongYear], [15840, true, 20, today.y]);
   await assert.rejects(buildOrderReport({ ...input, quantity: BUNDLE_MAX_QUANTITY + 1 }, today), /1~100명/);
   await assert.rejects(buildOrderReport({ ...input, tojeongYear: today.y - 1 }, today), /토정비결/);
   const people = parseRoster('첫째,1990-05-17,양력,여,모름\n둘째,1993-06-21,양력,남,묘시').people;
-  const order = { targetYear: today.y + 1, tojeongYear: today.y, createdAt: Date.now() };
+  const order = { targetYear: bundleYear(today), tojeongYear: today.y, createdAt: Date.now() };
   const members = await buildMemberReports(order, people, today);
   for (const [i, m] of members.entries()) {
     const parts = memberReports(m);
@@ -116,7 +129,7 @@ test('2명 이상 묶음은 대상 없이 선택권 주문이 되고, 등록한 
   // 해가 바뀐 뒤 등록해도 구매한 신년운세 연도로 만든다.
   const later = { y: today.y + 1, m: 1, d: 5 };
   const [kept] = await buildMemberReports(order, [people[0]], later);
-  assert.match(memberReports(kept).book, new RegExp(`<h2>${today.y + 1}년 운세</h2>`));
+  assert.match(memberReports(kept).book, new RegExp(`<h2>${bundleYear(today)}년 운세</h2>`));
 });
 
 async function creditFixture(t) {
@@ -145,7 +158,7 @@ async function creditFixture(t) {
 test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 선택권이 줄고 초과·타인·미결제 등록을 막는다', async t => {
   const { service, pay } = await creditFixture(t);
   const today = todayKST();
-  const buy = { productId: 'bundle', quantity: 3, targetYear: today.y + 1, tojeongYear: today.y + 1, purchaseConsent: true, people: [{ name: '무시' }] };
+  const buy = { productId: 'bundle', quantity: 3, targetYear: bundleYear(today), tojeongYear: today.y + 1, purchaseConsent: true, people: [{ name: '무시' }] };
   const order = await service.create(buy, 'buyer');
   assert.deepEqual([order.amount, order.credits, order.quantity, order.members, order.reports], [2970, true, 3, undefined, undefined]);
   assert.equal((await service.create(buy, 'buyer')).id, order.id, '결제 전 중복 클릭은 같은 주문을 이어 쓴다');
@@ -175,7 +188,7 @@ test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 
 
 test('동시에 올린 두 명단은 남은 선택권을 넘겨 저장되지 않는다', async t => {
   const { service, pay } = await creditFixture(t);
-  const order = await service.create({ productId: 'bundle', quantity: 2, targetYear: todayKST().y + 1, purchaseConsent: true }, 'buyer');
+  const order = await service.create({ productId: 'bundle', quantity: 2, targetYear: bundleYear(todayKST()), purchaseConsent: true }, 'buyer');
   await pay(order, 'CREDIT_TID_2');
   const person = parseRoster('동시,1990-05-17,양력,여,모름').people[0];
   const results = await Promise.allSettled([1, 2, 3].map(i => service.addMembers(order.id, 'buyer', { people: [{ ...person, name: '동시' + i }], privacyConsent: true })));
@@ -196,7 +209,7 @@ test('명단 등록 API는 최대 인원 명단을 한 번에 받고, 템플릿�
   assert.match(xlsx.headers.get('content-disposition'), /xlsx/);
   assert.equal(readRosterFile(new Uint8Array(await xlsx.arrayBuffer())).rows.length, 1 + ROSTER_EXAMPLES.length);
   const token = 'a'.repeat(64), owner = sha256(token);
-  const order = await service.create({ productId: 'bundle', quantity: 100, targetYear: todayKST().y + 1, purchaseConsent: true }, owner);
+  const order = await service.create({ productId: 'bundle', quantity: 100, targetYear: bundleYear(todayKST()), purchaseConsent: true }, owner);
   await pay(order, 'CREDIT_TID_3');
   const people = Array.from({ length: 100 }, (_, i) => ({ name: `참가자${i + 1}`, calendar: 'solar', leap: false, y: 1990, m: 5, d: 1 + (i % 28), gender: i % 2 ? 'M' : 'F', timeMode: 'exact', time: '14:30', noTime: false }));
   const headers = { 'content-type': 'application/json', origin: config.origin, cookie: `fortune_buyer=${token}` };

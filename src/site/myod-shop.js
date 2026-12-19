@@ -3,7 +3,7 @@ import { esc } from './util.js';
 export const chapterQuestions = {
   nature: '어떤 일을 할 때 내 강점이 잘 드러날까?',
   life: '10년마다 바뀌는 대운, 난 지금 어디쯤일까?',
-  year: '내년에는 몇 월에 일이 가장 잘 풀릴까?',
+  year: '몇 월에 일이 가장 잘 풀릴까?',
   tojeong: '음력 열두 달 중 특히 신경 쓸 달은 언제일까?',
   together: '우린 어떤 점에서 잘 맞고, 어디서 다를까?',
   areas: '애정 표현과 소비 습관은 얼마나 닮았을까?',
@@ -20,9 +20,9 @@ export function chapterList(product) {
   ).join('')}</ol>`;
 }
 
-export function catalogTemplate(product, bookTitle) {
+export function catalogTemplate(product, promotion) {
   return `<template data-catalog-card><div class="m-book-head">
     <span><img src="/myod/${product.id === 'bundle' ? 'cover' : 'pair'}.webp" alt=""></span>
     <div><small>${product.people === 1 ? '한 사람' : '두 사람'} · ${product.chapters.length}부 구성 · PDF</small>
-    <h2>${esc(product.id === 'bundle' ? bookTitle : product.name)}</h2><b>${product.price}원</b></div></div>${chapterList(product)}</template>`;
+    <h2>${esc(product.id === 'bundle' ? promotion.title : product.name)}</h2><b>${product.price}원</b></div></div>${product.id === 'bundle' ? `<p class="book-product-format">${promotion.description}</p>` : ''}${chapterList(product)}</template>`;
 }

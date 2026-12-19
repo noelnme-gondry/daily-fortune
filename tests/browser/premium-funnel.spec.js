@@ -1,3 +1,4 @@
+import { bundleYear } from '../../src/domain/book-edition.js';
 import { bookPromotion } from '../../src/site/book-promotion.js';
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/core.js';
@@ -186,7 +187,7 @@ test('무료 신년운세에서는 묶음 조회를 기록하지 않고 기존 �
   await expect(page.locator('#new-year-zodiac-comparison')).toBeVisible();
   expect(await events(page, 'view_bundle')).toEqual([]);
   await page.goto(`/year/${year}/premium/`);
-  await expect.poll(() => events(page, 'view_bundle')).toMatchObject([{ reading_year: year }]);
+  await expect.poll(() => events(page, 'view_bundle')).toMatchObject([{ reading_year: bundleYear(todayKST()) }]);
   expect(await events(page, 'view_shop')).toEqual([]);
 });
 
@@ -291,7 +292,7 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   await page.getByRole('button', { name: '동의하고 990원 결제하기' }).click();
   await expect(page.locator('[data-purchase-error]')).toBeVisible();
   expect(calls).toHaveLength(1);
-  expect(calls[0].postDataJSON()).toMatchObject({ targetYear: year, people: [{ name: '최근', y: 1992 }], privacyConsent: true, purchaseConsent: true });
+  expect(calls[0].postDataJSON()).toMatchObject({ targetYear: bundleYear(todayKST()), people: [{ name: '최근', y: 1992 }], privacyConsent: true, purchaseConsent: true });
 });
 
 for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 읽은 뒤 구매 입력으로 이동한다`, async ({ page }) => {
@@ -382,7 +383,7 @@ test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 �
   await books.first().locator('[data-commerce-select]').click();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
   await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
-  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('내년에는 몇 월에 일이 가장 잘 풀릴까?');
+  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('몇 월에 일이 가장 잘 풀릴까?');
   await page.locator('[data-book-chapter="year"]').click();
   await expect(page.locator('[data-book-samples]')).toBeVisible();
 });

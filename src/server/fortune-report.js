@@ -1,3 +1,4 @@
+import { bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
 import { calculateTojeong } from '../domain/tojeong.js';
@@ -53,10 +54,10 @@ export function createFortuneReport(input, today = todayKST()) {
     const people = input.people.map(p => person(p, product.id === 'tojeong', today));
     if (product.id === 'bundle') {
       const targetYear = input.targetYear;
-      if (targetYear !== today.y + 1) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
+      if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
       const tojeongYear = input.tojeongYear ?? targetYear;
       if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
-      // 한 사람의 운세책 한 권: 타고난 나 · 인생 흐름 · 내년 운세 · 토정비결
+      // 한 사람의 운세책 한 권: 타고난 나 · 인생 흐름 · 연간 운세 · 토정비결
       const chart = buildChart(engineInput(people[0]));
       const tj = calculateTojeong(people[0], tojeongYear);
       const book = bundleBook({ chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });

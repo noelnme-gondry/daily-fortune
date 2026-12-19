@@ -1,3 +1,4 @@
+import { bundleYear } from '../../domain/book-edition.js';
 import { groupedLinks } from '../purpose-navigation.js';
 import { myodHome } from '../myod.js';
 import { productCards } from './shop.js';
@@ -166,6 +167,7 @@ export function yearPage(y, ctx) {
   return toolPage('year', ctx, { tool: t, mode: 'year', year: y, top: top + boundary + next, example: yearExample(y, ctx), guide: yearGuide(y, ctx, t.path), crumbs: [[siteText('신년운세'), '/year/'], [`${y}${siteText("년 운세")}`, t.path]] });
 }
 export function nextYearPage(y, ctx) {
+  const bookYear = bundleYear(ctx.today);
   const previous = y - 1;
   const title = tr(`${y}년 무료 신년운세 · 12띠와 올해·내년 비교`, `Free ${y} New Year Fortune · Compare the 12 Signs`);
   const description = tr(`${y}년 무료 신년운세. 생년월일 입력 없이 12띠 점수와 월별 풀이를 보고, 입춘·설날과 가상 원국의 열두 달 계산 예시를 확인하세요.`, `Explore free ${y} readings for all 12 signs, find the dates of Ipchun and Lunar New Year, and see a worked example covering all 12 months.`);
@@ -189,7 +191,7 @@ export function nextYearPage(y, ctx) {
       ${newYearEvidence(y)}
       <p><a href="/tti/${y}/">${tr(`${y}년 12띠 총운 모아 보기`, `View all ${y} zodiac readings`)}</a></p>
       <p><a href="/manseryeok/${y}/">${tr(`${y}년 절기·음력 달력 보기`, `View the ${y} calendar and solar terms`)}</a></p>
-      ${ctx.cfg.paidReadings ? `<p><a href="/shop/bundle/">${tr(`내 사주로 보는 ${y}년 개인 운세 · 990원`, `Personal ${y} reading · KRW 990`)}</a></p>` : ''}`,
+      ${ctx.cfg.paidReadings ? `<p><a href="/shop/bundle/">${tr(`내 사주로 보는 ${bookYear}년 개인 운세 · 990원`, `Personal ${bookYear} reading · KRW 990`)}</a></p>` : ''}`,
   };
 }
 
@@ -248,7 +250,7 @@ export function home(ctx) {
       ${homeReadingPreview(o)}
       <div class="home-explore">${exploreTools}</div>
     </section>
-    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, next year’s fortune and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
+    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, an annual reading and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
     <section class="home-discovery box-sec" aria-labelledby="home-discovery-title"><h2 id="home-discovery-title">${siteText('재미로 보는 사주')}</h2>${features}<p class="note">${tr('사주는 전통 해석을 참고하는 도구입니다. 점수는 사건의 확률이나 사람의 가치를 뜻하지 않습니다.', 'Saju offers traditional interpretations for reflection. Scores are not event probabilities or a measure of anyone’s worth.')}</p></section>
     <section class="box-sec home-services" aria-labelledby="home-services-title"><div class="sec-head"><h2 id="home-services-title">${tr('지금, 무엇이 궁금한가요?', 'What are you curious about?')}</h2></div><p class="note">${esc(HOME_ACCESS.a)}</p>${groupedLinks(o, '', 'purpose-groups home-purpose-groups', ctx.cfg.paidReadings)}<p>${monthCalendarLink(o)}</p></section>
     <nav class="reading-guides" aria-label="${tr('처음 읽는 분을 위한 안내', 'Guides for your first reading')}"><a href="/saju/guide/"><b>${tr('처음 보는 사주, 어디부터 읽을까요?', 'New to saju? Start here.')}</b><span>${tr('일간·오행·대운을 쉬운 말로 알아보세요.', 'Learn about Day Masters, elements and cycles.')}</span></a><a href="/about/"><b>${tr('결과는 어떻게 계산하나요?', 'How is a reading calculated?')}</b><span>${tr('계산 기준과 해석의 범위를 확인하세요.', 'Explore the method and its limits.')}</span></a></nav>

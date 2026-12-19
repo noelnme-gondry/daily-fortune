@@ -78,6 +78,10 @@
 :root[data-design="B"] .m-directory { border-bottom:1px solid var(--line); margin-bottom:10px; }
 .m-directory .foot-groups { padding:10px 0 20px; }
 .m-directory .foot-groups a { display:inline-block; padding:6px 0; }
+@media (max-width: 600px) {
+  html:lang(ko) .m-site-links ul { display:grid; justify-content:start; grid-template-columns:repeat(3, auto); column-gap:clamp(8px, 3vw, 14px); }
+  html:lang(ko) .m-site-links a { font-size:clamp(12px, 3.5vw, 13px); padding:5px 0; }
+}
 .m-site-links h2 { display:none; }
 .m-site-links ul { display:flex; flex-wrap:wrap; column-gap:14px; list-style:none; margin:0; padding:0; }
 .m-site-links a { display:block; padding:7px 0; font-size:13px; text-decoration:none; color:var(--ink); }

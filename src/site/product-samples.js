@@ -1,8 +1,10 @@
+import { bundleYear } from '../domain/book-edition.js';
 import { chapterQuestions } from './myod-shop.js';
 import { entryQuestions } from '../domain/product-entry.js';
 import { createFortuneReport } from '../server/fortune-report.js';
 import { passageBody } from '../server/reading-passages.js';
-import { isoDate } from '../engine/index.js';
+import { annualPassages } from '../server/reading-passages.js';
+import { buildChart, year, yearMonths, isoDate } from '../engine/index.js';
 import T from '../content/text.js';
 import { esc } from './util.js';
 
@@ -22,8 +24,15 @@ export function publicSamplePassages(id, today) {
   if (cachedDate !== date) { excerpts.clear(); cachedDate = date; }
   if (!excerpts.has(id)) {
     const people = id === 'compatibility' ? [example, partner] : [example];
-    const report = createFortuneReport({ productId: id, targetYear: today.y + 1, people, privacyConsent: true }, today);
-    excerpts.set(id, sampleIds[id].map(key => report.passages.find(p => p.id === key)));
+    const targetYear = bundleYear(today);
+    let passages;
+    if (id === 'annual') {
+      const chart = buildChart(example);
+      passages = annualPassages(year(chart, targetYear), yearMonths(chart, targetYear, { areaReadings: true }));
+    } else {
+      passages = createFortuneReport({ productId: id, targetYear, people, privacyConsent: true }, today).passages;
+    }
+    excerpts.set(id, sampleIds[id].map(key => passages.find(p => p.id === key)));
   }
   return excerpts.get(id);
 }
@@ -43,7 +52,7 @@ function bookAnnualCareer(p, year) {
 }
 
 export function bookContents(product, today) {
-  const year = today.y + 1;
+  const year = bundleYear(today);
   const annual = publicSamplePassages('annual', today);
   const [life] = publicSamplePassages('lifetime', today);
   const [tojeong] = publicSamplePassages('tojeong', today);

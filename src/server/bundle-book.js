@@ -1,4 +1,4 @@
-// 유료 운세책 한 권: 표지 → 목차(링크) → 1 타고난 나 → 2 인생 흐름 → 3 내년 운세 → 4 토정비결
+// 유료 운세책 한 권: 표지 → 목차(링크) → 1 타고난 나 → 2 인생 흐름 → 3 연간 운세 → 4 토정비결
 import { readFileSync } from 'node:fs';
 import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, tenGod, STEM_EL, BR_EL, josa, pillarLabel } from '../engine/core.js';
 import { natalProfile, lifeCycles, yearBook, ROLE_KO } from '../engine/book.js';
