@@ -344,7 +344,7 @@ test('실제 API: 공개 수단 목록과 선택한 결제수단을 연결하고
   assert.equal((await request(app, url, { method: 'POST', cookie, body: {} })).json().method, 'card');
 });
 
-test('한국 시간 새해에 상세판은 무료로 이동하고 2027년판 결제는 3월부터 중단한다', async t => {
+test('한국 시간 새해에 상세판은 무료로 이동하고 2027년판 결제는 7월부터 중단한다', async t => {
   let clock = Date.parse('2026-12-31T23:59:59+09:00');
   const next = clock + 1000;
   const siteAt = now => createSite({ site: 'https://example.org', assets: {}, now });
@@ -372,13 +372,13 @@ test('한국 시간 새해에 상세판은 무료로 이동하고 2027년판 결
   await store.put(legacy);
   clock = next;
   assert.equal((await service.list('annual-buyer'))[0].canPay, true);
-  clock = Date.parse('2027-02-28T23:59:59.999+09:00');
-  const feb = await service.create(buy, 'feb-buyer');
-  assert.match(feb.reports.book, /<h2>2027년 운세<\/h2>/);
-  await assert.rejects(service.create({ ...buy, targetYear: 2028 }, 'feb-buyer'), /연도/);
-  assert.ok(await service.payment(feb.id, 'feb-buyer'));
+  clock = Date.parse('2027-06-30T23:59:59.999+09:00');
+  const june = await service.create(buy, 'june-buyer');
+  assert.match(june.reports.book, /<h2>2027년 운세<\/h2>/);
+  await assert.rejects(service.create({ ...buy, targetYear: 2028 }, 'june-buyer'), /연도/);
+  assert.ok(await service.payment(june.id, 'june-buyer'));
   clock++;
-  await assert.rejects(service.payment(feb.id, 'feb-buyer'), /연도/);
+  await assert.rejects(service.payment(june.id, 'june-buyer'), /연도/);
   assert.equal((await service.list('annual-buyer'))[0].canPay, false);
   await assert.rejects(service.payment(order.id, 'annual-buyer'), /연도/);
   assert.equal((await service.list('old-buyer'))[0].canPay, false);
