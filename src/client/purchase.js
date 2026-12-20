@@ -9,10 +9,11 @@ import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileRe
 import { esc } from '../site/util.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 import { trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
+import { requestWithRecovery } from './payment-window.js';
 
 const $ = s => document.querySelector(s);
-async function api(path, body) {
-  const response = await fetch(`/api/commerce${path}`, { credentials: 'same-origin', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+async function api(path, body, signal) {
+  const response = await fetch(`/api/commerce${path}`, { credentials: 'same-origin', signal, ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
   const data = await response.json();
   if (!response.ok) throw Object.assign(new Error(data.message || '요청을 처리하지 못했습니다. 다시 시도해 주세요.'), { status: response.status });
   return data;
@@ -45,9 +46,11 @@ async function payOrder(id, method, productId, quantity = 1) {
     stage = 'payment_window';
     trackCommerceStep('add_payment_info', productId, method, quantity);
     // SDK에 결제수단을 넘긴 시점이다. 결제창 표시 성공이나 승인으로 간주하지 않는다.
-    return await new Promise((resolve, reject) => sdk.requestPay({ ...payment, fnError: () => reject(Object.assign(new Error('결제가 완료되지 않았습니다. 구매 보관함에서 결제 상태를 확인하거나 다시 시도해 주세요.'), { providerError: true })) }));
+    return await requestWithRecovery(sdk, payment,
+      () => api(`/orders/${encodeURIComponent(id)}`, undefined, AbortSignal.timeout(10000)),
+      code => trackCheckoutError(productId, stage, code), error);
   } catch (e) {
-    trackCheckoutError(productId, stage, e.providerError ? 'provider_error' : errorCode(e));
+    trackCheckoutError(productId, stage, errorCode(e));
     throw e;
   }
 }
@@ -166,6 +169,7 @@ async function mountProduct(root) {
   });
   method.addEventListener('change', update);
   // 2명 이상 묶음: 대상 확인 단계 없이 선택권 주문을 만들고 바로 결제창을 연다.
+  let creditRetry;
   async function payCredits() {
     const quote = bulk.price();
     if (!quote) { error(form.querySelector('[data-quantity-price]').textContent); bulk.quantity.focus(); return; }
@@ -174,7 +178,11 @@ async function mountProduct(root) {
     trackCommerceStep('payment_attempt', id, bulk.method.value, quote.quantity);
     let orderCreated = false;
     try {
-      const order = await api('/orders', { productId: id, quantity: quote.quantity, targetYear: Number(root.dataset.readingYear) || undefined, tojeongYear: +$('#purchase-year').value, purchaseConsent: true, consentVersion: '2026-12-01' });
+      const input = { productId: id, quantity: quote.quantity, targetYear: Number(root.dataset.readingYear) || undefined, tojeongYear: +$('#purchase-year').value, purchaseConsent: true, consentVersion: '2026-12-01' };
+      // 선택권은 승인 뒤 새로 주문하면 별도 구매가 된다. 같은 조건의 재시도는 원주문만 사용한다.
+      const key = JSON.stringify(input);
+      const order = creditRetry?.key === key ? creditRetry.order : await api('/orders', input);
+      creditRetry = { key, order };
       orderCreated = true;
       await payOrder(order.id, bulk.method.value, id, quote.quantity);
     } catch (e) { if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e)); error(e.message); }
@@ -309,7 +317,7 @@ async function mountResult() {
       const method = field.querySelector('select'); fillPaymentMethods(method, config);
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn'; retry.textContent = won(order.amount) + ' 결제 다시 시도';
       retry.disabled = method.disabled;
-      retry.addEventListener('click', async () => { retry.disabled = true; method.disabled = true; error(''); trackCommerceStep('payment_attempt', order.productId, method.value, order.quantity); try { await payOrder(id, method.value, order.productId, order.quantity); } catch (e) { error(e.message); retry.disabled = false; method.disabled = false; } });
+      retry.addEventListener('click', async () => { retry.disabled = true; method.disabled = true; error(''); trackCommerceStep('payment_attempt', order.productId, method.value, order.quantity); try { await payOrder(id, method.value, order.productId, order.quantity); } catch (e) { error(e.message); } finally { retry.disabled = false; method.disabled = false; } });
       $('[data-purchase-result-note]').after(field, retry);
     }
     return;

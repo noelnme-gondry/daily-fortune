@@ -14,6 +14,7 @@ async function mockCheckout(page, enabledMethods = methods) {
   await page.addInitScript(() => {
     window.AUTHNICE = { requestPay(p) { window.__nicepayRequested = { method: p.method, amount: p.amount, orderId: p.orderId }; p.fnError(); } };
   });
+  await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PENDING', canPay: true } }));
   await page.route('**/api/commerce/orders', route => route.fulfill({ json: { id: orderId, status: 'PENDING', amount: 990 } }));
   await page.route(`**/api/commerce/orders/${orderId}/payment`, route => route.fulfill({ json: { clientId: 'S2_browser_test', method: route.request().postDataJSON().method, amount: 990, orderId, goodsName: '운세 평생 사주', returnUrl: 'http://127.0.0.1:4176/api/commerce/nicepay/return' } }));
 }
@@ -199,6 +200,12 @@ test('묶음 2명 이상은 수량만 고르고 출생 정보 없이 바로 결�
   expect(requests[0].people).toBeUndefined();
   await expect.poll(() => page.evaluate(() => window.__nicepayRequested)).toEqual({ method: 'kakaopay', amount: 15840, orderId });
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
+  const retry = page.getByRole('button', { name: '동의하고 15,840원 결제하기' });
+  await expect(retry).toBeEnabled();
+  const next = page.waitForRequest(r => r.url().endsWith(`/orders/${orderId}/payment`));
+  await retry.click();
+  await next;
+  expect(requests).toHaveLength(1);
 });
 
 function xlsx(rows) {

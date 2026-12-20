@@ -132,6 +132,7 @@ test('개인 무료 결과의 첫 해설과 다음 분야 사이에 운세책 �
   expect(await events(page, 'select_item')).toMatchObject([{ item_list_id: 'reading_footer', reading_area: 'career', items: [{ item_id: 'bundle' }] }]);
 });
 for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: 미리보기·결제 시도·PG 전달·오류는 별개이고 매출을 만들지 않는다`, async ({ page }) => {
+  await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PENDING', canPay: true } }));
   await page.route('**/api/commerce/orders', route => route.fulfill({ json: { id: orderId, status: 'PENDING' } }));
   await page.route(`**/api/commerce/orders/${orderId}/payment`, route => route.fulfill({ json: { orderId, method: 'card', amount: 990 } }));
   await preview(page, product);
@@ -144,7 +145,7 @@ for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: �
   await expect(page.locator('[data-purchase-error]')).toBeVisible();
   expect(await events(page, 'payment_attempt')).toMatchObject([{ payment_type: 'card', items: [{ item_id: product === 'compatibility' ? product : 'bundle' }] }]);
   expect(await events(page, 'add_payment_info')).toHaveLength(1);
-  expect(await events(page, 'purchase_error')).toMatchObject([{ checkout_stage: 'payment_window', error_code: 'provider_error' }]);
+  expect(await events(page, 'purchase_error')).toMatchObject([{ checkout_stage: 'payment_window', error_code: 'provider_unknown' }]);
   expect(await events(page, 'purchase')).toHaveLength(0);
   expect(JSON.stringify(await page.evaluate(() => window.funnelEvents))).not.toMatch(/비공개테스트|private provider response|1990|fortune_000/);
 });
@@ -386,4 +387,89 @@ test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 �
   await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('몇 월에 일이 가장 잘 풀릴까?');
   await page.locator('[data-book-chapter="year"]').click();
   await expect(page.locator('[data-book-samples]')).toBeVisible();
+});
+
+async function startRecovery(page, response) {
+  await page.route('**/api/commerce/orders', route => route.fulfill({ json: { id: orderId, status: 'PENDING' } }));
+  await page.route(`**/orders/${orderId}/payment`, route => route.fulfill({ json: { orderId, method: 'card', amount: 990 } }));
+  await page.route(`**/orders/${orderId}`, response);
+  await preview(page);
+  await page.evaluate(() => {
+    window.requests = [];
+    window.AUTHNICE.requestPay = p => window.requests.push(p);
+  });
+  const pay = page.locator('[data-purchase-pay]');
+  await pay.evaluate(b => { b.click(); b.click(); });
+  await expect.poll(() => page.evaluate(() => window.requests.length)).toBe(1);
+  return pay;
+}
+test('결제 복귀 · 취소와 기술 오류를 구분하고 중복 콜백과 개인정보를 제외한다', async ({ page }) => {
+  const pay = await startRecovery(page, route => route.fulfill({ json: { id: orderId, status: 'PENDING', canPay: true } }));
+  for (const [i, code] of ['I002', 'I001', 'private response'].entries()) {
+    if (i) await pay.click();
+    await expect.poll(() => page.evaluate(() => window.requests.length)).toBe(i + 1);
+    await page.evaluate(code => {
+      const p = window.requests.at(-1);
+      p.fnError({ errorCode: code, errorMsg: 'private response' });
+      p.fnError({});
+    }, code);
+    await expect(pay).toBeEnabled();
+    await expect(page.locator('[data-purchase-error]')).not.toContainText('private response');
+  }
+  const errors = await events(page, 'purchase_error');
+  expect(errors.map(e => e.error_code)).toEqual(['provider_cancelled', 'provider_technical', 'provider_unknown']);
+  expect(JSON.stringify(errors)).not.toMatch(/private response|fortune_000/);
+});
+test('결제 복귀 · 무응답과 조회 실패 후 본인이 종료를 확인해야 재시도할 수 있다', async ({ page }) => {
+  let reads = 0;
+  const pay = await startRecovery(page, route => ++reads === 1 ? route.abort() : route.fulfill({ json: { id: orderId, status: 'PENDING', canPay: true } }));
+  await page.evaluate(() => {
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:fixed;inset:0;z-index:99999';
+    layer.append(document.createElement('form'));
+    document.body.append(layer);
+    document.body.style.overflow = 'hidden';
+    Object.assign(window.AUTHNICE, { orderId: window.requests[0].orderId, newDivLayer: layer, removeIframe: () => layer.remove() });
+    window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+  await expect(page.locator('[data-purchase-error]')).toContainText('불러오지');
+  await expect(pay).toBeDisabled();
+  await page.getByText('주문 상태 다시 확인', { exact: true }).click();
+  await expect(pay).toBeDisabled();
+  await page.getByText(/결제창을 닫았어요/).click();
+  await expect(pay).toBeEnabled();
+  expect(reads).toBe(3);
+  expect(await events(page, 'purchase_error')).toMatchObject([{ error_code: 'provider_unknown' }]);
+  expect(await events(page, 'payment_attempt')).toHaveLength(1);
+});
+test('결제 복귀 · 대기 중 뒤늦게 승인되면 다시 청구하지 않고 결과로 이동한다', async ({ page }) => {
+  await page.clock.install();
+  let paid = false, attempts = 0;
+  page.on('request', req => { if (req.url().endsWith('/payment')) attempts++; });
+  await startRecovery(page, route => route.fulfill({ json: { id: orderId, productId: 'bundle', title: '테스트', status: paid ? 'PAID' : 'PENDING', canPay: !paid } }));
+  await page.clock.fastForward(31000);
+  await expect(page.getByText(/결제창을 닫았어요/)).toBeVisible();
+  paid = true;
+  await page.getByText(/결제창을 닫았어요/).click();
+  await expect(page).toHaveURL(new RegExp('/shop/result/.*' + orderId));
+  expect(attempts).toBe(1);
+});
+test('결제 복귀 · 확인 중이거나 기존 창이 열려 있으면 재결제를 막는다', async ({ page }) => {
+  let review = false;
+  const pay = await startRecovery(page, route => route.fulfill({ json: { id: orderId, status: review ? 'REVIEW' : 'PENDING', canPay: !review } }));
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.id = 'newPayIframe';
+    document.body.append(frame);
+    window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await expect(page.locator('[data-purchase-error]')).toContainText('열려 있는');
+  await expect(pay).toBeDisabled();
+  review = true;
+  await page.locator('#newPayIframe').evaluate(el => el.remove());
+  await page.getByText('주문 상태 다시 확인', { exact: true }).click();
+  await expect(page.locator('[data-purchase-error]')).toContainText('보관함');
+  await expect(pay).toBeDisabled();
+  expect(await events(page, 'payment_attempt')).toHaveLength(1);
 });
