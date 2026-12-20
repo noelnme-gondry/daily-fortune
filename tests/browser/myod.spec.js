@@ -69,8 +69,8 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   const banner = page.locator('#reading-study + [data-reading-offer]');
   await expect(banner).toHaveCount(1);
   await expect(page.locator('[data-reading-offer]')).toHaveCount(1);
-  await expect(banner.locator('button, details, dialog')).toHaveCount(0);
-  await expect(banner.getByRole('link')).toHaveAttribute('href', '/shop/bundle/#book-contents');
+  await expect(banner.locator('button:visible, details, dialog')).toHaveCount(0);
+  await expect(banner.locator('[data-compare]')).toHaveAttribute('href', '/shop/bundle/#book-contents');
   const chartForDay = buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
   const best = day(chartForDay, todayKST()).cats.reduce((a,b) => a.score >= b.score ? a : b);
   await expect(banner).toHaveAttribute('data-reading-offer', best.key);

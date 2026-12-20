@@ -1,6 +1,7 @@
 import { bundleYear } from '../domain/book-edition.js';
 import { chapterQuestions } from './myod-shop.js';
-import { entryQuestions } from '../domain/product-entry.js';
+import { comparisons } from '../domain/book-comparison.js';
+import { exampleMonths, comparisonMarkup } from './book-comparison.js';
 import { createFortuneReport } from '../server/fortune-report.js';
 import { passageBody } from '../server/reading-passages.js';
 import { annualPassages } from '../server/reading-passages.js';
@@ -11,7 +12,7 @@ import { esc } from './util.js';
 const example = { name: '가상 인물', calendar: 'solar', gender: 'M', y: 1990, m: 5, d: 17, time: '14:30' };
 const partner = { name: '가상 상대', calendar: 'solar', gender: 'F', y: 1994, m: 9, d: 12, time: '10:00' };
 const sampleIds = {
-  annual: Object.keys(entryQuestions).map(key => 'annual-' + key),
+  annual: Object.keys(comparisons).map(key => 'annual-' + key),
   tojeong: ['tojeong-1'],
   lifetime: ['lifetime-cycle'],
   compatibility: ['compatibility-overview', 'compatibility-talk', 'compatibility-love'],
@@ -28,7 +29,10 @@ export function publicSamplePassages(id, today) {
     let passages;
     if (id === 'annual') {
       const chart = buildChart(example);
-      passages = annualPassages(year(chart, targetYear), yearMonths(chart, targetYear, { areaReadings: true }));
+      const months = yearMonths(chart, targetYear, { areaReadings: true });
+      passages = annualPassages(year(chart, targetYear), months).map(p => ({
+        ...p, comparison: exampleMonths(months, targetYear, p.id.slice('annual-'.length)),
+      }));
     } else {
       passages = createFortuneReport({ productId: id, targetYear, people, privacyConsent: true }, today).passages;
     }
@@ -38,18 +42,6 @@ export function publicSamplePassages(id, today) {
 }
 
 const sampleBirth = p => `양력 ${p.y}년 ${p.m}월 ${p.d}일 ${p.time}`;
-
-function bookAnnualCareer(p, year) {
-  const [, low] = p.sections;
-  // 모바일 시안의 문장은 2027년 가상 인물 풀이의 요약이다. 다른 판은 계산된 원문을 쓴다.
-  if (year !== 2027 || p.preview.heading !== '9월 · 76점' || !low?.[0].startsWith('6월 · 44점 ')) {
-    return `<h3>${esc(p.title)}</h3>${passageBody(p)}`;
-  }
-  return `<h3>일이 풀리는 달과 일정에 여유를 둘 달</h3>
-    <div class="book-month-reading"><h4>${esc(p.preview.heading)} <small>가장 높은 달</small></h4><p>일에서 좋은 평가를 받기 쉬운 달이에요. 중요한 발표나 협상 일정을 이달에 잡아보세요.</p></div>
-    <div class="book-month-reading"><h4>${esc(low[0].replace(' (가장 낮은 달)', ''))} <small>가장 낮은 달</small></h4><p>일이 더디게 풀릴 수 있어요. 자료를 보내기 전에 숫자와 날짜를 한 번 더 확인해 보세요.</p></div>
-    <details class="book-sample-context"><summary>풀이 근거와 월별 흐름 보기</summary>${passageBody(p)}</details>`;
-}
 
 export function bookContents(product, today) {
   const year = bundleYear(today);
@@ -68,6 +60,12 @@ export function bookContents(product, today) {
   }).join('');
   const article = (chapter, key, body) => `<article data-book-panel="${chapter}" data-sample-passage="${key}" hidden>${body}</article>`;
   const panel = (chapter, p) => article(chapter, p.id, `<p class="sample-caption">가상 인물의 운세책 예시</p><h3>${esc(p.title)}</h3>${passageBody(p)}`);
+  const yearPanel = p => {
+    const field = T.catName[p.id.slice('annual-'.length)];
+    return article('year', p.id, `<p class="sample-caption">가상 인물의 운세책 예시 · ${year}년<br>${sampleBirth(example)} · 남성</p>
+      ${comparisonMarkup(p.comparison, field)}
+      <details class="book-sample-context"><summary>풀이 근거와 월별 흐름 보기</summary>${passageBody(p)}</details>`);
+  };
   const fields = annual.map(p => {
     const field = T.catName[p.id.slice('annual-'.length)];
     return `<button type="button" class="sbtn" data-book-field="${p.id}" aria-controls="book-samples" aria-pressed="false">${field}</button>`;
@@ -79,8 +77,9 @@ export function bookContents(product, today) {
     <div class="book-samples" id="book-samples" data-book-samples aria-live="polite" hidden>
       ${article('nature', 'nature-overview', '<h3>사주에서 읽는 성격과 일하는 방식</h3><p>사주 원국과 오행을 살펴보고, 타고난 성향이 일과 적성, 재물, 연애와 관계에서 어떻게 드러나는지 읽어요.</p>')}
       ${panel('life', life)}
-      ${annual.map(p => article('year', p.id, `<p class="sample-caption">가상 인물의 운세책 예시</p><p class="book-sample-type">${year}년 ${T.catName[p.id.slice('annual-'.length)]}</p>${p.id === 'annual-career' ? bookAnnualCareer(p, year) : `<h3>${esc(p.title)}</h3>${passageBody(p)}`}`)).join('')}
+      ${annual.map(yearPanel).join('')}
       ${panel('tojeong', tojeong)}
+      <h3 data-pick-field hidden>비교할 분야를 골라 보세요</h3>
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
     <a class="btn book-buy" data-start-purchase href="#report-start">주문서 작성하기 · ${product.price}원</a>

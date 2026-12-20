@@ -179,3 +179,24 @@ test('두 사람의 순서를 바꾸면 각자 상대를 보는 십신도 자리
   assert.deepEqual(basis(first), basis(second).reverse());
   assert.match(first.passages.find(p => p.id === 'compatibility-family').sections[0][2], /출생 시각/);
 });
+
+test('일곱 분야 비교 예시의 84개 점수와 발췌가 가상 인물의 3부 원본에 있다', async () => {
+  const { publicSamplePassages } = await import('../src/site/product-samples.js');
+  const example = { ...person, name: '가상 인물', noTime: false, time: '14:30' };
+  for (const date of [today, { y: 2027, m: 7, d: 1 }]) {
+    const year = bundleYear(date);
+    const { reports } = createFortuneReport({ productId: 'bundle', people: [example], targetYear: year, privacyConsent: true }, date);
+    const samples = publicSamplePassages('annual', date);
+    assert.equal(samples.length, 7);
+    const monthly = reports.book.split('id="year-months"')[1].split('id="part-4"')[0];
+    for (const { comparison: { rows, selected } } of samples) {
+      assert.equal(rows.length, 12);
+      if (year === 2027) assert.equal(selected.length, 2);
+      for (const row of rows) {
+        const card = monthly.split('<h4>' + row.m + '월</h4>')[1].split('</article>')[0];
+        assert.ok(card.includes('<em>' + row.name.replace(/운$/, '') + '</em><b>' + row.score + '</b>'));
+        if (selected.includes(row)) assert.ok(monthly.includes(row.text));
+      }
+    }
+  }
+});

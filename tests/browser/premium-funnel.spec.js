@@ -360,9 +360,10 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(page.locator('#book-contents')).toBeInViewport();
   await expect(page.getByRole('heading', { name: bookPromotion(todayKST()).title, exact: true }).first()).toBeInViewport();
   if (todayKST().y === 2026) {
-    await expect(sample.getByRole('heading', { name: /9월 · 76점/ })).toBeVisible();
-    await expect(sample.getByRole('heading', { name: /6월 · 44점/ })).toBeVisible();
+    await expect(sample.getByRole('heading', { name: '9월 · 76점', exact: true })).toBeVisible();
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
+    await expect(sample.getByRole('heading', { name: /9월 · 76점 .*가장 높은 달/ })).toBeVisible();
+    await expect(sample.getByRole('heading', { name: /6월 · 44점/ })).toBeVisible();
     await expect(sample.getByText(/8월 61점에서/)).toBeVisible();
   }
   if (arm === 'A') await expect(sample).toContainText(excerpt.trim().replace(/^\d+월 · \d+점\s+/, ''));

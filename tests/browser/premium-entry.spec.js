@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { bundleYear } from '../../src/domain/book-edition.js';
+import { todayKST } from '../../src/engine/core.js';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 test.beforeEach(async ({ context }) => {
@@ -79,7 +81,7 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   const offer = page.locator('#reading-study + [data-reading-offer="money"]');
   await expect(offer).toHaveCount(1);
   expect(await hits(page, 'premium_month_view')).toEqual([]);
-  const link = offer.getByRole('link');
+  const link = offer.locator('[data-all-chapters]');
   await link.scrollIntoViewIfNeeded();
   await expect.poll(() => hits(page, 'premium_month_view')).toEqual([group]);
   await expect.poll(() => hits(page, 'premium_route_view')).toContain(group);
@@ -88,6 +90,7 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   await link.evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once:true }));
   await link.click();
   expect(await hits(page, 'premium_route_click')).toEqual([group]);
+  expect(await page.evaluate(() => window.hits.find(([name]) => name === 'premium_route_click')[1].book_action)).toBe('contents');
   expect(await hits(page, 'premium_preview')).toEqual([]);
   expect(await hits(page, 'premium_month_view')).toEqual([group]);
   expect((await hits(page, 'premium_route_view')).filter(x => x === group)).toHaveLength(1);
@@ -95,7 +98,7 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   expect(commerce.map(([e,p]) => [e,p.item_list_id,p.reading_area])).toEqual([
     ['view_item_list','reading_footer','money'], ['select_item','reading_footer','money'],
   ]);
-  await expect(offer.locator('.m-month-next')).toContainText('다른 달의 금전운');
+  await expect(offer.locator('.m-month-next')).toContainText('열두 달의 금전운 점수');
   await expect(link).toHaveText(/^[0-9]{4}년 운세책 목차 보기 →$/);
   await link.press('Enter');
   await expect(page).toHaveURL('/shop/bundle/#book-contents');
@@ -136,3 +139,83 @@ for (const width of [320, 390, 1440]) test(`운세책 주문 안내 · ${width}p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   expect(await hits(page, 'payment_attempt')).toHaveLength(0);
 });
+
+for (const key of ['move', 'health', 'study', 'social', 'career', 'money', 'love']) {
+  test('오늘부터 3부 두 달 비교까지 같은 분야 · ' + key, async ({ page }) => {
+    await page.goto('/today/#reading-' + key);
+    await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+    await page.locator('#a-y').fill('1990');
+    await page.locator('#a-m').selectOption('5');
+    await page.locator('#a-d').selectOption('17');
+    await page.locator('[name="a-gender"][value="M"]').check();
+    await page.locator('#tool-form [type=submit]').click();
+    await page.locator('[data-reading-offer="' + key + '"] [data-compare]').click();
+    const year = page.locator('[data-book-chapter="year"]');
+    await expect(year).toHaveClass(/book-from-today/);
+    await expect(year).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => page.evaluate(() => window.hits.find(([name]) => name === 'premium_entry')?.[1].book_action)).toBe('compare');
+    const panel = page.locator('[data-sample-passage]:visible');
+    expect(await panel.getAttribute('data-sample-passage')).toBe('annual-' + key);
+    await expect(panel.locator('.sample-caption')).toContainText('가상 인물');
+    await expect(page.locator('[data-book-field]')).toHaveCount(7);
+    await expect(panel.locator('.sample-scores li')).toHaveCount(12);
+    await expect(panel.locator('.sample-pair section')).toHaveCount(2);
+    await expect.poll(() => page.evaluate(() => window.hits.find(([name]) => name === 'product_sample_view')?.[1].sample_open)).toBe('comparison');
+    expect(await hits(page, 'product_sample_read')).toHaveLength(0);
+    await panel.getByText('두 달의 풀이 전문 읽기').click();
+    await expect.poll(() => hits(page, 'product_sample_read')).toHaveLength(1);
+    await expect(panel.locator('.sample-original p:visible')).toHaveCount(2);
+    await expect(page.locator('[data-book-field][aria-pressed="true"]')).toHaveAttribute('data-book-field', 'annual-' + key);
+    await expect.poll(() => hits(page, 'product_sample_view')).toHaveLength(1);
+  });
+}
+
+test('첫 분야 뒤 무료 한 달로 이동하고 돌아와도 결제 클릭 없이 선택 분야가 바뀐다', async ({ page }) => {
+  await page.goto('/today/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#a-y').fill('1990');
+  await page.locator('#a-m').selectOption('5');
+  await page.locator('#a-d').selectOption('17');
+  await page.locator('[name="a-gender"][value="M"]').check();
+  await page.locator('#tool-form [type=submit]').click();
+  const jump = page.locator('#reading-career + .m-month-jump');
+  const offer = page.locator('#month-offer');
+  await expect(jump).toHaveCount(1);
+  await jump.scrollIntoViewIfNeeded();
+  await expect.poll(() => hits(page, 'premium_month_jump_view')).toHaveLength(1);
+  await jump.press('Enter');
+  await expect(offer).toBeFocused();
+  await expect(offer.locator('[data-month-reading]')).toBeInViewport();
+  expect(await hits(page, 'premium_month_jump')).toHaveLength(1);
+  expect(await hits(page, 'premium_route_click')).toHaveLength(0);
+  await offer.getByRole('button', { name: /이어 읽기/ }).press('Enter');
+  await expect(jump).toBeFocused();
+  await page.locator('.reading-area-nav a[href="#reading-study"]').click();
+  await expect(jump).toContainText('학업·문서운');
+  await expect(offer).toHaveAttribute('data-reading-offer', 'study');
+  await jump.press('Space');
+  await expect(offer).toBeFocused();
+  await expect.poll(() => hits(page, 'premium_month_view')).toHaveLength(1);
+  expect(await hits(page, 'select_item')).toHaveLength(0);
+});
+
+for (const mode of ['blocked', 'expired', 'unknown']) {
+  test('분야 전달 실패 시 직장운을 임의로 열지 않고 직접 선택 · ' + mode, async ({ page }) => {
+    await page.addInitScript(({ mode, year }) => {
+      if (mode === 'blocked') Object.defineProperty(window, 'sessionStorage', { get() { throw Error('blocked'); } });
+      else sessionStorage.setItem('myod:book-approach', JSON.stringify({
+        area: mode === 'unknown' ? 'missing' : 'health', compare: true,
+        year,
+        at: Date.now() - (mode === 'expired' ? 130000 : 0),
+      }));
+    }, { mode, year: bundleYear(todayKST()) });
+    await page.goto('/shop/bundle/#book-contents', { referer: new URL('/today/', test.info().project.use.baseURL).href });
+    await expect(page.locator('[data-pick-field]')).toBeVisible();
+    await expect(page.locator('[data-book-field]:visible')).toHaveCount(7);
+    await expect(page.locator('[data-book-panel]:visible')).toHaveCount(0);
+    expect(await hits(page, 'product_sample_view')).toHaveLength(0);
+    await page.getByRole('button', { name: '이동운', exact: true }).press('Enter');
+    await expect(page.locator('[data-sample-passage="annual-move"]')).toBeVisible();
+    await expect(page.locator('[data-book-samples]')).toBeFocused();
+  });
+}

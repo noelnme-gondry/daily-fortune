@@ -1,3 +1,5 @@
+import { todayKST } from '../engine/core.js';
+import { track } from './analytics.js';
 import { wireProductSamples } from './product-samples.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { wireBundlePurchase, won } from './bundle-purchase.js';
@@ -81,7 +83,7 @@ async function mountProduct(root) {
     bulkDetails.innerHTML = '<summary>여러 명 구매 · 할인 안내</summary>';
     quantityNote.after(bulkDetails);
     bulkDetails.append(quantityNote);
-    form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `직장운을 포함한 3부는 ${root.dataset.readingYear}년 기준이에요.`;
+    form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `이 선택은 4부 토정비결에만 적용돼요. 일곱 분야를 담은 3부는 ${root.dataset.readingYear}년 기준이에요.`;
     const price = document.createElement('strong');
     price.className = 'm-payment-price';
     price.textContent = `PDF · ${won(fortuneProduct(id).price)} 1회 결제`;
@@ -381,6 +383,30 @@ async function mountResult() {
     const observer = new window.ResizeObserver(resize);
     observer.observe(main);
     doc.fonts.ready.then(resize);
+    const goTo = target => {
+      resize();
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: window.scrollY + frame.getBoundingClientRect().top + target.getBoundingClientRect().top - 16, behavior: 'instant' });
+        target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true });
+      });
+    };
+    // 저장된 책의 양력 월 카드만 탐색한다. 표지, 별도 직장운 발췌, 음력 토정비결은 제외한다.
+    const now = todayKST();
+    if (book && order.productId === 'bundle' && main.querySelector('#part-3 h2')?.textContent === now.y + '년 운세') {
+      const month = [...main.querySelectorAll('#year-months .book-month-card')]
+        .find(card => card.querySelector('header h4')?.textContent === now.m + '월');
+      if (month) {
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.className = 'sbtn';
+        jump.textContent = `이번 달 바로 읽기 · 양력 ${now.m}월`;
+        jump.addEventListener('click', () => {
+          goTo(month);
+          track('book_month_jump', { product_id: 'bundle' });
+        });
+        $('[data-purchase-result-note]').after(jump);
+      }
+    }
     // 큰 iframe 안에서도 목차 링크가 바깥 페이지의 해당 장으로 이동한다.
     doc.addEventListener('click', event => {
       const link = event.target.closest('a[href^="#"]');
@@ -389,11 +415,7 @@ async function mountResult() {
       if (!target) return;
       event.preventDefault();
       if (target.tagName === 'DETAILS') target.open = true;
-      resize();
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: window.scrollY + frame.getBoundingClientRect().top + target.getBoundingClientRect().top - 16, behavior: 'instant' });
-        target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true });
-      });
+      goTo(target);
     });
     resize();
     window.addEventListener('pagehide', () => observer.disconnect(), { once: true });

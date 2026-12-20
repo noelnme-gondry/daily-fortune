@@ -137,3 +137,26 @@ test('운세책 한 권을 탭 없이 열고 PDF로 받으며 구매 매출은 �
   expect(purchases).toMatchObject([{ value: 990, currency: 'KRW', items: [{ item_id: 'bundle', quantity: 1 }] }]);
 });
 
+
+test('구매한 2027년판 재열람 · 한국 날짜가 맞을 때만 양력 카드로 이동하고 원본을 보존한다', async ({ page }) => {
+  const id = 'fortune_00000000-0000-4000-8000-000000000067';
+  const result = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, privacyConsent: true }, today);
+  await page.route('**/orders/' + id, route => route.fulfill({ json: {
+    id, productId: 'bundle', title: result.title, targetYear: 2027, amount: 990, status: 'PAID', mode: 'sandbox',
+  } }));
+  await page.route('**/orders/' + id + '/report?*', route => route.fulfill({ contentType: 'text/html', body: result.reports.book }));
+  const book = page.frameLocator('[data-purchase-report]');
+  const button = page.getByRole('button', { name: /이번 달 바로 읽기/ });
+  for (const [instant, month] of [['2026-12-31T14:59:59Z', null], ['2026-12-31T15:00:00Z', 1], ['2027-12-01T00:00:00Z', 12], ['2027-12-31T15:00:00Z', null]]) {
+    await page.clock.setFixedTime(new Date(instant));
+    await page.goto('/shop/result/?orderId=' + id);
+    await expect(book.locator('body')).toHaveClass('report-embedded');
+    await expect(page.locator('[data-purchase-download]')).toHaveAttribute('href', '/api/commerce/orders/' + id + '/pdf');
+    expect(await page.locator('[data-purchase-report]').getAttribute('srcdoc')).toBe(result.reports.book);
+    if (!month) { await expect(button).toHaveCount(0); continue; }
+    await expect(button).toHaveText('이번 달 바로 읽기 · 양력 ' + month + '월');
+    await button.press('Enter');
+    await expect(book.locator('#year-months .book-month-card:focus h4')).toHaveText(month + '월');
+    expect(await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'purchase'))).toEqual([]);
+  }
+});
