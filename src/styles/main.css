@@ -419,7 +419,7 @@ thead th { font-size: 13px; color: var(--ink-2); font-weight: 600; background: v
 .tool { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .tool-home { grid-template-columns: minmax(0, 1fr); }
 .tool.has-result:has(> form[hidden]) { grid-template-columns: minmax(0, 1fr); }
-body:has(.tool.has-result) #public-example { display: none; }
+body:has(.tool.has-result) #public-example:not(.m-public-reading *) { display: none; }
 .calculator-intro .lead { font-size: 15px; line-height: 1.6; }
 .tool .field-birth { display: grid; grid-template-columns: minmax(0, 1fr); }
 .tool .field-birth > :is(.check, .form-error) { grid-column: 1 / -1; }

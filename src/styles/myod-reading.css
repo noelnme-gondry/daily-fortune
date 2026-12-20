@@ -36,13 +36,13 @@
 .m-remember::before { content:""; width:16px; height:16px; border-radius:50%; border:1px solid var(--ink-3); }
 .m-reading-tool #tool-form .m-remember[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
 .m-remember[aria-pressed=true]::before { content:"✓"; color:white; line-height:16px; font-size:12px; background:var(--blue); border-color:var(--blue); }
-.m-reading-info { width:100%; margin:16px auto 0; }
-.m-reading-info > summary,.m-manage-data summary { display:flex; justify-content:space-between; align-items:center; min-height:44px; font-weight:700; cursor:pointer; font-size:14px; color:var(--ink-2); list-style:none; }
-.m-reading-info > summary { max-width:620px; margin:auto; padding:0 12px; }
-.m-reading-info > summary::after,.m-manage-data summary::after { content:"+"; font-size:20px; }
-.m-reading-info[open] > summary::after,.m-manage-data[open] summary::after { content:"−"; }
-.m-reading-info > div { display:grid; gap:18px; padding-block:12px; }
-.m-reading-info > div > :is(.hint,.explanation-button) { max-width:620px; width:100%; margin-inline:auto; }
+:is(.m-reading-info, .m-public-reading) { width:100%; margin:16px auto 0; }
+:is(.m-reading-info, .m-public-reading) > summary,.m-manage-data summary { display:flex; justify-content:space-between; align-items:center; min-height:44px; font-weight:700; cursor:pointer; font-size:14px; color:var(--ink-2); list-style:none; }
+:is(.m-reading-info, .m-public-reading) > summary { max-width:620px; margin:auto; padding:0 12px; }
+:is(.m-reading-info, .m-public-reading) > summary::after,.m-manage-data summary::after { content:"+"; font-size:20px; }
+:is(.m-reading-info, .m-public-reading)[open] > summary::after,.m-manage-data[open] summary::after { content:"−"; }
+:is(.m-reading-info, .m-public-reading) > div { display:grid; gap:18px; padding-block:12px; }
+:is(.m-reading-info, .m-public-reading) > div > :is(.hint,.explanation-button) { max-width:620px; width:100%; margin-inline:auto; }
 .m-orders { display:flex; justify-content:space-between; padding:15px 18px; border-radius:12px; text-decoration:none; color:white; background:var(--blue); font-weight:700; }
 .m-people-title { font-size:18px; margin-top:8px; }
 .m-manage-data { border-top:1px solid var(--line); margin-top:12px; font-size:14px; }

@@ -1,6 +1,7 @@
 import { addDays, isoDate } from '../engine/index.js';
 import { dayBox, weekBox, monthBox } from '../site/period-boxes.js';
 import { dayExample } from '../site/public-examples.js';
+import { dailyEvidence } from '../site/forecast-evidence.js';
 import { tr } from '../i18n/runtime.js';
 import { localizeClientLinks } from './language.js';
 
@@ -18,6 +19,11 @@ export function refreshPeriodContext(root, mode, today) {
   if (example && (mode === 'today' || mode === 'tomorrow')) {
     example.outerHTML = dayExample(mode === 'tomorrow' ? addDays(today, 1) : today, mode);
     localizeClientLinks(document.querySelector('#public-example'));
+  }
+  const evidence = document.querySelector('[data-daily-evidence]');
+  if (evidence && (mode === 'today' || mode === 'tomorrow')) {
+    evidence.innerHTML = dailyEvidence(mode, today);
+    localizeClientLinks(evidence);
   }
   let note = root.querySelector('[data-period-notice]');
   if (!note) {

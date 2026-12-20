@@ -41,7 +41,7 @@ export function myodHome({ today: day }) {
     [TOOLS.manseryeok.path,tr('내 사주 원국','Birth chart'),'chart'],
   ];
   const periods = [[TOOLS.week.path,tr('이번 주 운세','This week')],[TOOLS.month.path,tr('이달의 운세','This month')],
-    [yearTool(day.y).path,tr('올해 운세','This year')],[`/year/${year}/`,tr(`${year}년 운세`,String(year))]];
+    [yearTool(day.y).path,tr('올해 운세','This year')],[`/year/${year}/`,tr(`${year}년 무료 신년운세`, `Free ${year} outlook`)]];
   return `<div class="myod-only m-home">
     <div class="m-front">
       <a class="m-hero" data-ga-cta="home_personal" href="${TOOLS.today.path}">

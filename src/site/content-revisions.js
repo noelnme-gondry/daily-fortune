@@ -6,6 +6,7 @@ import { ZODIAC_BIRTH_GUIDE_DATE, ZODIAC_BIRTH_GUIDES } from '../content/guides-
 // 두 언어에 공통인 편집은 같은 경로로 조회하고 언어별 편집은 따로 기록한다.
 export const CONTENT_BASE_DATE = '2026-10-16';
 export const CONTENT_REVISIONS = Object.freeze([
+  { date: '2026-12-20', match: /^\/year\/2026\/$/ },
   { date: ZODIAC_BIRTH_GUIDE_DATE, match: new RegExp(`^/guides/(?:${Object.values(ZODIAC_BIRTH_GUIDES).map(g => g.slug).join('|')})/$`) },
   { date: ZODIAC_BIRTH_GUIDE_DATE, match: new RegExp(`^/tti/\\d{4}/(?:${Object.keys(ZODIAC_BIRTH_GUIDES).join('|')})/$`) },
   { date: '2026-12-13', match: /^\/(?:guides|manseryeok)\/$/ },

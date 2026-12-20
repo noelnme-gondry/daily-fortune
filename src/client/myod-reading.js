@@ -52,13 +52,24 @@ export function arrangeReadingForm(form) {
   if (!home) {
     tool.querySelector('.result-empty')?.remove();
     const extras = [...tool.parentElement.children].filter(el => el.matches('#tool ~ :is(.daybox, .note, .info-panels, .search-supplement, .box-sec, .prose)'));
-    body.append(...extras);
-    tool.after(info);
+    const publicReading = document.createElement('details');
+    publicReading.className = 'm-public-reading';
+    publicReading.open = true;
+    publicReading.innerHTML = `<summary>${tr('날짜별 운세와 계산 예시', 'Dated readings and worked examples')}</summary><div></div>`;
+    const publicBody = publicReading.querySelector('div');
+    // Public examples remain readable on the first visit, before a personal reading exists.
+    const introLink = tool.previousElementSibling?.querySelector('.note:has(a[href^="#"])');
+    if (introLink) publicBody.append(introLink);
+    for (const extra of extras) {
+      (extra.matches('.info-panels') ? body : publicBody).append(extra);
+    }
+    tool.after(publicReading, info);
   } else form.after(info);
   const reveal = () => {
     const target = document.getElementById(location.hash.slice(1));
-    if (target && info.contains(target)) {
-      info.open = true;
+    const panel = target?.closest('.m-reading-info, .m-public-reading');
+    if (panel) {
+      panel.open = true;
       requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
     }
   };

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { buildChart, day } from '../../src/engine/index.js';
+import { buildChart, day, fmtDate } from '../../src/engine/index.js';
 import { editProfile } from './helpers/profile.js';
 
 const profile = { gender: 'M', calendar: 'solar', y: 1990, m: 5, d: 17, time: '14:30' };
@@ -51,6 +51,7 @@ test('KST 자정을 지난 재계산은 새 날짜의 실제 점수와 공유 �
   await expect(page.locator('#result > .reading-overview > .report-head .val b')).toHaveText(String(day(buildChart(profile), { y: 2026, m: 10, d: 21 }).overall.score));
   await expect(page.locator('#tool')).toHaveAttribute('data-date', '2026-10-21');
   await expect(page.locator('#public-example')).toHaveAttribute('data-example-date', '2026-10-21');
+  await expect(page.locator('section[aria-labelledby="today-birth-time-comparison"] p').first()).toContainText(fmtDate({ y: 2026, m: 10, d: 21 }));
 });
 
 test('시각 공란은 오류 없이 시간 미상으로 계산한다', async ({ page }) => {
