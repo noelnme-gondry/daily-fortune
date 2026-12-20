@@ -8,7 +8,7 @@ import { registerActions, registerExtra } from '../content/decision-tags.js';
 import { decisionsFor, describeDecision } from '../content/driver-decisions.js';
 import { readingContext, selectFor } from './reading-context.js';
 import { driverImpact } from '../content/driver-impact.js';
-import { TITLE, CONCLUSION, ACTION, pairedReason, reasonText } from '../content/plain-reading.js';
+import { TITLE, CONCLUSION, ACTION, pairedReason, reasonText, sharedRelationReason } from '../content/plain-reading.js';
 import { periodChoices } from './period-practice.js';
 import { hash } from '../engine/core.js';
 
@@ -499,7 +499,9 @@ export function periodReading(cat, score, { main, counter, support, unit, seed, 
   const reading = plainReading(cat, score, {
     main, counter, unit, seed, elW,
   });
-  const reasons = [main, counter, support].filter(Boolean).map(([id, value], i) => {
+  // 시점별 설명은 locateEffects가 근거마다 따로 붙인다. 연간 책의 월별 원문은 시점 보정이 없다.
+  const shared = !timeline && !counter && sharedRelationReason(cat, main, support);
+  const reasons = shared ? [shared] : [main, counter, support].filter(Boolean).map(([id, value], i) => {
     const line = (context && i>0 && pairedReason(cat,main,[id,value],elW)) ||
       reasonText(id, value, cat, i > 0 && !support, elW) ||
       id + (value > 0 ? ' 기운이 힘을 보탭니다.' : ' 기운이 부담으로 작용합니다.');

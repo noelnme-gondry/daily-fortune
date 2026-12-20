@@ -223,15 +223,30 @@ const leadElement = (elW, sign) => {
 
 // A second reading of the same position can reinforce or limit the
 // first. Keep the named position, relation, element and signed outcome.
+const relationId = /^(년지|월지|일지|시지)(합|삼합|충|형|원진|해|파)$/;
+const relationEffect = (relation, cat, positive) =>
+  (REL_CAT[relation]?.[cat] || REL_EFFECT[relation])[positive ? 0 : 1];
+
+// 같은 분야·관계·방향은 같은 효과를 설명한다. 근거가 된 두 자리는 모두 남긴다.
+export function sharedRelationReason(cat, main, support) {
+  if (!main || !support || main[1] * support[1] <= 0) return null;
+  const first = relationId.exec(main[0]), second = relationId.exec(support[0]);
+  if (!first || !second || first[1] === second[1] || first[2] !== second[2]) return null;
+  const places = PALACE_NAME[first[1]] + ' 자리와 ' + PALACE_NAME[second[1]] + ' 자리';
+  const relation = first[2];
+  const particle = ['해', '파'].includes(relation) ? '가' : '이';
+  return `${places}에 모두 ${relation}${particle} 들어와 ${relationEffect(relation, cat, main[1] > 0)}.`;
+}
+
 export function pairedReason(cat,primary,other,elW) {
   if (!primary || !other || !primary[1] || !other[1]) return null;
   const [id,value]=other;
   const pos=value>0;
   const same=value*primary[1]>0;
   const strength=Math.abs(value)/Math.abs(primary[1]);
-  const rel=/^(년지|월지|일지|시지)(합|삼합|충|형|원진|해|파)$/.exec(id);
+  const rel=relationId.exec(id);
   if (rel) {
-    const effect=(REL_CAT[rel[2]]?.[cat] || REL_EFFECT[rel[2]])[pos?0:1];
+    const effect=relationEffect(rel[2], cat, pos);
     const place=PALACE_NAME[rel[1]]+' 자리';
     const shift=same ? (pos?'힘을 더하는':'부담을 더하는') :
       (pos?'부담을 덜어 주는':'좋은 흐름에 제동을 거는');
@@ -268,8 +283,8 @@ export function reasonText(key, sign, cat, second = false, elW = null) {
   if (key === '오행') return `${ELEMENT_EFFECT[cat][good].replace('{E}', leadElement(elW, sign > 0 ? 1 : -1))}.`;
   if (key === '운성') return `${STAGE_EFFECT[cat][good]}.`;
   if (TG_EFFECT[key]) return second ? `함께 들어온 ${TG_NAME[key]} ${good ? '때문에' : '덕분에'} ${TG_EFFECT[key][cat][good]}.` : `${TG_NAME[key]}의 기운이 들어와 ${TG_EFFECT[key][cat][good]}.`;
-  const rel = /^(년지|월지|일지|시지)(합|삼합|충|형|원진|해|파)$/.exec(key);
-  if (rel) return `들어온 기운이 내 사주의 ${PALACE_NAME[rel[1]]} 자리와 ${REL_VERB[rel[2]]} ${(REL_CAT[rel[2]]?.[cat] || REL_EFFECT[rel[2]])[good]}.`;
+  const rel = relationId.exec(key);
+  if (rel) return `들어온 기운이 내 사주의 ${PALACE_NAME[rel[1]]} 자리와 ${REL_VERB[rel[2]]} ${relationEffect(rel[2], cat, sign > 0)}.`;
   if (STAR_EFFECT[key]) return `${STAR_EFFECT[key][good]}.`;
   return null;
 }

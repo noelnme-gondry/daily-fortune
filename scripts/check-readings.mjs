@@ -195,6 +195,11 @@ function premium(input, c, id, today) {
   annual.cats.forEach((area,i) => assert.equal(area.text,yearAreas[i],id + ' ' + area.key));
 
   const months = E.yearMonths(c, y, {areaReadings:true});
+  // 한 문단 안에서 자리만 다른 동일 풀이를 찾는다. '배우자·내 몸'처럼 띄어 쓴 이름도 포함한다.
+  for (const month of months) for (const cat of month.cats) {
+    const effects = matches(cat.text, /들어온 기운이 내 사주의 [^.]+? 자리와 ([^.]+)\./g);
+    check('운세책 한 문단 내 동일 관계 풀이', effects.length - new Set(effects).size, 1, 0, [id, month.m, cat.key].join('/'));
+  }
   for (const key of E.CATS) {
     const peak = bookPreview(months, key);
     const inPage = s => s.includes(peak.name + ' ' + peak.score + '점</h5><p>' + peak.text + '</p>');

@@ -1,3 +1,4 @@
+import { rememberBookArea } from './book-approach.js';
 import { yearMonths } from '../engine/fortune.js';
 import { bookPreview } from '../domain/book-preview.js';
 import { esc } from '../site/util.js';
@@ -121,6 +122,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred) {
   const link = offer.querySelector('[data-commerce-select]');
   const price = offer.querySelector('.daily-product-meta span').textContent;
   let selected;
+  rememberBookArea(link, () => selected, year);
   function update(key) {
     const area = cats.find(cat => cat.key === key) || highest;
     if (area.key === selected) return false;
@@ -138,9 +140,10 @@ export function showMonthOffer(offer, chart, year, cats, preferred) {
       <ul aria-label="${esc(peak.name)} 월별 점수">${scores}</ul>
       ${peak.tied.length ? `<small>${peak.tied.join('월, ')}월도 같은 점수예요.</small>` : ''}
       <p data-month-reading>${esc(peak.text)}</p>
+      <p class="m-month-next">다른 달의 ${esc(peak.name)}도 궁금하다면 운세책 3부에서 열두 달의 점수를 비교해 보세요.</p>
       <small>내 운세책 PDF · ${esc(price)} 단건 결제</small>`;
     link.setAttribute('href', link.getAttribute('href').split('#')[0] + '#book-contents');
-    link.textContent = '열두 달 운세가 담긴 책 보기 →';
+    link.textContent = year + '년 운세책 목차 보기 →';
     offer.lastElementChild.before(link);
     return true;
   }

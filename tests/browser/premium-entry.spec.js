@@ -95,12 +95,44 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   expect(commerce.map(([e,p]) => [e,p.item_list_id,p.reading_area])).toEqual([
     ['view_item_list','reading_footer','money'], ['select_item','reading_footer','money'],
   ]);
+  await expect(offer.locator('.m-month-next')).toContainText('다른 달의 금전운');
+  await expect(link).toHaveText(/^[0-9]{4}년 운세책 목차 보기 →$/);
   await link.press('Enter');
   await expect(page).toHaveURL('/shop/bundle/#book-contents');
   await expect.poll(() => hits(page, 'premium_entry')).toEqual([group]);
   await expect(page.locator('#book-contents')).toBeInViewport();
+  const chapter = page.locator('[data-book-chapter="year"]');
+  await expect(chapter).toHaveClass(/book-from-today/);
+  await expect(chapter).toContainText('금전운 등 일곱 분야');
+  await chapter.click();
+  await expect(page.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
   await page.reload();
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await expect(chapter).not.toHaveClass(/book-from-today/);
   expect(await hits(page, 'premium_entry')).toEqual([]);
   await page.goBack();
   await expect(offer).toBeInViewport();
+});
+
+for (const width of [320, 390, 1440]) test(`운세책 주문 안내 · ${width}px에서 열람·보관·동의와 1회 결제를 확인한다`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.route('**/api/commerce/config', route => route.fulfill({ json: { enabled: true, methods: ['card'], mode: 'sandbox' } }));
+  await page.goto('/shop/bundle/');
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('.book-from-today')).toHaveCount(0);
+  await expect(page.locator('.book-full-example summary')).toHaveText('가상 인물의 운세책 전체 보기');
+  await page.getByRole('link', { name: '주문서 작성하기 · 990원' }).click();
+  await page.locator('#a-name').fill('하늘');
+  await page.locator('#a-y').fill('1990');
+  await page.locator('#a-m').selectOption('5');
+  await page.locator('#a-d').selectOption('17');
+  await page.locator('[name="a-gender"][value="M"]').check();
+  await page.locator('[data-purchase-submit]').click();
+  const review = page.locator('[data-purchase-review]');
+  await expect(review.locator('.m-payment-price')).toHaveText('PDF · 990원 1회 결제');
+  await expect(review.locator('.book-delivery')).toContainText('이 브라우저의 구매 보관함');
+  await expect(review.locator('a[href="/privacy/#fortune-purchase"]')).toBeVisible();
+  await expect(review.locator('[data-purchase-pay]')).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(await hits(page, 'payment_attempt')).toHaveLength(0);
 });

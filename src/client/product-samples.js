@@ -1,9 +1,19 @@
+import T from '../content/text.js';
+import { takeBookArea } from './book-approach.js';
 import { track } from './analytics.js';
 
 function wireBookContents(product, book) {
   const chapters = [...book.querySelectorAll('[data-book-chapter]')];
   const fields = book.querySelector('[data-book-fields]');
   const fieldButtons = [...fields.querySelectorAll('button')];
+  const year = chapters.find(button => button.dataset.bookChapter === 'year');
+  const area = takeBookArea(Number(product.dataset.readingYear));
+  if (year && area && Object.hasOwn(T.catName, area)) {
+    year.classList.add('book-from-today');
+    year.querySelector('span').prepend(T.catName[area] + ' 등 ');
+    const match = fieldButtons.find(button => button.dataset.bookField === 'annual-' + area);
+    if (match) year.dataset.bookDefault = match.dataset.bookField;
+  }
   const samples = book.querySelector('[data-book-samples]');
   const panels = [...samples.querySelectorAll('[data-book-panel]')];
   let active = null;

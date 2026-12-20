@@ -84,7 +84,7 @@ async function mountProduct(root) {
     form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `직장운을 포함한 3부는 ${root.dataset.readingYear}년 기준이에요.`;
     const price = document.createElement('strong');
     price.className = 'm-payment-price';
-    price.textContent = `PDF 한 권 · ${won(fortuneProduct(id).price)}`;
+    price.textContent = `PDF · ${won(fortuneProduct(id).price)} 1회 결제`;
     heading.querySelector('h2').after(price);
   }
   const method = $('#purchase-method');
