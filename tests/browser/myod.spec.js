@@ -28,13 +28,13 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await seed(page, 'B');
   await page.goto('/today/');
   await expect(page.locator('[data-tool]')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('a[href="#today-birth-time-comparison"]')).toHaveCount(0);
+  await expect(page.locator('a[href="#today-birth-time-comparison"]')).toBeVisible();
   const inputLead = page.locator('.calculator-intro .lead');
   await expect(inputLead).toHaveText('생년월일을 입력하면 직장운부터 연애운까지 일곱 분야의 점수와 풀이를 볼 수 있어.');
   await expect(inputLead).toBeVisible();
   const form = page.locator('#tool-form');
   await expect(form.locator('.m-remember')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.result-empty, .search-supplement:visible, .info-panels:visible, [data-delete-profile]:visible')).toHaveCount(0);
+  await expect(page.locator('.result-empty, .info-panels:visible, [data-delete-profile]:visible')).toHaveCount(0);
   await page.locator('.m-reading-info > summary').click();
   await expect(page.locator('.info-panels')).toBeVisible();
   await page.locator('.m-reading-info > summary').click();
@@ -48,6 +48,13 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await form.locator('[type=submit]').click();
   await expect(page.locator('#result .m-daily-scene')).toHaveCount(7);
   await expect(inputLead).toBeHidden();
+  await expect(page.locator('.m-public-reading')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#public-example')).toBeHidden();
+  await expect(page.locator('#today-birth-time-comparison')).toBeHidden();
+  await page.locator('.m-public-reading > summary').click();
+  await expect(page.locator('#public-example')).toBeVisible();
+  await expect(page.locator('#today-birth-time-comparison')).toBeVisible();
+  await page.locator('.m-public-reading > summary').click();
   await expectLuckyTitles(page.locator('#result'), '오늘의 행운 조합');
   await expect(page.locator('#result .m-symbols dt')).toHaveCount(21);
   await expect(page.locator('#result .m-daily-advice[data-daily-action]')).toHaveCount(7);
@@ -90,6 +97,10 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
     expect(rows[2]).toBe(rows[3]);
     expect(rows[2]).toBeGreaterThan(rows[0]);
   }
+  await page.goto('/today/?example#today-birth-time-comparison');
+  await expect(page.locator('#tool')).toHaveClass(/has-result/);
+  await expect(page.locator('#today-birth-time-comparison')).toBeVisible();
+  await expect(page.locator('#public-example')).toBeVisible();
   await page.locator('.period-switch a[href*="/tomorrow/"]').click();
   await expect(page.locator('#m-page-title')).toContainText('하늘의 운세책');
   await expectLuckyTitles(page.locator('#result'), '내일의 행운 조합');
@@ -378,4 +389,24 @@ test('홈 하단 전체 보기와 복구 모드 상품 목차, 선택 경로', a
   await expect(page).toHaveURL(/\/shop\/compatibility\/$/);
   await expect(page.locator('.m-contents li:visible')).toHaveCount(7);
   await expect(page.locator('details.shop-contents')).toHaveCount(0);
+});
+
+test('공개 방문자는 개인 입력 없이 날짜별 계산 근거와 예시를 읽을 수 있다', async ({ page }) => {
+  for (const prefix of ['', '/en']) {
+    for (const path of ['/today/', '/tomorrow/', '/week/', '/month/', `/year/${todayKST().y}/`]) {
+      await page.goto(prefix + path);
+      await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+      await expect(page.locator('#tool-form')).toBeVisible();
+      await expect(page.locator('#public-example')).toBeVisible();
+      await expect(page.locator('main .daybox')).toBeVisible();
+      if (path === '/today/') {
+        await expect(page.locator('#today-birth-time-comparison')).toBeVisible();
+        await expect(page.locator('main a[href="#today-birth-time-comparison"]')).toBeVisible();
+      }
+      if (path === '/tomorrow/') {
+        await expect(page.locator('#tomorrow-zodiac-comparison')).toBeVisible();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
+  }
 });

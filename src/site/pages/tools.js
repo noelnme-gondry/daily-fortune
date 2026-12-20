@@ -24,7 +24,7 @@ import { dayBox, weekBox, monthBox, monthCalendarLink } from '../period-boxes.js
 import { PERIOD_SCORE_LIMITS } from '../../engine/fortune.js';
 import { guideLinks, periodExample } from './guides.js';
 import { zodiacScoreComparison } from '../zodiac-comparison.js';
-import { dailyTimeEvidence, newYearEvidence, tomorrowPersonalEvidence } from '../forecast-evidence.js';
+import { dailyEvidence, newYearEvidence } from '../forecast-evidence.js';
 
 const BAND = (s) => (s >= 75 ? ['high', siteText('대길')] : s >= 60 ? ['good', siteText('길')] : s >= 45 ? ['mid', siteText('평')] : ['low', siteText('주의')]);
 export const bandChip = (s) => { const [k, n] = BAND(s); return `<span class="band band-${k}">${siteValue(n)}</span>`; };
@@ -113,23 +113,15 @@ export function today(ctx) {
   const o = ctx.today;
   return toolPage('today', ctx, {
     beforeForm: `<p class="note"><a href="#today-birth-time-comparison">${tr('출생 시간에 따른 오늘 운세 차이 보기', 'See how birth time changes today’s reading')}</a></p>`,
-    top: dayBox(o, siteText('오늘')) + dailyTimeEvidence(o),
+    top: dayBox(o, siteText('오늘')) + `<div class="box-sec" data-daily-evidence>${dailyEvidence('today', o)}</div>`,
     example: dayExample(o, 'today'),
   });
 }
 export function tomorrow(ctx) {
   const date = addDays(ctx.today, 1);
-  const comparison = zodiacScoreComparison({
-    id: 'tomorrow-zodiac-comparison',
-    heading: tr('띠별 오늘·내일 운세 점수 비교', 'Today vs. tomorrow by zodiac sign'),
-    before: fmtDate(ctx.today), after: fmtDate(date),
-    beforeScore: sign => ttiDay(sign, ctx.today).score,
-    afterScore: sign => ttiDay(sign, date).score,
-    detail: slug => `/tti/tomorrow/${slug}/`,
-  });
   return toolPage('tomorrow', ctx, {
     beforeForm: `<p class="note"><a href="#tomorrow-zodiac-comparison">${tr('생년월일 입력 없이 내일 띠별 운세 보기', 'See tomorrow by zodiac sign without a birth date')}</a></p>`,
-    top: dayBox(date, siteText('내일')) + comparison + tomorrowPersonalEvidence(ctx.today, date),
+    top: dayBox(date, siteText('내일')) + `<div class="box-sec" data-daily-evidence>${dailyEvidence('tomorrow', ctx.today)}</div>`,
     example: dayExample(date, 'tomorrow'),
   });
 }

@@ -77,8 +77,6 @@ export function initMyod() {
       // 연결이 끊겨도 서버가 그린 일주 풀이를 계속 읽을 수 있다.
     });
   }
-  document.querySelectorAll('a[href$="#today-birth-time-comparison"]').forEach(link => link.closest('p')?.remove());
-  document.querySelector('[aria-labelledby="today-birth-time-comparison"]')?.remove();
   for (const node of document.querySelectorAll('[data-myod-character]')) {
     node.textContent = node.dataset.myodCharacter;
     node.removeAttribute('data-myod-character');

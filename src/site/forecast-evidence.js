@@ -1,9 +1,11 @@
 import { tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
 import { birthTimeOptions } from '../domain/birth-time.js';
-import { buildChart, day, fmtDate, isoDate, pillarLabel, solarOfLunar, solarTerms, utcOffset, year, yearMonths, yearPillar } from '../engine/index.js';
+import { addDays, buildChart, day, fmtDate, isoDate, pillarLabel, solarOfLunar, solarTerms, utcOffset, year, yearMonths, yearPillar } from '../engine/index.js';
 import { EXAMPLE_INPUT, DEEP_EXAMPLE_INPUT, PARTNER_EXAMPLE_INPUT } from './public-examples.js';
 import { esc, factTable } from './util.js';
+import { ttiDay } from '../engine/tti.js';
+import { zodiacScoreComparison } from './zodiac-comparison.js';
 
 const birthDate = input => isoDate(input) + (input.time ? ` ${input.time}` : '');
 const scoreDiff = score => score > 0 ? `+${score}` : String(score);
@@ -58,6 +60,20 @@ export function tomorrowPersonalEvidence(today, tomorrow) {
     ${scoreTable(id, [tr('가상 출생 정보 (양력)', 'Fictional birth details (solar)'), fmtDate(today), fmtDate(tomorrow), tr('종합 변화', 'Overall change'), tr('변화가 큰 분야', 'Largest area change')], rows)}
     <p>${tr('이 표는 개인 원국으로 계산한 사례입니다. 내 출생 정보로 계산하면 변화의 크기와 방향이 달라질 수 있습니다.', 'These are worked examples based on individual charts. Your own chart may produce a different size or direction of change.')}</p>
     <p><a href="/today/#today-birth-time-comparison">${tr('오늘 운세에서 출생 시간의 영향 보기', 'See how birth time changes today’s reading')}</a></p></section>`;
+}
+
+export function dailyEvidence(mode, today) {
+  if (mode === 'today') return dailyTimeEvidence(today);
+  const tomorrow = addDays(today, 1);
+  return zodiacScoreComparison({
+    id: 'tomorrow-zodiac-comparison',
+    heading: tr('띠별 오늘·내일 운세 점수 비교', 'Today vs. tomorrow by zodiac sign'),
+    before: fmtDate(today),
+    after: fmtDate(tomorrow),
+    beforeScore: sign => ttiDay(sign, today).score,
+    afterScore: sign => ttiDay(sign, tomorrow).score,
+    detail: slug => `/tti/tomorrow/${slug}/`,
+  }) + tomorrowPersonalEvidence(today, tomorrow);
 }
 
 export function newYearEvidence(y) {

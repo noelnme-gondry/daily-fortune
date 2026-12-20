@@ -94,6 +94,7 @@ export async function mount(root) {
   const daily = mode === 'today' || mode === 'tomorrow';
   const compact = myodEnabled() && ['today', 'tomorrow', 'week', 'month', 'year'].includes(mode);
   const refreshSaveButton = compact ? arrangeReadingForm(form) : null;
+  const publicReading = compact ? root.parentElement.querySelector('.m-public-reading') : null;
   const handoff = daily ? zodiacHandoff(location.search, location.hash) : null;
   // 띠별 상세에서 넘어온 입력·계산·결과는 entry_point=zodiac으로 묶어 집계한다(주소 쿼리는 GA로 보내지 않는다).
   if (handoff) originEntry = 'zodiac';
@@ -174,6 +175,7 @@ export async function mount(root) {
     clearResultWithPartnerAd(out);
     if (daily) watchHomeScreenReading('personal_daily', null);
     root.classList.remove('has-result');
+    if (publicReading) publicReading.open = true;
     currentInputs = null;
     const dateInputs = ['y', 'm', 'd'].map(id => $(`#${person}-${id}`, form));
     const emptyInputs = dateInputs.filter(input => !input.value);
@@ -285,6 +287,7 @@ export async function mount(root) {
     if (mode === 'rank') rankTool.mountRankLeaders($('.rank-leaders', out), leaderRank);
     if (pair) stopMatches = compatTool.mountCompatMatches($('.compat-matches', out), { a: toEngine(a), b: toEngine(b) }, { a: ca, b: cb }, today);
     root.classList.add('has-result');
+    if (publicReading) publicReading.open = publicReading.contains(document.getElementById(location.hash.slice(1)));
     // 계산에 적용한 정보만 요약하고, 편집은 모든 화면에서 명시적으로 연다.
     editing = false;
     syncFormVisibility();
@@ -366,6 +369,7 @@ export async function mount(root) {
       if (change.deleted && currentInputs?.[slot]?.profileId === change.deleted) {
         currentInputs = null; currentChart = null; stopMatches?.();
         clearResultWithPartnerAd(out); root.classList.remove('has-result');
+        if (publicReading) publicReading.open = true;
         if (daily) watchHomeScreenReading('personal_daily', null);
         if (savedEntry) savedEntry.hidden = true;
         form.hidden = false;
@@ -542,7 +546,10 @@ export async function mount(root) {
       returnLink.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
   } else {
-    if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
+    const publicTarget = document.getElementById(location.hash.slice(1));
+    if (restoredResult && publicReading?.contains(publicTarget)) {
+      requestAnimationFrame(() => publicTarget.scrollIntoView({ block: 'start' }));
+    } else if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
     if (location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
   }
 }
