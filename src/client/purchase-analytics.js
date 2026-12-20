@@ -28,7 +28,7 @@ export function trackCheckoutError(productId, stage, errorCode) {
   const product = fortuneProduct(productId);
   // 수신한 오류 메시지·입력값·주문번호를 진단 이벤트에 포함하지 않는다.
   const stages = ['configuration', 'input', 'preview', 'order_create', 'sdk_load', 'payment_prepare', 'payment_window', 'payment_return', 'report_load'];
-  const codes = ['consent_required', 'invalid_input', 'http_4xx', 'http_5xx', 'request_failed', 'provider_error', 'provider_check_required'];
+  const codes = ['consent_required', 'invalid_input', 'http_4xx', 'http_5xx', 'request_failed', 'provider_cancelled', 'provider_technical', 'provider_unknown', 'provider_check_required'];
   if (stages.includes(stage) && codes.includes(errorCode)) track('purchase_error', {
     commerce_version: '5', checkout_stage: stage, error_code: errorCode, ...(product ? { items: [item(product)] } : {}),
   });
