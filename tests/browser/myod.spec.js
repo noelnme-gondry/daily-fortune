@@ -351,7 +351,7 @@ test('운세책 시즌 문구에서 같은 상품과 주문 단계로 연결된�
   await expect(page.locator('.book-product-title h1')).toHaveText(title);
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole('link', { name: '내 운세책 받기 · 990원', exact: true }).click();
+  await page.getByRole('link', { name: '주문서 작성하기 · 990원', exact: true }).click();
   await expect(page.locator('#purchase-form')).toBeVisible();
 });
 

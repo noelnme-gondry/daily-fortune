@@ -27,7 +27,7 @@ for (const [date, topic, title, year] of [
     assert.ok(!html(path).includes('평생운세 & 내 운세책'));
     assert.ok(html(path).includes('내 사주로 풀어보는 '+reading+'<br>평생 사주부터 토정비결까지 PDF 한 권에'));
   }
-  assert.ok(detail.includes('내 운세책 받기 · 990원'));
+  assert.ok(detail.includes('주문서 작성하기 · 990원'));
   assert.equal(site.page('/shop/bundle/').title,name+' 990원');
   assert.equal(fortuneProduct('bundle').name,'내 운세책');
   assert.ok(!html('/en/').includes(name));

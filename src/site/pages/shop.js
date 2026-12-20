@@ -62,10 +62,11 @@ export function productPage(id, ctx, year) {
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
       <h2 id="purchase-title">${p.name}</h2>
+      ${bundle ? '<p class="book-delivery">결제하면 상세 풀이를 바로 읽을 수 있어요. PDF는 이 브라우저의 구매 보관함에서 다시 받을 수 있어요.</p>' : ''}
       <dl class="purchase-details" data-purchase-details></dl>
       <button class="sbtn" type="button" data-purchase-edit>대상 수정</button>
       <div class="field purchase-method"><label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select></div>
-      <p class="hint">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다. 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다. <a href="/privacy/#fortune-purchase">개인정보 처리 안내</a></p>
+      <p class="hint">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다.${bundle ? '' : ' 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다.'} <a href="/privacy/#fortune-purchase">개인정보 처리 안내</a></p>
       <div class="form-actions"><button class="btn" type="button" data-purchase-pay disabled>동의하고 ${p.price}원 결제하기</button></div>
       <details data-preview-options><summary>무료로 한 줄 미리보기</summary>
         <p class="hint">미리보기에도 출생 정보의 서버 처리가 필요합니다.</p>

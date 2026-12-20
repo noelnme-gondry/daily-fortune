@@ -148,6 +148,7 @@
 :root[data-design="B"] .shop-purchase-grid #purchase-form .person { gap:10px; }
 :root[data-design="B"] .m-payment { border:1px solid var(--line); background:var(--paper); padding:clamp(14px,3vw,26px); gap:15px; }
 .m-payment-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.book-delivery, .daily-product-link.m-month-offer .m-month-next { font-size:15px; line-height:1.55; margin:0; word-break:keep-all; }
 .m-payment-head h2 { font-size:22px; }
 .m-payment-head .m-payment-price { font-size:14px; color:var(--accent); margin-right:auto; }
 :root[data-design="B"] [data-fortune-product="bundle"] .purchase-status { color:var(--ink-2); margin-top:12px; font-size:14px; text-align:center; }
@@ -222,5 +223,5 @@
 .m-month-offer small { text-align:center; font-size:13px; color:var(--ink-2); }
 .daily-product-link.m-month-offer [data-month-reading] { margin:0; font-size:16px; line-height:1.65; }
 :root[data-design="B"] .daily-product-link.m-month-offer .btn {
-  min-height:48px; margin:0; background:var(--blue); color:white; border-radius:12px;
+  min-height:48px; margin:0; background:var(--lime); color:var(--night); border-radius:12px;
 }

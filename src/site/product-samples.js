@@ -59,12 +59,12 @@ export function bookContents(product, today) {
   const choices = {
     nature: ['nature-overview', '성격과 일·관계의 성향'],
     life: [life.id, '10년 단위로 보는 대운'],
-    year: ['annual-career', '일곱 분야와 열두 달의 흐름'],
+    year: ['annual-career', '일곱 분야의 월별 점수와 풀이'],
     tojeong: [tojeong.id, '고른 해의 음력 열두 달'],
   };
   const chapterButtons = product.chapters.map(chapter => {
     const [sample, description] = choices[chapter.id];
-    return `<button type="button" data-book-chapter="${chapter.id}" data-book-default="${sample}" aria-controls="book-samples" aria-expanded="false"><strong>${chapter.id === 'year' ? `${year}년 운세` : esc(chapter.title)}</strong><span data-myod-question="${esc(chapterQuestions[chapter.id])}">${description}</span></button>`;
+    return `<button type="button" data-book-chapter="${chapter.id}" data-book-default="${sample}" aria-controls="book-samples" aria-expanded="false"><strong>${chapter.id === 'year' ? `${year}년 운세` : esc(chapter.title)}</strong><span data-myod-question="${chapter.id === 'year' ? description : esc(chapterQuestions[chapter.id])}">${description}</span></button>`;
   }).join('');
   const article = (chapter, key, body) => `<article data-book-panel="${chapter}" data-sample-passage="${key}" hidden>${body}</article>`;
   const panel = (chapter, p) => article(chapter, p.id, `<p class="sample-caption">가상 인물의 운세책 예시</p><h3>${esc(p.title)}</h3>${passageBody(p)}`);
@@ -73,7 +73,8 @@ export function bookContents(product, today) {
     return `<button type="button" class="sbtn" data-book-field="${p.id}" aria-controls="book-samples" aria-pressed="false">${field}</button>`;
   }).join('');
   return `<section class="book-contents" id="book-contents" data-book-contents aria-labelledby="book-contents-title">
-    <h2 id="book-contents-title">이 책의 목차</h2>
+    <h2 id="book-contents-title">내 운세책 목차</h2>
+    <p class="book-contents-guide">목차를 눌러 내용을 미리 보세요.</p>
     <div class="book-chapters" data-book-chapters inert>${chapterButtons}</div>
     <div class="book-samples" id="book-samples" data-book-samples aria-live="polite" hidden>
       ${article('nature', 'nature-overview', '<h3>사주에서 읽는 성격과 일하는 방식</h3><p>사주 원국과 오행을 살펴보고, 타고난 성향이 일과 적성, 재물, 연애와 관계에서 어떻게 드러나는지 읽어요.</p>')}
@@ -82,8 +83,8 @@ export function bookContents(product, today) {
       ${panel('tojeong', tojeong)}
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
-    <a class="btn book-buy" data-start-purchase href="#report-start">${esc(product.name)} 받기 · ${product.price}원</a>
-    <details class="book-full-example"><summary>운세책 전체 예시 보기</summary>
+    <a class="btn book-buy" data-start-purchase href="#report-start">주문서 작성하기 · ${product.price}원</a>
+    <details class="book-full-example"><summary>가상 인물의 운세책 전체 보기</summary>
       <figure class="book-preview"><figcaption><span>${sampleBirth(example)}로 계산한 가상 인물의 운세책입니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="가상 인물의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>
     </details>
   </section>`;

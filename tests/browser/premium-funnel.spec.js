@@ -300,7 +300,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
   await page.goto('/shop/bundle/');
   const preview = page.locator('[data-book-samples]');
-  const buy = page.getByRole('link', { name: '내 운세책 받기 · 990원', exact: true });
+  const buy = page.getByRole('link', { name: '주문서 작성하기 · 990원', exact: true });
   const year = page.locator('[data-book-chapter="year"]');
   await expect(preview).toBeHidden();
   await expect(buy).toBeVisible();
@@ -384,7 +384,7 @@ test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 �
   await books.first().locator('[data-commerce-select]').click();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
   await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
-  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('몇 월에 일이 가장 잘 풀릴까?');
+  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('일곱 분야의 월별 점수와 풀이');
   await page.locator('[data-book-chapter="year"]').click();
   await expect(page.locator('[data-book-samples]')).toBeVisible();
 });
