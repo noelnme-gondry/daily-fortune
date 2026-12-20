@@ -4,7 +4,7 @@ import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, tenGod, STEM_EL, BR_EL, josa, pill
 import { natalProfile, lifeCycles, yearBook, ROLE_KO } from '../engine/book.js';
 import { pastWindow, planCycles, cycleWindow, monthContext, togetherAdvice, themeReading } from '../domain/book-context.js';
 import { natalPortrait } from '../domain/natal-portrait.js';
-import { bookPreview } from '../domain/book-preview.js';
+import { bookPreview, featuredAreas } from '../domain/book-preview.js';
 import { lunarOf } from '../engine/calendar.js';
 import { esc } from '../site/util.js';
 import {
@@ -179,8 +179,7 @@ function partYear(c, yb, career) {
   const previews = yb.cats.filter(cat => cat.key !== 'career')
     .map(cat => bookPreview(yb.months, cat.key));
   const months = yb.months.map(m => {
-    const ranked = [...m.cats].sort((a, b) => b.score - a.score);
-    const top = ranked[0], low = ranked.at(-1);
+    const [top, low] = featuredAreas(m);
     const extras = previews.filter(x => x.m === m.m && x.key !== top.key && x.key !== low.key)
       .map(x => monthArea(x, '이 분야 최고점', x.score < 45 ? 'bad' : x.score < 60 ? 'mid' : 'good')).join('');
     const helps = ['yong', 'hee'].includes(m.roleB) || (m.roleB === 'han' && m.score >= 55);

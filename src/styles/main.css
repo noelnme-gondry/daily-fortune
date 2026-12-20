@@ -121,13 +121,9 @@
 .book-chapters button[aria-expanded="true"] strong { color: var(--reading-warm-ink); }
 .book-samples { margin-top: 12px; padding: 13px 14px; border: 1px solid var(--reading-warm-line); border-radius: 18px; background: var(--paper); }
 .book-samples .sample-caption { color: var(--ink-2); font-size: 13px; font-weight: 400; }
-.book-sample-type { color: var(--reading-warm-ink); font-weight: 700; font-size: 14px; }
 .book-samples h3 { margin: 4px 0 8px; font-size: clamp(20px, 4.8vw, 24px); text-wrap: balance; }
 .book-samples h4 { font-size: 17px; margin-top: 8px; }
-.book-month-reading { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
-.book-month-reading h4 { margin: 0; color: var(--reading-warm-ink); white-space: nowrap; }
-.book-month-reading h4 small { display: block; color: var(--ink-2); font: 13px/1.45 var(--f-body); }
-.book-month-reading p, .book-sample-context p { font-size: 15px; }
+.book-sample-context p { font-size: 15px; }
 .book-sample-context { border-top: 1px solid var(--line); }
 .book-sample-context summary, .book-full-example summary { min-height: 44px; padding-block: 8px; cursor: pointer; }
 .book-sample-context p + p { margin-top: 6px; }
@@ -1816,3 +1812,24 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 900px) {
   .tool:not(.tool-home):not(.tool-pair) > .pform { width: 100%; max-width: 640px; }
 }
+
+.book-samples { scroll-margin-top:calc(var(--header-h, 64px) + 16px); }
+.sample-pair { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.sample-pair section { border-radius:14px; padding:clamp(9px, 2.7vw, 16px); word-break:keep-all; overflow-wrap:anywhere; }
+.sample-pair .pair-0 { background:#eaf0ff; color:#183892; }
+.sample-pair .pair-1 { background:#fff3cf; color:#704510; }
+.sample-pair section h4 { margin:0 0 6px; font-size:clamp(15px, 4vw, 18px); line-height:1.4; }
+.sample-pair section p, .book-samples .sample-scope { font-size:15px; line-height:1.55; margin:0; color:#172039; }
+.sample-chart { margin:8px 0 12px; padding:12px 6px; background:#f6f7fc; border-radius:14px; color:#152344; }
+.sample-chart figcaption { display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; justify-content:space-between; padding:0 4px; font-size:14px; font-weight:700; }
+.sample-chart figcaption small { font-size:12px; color:#535d74; font-weight:400; }
+.sample-chart .sample-scores { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); list-style:none; padding:0; margin:10px 0 0; }
+.sample-scores li { display:grid; grid-template-rows:18px 60px 18px; align-items:end; text-align:center; font:clamp(12px,3.2vw,14px)/18px var(--f-body); }
+.sample-scores i { background:#9ba9c6; width:60%; max-width:28px; justify-self:center; border-radius:4px 4px 0 0; }
+.sample-scores .pair-0 i { background:#2848dd; }
+.sample-scores .pair-1 i { background:#be750a; }
+.sample-scores .pair-0 { color:#153ec6; }
+.sample-scores .pair-1 { color:#844800; }
+.sample-scores :is(.pair-0,.pair-1) span { font-weight:900; text-decoration:underline; }
+.book-samples .sample-scope { margin-bottom:12px; }
+.book-samples .sample-original p { margin-bottom:12px; }

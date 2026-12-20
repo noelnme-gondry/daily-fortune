@@ -7,36 +7,57 @@ function wireBookContents(product, book) {
   const fields = book.querySelector('[data-book-fields]');
   const fieldButtons = [...fields.querySelectorAll('button')];
   const year = chapters.find(button => button.dataset.bookChapter === 'year');
-  const area = takeBookArea(Number(product.dataset.readingYear));
-  if (year && area && Object.hasOwn(T.catName, area)) {
+  const { area, compare, choose } = takeBookArea(Number(product.dataset.readingYear)) || {};
+  const match = fieldButtons.find(button => button.dataset.bookField === 'annual-' + area);
+  if (year && match && Object.hasOwn(T.catName, area)) {
     year.classList.add('book-from-today');
     year.querySelector('span').prepend(T.catName[area] + ' 등 ');
-    const match = fieldButtons.find(button => button.dataset.bookField === 'annual-' + area);
-    if (match) year.dataset.bookDefault = match.dataset.bookField;
+    year.dataset.bookDefault = match.dataset.bookField;
+  } else if (year && (choose || area)) {
+    year.dataset.bookDefault = 'choose';
   }
   const samples = book.querySelector('[data-book-samples]');
   const panels = [...samples.querySelectorAll('[data-book-panel]')];
   let active = null;
-  function show(key) {
+  for (const details of samples.querySelectorAll('.sample-original')) {
+    details.addEventListener('toggle', () => {
+      if (details.open) track('product_sample_read', {
+        product_id: product.dataset.fortuneProduct,
+        sample_reading: details.closest('[data-sample-passage]').dataset.samplePassage,
+      });
+    });
+  }
+  const picker = samples.querySelector('[data-pick-field]');
+  function show(key, sampleOpen = 'manual') {
     const next = panels.find(panel => panel.dataset.samplePassage === key) || null;
+    picker.hidden = key !== 'choose';
+    const chapter = picker.hidden ? next?.dataset.bookPanel : 'year';
     for (const panel of panels) panel.hidden = panel !== next;
     for (const button of chapters) {
-      button.setAttribute('aria-expanded', String(button.dataset.bookChapter === next?.dataset.bookPanel));
+      button.setAttribute('aria-expanded', String(button.dataset.bookChapter === chapter));
     }
     for (const button of fieldButtons) button.setAttribute('aria-pressed', String(button.dataset.bookField === key));
-    samples.hidden = !next;
-    fields.hidden = next?.dataset.bookPanel !== 'year';
+    samples.hidden = !chapter;
+    fields.hidden = chapter !== 'year';
     if (next && next !== active && key !== 'nature-overview') {
-      track('product_sample_view', { product_id: product.dataset.fortuneProduct, sample_reading: key });
+      track('product_sample_view', { product_id: product.dataset.fortuneProduct, sample_reading: key, sample_open: sampleOpen });
     }
     active = next;
   }
   for (const button of chapters) {
-    button.addEventListener('click', () => show(active?.dataset.bookPanel === button.dataset.bookChapter ? '' : button.dataset.bookDefault));
+    button.addEventListener('click', () => show(button.getAttribute('aria-expanded') === 'true' ? '' : button.dataset.bookDefault));
   }
-  for (const button of fieldButtons) button.addEventListener('click', () => show(button.dataset.bookField));
+  const focusSample = () => {
+    samples.tabIndex = -1;
+    samples.focus({ preventScroll: true });
+    requestAnimationFrame(() => samples.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  };
+  for (const button of fieldButtons) button.addEventListener('click', () => {
+    show(button.dataset.bookField);
+    focusSample();
+  });
   const followLink = () => {
-    if (location.hash.startsWith('#sample-')) show(location.hash.slice('#sample-'.length));
+    if (location.hash.startsWith('#sample-')) show(location.hash.slice('#sample-'.length), 'link');
     else if (location.hash === '#book-contents' || !location.hash) show('');
   };
   book.querySelector('[data-start-purchase]').addEventListener('click', () => {
@@ -44,7 +65,13 @@ function wireBookContents(product, book) {
   });
   window.addEventListener('hashchange', followLink);
   book.querySelector('[data-book-chapters]').inert = false;
-  followLink();
+  if (compare && year?.classList.contains('book-from-today')) {
+    show(year.dataset.bookDefault, 'comparison');
+    focusSample();
+  } else if (year?.dataset.bookDefault === 'choose') {
+    show('choose');
+    focusSample();
+  } else followLink();
 }
 
 export function wireProductSamples(product) {

@@ -1,3 +1,5 @@
+import { comparisons } from '../domain/book-comparison.js';
+import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
 import { yearMonths } from '../engine/fortune.js';
 import { bookPreview } from '../domain/book-preview.js';
@@ -127,13 +129,40 @@ export function personalizeOffer(offer, chart, year) {
 }
 
 // 오늘의 운세만 마지막 풀이 뒤에 한 달을 펼쳐 둔다. 분야를 바꿔도 같은 연도의 계산을 재사용한다.
-export function showMonthOffer(offer, chart, year, cats, preferred) {
+export function showMonthOffer(offer, chart, year, cats, preferred, firstArea) {
   const highest = cats.reduce((a, b) => a.score >= b.score ? a : b);
   const months = yearMonths(chart, year, { areaReadings: true });
   const link = offer.querySelector('[data-commerce-select]');
   const price = offer.querySelector('.daily-product-meta span').textContent;
   let selected;
-  rememberBookArea(link, () => selected, year);
+  const contents = link.cloneNode(false);
+  contents.className = 'm-all-chapters';
+  contents.dataset.allChapters = '';
+  contents.textContent = year + '년 운세책 목차 보기 →';
+  contents.href = link.getAttribute('href').split('#')[0] + '#book-contents';
+  link.dataset.compare = '';
+  link.href = contents.getAttribute('href');
+  for (const target of [link, contents]) rememberBookArea(target, () => selected, year);
+  const jump = document.createElement('button');
+  jump.className = 'm-month-jump';
+  jump.type = 'button';
+  jump.setAttribute('aria-controls', 'month-offer');
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'm-month-back';
+  back.textContent = '↑ 오늘 운세 이어 읽기';
+  back.hidden = true;
+  jump.addEventListener('click', () => {
+    back.hidden = false;
+    offer.focus({ preventScroll: true });
+    offer.scrollIntoView({ block: 'start', behavior: 'instant' });
+    track('premium_month_jump');
+  });
+  back.addEventListener('click', () => {
+    jump.focus({ preventScroll: true });
+    jump.scrollIntoView({ block: 'center', behavior: 'instant' });
+    back.hidden = true;
+  });
   function update(key) {
     const area = cats.find(cat => cat.key === key) || highest;
     if (area.key === selected) return false;
@@ -141,6 +170,10 @@ export function showMonthOffer(offer, chart, year, cats, preferred) {
     if (!peak) return false;
     selected = area.key;
     const scores = nearbyScores(months, selected, peak);
+    const [pair, question] = comparisons[selected];
+    jump.innerHTML = `<span>${year}년 내 ${esc(peak.name)} 최고점</span><b>${peak.m}월 풀이 무료로 보기 ↓</b>`;
+    offer.id = 'month-offer';
+    offer.tabIndex = -1;
     offer.dataset.readingOffer = selected;
     offer.classList.add('m-month-offer');
     offer.dataset.readingEnd = 'month';
@@ -151,12 +184,14 @@ export function showMonthOffer(offer, chart, year, cats, preferred) {
       <ul aria-label="${esc(peak.name)} 월별 점수">${scores}</ul>
       ${peak.tied.length ? `<small>${peak.tied.join('월, ')}월도 같은 점수예요.</small>` : ''}
       <p data-month-reading>${esc(peak.text)}</p>
-      <p class="m-month-next">다른 달의 ${esc(peak.name)}도 궁금하다면 운세책 3부에서 열두 달의 점수를 비교해 보세요.</p>
-      <small>내 운세책 PDF · ${esc(price)} 단건 결제</small>`;
-    link.setAttribute('href', link.getAttribute('href').split('#')[0] + '#book-contents');
-    link.textContent = year + '년 운세책 목차 보기 →';
+      <p class="m-month-next"><strong>${esc(question)}</strong>운세책에서 열두 달의 ${esc(peak.name)} 점수와 매달 눈여겨볼 분야의 조언을 확인해 보세요.</p>
+      <small>가상 인물 예시 무료 · 내 운세책 PDF ${esc(price)} 1회 결제</small>`;
+    link.textContent = (year === 2027 ? pair.join('월과 ') + '월 ' : '') + peak.name + ' 예시 비교하기 →';
     offer.lastElementChild.before(link);
+    offer.append(contents, back);
     return true;
   }
-  return update(preferred) ? update : null;
+  if (!update(preferred)) return null;
+  firstArea?.after(jump);
+  return update;
 }

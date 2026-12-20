@@ -225,3 +225,19 @@
 :root[data-design="B"] .daily-product-link.m-month-offer .btn {
   min-height:48px; margin:0; background:var(--lime); color:var(--night); border-radius:12px;
 }
+
+.m-month-jump, .m-month-back, .m-all-chapters {
+  min-height:44px; font:700 15px/1.5 var(--f-body); color:var(--blue); background:transparent;
+  cursor:pointer; border:0; text-align:center; padding:8px;
+}
+.m-month-jump {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 8px;
+  background:#edf1ff; border-radius:14px; padding:14px 16px; text-align:left; width:100%;
+}
+.m-month-jump span { color:var(--night); font-size:14px; }
+.m-month-jump b { margin-left:auto; }
+.m-month-offer { scroll-margin-top:118px; }
+.m-month-offer .m-month-next { border-top:1px solid var(--line); padding-top:12px; }
+.m-month-next strong { display:block; color:var(--blue); margin-bottom:4px; font-size:17px; }
+.m-month-offer .m-all-chapters { display:grid; place-items:center; text-decoration:underline; text-underline-offset:4px; }
+.m-month-back { border-top:1px solid var(--line); }

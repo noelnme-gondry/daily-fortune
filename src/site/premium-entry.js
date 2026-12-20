@@ -19,7 +19,7 @@ function dailyPremiumEntry(product, ctx) {
       <a class="btn" data-commerce-select href="${url}#${hash}">${esc(label)} <span aria-hidden="true">→</span></a>
     </aside>
   </template>`;
-  const byArea = publicSamplePassages('annual', ctx.today).map(sample => {
+  const byArea = publicSamplePassages('annual', ctx.today).filter(p => Object.hasOwn(entryQuestions, p.id.slice('annual-'.length))).map(sample => {
     const area = sample.id.slice('annual-'.length), name = T.catName[area];
     return offer(area, entryQuestions[area], `내 사주로 ${year}년 ${name}을 월별로 비교해요.`,
       `${year}년 ${name} 예시 보기`, 'sample-' + sample.id, sample.preview);

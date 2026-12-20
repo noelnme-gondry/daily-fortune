@@ -106,7 +106,7 @@ export async function mount(root) {
   out.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const offer = event.target.closest('[data-reading-offer] [data-commerce-select]')?.closest('[data-reading-offer]');
-    if (offer) history.replaceState({ ...history.state, readingOfferArea: offer.dataset.readingOffer }, '');
+    if (offer) history.replaceState({ ...history.state, readingOfferArea: offer.dataset.readingOffer, fromContents: !!event.target.closest('[data-all-chapters]') }, '');
   });
   wireReadingExplorer(out);
   wireReadingPreferences(out);
@@ -263,7 +263,8 @@ export async function mount(root) {
       const edition = bundleYear(today);
       if (mode !== 'today') return personalizeOffer(offer, ca, edition);
       const hashArea = location.hash.match(/^#reading-([a-z]+)$/)?.[1];
-      updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, hashArea || offerArea);
+      updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, hashArea || offerArea,
+        out.querySelector('.daily-cats > .daily-cat'));
     } : null;
     renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, renderOffer);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
@@ -539,7 +540,8 @@ export async function mount(root) {
     } finally { submitting = false; }
   });
   root.dataset.ready = 'true';
-  const returnLink = offerReturnArea && restoredResult && out.querySelector('[data-reading-offer] [data-commerce-select]');
+  const returnLink = offerReturnArea && restoredResult && out.querySelector(history.state?.fromContents
+    ? '[data-reading-offer] [data-all-chapters]' : '[data-reading-offer] [data-commerce-select]');
   if (returnLink) {
     requestAnimationFrame(() => {
       returnLink.focus({ preventScroll: true });

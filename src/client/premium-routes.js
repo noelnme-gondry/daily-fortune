@@ -36,10 +36,16 @@ function route(link) {
   if (!link || link.origin !== location.origin || from !== location.pathname ||
       destination(from, paid) || /^\/(en\/)?shop\//.test(from)) return;
   const to = destination(link.pathname, paid);
-  if (to) return { from, to, slot: placement(link) };
+  if (to) {
+    const action = link.hasAttribute('data-compare') ? 'compare' : link.hasAttribute('data-all-chapters') ? 'contents' : undefined;
+    return { from, to, slot: placement(link), action };
+  }
 }
 
-const params = ({ from, slot, to }) => ({ content_group: [from, slot, to].join('|') });
+const params = ({ from, slot, to, action }) => ({
+  content_group: [from, slot, to].join('|'),
+  ...(['compare', 'contents'].includes(action) ? { book_action: action } : {}),
+});
 
 function save(state) {
   try { sessionStorage.setItem(storageKey, JSON.stringify({ ...state, at: Date.now() })); }
@@ -95,12 +101,14 @@ export function watchPremiumLinks() {
     window.addEventListener('click', onClick);
   }
   const stops = [];
+  const jump = document.querySelector('.m-month-jump');
+  if (jump) stops.push(observeView(jump, 'premium_month_jump_view', seen, {}, 'month_jump'));
   for (const a of document.querySelectorAll('a[href]')) {
     const entry = route(a);
     if (!entry) continue;
-    const data = params(entry);
+    const data = params({ ...entry, action: undefined });
     const month = a.closest('[data-reading-end]')?.querySelector('[data-month-reading]');
-    if (month) stops.push(observeView(month, 'premium_month_view', seen, data, 'month:' + data.content_group));
+    if (month && !a.hasAttribute('data-all-chapters')) stops.push(observeView(month, 'premium_month_view', seen, data, 'month:' + data.content_group));
     stops.push(observeView(a, 'premium_route_view', seen, data, data.content_group));
   }
   return stops;
