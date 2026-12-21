@@ -147,7 +147,7 @@ export const DAILY_ACTION_ALTERNATIVES = {
   'money-comparison': [
     ['사려는 것 두 개 중 하나만 직접 만져 보거나 써볼 수 있다면, 사진으로 판단하기 어려운 쪽을 골라 보세요.', 'If you can try only one of two things in person, pick the one that is harder to judge from a picture.', 'try-before-buying'],
     ['필요한 기능을 하나 정하고 그 기능이 있는 것끼리 값을 비교해 보세요.', 'Choose one feature you would use, then compare prices among the options that have it.', 'compare-needed-feature'],
-    ['장바구니에 남은 물건이 있다면 집에 비슷한 것이 있는지 먼저 살펴보세요.', 'If something is sitting in your basket, check whether you already own something similar.', 'check-owned-substitute'],
+    ['같은 용도에 이미 지출한 금액이 있는지 먼저 확인하세요.', 'Check whether you have already spent money on the same need.', 'check-owned-substitute'],
   ],
   'money-shared': [
     ['함께 주문할 일이 있다면 각자 편한 가격대를 먼저 물어보세요. 고른 뒤 나누기가 수월해요.', 'If you are ordering together, ask about comfortable prices before choosing.', 'agree-budget-ceiling'],
@@ -246,9 +246,9 @@ export const DAILY_ACTION_ALTERNATIVES = {
     ['낮에 들은 이야기가 머릿속에 맴돈다면 내일 누구와 이야기하고 싶은지만 정해 두어도 좋아요.', 'If a conversation is lingering, decide who you might like to talk it through with tomorrow.', 'choose-someone-to-talk-to'],
   ],
   'health-meal': [
-    ['오늘은 바깥일에 신경을 쓰다가 정작 쉴 때를 놓치기 쉽습니다.', 'Before a meal, take a moment to notice what sounds easy and pleasant to eat.', 'choose-comfortable-food'],
-    ['일정 사이의 여유가 적을수록 피로가 오래 남기 쉽습니다.', 'If time for a meal is tight, check when your next commitment begins before settling in.', 'budget-mealtime'],
-    ['남의 속도에 맞춰 무리하면 뒤늦게 피로를 느낄 수 있습니다.', 'If you are sharing a meal, ask whether there is anything either of you would rather skip.', 'ask-food-preferences'],
+    ['오늘은 바깥일에 신경을 쓰다가 정작 쉴 때를 놓치기 쉽습니다.', 'Outside commitments may leave little room for rest.', 'choose-comfortable-food'],
+    ['일정 사이의 여유가 적을수록 피로가 오래 남기 쉽습니다.', 'Fatigue can linger when there is little time between commitments.', 'budget-mealtime'],
+    ['남의 속도에 맞춰 무리하면 뒤늦게 피로를 느낄 수 있습니다.', 'Trying to match someone else’s pace can leave you tired later.', 'ask-food-preferences'],
   ],
   'health-pace': [
     ['일이 잘 풀려도 잠깐 멈출 수 있는 지점을 미리 하나 골라 두세요.', 'Even if things are going well, choose a convenient stopping point in advance.', 'choose-stopping-point'],

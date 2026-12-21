@@ -16,6 +16,8 @@ import { TOJEONG_RANGE } from '../../domain/tojeong.js';
 import { TOOLS } from '../../content/pages.js';
 import { TOJEONG } from '../../content/tojeong.js';
 import { compatibilityShareTitles } from '../../engine/compat.js';
+import { READING_HEADLINES } from '../../content/reading-headlines.js';
+import { READING_ACTIONS } from '../../content/reading-actions.js';
 import { readingHeadlines } from '../../domain/reading.js';
 import { TG, sexagenary, iljuSlug, pillarH, TIERS, parseISO } from '../../engine/index.js';
 import { SHARE_KINDS, cleanName, ADJ_FLAT } from '../share-codec.js';
@@ -34,6 +36,36 @@ function plainTitles(kind, lang) {
     for (const pre of prefixes(kind, band)) for (const t of list) out.push(lang === 'en' ? `${EN_UNITS[kind]}: ${EN_CAT[cat]} – ${EN_BAND[band]}` : pre + t.replaceAll('{U}', PLAIN_UNIT[kind]));
   }
   return out;
+}
+// 예전 공유 URL은 새 제목으로 해석한 뒤 동일한 한영 허용 목록에서 검사한다.
+const previousTitles = [
+  [["함께 먹는 한 끼가 특별해질 때", "A shared meal may feel special"], READING_HEADLINES['love-invitation'][0][2]],
+  [["작은 산책이 다정한 기억으로", "A short walk becomes a tender memory"], READING_HEADLINES['love-space'][0][5]],
+  [["나를 위한 한 끼가 주는 즐거움", "The pleasure of a meal just for you"], READING_HEADLINES['health-meal'][0][0]],
+  [["좋아하는 맛을 천천히 누릴 때", "Taking time to enjoy a favorite flavor"], READING_HEADLINES['health-meal'][0][1]],
+  [["바쁜 틈에도 반가운 식사 시간", "A welcome meal in a busy schedule"], READING_HEADLINES['health-meal'][0][2]],
+  [["익숙한 음식에서 찾는 작은 위안", "A little comfort in familiar food"], READING_HEADLINES['health-meal'][0][3]],
+  [["서두르지 않고 맛보는 여유", "Room to enjoy food without rushing"], READING_HEADLINES['health-meal'][0][4]],
+  [["한 끼를 소중히 챙기는 나의 시간", "Making a meal a little time for yourself"], READING_HEADLINES['health-meal'][0][5]],
+  [["내 식사를 늘 마지막으로 미루지 않기", "Your meal need not always come last"], READING_HEADLINES['health-meal'][1][0]],
+  [["편히 먹을 시간은 나에게도 필요합니다", "You deserve time to eat comfortably too"], READING_HEADLINES['health-meal'][1][1]],
+  [["바쁜 틈에서 잠시 자리를 벗어나도", "It is fine to step away from the rush"], READING_HEADLINES['health-meal'][1][2]],
+  [["먹는 동안만큼은 서두르지 않기", "Let mealtime be free of rushing"], READING_HEADLINES['health-meal'][1][3]],
+  [["다 끝낸 뒤가 아니어도 괜찮은 식사", "A meal does not have to wait for everything to finish"], READING_HEADLINES['health-meal'][1][4]],
+  [["한 끼를 챙기는 일도 소중한 일정", "Making room for a meal matters too"], READING_HEADLINES['health-meal'][1][5]],
+  [['한 끼에서 찾는 작은 즐거움', 'A little pleasure in a meal'], READING_ACTIONS.health.find(([id]) => id === 'meal')[2]],
+];
+function updatedTitle(value) {
+  if (!value) return value;
+  if (value.includes('입맛이 도는 ')) return value.replace('입맛이 도는 ', TITLE.health.good[4].replace('{U}', ''));
+  const separator = value.lastIndexOf(' · ');
+  const prefix = separator < 0 ? '' : value.slice(0, separator + 3);
+  const title = value.slice(prefix.length);
+  for (const [old, current] of previousTitles) {
+    const i = old.indexOf(title);
+    if (i >= 0) return prefix + current[i];
+  }
+  return value;
 }
 const headlinesFor = (kind, lang) => withLanguage(lang, () => [
   ...[...Object.values(T.headTop), ...Object.values(T.headLow)].map((h) => lang === 'en' ? `${EN_UNITS[kind]}: ${h}` : `${h} ${UNITS[kind]}`),
@@ -69,7 +101,7 @@ export function parseShare(q) {
   const card = { kind: k, tool: kind.tool, label: kind.label, name, lines: [] };
   if (UNITS[k]) {
     const s = int(q.get('s'), 0, 100), h = q.get('h');
-    const headline = localizedHeadline(h, (lang) => headlinesFor(k, lang));
+    const headline = localizedHeadline(updatedTitle(h), (lang) => headlinesFor(k, lang));
     if (s === null || headline === null) return null;
     const d = q.get('d') && /^\d{4}-\d{2}-\d{2}$/.test(q.get('d')) ? parseISO(q.get('d')) : null;
     const y = int(q.get('y'), 1950, 2100);

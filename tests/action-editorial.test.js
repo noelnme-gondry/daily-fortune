@@ -35,7 +35,7 @@ test('모든 해석의 도입·장면·행동과 교열 원고의 실제 연결�
       for (const key of ['scene','action']) {
         assert.equal(new Set(rows.map(row=>row[key])).size,rows.length,where+' '+key);
       }
-      assert.ok(rows.some(row=>/[봐줘둬]\.$/.test(row.action) && !row.action.slice(0,-1).includes('.')),where);
+      assert.ok(rows.some(row=>/(?:[봐줘둬]|니다|세요)\.$/.test(row.action) && !row.action.slice(0,-1).includes('.')),where);
       const edit=editorial[field][id];
       for (const row of rows) {
         assert.ok(row.headline.trim() && row.scene.trim() && row.action.trim(),where);
@@ -43,6 +43,8 @@ test('모든 해석의 도입·장면·행동과 교열 원고의 실제 연결�
         for (const line of [row.headline,row.scene,row.action]) {
           assert.doesNotMatch(line,/undefined|null|\{U\}|하기해 봐/,where);
         }
+        assert.doesNotMatch([title,row.subject,row.headline,row.scene,row.action].join(' '),
+          /장\s*보기|장을 보러|장바구니|식사|식비|끼니|음식|한 끼|함께 먹|같이 먹|간식|메뉴|외식|식당|산책하기 좋은 길/,where);
         checkOperation(where,row);
         const replacement=edit?.replace?.[row.action];
         if (replacement) assert.deepEqual([row.headline,row.scene,row.action,row.subject],[...replacement.slice(0,3),replacement[3]],where);

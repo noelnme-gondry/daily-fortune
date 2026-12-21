@@ -76,7 +76,7 @@ test('주간 부담은 근거가 강한 날과 실제 조치에 연결한다',()
 test('일간 비용 부담은 원인에 따라 공동 정산과 구매 보류를 구분한다',()=>{
   for (const [profile,m,d,driver,pattern] of [
     [input(1971,10,23,'F',null),4,27,'비견',/영수증.*함께 쓴/],
-    [input(1986,1,11,'M','14:21'),8,1,'편인',/장바구니.*필요한 물건/],
+    [input(1986,1,11,'M','14:21'),8,1,'편인',/다음 수입 전까지 필요한 금액/],
   ]) {
     const c=buildChart(profile),rows=[];
     myodDailyReadings(c,day(c,{y:2031,m,d}),'today',r=>rows.push(r));

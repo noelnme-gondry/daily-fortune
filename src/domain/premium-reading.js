@@ -1,4 +1,4 @@
-import { periodPractice } from './period-practice.js';
+import { tr } from '../i18n/runtime.js';
 // 풀이의 해석과 생활 적용만 보강한다. 점수·사주·토정 괘는 기존 엔진의 값을 사용한다.
 const closingChapter = { id: 'closing', title: '풀이를 읽고 난 뒤', titleEn: 'Practical next steps', detail: '걱정될 때의 대처·실천·사주 읽기 도움말' };
 export const READING_CHAPTERS = Object.freeze({
@@ -49,12 +49,36 @@ export const READING_CHAPTERS = Object.freeze({
 
 // English matches refer to words in the translated source, not a new forecast.
 const monthlyThemes = {
-  work: [/\b(work|business|career|achievement)\b/i, ['career-priority', 'career-scope', 'career-record']],
-  money: [/\b(money|wealth|income|expenses?|property)\b/i, ['money-budget', 'money-value', 'money-comparison']],
-  people: [/\b(friend|friends|conversation|people|gossip)\b/i, ['social-reply', 'social-request', 'social-boundary']],
-  home: [/\b(family|household|children)\b/i, ['social-roles', 'love-thanks', 'love-listening']],
-  change: [/\b(travel|journey|change|abroad)\b/i, ['move-route', 'move-buffer', 'move-visit']],
-  rest: [/\b(rest|peace|worry|health|tired|busy)\b/i, ['health-pace', 'health-rest', 'health-unwind']],
+  work: [/\b(work|business|career|achievement)\b/i, [
+    ['이번 달에 공을 들인 일은 어디까지 진척됐나요?', 'Where have you made progress in your work this month?'],
+    ['하던 일이 예상보다 늦어졌다면 어느 대목에서 막혔나요?', 'If your work is behind schedule, where did it slow down?'],
+    ['지금 맡은 일에서 어떤 결과를 얻어야 다음 단계로 넘어갈 수 있을까요?', 'What would let you take the next step in your work?'],
+  ]],
+  money: [/\b(money|wealth|income|expenses?|property)\b/i, [
+    ['들어올 돈 가운데 시기와 금액이 정해진 몫은 얼마인가요?', 'Which payments do you know the amount and timing of?'],
+    ['이번 달에 받은 돈 중 이미 나갈 곳이 정해진 몫은 얼마인가요?', 'How much of your income is already committed this month?'],
+    ['지난달과 견주어 여윳돈이 달라졌다면 수입과 지출 중 어디에서 차이가 났나요?', 'Have changes in income or spending affected what you have left?'],
+  ]],
+  people: [/\b(friend|friends|conversation|people|gossip)\b/i, [
+    ['최근 나눈 말 중에 서로 다르게 받아들인 대목이 있나요?', 'Have you and someone else understood the same words differently?'],
+    ['도움을 주고받을 때 서로 기대하는 바가 같았나요?', 'When giving or receiving help, did you both expect the same thing?'],
+    ['가까운 사람과의 약속 중 아직 뜻을 맞추지 못한 부분은 무엇인가요?', 'Which part of an agreement with someone close still needs clarification?'],
+  ]],
+  home: [/\b(family|household|children)\b/i, [
+    ['집안에서 요즘 가장 자주 오가는 이야기는 무엇인가요?', 'What comes up most often in family conversations lately?'],
+    ['가족 중 한 사람에게만 책임이 쏠린 일은 없나요?', 'Is one person taking on most of the responsibility at home?'],
+    ['집안일을 결정할 때 미처 듣지 못한 가족의 의견이 있나요?', 'Whose view might be missing from a family decision?'],
+  ]],
+  change: [/\b(travel|journey|change|abroad)\b/i, [
+    ['지금 자리를 옮기거나 하던 일을 바꾸면 무엇이 달라질까요?', 'What would change if you moved or took a different direction?'],
+    ['변화를 앞두고 미리 확인할 수 있는 조건은 무엇인가요?', 'What can you check before making a change?'],
+    ['계획이 바뀌어도 그대로 지키고 싶은 것은 무엇인가요?', 'What would you want to keep even if your plans changed?'],
+  ]],
+  rest: [/\b(rest|peace|worry|health|tired|busy)\b/i, [
+    ['요즘 마음이 가장 편안할 때와 분주할 때는 어떻게 다른가요?', 'When do you feel most at ease, and when do you feel rushed?'],
+    ['부담이 이어진다면 어떤 일에 가장 많은 기운을 쓰고 있나요?', 'What has been taking the most energy lately?'],
+    ['지친 날에도 무리해서 떠맡고 있는 일이 있나요?', 'What do you still take on even when you feel tired?'],
+  ]],
 };
 
 export const READING_TOPICS = [
@@ -72,20 +96,21 @@ export function topicEvidence(reading, topic, limit = 2) {
   const sources = [{ label: '한 해의 총운', anchor: 'reading-annual', text: reading.chongun }, ...Object.entries(reading.months).map(([month, text]) => ({ label: `음력 ${month}월`, anchor: `tj-month-${month}`, text }))];
   return sources.flatMap(source => readingSentences(source.text).filter(s => topic.pattern.test(s)).map(text => ({ ...source, text }))).slice(0, limit);
 }
-export function monthPractices(reading, code) {
-  const used = new Set(), frequency = new Map();
+// 원문에 먼저 나온 주제를 유지한다. 같은 주제가 반복될 때만 그 안에서 질문을 바꾼다.
+export function monthPractices(reading) {
+  const frequency = new Map();
   return Array.from({ length: 12 }, (_, i) => {
     const text = reading.months[i + 1];
     const matches = READING_TOPICS.flatMap(topic => {
-      const [english, practice] = monthlyThemes[topic.id];
+      const [english, questions] = monthlyThemes[topic.id];
       const match = text.match(topic.pattern) || text.match(english);
-      return match ? [{ topic, practice, source: match[0], index: match.index }] : [];
+      return match ? [{ topic, questions, source: match[0], index: match.index }] : [];
     });
-    matches.sort((a, b) => (frequency.get(a.practice) || 0) - (frequency.get(b.practice) || 0) || a.index - b.index);
     if (!matches.length) return null;
-    const { topic, practice, source } = matches[0];
-    frequency.set(practice, (frequency.get(practice) || 0) + 1);
-    return { source, name: topic.name, action: periodPractice(practice, code + '|' + i, used) };
+    const { topic, questions, source } = matches.sort((a, b) => a.index - b.index)[0];
+    const used = frequency.get(topic.id) || 0;
+    frequency.set(topic.id, used + 1);
+    return { source, name: topic.name, action: tr(...questions[used % questions.length]) };
   });
 }
 

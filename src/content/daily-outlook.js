@@ -56,7 +56,7 @@ export const DAILY_OUTLOOK = {
   love: {
     high: [
       ['서로를 더 알고 싶어지는 설렘을 기대해 볼 만한 날입니다. 먼저 오는 연락이나 다시 만나자는 말처럼, 마음의 거리가 가까워지는 계기가 생길 수 있습니다.', 'There is room for the excitement of wanting to know each other better. A message initiated by the other person or a wish to meet again may bring a sense of closeness.'],
-      ['알아가는 사이라면 함께 좋아할 만한 식사나 산책을 제안해 보세요. 연인이 있다면 평소 들려주지 못한 고마운 마음이 다정한 대화의 시작이 될 수 있습니다.', 'With a new connection, suggest a meal or walk you might both enjoy. With a partner, appreciation you have not yet expressed could begin a tender conversation.'],
+      ['알아가는 사이라면 대화가 길어지면서 호감이 자연스럽게 드러날 수 있습니다. 연인 사이에서는 그동안 말하지 못했던 고마움이 다정한 대화의 시작이 됩니다.', 'A longer conversation can reveal a growing interest. Partners may find it easier to share unspoken appreciation.'],
       ['내 마음이 앞서도 상대의 속도와 의사는 따로 확인해야 합니다. 호의 하나를 확답으로 받아들이거나 높은 점수만으로 관계를 확정하지 않도록 하세요.', 'Check the other person’s pace and wishes even when you feel ready. A kind gesture or a high score does not settle the status of a relationship.'],
     ],
     good: [
@@ -83,7 +83,7 @@ export const DAILY_OUTLOOK = {
     ],
     good: [
       ['가벼운 외출이 기분 전환으로 이어질 수 있는 날입니다. 익숙한 길에서 괜찮은 가게를 발견하거나, 오랜만에 만난 사람 덕분에 다녀오길 잘했다고 느낄 수 있습니다.', 'A simple outing may offer a refreshing change. A shop along a familiar route or a person you have not seen in a while could make you glad you went.'],
-      ['가까운 산책이나 짧은 방문처럼 부담 없는 계획이 잘 어울립니다. 꼭 해야 할 일만 채우기보다 내가 즐거워할 장소도 하나 넣어 보세요.', 'A nearby walk or short visit suits the reading. Alongside necessary stops, leave room for one place you would enjoy.'],
+      ['이동할 일이 있다면 일정에 여유를 두기 좋은 날입니다. 목적이 분명할수록 여러 곳을 오가는 수고가 줄어듭니다.', 'There is room to plan a trip without rushing. A clear purpose can save a detour.'],
       ['익숙한 장소라도 운영 시간이나 만날 위치가 바뀌지 않았는지 확인하세요. 이동 자체보다 도착해서 해야 할 일까지 고려해 시간을 잡는 편이 좋습니다.', 'Even for a familiar place, check opening hours and the meeting point. Allow time for what you need to do on arrival as well as the journey.'],
     ],
     mid: [
@@ -99,17 +99,17 @@ export const DAILY_OUTLOOK = {
   },
   health: {
     high: [
-      ['나를 위해 시간을 써도 좋겠다는 마음에 힘이 실리는 날입니다. 좋아하는 취미나 가벼운 산책처럼 즐겁게 움직이고 쉬는 시간을 넉넉히 누려 보세요.', 'The reading makes room for giving time to yourself. Enjoy a favorite pastime, a gentle walk or an easy break without having to make it productive.'],
+      ['활동에 쓸 기운이 넉넉한 날입니다. 힘이 들던 일도 평소의 속도를 지키면 한결 수월하게 느껴질 수 있습니다.', 'You may have energy to spare. Keeping your own pace can make demanding tasks feel easier.'],
       ['한동안 미뤄 둔 즐거움을 다시 꺼내 볼 만합니다. 기분 좋게 시작할 수 있는 활동을 고르고, 실제 몸 상태에 맞춰 편안한 만큼만 해 보세요.', 'Consider returning to a pleasure you have put aside. Choose an activity you can enjoy starting, and let your actual condition determine a comfortable amount.'],
       ['점수가 높아도 실제 몸 상태나 회복력을 뜻하지 않습니다. 피곤하거나 불편하다면 계획보다 몸의 신호를 우선하고, 무리한 활동을 추가하지 마세요.', 'A high score does not indicate physical condition or recovery. If tired or uncomfortable, give those signals priority over plans and avoid adding strain.'],
     ],
     good: [
-      ['거창한 계획 없이도 나를 잘 챙겼다는 만족을 느낄 수 있는 날입니다. 편하게 먹는 한 끼, 서두르지 않는 저녁 같은 익숙한 즐거움을 놓치지 마세요.', 'Simple care may bring the satisfaction of having treated yourself well. Notice familiar pleasures such as an unhurried meal or a comfortable evening.'],
-      ['좋아하는 음식이나 취미에 시간을 조금 내어 보세요. 누군가의 속도를 따라가기보다 내가 편한 방식을 고르면 쉬는 시간도 더 내 것처럼 느껴질 수 있습니다.', 'Make a little time for food or a pastime you enjoy. Choosing your own pace can make free time feel more like it belongs to you.'],
+      ['일과 휴식의 균형을 잡기 좋은 날입니다. 일정이 바뀌어도 평소의 리듬을 되찾기 수월합니다.', 'Work and rest can coexist comfortably. A change of plans need not disrupt your rhythm.'],
+      ['여력이 남더라도 다른 사람의 속도까지 따라갈 필요는 없습니다. 무리 없이 이어 갈 수 있는 활동량이 알맞습니다.', 'Even with energy to spare, you can keep to a pace you can comfortably sustain.'],
       ['다른 사람의 활동량이나 생활 방식에 맞추려 무리하지 마세요. 이 점수로 건강의 좋고 나쁨을 판단할 수 없으므로 실제 컨디션에 맞춰 계획하세요.', 'Avoid stretching yourself to match someone else’s activity or routine. This score cannot assess health; plan around how you actually feel.'],
     ],
     mid: [
-      ['해야 할 일과 쉬고 싶은 마음 사이에서 균형을 찾는 날입니다. 크게 바꾸려 애쓰기보다 식사나 휴식 한 번을 편하게 챙기는 정도로도 충분합니다.', 'The day invites a balance between obligations and the wish to rest. A comfortable meal or a single proper break is enough without attempting a major change.'],
+      ['해야 할 일과 쉬고 싶은 마음 사이에서 균형을 찾는 날입니다. 일정을 무리하게 늘리면 모처럼 생긴 여유가 줄어들 수 있습니다.', 'There is room to balance obligations and rest. Extra commitments may crowd out a welcome pause.'],
       ['일정 가운데 짧게 비워 둘 시간을 찾아보세요. 잠깐 자리를 옮기거나 좋아하는 음악을 들으며 마음이 쉴 틈을 주는 것도 좋은 선택입니다.', 'Find a brief opening in your schedule. Stepping away or listening to music you like can give your mind a little room.'],
       ['피로를 참아야 할 신호로 받아들이거나 점수에 맞춰 몸 상태를 짐작하지 마세요. 이 해석은 생활을 돌아보는 참고이며 건강 상태나 질환을 판단하지 않습니다.', 'Avoid treating tiredness as something to push through or guessing your condition from the score. This is a reflection on routines, not an assessment of health or illness.'],
     ],

@@ -4,7 +4,7 @@ import { lovePractice } from '../content/purpose-love.js';
 import { practice } from '../content/purpose-practice.js';
 import { focusPurposes } from '../content/daily-purpose-focus.js';
 import { otherPurposes } from '../content/daily-purpose.js';
-import { dailyTasks, reserveChecks } from '../content/daily-response.js';
+import { dailyTasks } from '../content/daily-response.js';
 import { hash } from '../engine/core.js';
 
 const example = ([headline,scene,action]) => {
@@ -27,7 +27,7 @@ const purposes=new Map();
 for (const [field,rules] of Object.entries(dailyTasks)) {
   const legacy=rules.map(row=>typeof row[0]==='string'?row:['task-'+hash(row[0].source),...row]);
   const all=[...(rolePurposes[field]??[]),...(focusPurposes[field]??otherPurposes[field]),...legacy];
-  purposes.set(field,all.map(([id,subject,accept,...rows])=>({id,subject,accept,precise:rolePurposes[field]?.some(r=>r[0]===id),rows:[
+  purposes.set(field,all.map(([id,subject,,...rows])=>({id,subject,precise:rolePurposes[field]?.some(r=>r[0]===id),rows:[
     ...rows.map(example),...(checks[id]??[]).map(example),
     ...(field==='love' ? lovePractice[id]??[] : []).map(example),
     ...(field==='health' ? [] : practice[id]??[]).map(([scene,action])=>example([titles[id],scene,action])),
@@ -45,17 +45,7 @@ export function dailyPurpose(field,reason) {
       best={...rule,index:match.index,term:match[0]};
     }
   }
-  if (!best) return null;
-  if (best.precise) return best;
-  const rows=[...best.rows];
-  for (const rule of purposes.get(field)) {
-    if (rule.id===best.id || !rule.subject.test(lead)) continue;
-    rows.push(...rule.rows.filter(r=>best.accept.test(r.action)));
-  }
-  for (const [subject,...row] of reserveChecks[field]) {
-    if (subject.test(lead) && best.accept.test(row[2])) rows.push(example(row));
-  }
-  return {...best,rows};
+  return best ?? null;
 }
 
 // Catalog access by explicit editorial ID. No text matcher participates.

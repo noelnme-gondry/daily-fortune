@@ -1,7 +1,6 @@
 import { interpretation, constrain, rhythmPlan } from './interpretation.js';
 import { repeatedOpening } from './reading-openings.js';
-// 무료 운세 한 분야의 한국어 풀이: 점수대에 맞는 결론 → 그 기간에 들어온 요인으로 이유 → 할 일 한 가지.
-// 결론과 할 일은 점수대 안에서만 고르므로 점수와 반대되는 문장이 나오지 않는다.
+// 결론의 표현은 날짜에 따라 바뀌어도 조언은 해당 분야의 근거에서만 얻는다.
 import { periodTrace } from './reading-decision.js';
 import { practiceScope, scopedChoices, scopedTitles } from '../content/grounded-practice.js';
 import { registerActions, registerExtra } from '../content/decision-tags.js';
@@ -18,7 +17,7 @@ const rotate = (list, seed) => list[((seed % list.length) + list.length) % list.
 
 // seed: 하루·한 주는 날짜 순번(연속한 날에 다른 문장), 달·해는 기간 열쇠의 해시
 // used: 같은 날 다른 분야에서 이미 쓴 이유 문장. 귀인처럼 모든 분야에 걸리는 요인이 일곱 번 반복되지 않게 한다.
-export function plainReading(cat, score, { main, counter, unit, seed, elW, used, actionSeed = seed * 3 + 2 }) {
+export function plainReading(cat, score, { main, counter, unit, seed, elW, used }) {
   const band = plainBand(score);
   const fill = text => text.replaceAll('{U}', unit);
   const reasons = [];
@@ -34,7 +33,7 @@ export function plainReading(cat, score, { main, counter, unit, seed, elW, used,
     title: fill(rotate(TITLE[cat][band], hash(`t${seed}`))),
     conclusion: fill(rotate(CONCLUSION[cat][band], seed)),
     reason: reasons.join(' '),
-    action: rotate(ACTION[cat][band], actionSeed),
+    action: unit === '날' ? '' : rotate(ACTION[cat][band], seed * 3 + 2),
   };
 }
 // Compare the field's daily scores, not the overall calendar. Tied
@@ -136,7 +135,7 @@ const moneyActions = {
 // contribution of the SAME driver and sign. Do not infer it from a total.
 const secondaryEffects={
   money:{양인:'양인(칼날)의 기운으로 비용을 나눌 때 각자 부담할 금액을 두고 다투기 쉽습니다.'},
-  health:{간충:'정면으로 부딪히는 기운인 간충으로 갈등이 생기면 긴장이 이어져 쉬거나 끼니를 챙길 때도 마음이 불편할 수 있습니다.'},
+  health:{간충:'정면으로 부딪히는 기운인 간충으로 갈등이 생기면 긴장이 이어져 쉬는 동안에도 마음이 불편할 수 있습니다.'},
 };
 export function locateEffects(reason, factors, timeline) {
   if (!timeline || !reason) return reason;
@@ -614,7 +613,8 @@ export function periodAdvice(context,weekly) {
     context.selection.intent.row=context.manuscript.id;
     return choice;
   }
-  const options=intent.rows.filter(row=>/[봐줘둬]\.$/.test(row.action) && !row.action.slice(0,-1).includes('.')
+  // 설명형 풀이도 그대로 사용한다. 반말 제안만 허용하면 지시문이 다시 선택된다.
+  const options=intent.rows.filter(row=>/(?:[봐줘둬]|니다|세요)\.$/.test(row.action) && !row.action.slice(0,-1).includes('.')
     && (row.action.match(/(?:다면|라면|으면|하면|되면|이면)(?=[, ])/g)?.length??0)<=1);
   if (!options.length) throw Error('No period action for '+id);
   const bank=options;

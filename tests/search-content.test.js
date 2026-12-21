@@ -1,3 +1,4 @@
+import { publishedDay } from '../src/domain/published-day.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -127,6 +128,7 @@ test('오늘·내일의 공개 예시는 해당 날짜의 실제 개인 운세�
         for (const mode of ['today', 'tomorrow']) {
           const date = mode === 'today' ? s.ctx.today : addDays(s.ctx.today, 1);
           const result = day(c, date, mode);
+          const stories = lang === 'ko' && publishedDay(c, result, mode);
           const path = `${lang === 'en' ? '/en' : ''}/${mode}/`;
           const html = s.render(path);
           assert.ok(html.includes(`data-example-date="${isoDate(date)}"`), path);
@@ -137,7 +139,9 @@ test('오늘·내일의 공개 예시는 해당 날짜의 실제 개인 운세�
             const before = previous.cats.find(item => item.key === cat.key).score;
             const points = lang === 'en' ? ' points' : '점', delta = cat.score - before;
             assert.ok(html.includes(`<tr data-day-area="${cat.key}"><th scope="row">${esc(cat.name)}</th><td>${before}${points}</td><td>${cat.score}${points}</td><td>${delta > 0 ? '+' : ''}${delta}${points}</td></tr>`), path);
-            for (const text of [cat.reading.basis, cat.reading.change, cat.reading.action]) assert.ok(html.includes(esc(text)), path);
+            const story = stories && stories[result.cats.indexOf(cat)];
+            const expected = story ? [story.headline, story.reason, story.scene, story.action, story.why, story.change] : [cat.reading.basis, cat.reading.change, cat.reading.action];
+            for (const text of expected.filter(Boolean)) assert.ok(html.includes(esc(text)), path);
           }
           assert.equal((html.match(/data-day-reading=/g) || []).length, 7);
           assert.ok(html.includes('aria-describedby="example-day-hint"'));

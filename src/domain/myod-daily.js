@@ -159,7 +159,7 @@ const links={
 // search at selection time. A direct and an offsetting response to the
 // same decision are peers unless the manuscript requires a signed pair.
 const secondary={
-  health:{표현:'소음 화면 긴장 자세 식사 수면 생각',변동:'약속 피곤 이동 시간',검토:'화면 수면 자세',분배:'속도 동행 체력 활동'},
+  health:{표현:'소음 화면 긴장 자세 휴식 수면 생각',변동:'약속 피곤 이동 시간',검토:'화면 수면 자세',분배:'속도 동행 체력 활동'},
   money:{분배:'대금 거래 납부 내역 한도',협업:'모임 거래 조건 선결제 비용 대금 정산 합의 분배 일감 정보 한도 소개 수입 만남 공동',관심:'만족 만남 초대 선물 소개 비용 일감 실험 조건 기술',검토:'기간 한도 기한 변경 정기'},
   career:{표현:'보고 역할 제안 의견 발표 수정',변동:'마감 재촉 대안',협업:'동료 인계 역할',평가:'의견 합의 성과 발표 신뢰 제안 도전 기회 근거자료 연결고리',확장:'대안 제안 배움 기회 도전 소개 질문 전수 동료'},
   study:{유지:'계획 자료 암기 숫자 마감',검토:'출처 배점 문서 구조 연습',변동:'중단 접수 시험',표현:'자료 저장 발표 질문 설명 구조 반례 글쓰기 문서 출처 정리 연습 시험 응용 분석'},
@@ -244,8 +244,8 @@ export function resolveDailyResponse(input,neighbors,impacts,selection,reason=""
   if (purpose) {
     selection.task=purpose.term;
     selection.purpose=purpose.id;
-    const eligible=purpose.precise ? [] : candidates.filter(x=>x.source===source && purpose.accept.test(x.row.action));
-    const bank=[...eligible,...purpose.rows.map(row=>({row,via:'reserve',source}))];
+    // 문장에 같은 단어가 있어도 다른 주제의 후보를 가져오지 않는다.
+    const bank=purpose.rows.map(row=>({row,via:'reserve',source}));
     const unseen=bank.find(x=>available(x.row));
     // Exhaustion can change the example, never the purpose.
     const distance=x=>Math.min(...neighbors.filter(r=>{
@@ -300,7 +300,7 @@ const scenesFor = {
     응용:'근거 연결고리 예시 정의 도식 배점 반례 분량 규정 출처 순서 구조 계획 분석 자료 조언 정리 연습 질문 기억 탐구 협력 몰입 응용 설명 글쓰기 시험',
   },
   health:{
-    회복:'축소 교환 중간점검 도구 이완 멈춤 나눔 안배 소음 빈틈 환기 전환 생활 여백 무리 피곤 약속 속도 기복 식사 자세 쉼 활동 이동 리듬 회복 환경 시간 동행 여유 부담 준비 소모 긴장 활동량 몸풀기 경직',
+    회복:'축소 교환 중간점검 도구 이완 멈춤 나눔 안배 소음 빈틈 환기 전환 생활 여백 무리 피곤 약속 속도 기복 휴식 자세 쉼 활동 이동 리듬 회복 환경 시간 동행 여유 부담 준비 소모 긴장 활동량 몸풀기 경직',
     긴장:'축소 교환 중간점검 도구 이완 멈춤 나눔 경직 몸풀기 안배 수면 소음 빈틈 전환 화면 생활 여백 무리 피곤 약속 속도 생각 기복 자세 쉼 활동 이동 시간 부담 준비 소모 긴장',
   },
 };
@@ -483,7 +483,7 @@ const applications = {
     ],
   },
   비견: { move: [['교대','비견 덕분에 동행과 역할을 나누면 낯선 곳에서도 여유가 생깁니다']] },
-  식신: { health: [['간식','식신 덕분에 잠시 쉬면서 허기를 달래면 하던 일을 이어 가기 수월합니다']] },
+  식신: { health: [['쉼표','식신 덕분에 긴장을 풀고 잠시 쉬어 갈 여유가 생깁니다']] },
   역마: {
     move: [
       ['동행 초대 만남 추천 경험', '역마(이동)가 들어와 직접 찾아간 자리에서 반가운 인연을 만날 수 있습니다'],

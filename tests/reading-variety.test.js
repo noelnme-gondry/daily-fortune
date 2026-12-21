@@ -142,6 +142,17 @@ test('행동 예시는 관련 요인 안에서 순환하고 한영의 주제가 
   }
 });
 
+test('과거 운세 공유 링크는 원래 점수와 새 제목을 함께 표시한다', () => {
+  for (const [old, title] of [['입맛이 도는 날','활력이 돌아오는 날'],['A shared meal may feel special','편안한 대화 속에 드러나는 호감'],['하루의 초점 · 한 끼에서 찾는 작은 즐거움','하루의 초점 · 기운을 추스르는 여유']]) {
+    const query = new URLSearchParams({ k: 'today', s: '65', h: old });
+    assert.equal(parseShare(query).title, title);
+    assert.match(parseShare(query).big, /65/);
+    assert.doesNotMatch(withLanguage('en', () => parseShare(query)).title, /meal|food/);
+    query.set('h','임의 내용 ' + old);
+    assert.equal(parseShare(query), null);
+  }
+});
+
 test('모든 새 제목과 기존 공유 링크가 언어를 바꿔도 보존된다', () => {
   for (const kind of ['today', 'tomorrow', 'week']) {
     const ko = readingHeadlines(kind), en = withLanguage('en', () => readingHeadlines(kind));

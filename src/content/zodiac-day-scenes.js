@@ -565,7 +565,7 @@ export const ZODIAC_DAY_SCENES = {
         headline: ['기분 따라 사고 싶다면 하루만 미루세요', 'Give an impulse purchase a little time'],
         favorable: ['마음이 가라앉은 뒤 더 흡족한 선택을 하겠습니다.', 'You may make a more satisfying choice once the mood passes.'],
         careful: ['마음이 답답한 날엔 평소 지나치던 물건에도 손이 가기 쉽습니다.', 'On a frustrating day an ordinary purchase can seem unusually appealing.'],
-        advice: ['장바구니에 담아 두고 내일도 갖고 싶은지 다시 보세요.', 'Let the feeling settle and see whether you still want to spend.'],
+        advice: ['마음이 급할 때는 시간을 두고 꼭 필요한 지출인지 살펴보세요.', 'Let the feeling settle and see whether you still want to spend.'],
         caution: ['기분 풀이로 쓴 돈이 뒤늦은 짐이 될 수 있습니다.', 'An impulse bought for a lift may weigh on you later.'],
       },
       {

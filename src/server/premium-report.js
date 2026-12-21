@@ -1,6 +1,5 @@
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { dialogue, dialogueKeys } from '../content/partner-dialogue.js';
-import { periodPractice } from '../domain/period-practice.js';
 import { readFileSync } from 'node:fs';
 import { READING_CHAPTERS, READING_TOPICS, topicEvidence, monthPractices, readingSentences, ELEMENT_PRACTICE, TEN_GOD_PRACTICE, COMPAT_PRACTICE } from '../domain/premium-reading.js';
 import { lifeEventDetails } from '../domain/life-event-detail.js';
@@ -58,10 +57,10 @@ function tojeongCautions(reading) {
 export function tojeongPremium(r, reading) {
   const l = r.birth.lunar, v = r.values;
   const cautions = tojeongCautions(reading);
-  const practices = monthPractices(reading, r.code);
+  const practices = monthPractices(reading);
   const months = Array.from({ length: 12 }, (_, i) => {
     const text = reading.months[i + 1], practice = practices[i];
-    return fold(`음력 ${i + 1}월 풀이`, practice?.name || '월별 원문', prose(text) + (practice ? `<div class="reading-month-help"><h4>이 달을 내 생활에 비춰 보기</h4>${p('원문의 ‘' + practice.source + '’에서 골라 본 행동입니다.')}${p(practice.action)}</div>` : ''), i === 0, `tj-month-${i + 1}`);
+    return fold(`음력 ${i + 1}월 풀이`, practice?.name || '월별 원문', prose(text) + (practice ? `<div class="reading-month-help"><h4>이 달을 내 생활에 비춰 보기</h4>${p('원문의 ‘' + practice.source + '’에 관한 질문입니다.')}${p(practice.action)}</div>` : ''), i === 0, `tj-month-${i + 1}`);
   }).join('');
   return chapter('tojeong', 'annual', `<p class="reading-intro">나의 괘 <b class="tojeong-code">${r.code}</b> · ${r.targetYear}년</p><p class="hint">${esc(TOJEONG.readingNote)}</p>${reading.interpretation ? p(reading.interpretation) + '<h3>원문</h3>' : ''}<div class="reading-prose">${prose(reading.chongun)}</div>${exercise('총운에서 내 상황과 닮은 대목 하나와 아직 맞지 않는 대목 하나를 골라 보세요. 어떤 조건이 달라지면 생각이 바뀔지도 함께 적으면 한 해를 돌아볼 기준이 됩니다.', '올해 가장 신경 쓰이는 일은 무엇이고, 그중 내가 바꿀 수 있는 것은 무엇인가요?')}`)
     + chapter('tojeong', 'themes', p('같은 괘의 총운과 월별 원문을 여섯 주제로 모았습니다. 인용된 대목과 생활 질문을 함께 읽어 보세요. 원문에 없는 분야의 운을 새로 만들어 판단하지 않습니다.') + topicsView(reading))
@@ -93,7 +92,7 @@ export function lifetimePremium(r, c, person, today) {
     + chapter('lifetime', 'cycles', p('대운은 10년 단위로 읽는 흐름입니다. 나이는 대운 시작 나이이며 계산 기준과 원국은 마지막 장에서 확인할 수 있습니다. 각 시기를 펼치면 십신의 뜻과 생활에 적용할 방법을 볼 수 있습니다.') + cycles)
     + chapter('lifetime', 'years', fold('15년 전체 흐름 비교', '선정된 해뿐 아니라 모든 해의 종합·금전·애정 점수', annualTable([c], [person.name || '나'], today, 15)) + events)
     + chapter('lifetime', 'basis', p(timeNote(c)) + chartCard(c, person, today))
-    + closingView('lifetime', [{ basis: `내 성향에서 다듬을 점: ${dm.weaknesses.join(', ')}`, action: dm.advice }, { basis: `균형을 살펴볼 주제: ${balance.focus}`, action: periodPractice(['study-routine', 'study-explain', 'career-priority', 'career-scope', 'love-listening'][r.roles.yong], c.dm) }]);
+    + closingView('lifetime', [{ basis: `내 성향에서 다듬을 점: ${dm.weaknesses.join(', ')}`, action: dm.advice }, { basis: `균형을 살펴볼 주제: ${balance.focus}`, action: balance.question }]);
 }
 
 const practicePrompts = {
@@ -162,7 +161,6 @@ export function compatibilityPremium(r, a, b, people, today) {
   const eventList = items => items.length ? items.map(item => `<div class="reading-year"><h4>${item.y}년 · ${pillarLabel(item.pillar)}</h4>${p(item.why)}</div>`).join('') : p('비교 기간에 선정 기준을 넘는 신호가 없습니다. 실제 결혼·출산의 가능성이나 결과를 뜻하지 않습니다.');
   const dates = marriage.some(v => v.y === r.events.bestYear) ? (r.events.weddingDates.length ? list(r.events.weddingDates.map(d => `${d.label} · ${pillarLabel(d.pillar)}일 · ${d.lunar}`)) : p('해당 연도에 남아 있는 추천 날짜가 없습니다.')) : p('결혼 신호가 선정 기준을 넘지 않아 날짜를 추천하지 않습니다.');
   const minimum = Math.min(...r.cats.map(cat => cat.score));
-  const topics = { love: 'love-plans', talk: 'social-reply', personality: 'social-boundary', money: 'money-shared', family: 'social-roles' };
   const lower = r.cats.filter(cat => cat.score === minimum);
   const strongest = Math.max(...r.cats.map(cat => cat.score));
   const upper = r.cats.filter(cat => cat.score === strongest);
@@ -196,7 +194,7 @@ export function compatibilityPremium(r, a, b, people, today) {
     : `두 사람의 금전운 평균이 상대적으로 높은 해는 ${moneyYears}이에요. 두 사람이 함께 세운 계획에 필요한 준비 기간을 거꾸로 짚어 보세요.`;
   const lowest = lower.map(cat => ({
     basis: `${cat.name} ${cat.score}점 · 다섯 분야 중 가장 낮은 점수`,
-    action: periodPractice(topics[cat.key], [a.dm, b.dm, cat.key].join('|')),
+    action: COMPAT_PRACTICE[cat.key].question,
   }));
   return chapter('compatibility', 'together', `<div class="reading-score-head"><p class="reading-intro">${esc(r.headline)}</p><p><strong>${r.total}</strong>점</p></div>${r.lines.map(p).join('')}<div class="reading-duo">${[a, b].map((c, i) => `<article><h3>${esc(people[i].name || (i ? '상대' : '나'))}의 기본 성향</h3>${p(T.dayMaster[c.dm].summary)}${p(T.dayMaster[c.dm].advice)}</article>`).join('')}</div><p class="hint">종합과 분야별 점수는 원국 관계를 해석한 값이며 관계 만족도나 결혼 성공 확률이 아닙니다.</p>`)
     + chapter('compatibility', 'areas', areas)
