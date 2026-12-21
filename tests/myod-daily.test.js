@@ -172,16 +172,13 @@ test('개인 일간 · A와 영어는 유지하고 B 한국어에만 7개 완성
     globalThis.document.documentElement.dataset.design = 'B';
     const html = render(report);
     assert.equal((html.match(/class="m-symbols"/g) || []).length, 7);
-    for (const x of myodDailyReadings(chart, report)) {
-      for (const text of [x.headline, x.reason, x.scene, x.action, x.change]) assert.ok(html.includes(text));
+    assert.equal((html.match(/class="daily-outlook"/g) || []).length,7);
+    assert.doesNotMatch(html, /주근거|함께 먹|끼니|골라 봐|해 봐\./);
+    for (const [dayType,word] of [['tomorrow','내일의'], ['dated',date.m+'월 '+date.d+'일']]) {
+      const result = dayView(report, {chart, dayType});
+      assert.ok(result.includes(word+' 행운 조합'));
+      assert.doesNotMatch(result, /오늘의 행운 조합|주근거|골라 봐/);
     }
-    assert.match(html, /돌려받/);
-    const tomorrow = dayView(report, { chart, dayType: 'tomorrow' });
-    const dated = dayView(report, { chart, dayType: 'dated' });
-    assert.match(tomorrow, /내일 사려고 찜해 둔 게 있어/);
-    assert.match(tomorrow, /그 돈이 모레 들어와도 괜찮을 만큼만 내일 쓸 돈으로/);
-    assert.match(dated, /그날 사려고 찜해 둔 게 있어/);
-    assert.match(dated, /그 돈이 다음 날 들어와도 괜찮을 만큼만 그날 쓸 돈으로/);
     assert.equal(render(report), html);
     assert.doesNotMatch(html, /이럴 땐 이렇게/);
     withLanguage('en', () =>

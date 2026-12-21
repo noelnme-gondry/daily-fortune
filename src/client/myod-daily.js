@@ -43,15 +43,13 @@ export function myodSymbols({ lucky, date }, dayType) {
 }
 
 export function myodDailyBody(story, symbols) {
-  const slots={main:'주근거',counter:'반대 근거',support:'보조 근거'};
-  const sources={year:'올해',month:'이달',previousDay:'전날'};
-  const labels=story.evidence?.map(e=>[sources[e.source],e.id,e.value>0?'도움':'부담',slots[e.slot]].filter(Boolean).join(' '));
   return `<div class="daily-reading-body is-plain">
     <p class="daily-outlook" data-daily-outlook>${esc(story.headline)}</p>
-    ${labels?.length ? '<small class="daily-evidence">'+esc(labels.join(' · '))+'</small>' : ''}
+
     <p class="daily-reason" data-daily-basis>${esc(story.reason)}</p>
-    <p class="m-daily-scene">${esc(story.scene)}</p>
-    <p class="m-daily-advice" data-daily-action>${esc(story.action)}</p>
+    ${story.scene ? '<p class="m-daily-scene">'+esc(story.scene)+'</p>' : ''}
+    ${story.action ? '<p class="m-daily-advice" data-daily-action>'+esc(story.action)+'</p>' : ''}
+    ${story.why ? '<details class="daily-evidence"><summary>풀이의 바탕</summary>'+esc(story.why)+'</details>' : ''}
     <p class="daily-change" data-daily-change>${esc(story.change)}</p>
     ${symbols}
   </div>`;

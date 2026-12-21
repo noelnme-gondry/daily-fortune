@@ -24,17 +24,13 @@ for (const lang of ['ko', 'en']) {
     await expect(entry).toBeInViewport();
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${prefix}/tti/today/$`));
-    // The server also provides a working detail link before the dialog module loads.
-    // This scenario exercises the enhanced dialog, so wait for the destination document.
     await page.waitForLoadState('load');
     const signs = page.locator('main .tti-row');
     await expect(signs).toHaveCount(12);
     expect((await events()).filter(e => e.name === 'zodiac_quick_view')).toHaveLength(0);
     await signs.first().getByRole('link').press('Enter');
-    const reading = page.getByRole('dialog');
-    await expect(reading).toBeVisible();
-    expect((await events()).filter(e => e.name === 'zodiac_quick_view')).toMatchObject([{ params: { tool: 'zodiac', entry_point: 'zodiac_today' } }]);
-    await reading.locator('a.btn.ghost').click();
+    await expect(page.locator('.tti-week-list li')).toHaveCount(7);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${prefix}/tti/today/[^/]+/$`));
     await expect(page.locator('h1')).toBeVisible();
     expect((await events()).filter(e => e.name === 'select_content' && e.params.content_type === 'zodiac_week_detail')).toHaveLength(1);

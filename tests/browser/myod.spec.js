@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildChart, day, yearMonths, week, todayKST, isoDate, addDays } from '../../src/engine/index.js';
 import { bookPromotion } from '../../src/site/book-promotion.js';
-import { myodWeekText } from '../../src/domain/myod-week.js';
 import { DESIGN_KEY } from './helpers/design.js';
 import { contrastRatios } from './helpers/contrast.js';
 
@@ -20,7 +19,7 @@ async function seed(page, variant) {
   await expect(page.locator('html')).toHaveAttribute('data-design',variant);
 }
 async function expectLuckyTitles(root, title) {
-  await expect(root.getByRole('complementary', { name: title, exact: true })).toHaveCount(7);
+  await expect(root.getByRole('complementary', { name: title, exact: true })).toHaveCount(await root.locator('.seven-picks').count() ? 1 : 7);
   await expect(root.locator('.m-symbols strong')).toHaveText(Array(7).fill('✦ ' + title));
 }
 
@@ -46,7 +45,8 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await form.locator('#a-time').fill('14:30');
   await form.locator('#a-name').fill('하늘');
   await form.locator('[type=submit]').click();
-  await expect(page.locator('#result .m-daily-scene')).toHaveCount(7);
+  await expect(page.locator('#result .seven-picks a')).toHaveCount(7);
+  await expect(page.locator('.seven-readings > .daily-cat:visible')).toHaveCount(1);
   await expect(inputLead).toBeHidden();
   await expect(page.locator('.m-public-reading')).not.toHaveAttribute('open', '');
   await expect(page.locator('#public-example')).toBeHidden();
@@ -66,7 +66,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await expect(active).toHaveCSS('text-decoration-line', 'none');
   await expect(active).toHaveCSS('background-color', 'rgb(40, 72, 221)');
   await expect(form).toBeHidden();
-  const banner = page.locator('#reading-study + [data-reading-offer]');
+  const banner = page.locator('.seven-readings + [data-reading-offer]');
   await expect(banner).toHaveCount(1);
   await expect(page.locator('[data-reading-offer]')).toHaveCount(1);
   await expect(banner.locator('button:visible, details, dialog')).toHaveCount(0);
@@ -132,7 +132,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
       await expect(readings).toHaveCount(7);
       const today=todayKST();
       const chart=buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
-      const expected=week(chart,today,{formatWeek:myodWeekText});
+      const expected=week(chart,today);
       const dates=await page.locator('#result .week [data-reading-date]').evaluateAll(nodes=>nodes.map(n=>n.dataset.readingDate));
       const day=new Date(Date.UTC(today.y,today.m-1,today.d)).getUTCDay();
       const monday=addDays(today,-((day+6)%7));
@@ -143,8 +143,8 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
       await expect(readings).toHaveText(expected.cats.map(c=>c.text));
       for (const [i,reading] of (await readings.allTextContents()).entries()) {
         const values=expected.days.map(d=>d.cats[i]);
-        expect(reading).toMatch(/^.+한 주(?:야\.|라 |지만 |인데 )/);
-        expect(reading).not.toMatch(/니다\.|세요\.|오늘|이번 달|undefined|NaN/);
+        expect(reading).toMatch(/점.*니다\./);
+        expect(reading).not.toMatch(/해 봐\.|끼니|메뉴|undefined|NaN/);
         for (const extreme of new Set([Math.min(...values),Math.max(...values)])) {
           expect(reading).toContain(extreme+'점');
           if (Math.min(...values)!==Math.max(...values)) {
@@ -162,7 +162,8 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
     }
   }
   await page.goto('/today/');
-  await expect(page.locator('#result .m-daily-scene')).toHaveCount(7);
+  await expect(page.locator('#result .seven-picks a')).toHaveCount(7);
+  await expect(page.locator('.seven-readings > .daily-cat:visible')).toHaveCount(1);
   await expect(inputLead).toBeHidden();
   await page.locator('.m-profile-actions [data-edit-profile]').click();
   await expect(inputLead).toBeVisible();

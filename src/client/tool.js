@@ -10,7 +10,7 @@ import { languagePath } from '../site/locale.js';
 import { myodIlju } from '../content/myod-ilju.js';
 import { ILJU_TAG } from '../content/knowledge.js';
 import { load, save, removeSaved, sessionLoad, sessionSave, takeLegacy, toEngine, listPeople, profileLabel, withProfileReference } from './profile.js';
-import { showProfileGuide } from './profile-navigation.js';
+import { showProfileGuide, refreshReader } from './profile-navigation.js';
 import { readingControls, applyReadingPreferences, wireReadingPreferences } from './reading-preferences.js';
 import { chartCard, dayView, weekView, monthView, yearView, manseOverview, manseView } from './views.js';
 import { resultShareHtml, wireShare } from './share.js';
@@ -27,7 +27,6 @@ import { observeView } from './view-tracking.js';
 import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
 import { myodEnabled } from '../domain/design-experiment.js';
-import { myodWeekText } from '../domain/myod-week.js';
 import { initCommerceLists } from './purchase-analytics.js';
 import { arrangeReadingForm, personalizeOffer, showMonthOffer } from './myod-reading.js';
 
@@ -112,7 +111,7 @@ export async function mount(root) {
   wireReadingPreferences(out);
   let updateMonthOffer;
   wireReadingNavigation(out, key => {
-    if (updateMonthOffer?.(key)) initCommerceLists();
+    if (key !== 'summary' && updateMonthOffer?.(key)) initCommerceLists();
   });
   rankTool?.wireRankReveal(out);
   if (handoff) {
@@ -227,7 +226,7 @@ export async function mount(root) {
       html += dayView(res, { scope: 'reading', chart: ca, dayType });
     }
     else if (mode === 'week') {
-      res = week(ca, today, compact && !isEnglish() ? { formatWeek: myodWeekText } : undefined);
+      res = week(ca, today);
       html += weekView(res, today);
     }
     else if (mode === 'month') { res = month(ca, today.y, today.m); html += monthView(res, today); }
@@ -264,7 +263,7 @@ export async function mount(root) {
       if (mode !== 'today') return personalizeOffer(offer, ca, edition);
       const hashArea = location.hash.match(/^#reading-([a-z]+)$/)?.[1];
       updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, hashArea || offerArea,
-        out.querySelector('.daily-cats > .daily-cat'));
+        out.querySelector('.daily-cats'));
     } : null;
     renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, renderOffer);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
@@ -484,11 +483,12 @@ export async function mount(root) {
   $('[data-delete-profile]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = false; $('[data-confirm-delete-all]', form).focus(); });
   $('[data-cancel-delete-all]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); });
   $('[data-confirm-delete-all]', form).addEventListener('click', async () => {
-    try { await removeSaved(); a0 = b0 = null; if (compact) await refreshPeople(); persist.checked = false; refreshSaveButton?.(); if (savedEntry) savedEntry.hidden = true; try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* 접근 제한 */ } storageStatus.textContent = tr("이 기기의 저장한 사람과 나·상대 정보를 모두 삭제했습니다. 토정비결 정보는 유지됩니다. 화면의 입력은 다음 이동까지만 남습니다.", "Deleted all saved people and both saju profiles. Your Tojeong details are unchanged. The current form remains until you leave this page."); $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); }
+    try { await removeSaved(); await refreshReader(); a0 = b0 = null; if (compact) await refreshPeople(); persist.checked = false; refreshSaveButton?.(); if (savedEntry) savedEntry.hidden = true; try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* 접근 제한 */ } storageStatus.textContent = tr("이 기기의 저장한 사람과 나·상대 정보를 모두 삭제했습니다. 토정비결 정보는 유지됩니다. 화면의 입력은 다음 이동까지만 남습니다.", "Deleted all saved people and both saju profiles. Your Tojeong details are unchanged. The current form remains until you leave this page."); $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); }
     catch { storageStatus.textContent = tr("삭제에 실패했습니다. 저장소 접근을 허용한 뒤 다시 시도해 주세요.", "Could not delete saved details. Allow browser storage and try again."); }
   });
   async function remember(a, b) {
     const temporary = sessionSave('a', a) && (!b || sessionSave('b', b));
+    if (temporary) refreshReader();
     if (compact && temporary && !persist.checked) {
       a0 = a;
       picker('a').value = '';

@@ -53,11 +53,9 @@ for (const lang of ['ko', 'en']) {
     await expect(page.locator('.tti-list')).not.toContainText(detail.story);
     await expect(page.locator('.tti-list .tti-reading-headline').nth(1)).toHaveText(headline);
     await page.locator('.tti-name').nth(1).click();
-    await expect(page.locator('dialog[open] .tti-reading-headline')).toHaveText(headline);
-    await expect(page.locator('dialog[open] .tti-story')).toHaveText(detail.story);
-    const basis = page.locator('dialog[open] .tti-reading-basis');
+    const basis = page.locator('main details.tti-reading-basis');
+    await basis.locator('summary').click();
     await expect(basis.locator('.tti-factors')).toBeVisible();
-    await page.locator('dialog[open] [data-ga-cta="zodiac_week_detail"]').click();
     await expect(page).toHaveURL(new RegExp(prefix + '/tti/today/ox/$'));
     await expect(page.locator('main .tti-story')).toHaveText(detail.story);
     await expect(page.locator('.tti-daily-field p')).toHaveText(lang==='ko' ? Object.values(detail.areas) : detail.areas.map(area => area.text));

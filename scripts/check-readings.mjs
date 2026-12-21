@@ -185,8 +185,8 @@ function premium(input, c, id, today) {
   distinct('2부 시기 해설', halves, id);
   distinct('2부 연도·점수 제외', halves.map(t=>t.replace(/\d+/g,'')), id);
   const cards = matches(html, /<article class="book-month-card [^"]+">([\s\S]+?)<\/article>/g);
-  assert.equal(cards.length, 13);
-  const summary = cards.slice(1).map(x => x.match(/class="book-lead">[^<]+<\/p><p>([^<]+)<\/p>/)?.[1]);
+  assert.equal(cards.length, 12);
+  const summary = cards.map(x => x.match(/class="book-lead">[^<]+<\/p><p>([^<]+)<\/p>/)?.[1]);
   distinct('3부 월별 총평', summary, id);
   distinct('3부 월·점수 제외',summary.map(t=>t.replace(/\d+/g,'')),id);
   const yearAreas = matches(html.split('id="year-areas"')[1].split('id="year-months"')[0], /<article class="book-area">[\s\S]*?<p>([^<]+)<\/p>/g);
@@ -203,7 +203,7 @@ function premium(input, c, id, today) {
   for (const key of E.CATS) {
     const peak = bookPreview(months, key);
     const inPage = s => s.includes(peak.name + ' ' + peak.score + '점</h5><p>' + peak.text + '</p>');
-    check('미리보기 미수록', Number(!(inPage(cards[peak.m]) || (key === 'career' && inPage(cards[0])))),1,0,id+key);
+    check('미리보기 미수록', Number(!inPage(cards[peak.m - 1]) || cards.filter(inPage).length !== 1),1,0,id+key);
   }
   const rows = matches(html.split('id="tojeong-together"')[1].split('id="tojeong-year"')[0], /<\/b><span>([^<]+)<\/span>/g);
   assert.equal(rows.length,12);

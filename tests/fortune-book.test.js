@@ -18,7 +18,9 @@ test('결제 전 직장운 한 쪽은 운세책 3부에 실리는 카드 원문 
   assert.equal((card.match(/<article/g) || []).length, 1);
   assert.match(card, /직장운이 가장 높은 달/);
   const third = paid.reports.book.split('id="part-3"')[1].split('id="part-4"')[0];
-  assert.ok(third.includes(card));
+  const passage = card.match(/<h5>[^<]+<\/h5><p>([^<]+)<\/p>/)[1];
+  assert.equal(third.split(passage).length - 1, 1);
+  assert.equal((third.match(/<article class="book-month-card /g) || []).length, 12);
   assert.equal(paid.excerpt, undefined);
 });
 

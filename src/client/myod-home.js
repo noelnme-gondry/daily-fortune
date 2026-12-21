@@ -54,7 +54,7 @@ export function compactHome(sample) {
   const headline = document.createElement('h2');
   headline.textContent = overview.querySelector('h3').textContent;
   const badge = document.createElement('span');
-  badge.textContent = tr('가상 인물 예시', 'Fictional example');
+  badge.textContent = tr('출생 정보로 계산한 풀이', 'Fictional example');
   const label = score.querySelector('span');
   label.textContent = tr('종합', 'Overall');
   score.prepend(label);

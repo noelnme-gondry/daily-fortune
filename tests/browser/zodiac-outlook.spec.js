@@ -16,7 +16,7 @@ for (const lang of ['ko', 'en']) {
     await expect(page.locator('.zodiac-hero')).toContainText(annual.summary);
     await expect(page.locator('.cats-static .cat > p')).toHaveText(annual.cats.map((c) => c.text));
     await expect(page.locator('.cats-static .cat-top .num')).toHaveText(annual.cats.map((c) => String(c.score)));
-    const annualBasis = page.locator('main .tti-reading-basis').first();
+    const annualBasis = page.locator('main .tti-reading-basis').filter({hasText:annual.basis});
     await expect(annualBasis.locator('p').first()).toBeVisible();
     await expect(annualBasis.locator('p').first()).toHaveText(annual.basis);
     await expect(annualBasis.locator('p').first()).toBeVisible();
@@ -36,7 +36,7 @@ for (const lang of ['ko', 'en']) {
     await page.locator('.tti-daily-fields nav a[href="#zodiac-rat-love"]').click();
     await expect(page.locator('#zodiac-rat-love')).toBeInViewport();
     const dailyBasis = page.locator('main .tti-reading-basis');
-    await expect(dailyBasis.locator('.tti-factors')).toBeVisible();
+    await dailyBasis.locator('summary').click();
     await expect(dailyBasis.locator('.tti-factors')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });

@@ -1,6 +1,4 @@
 import { josa } from '../engine/core.js';
-import { periodChoices } from './period-practice.js';
-import { READING_ACTIONS } from '../content/reading-actions.js';
 
 // When a ten-god theme returns, connect it to another decision instead of
 // reprinting the same general description. Both variants follow its polarity.
@@ -195,22 +193,22 @@ export function monthContext(month, months) {
   return `지난달과 차이가 가장 큰 분야는 ${moves.map(x => x.name + ' ' + largest + '점 ' + (x.change > 0 ? '상승' : '하락')).join('·')}이에요.`;
 }
 
-// When two calendars disagree, prefer a reversible step in the weaker area.
-// Keep each suggestion tied to an actual category and unique inside this book.
+// Interpret changes in the actual solar-month scores. The lunar reading
+// determines which area to discuss, never the direction of its change.
+const trends = {
+  career: ['일이 더디게 풀려도 그간 쌓은 평판까지 흔들리는 것은 아닙니다.', '이미 맡아 온 일에서 실력을 보일 때입니다.', '그동안 들인 수고가 주위의 눈에 띄기 시작합니다.'],
+  money: ['이미 약속한 지출이 새로 들어올 수입보다 먼저 마음에 걸릴 수 있습니다.', '정기적인 수입과 지출이 지난달과 비슷한 흐름을 보입니다.', '미뤄졌던 정산이나 보수에 관해 이야기를 나눌 여지가 생깁니다.'],
+  love: ['서로에게 기대한 만큼 마음이 전해지지 않아 아쉬움이 남기 쉽습니다.', '한결같은 태도에서 서로의 진심을 읽을 수 있습니다.', '한동안 꺼내지 못했던 속마음을 전하기가 한결 수월해집니다.'],
+  move: ['여러 곳을 오갈수록 예상보다 시간이 더 들기 쉽습니다.', '자리를 옮길 때의 득실은 지난달과 비슷합니다.', '낯선 곳에 적응하는 부담이 조금씩 덜어집니다.'],
+  health: ['바쁜 시기를 지나며 미뤄 둔 휴식이 아쉬워질 수 있습니다.', '익숙한 생활 리듬을 유지하기에 무리가 적은 때입니다.', '한동안 버겁던 일상에 조금씩 여유가 돌아올 수 있습니다.'],
+  social: ['친한 사이에서도 서로의 사정을 헤아릴 여유가 줄어들 수 있습니다.', '오래 쌓은 신뢰가 관계의 중심을 잡아 줍니다.', '한동안 소식이 뜸했던 인연과 다시 가까워질 여지가 있습니다.'],
+  study: ['익숙한 내용일수록 세부 조건을 지나치기 쉽습니다.', '공들여 익힌 내용을 차분히 다지는 때입니다.', '따로 익혀 둔 지식이 이어지면서 막혔던 부분을 이해하기 쉬워집니다.'],
+};
 export function togetherAdvice(month, tone, lunarTone, used, prior, comparisons=new Map()) {
   const favorable = (tone === 'good' || lunarTone === 'good') && ![tone,lunarTone].includes('low');
   const mixed = tone === 'mid' && lunarTone === 'mid';
   const ranked = [...month.cats].sort((a,b) => b.score - a.score);
   const area = favorable || mixed ? ranked[0] : ranked.at(-1);
-  const aim=favorable ? ['expression','peer'] : mixed ? ['learning','wealth'] : ['change','duty'];
-  const options = READING_ACTIONS[area.key].map(([id,themes])=>({
-    choices:periodChoices(area.key+'-'+id),fit:themes.filter(t=>aim.includes(t)).length,
-  })).sort((a,b)=>b.fit-a.fit).flatMap(group=>group.choices);
-  if (area.key==='health') options.push(['예정된 외출 사이에 잠깐 앉을 자리가 있는지 먼저 살펴보세요.', null, 'rest-stop']);
-  const tip = options.find(([text,,intent]) => !used.has(text) && !used.has(intent));
-  if (!tip) throw Error('No unused practice for ' + area.key);
-  used.add(tip[0]);
-  used.add(tip[2]);
   const others = ranked.filter(x=>x.score!==area.score);
   // Compare against a contrasting trend. Exposure only breaks ties
   // among fields moving in the same direction relative to the focus.
@@ -221,10 +219,12 @@ export function togetherAdvice(month, tone, lunarTone, used, prior, comparisons=
     Number(used.has(pair(a)))-Number(used.has(pair(b))) ||
     Math.abs(delta(b)-delta(area))-Math.abs(delta(a)-delta(area)))[0];
   if (other) used.add(pair(other));
-  const premise = tone===lunarTone ? '두 풀이가 같은 방향이에요' :
-    (tone==='low'||lunarTone==='low') ? (tone==='low'?'사주 쪽에서 주의를 당부해요':'토정비결 쪽에서 주의를 당부해요')
-      : (tone==='good'?'사주 쪽에서 기회가 보여요':'토정비결 쪽에서 기회가 보여요');
-  const compare = other ? other.name+'('+other.score+'점)보다 '+(area.score>other.score?'여유가 있는':'신경 쓸')+' 분야는 ' : '일곱 분야가 동점이고 그중 하나는 ';
+  const premise = tone===lunarTone ? '사주와 토정비결의 흐름이 일치하며' :
+    (tone==='low'||lunarTone==='low') ? (tone==='low'?'사주에서 신중함을 강조하는 달로':'토정비결에서 신중함을 강조하는 달로')
+      : (tone==='good'?'사주에서 기회가 보이는 달로':'토정비결에서 기회가 보이는 달로');
+  const trend = trends[area.key][Math.sign(delta(area))+1];
+  const tip = prior && !used.has(trend) ? ' '+trend : '';
+  if (tip) used.add(trend);
   const changes=[area,other].flatMap(field=>{
     const before=field && prior?.cats.find(c=>c.key===field.key);
     if (!before) return [];
@@ -232,14 +232,16 @@ export function togetherAdvice(month, tone, lunarTone, used, prior, comparisons=
     return [field.name+' '+(!diff?'변동 없음':Math.abs(diff)+'점 '+(diff>0?'상승':'하락'))];
   });
   const change=changes.length?' (지난달 대비 '+changes.join(', ')+')':'';
-  const basis=premise+' — '+compare+area.name+'('+area.score+'점)이에요'+change;
-  if (!other) return basis+'. '+tip[0];
+  const basis = premise+', '+(other
+    ? area.name+'은 '+area.score+'점으로 '+other.name+'('+other.score+'점)보다 '+Math.abs(area.score-other.score)+'점 '+(area.score>other.score?'높습니다':'낮습니다')
+    : '일곱 분야가 모두 '+area.score+'점으로 같습니다')+change;
+  if (!other) return basis+'.'+tip;
   const key=[premise,pair(other),area.score>other.score,Math.sign(delta(area)),Math.sign(delta(other))].join('/');
   const previous=comparisons.get(key);
   const gap=Math.abs(area.score-other.score);
   comparisons.set(key,{m:month.m,gap});
-  if (!previous) return basis+'. '+tip[0];
-  const shift=gap===previous.gap?gap+'점으로 같아요':previous.gap+'점에서 '+gap+'점으로 '+(gap>previous.gap?'커졌어요':'줄었어요');
-  return premise+' — '+previous.m+'월처럼 '+area.name+'('+area.score+'점)과 '+other.name+
-    '('+other.score+'점)의 흐름이 이어지고, 두 분야의 격차는 '+shift+'. '+tip[0];
+  if (!previous) return basis+'.'+tip;
+  const shift=gap===previous.gap?gap+'점으로 같습니다':previous.gap+'점에서 '+gap+'점으로 '+(gap>previous.gap?'커졌습니다':'줄었습니다');
+  return premise+', '+previous.m+'월처럼 '+area.name+'('+area.score+'점)과 '+other.name+
+    '('+other.score+'점)의 흐름이 이어지고, 두 분야의 격차는 '+shift+'.'+tip;
 }

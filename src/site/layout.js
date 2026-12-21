@@ -181,6 +181,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
   <div class="wrap head-row">
     <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span><span class="myod-only myod-logo">M.Y.O.D</span></a>
     ${myodMenu(ctx.today)}
+    <button type="button" hidden class="current-reader" data-active-reader data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager"></button>
     <button type="button" class="profiles-tab link-btn" data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager">${tr('저장한 사람', 'Saved people')}</button>
     <nav class="language-switch" aria-label="${tr('언어 선택', 'Language')}"><a data-set-language="ko" href="${attr(languagePath(page.path, 'ko'))}" hreflang="ko" lang="ko"${ctx.lang !== 'en' ? ' aria-current="true"' : ''}>한국어</a><a data-set-language="en" href="${attr(languagePath(page.path, 'en'))}" hreflang="en" lang="en"${ctx.lang === 'en' ? ' aria-current="true"' : ''}>English</a></nav>
     <button type="button" class="all-menu-button" data-dialog="site-menu" aria-haspopup="dialog" aria-controls="site-menu" aria-label="${tr('전체 메뉴', 'All menus')}"><span class="menu-icon" aria-hidden="true"></span><span>${tr('메뉴', 'Menu')}</span></button>

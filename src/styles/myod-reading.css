@@ -38,11 +38,11 @@
 .m-remember[aria-pressed=true]::before { content:"✓"; color:white; line-height:16px; font-size:12px; background:var(--blue); border-color:var(--blue); }
 :is(.m-reading-info, .m-public-reading) { width:100%; margin:16px auto 0; }
 :is(.m-reading-info, .m-public-reading) > summary,.m-manage-data summary { display:flex; justify-content:space-between; align-items:center; min-height:44px; font-weight:700; cursor:pointer; font-size:14px; color:var(--ink-2); list-style:none; }
-:is(.m-reading-info, .m-public-reading) > summary { max-width:620px; margin:auto; padding:0 12px; }
+:is(.m-reading-info, .m-public-reading) > summary { width:100%; box-sizing:border-box; text-align:left; margin:0; padding:12px 0; border-top:1px solid var(--line); }
 :is(.m-reading-info, .m-public-reading) > summary::after,.m-manage-data summary::after { content:"+"; font-size:20px; }
 :is(.m-reading-info, .m-public-reading)[open] > summary::after,.m-manage-data[open] summary::after { content:"−"; }
 :is(.m-reading-info, .m-public-reading) > div { display:grid; gap:18px; padding-block:12px; }
-:is(.m-reading-info, .m-public-reading) > div > :is(.hint,.explanation-button) { max-width:620px; width:100%; margin-inline:auto; }
+:is(.m-reading-info, .m-public-reading) > div > :is(.hint,.explanation-button) { width:100%; margin-inline:0; text-align:left; }
 .m-orders { display:flex; justify-content:space-between; padding:15px 18px; border-radius:12px; text-decoration:none; color:white; background:var(--blue); font-weight:700; }
 .m-people-title { font-size:18px; margin-top:8px; }
 .m-manage-data { border-top:1px solid var(--line); margin-top:12px; font-size:14px; }
@@ -241,3 +241,85 @@
 .m-month-next strong { display:block; color:var(--blue); margin-bottom:4px; font-size:17px; }
 .m-month-offer .m-all-chapters { display:grid; place-items:center; text-decoration:underline; text-underline-offset:4px; }
 .m-month-back { border-top:1px solid var(--line); }
+
+/* Seven readings share a baseline. Expanded text and offers never occupy a tile. */
+:root .daily-cats.seven-readings {
+  display:block; min-width:0; text-align:left; margin-block:24px;
+}
+:root .daily-cats.seven-readings .seven-picks {
+  position:static; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:1fr; gap:12px; padding:0; margin:16px 0; overflow:visible;
+  background:none; border:none; white-space:normal;
+}
+:root .seven-readings .seven-picks a {
+  box-sizing:border-box; display:grid; align-content:start; gap:6px;
+  padding:clamp(12px,1.5vw,20px); min-width:0; min-height:158px;
+  color:var(--ink); border:1px solid var(--line); background:var(--paper);
+  text-align:left; border-radius:16px; text-decoration:none;
+  word-break:keep-all; overflow-wrap:anywhere; white-space:normal;
+}
+:root .seven-picks a b { color:inherit; font-size:16px; }
+:root .seven-picks a strong { font-size:26px; color:var(--accent); line-height:1.2; }
+:root .seven-picks a span { font-size:15px; line-height:1.55; font-weight:500; }
+:root .seven-readings .seven-picks a[aria-current],
+:root .seven-readings .seven-picks a:hover { background:var(--accent-soft); color:var(--ink); border-color:var(--accent); }
+:root .seven-readings .seven-picks a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+:root[data-design] .daily-cats.seven-readings > .daily-cat[hidden],
+:root .current-reader[hidden] { display:none; }
+:root .daily-cats.seven-readings > .daily-cat:not([hidden]) {
+  width:auto; max-width:none; margin:0 0 12px; scroll-margin-top:125px;
+}
+:root .seven-readings .daily-reading-body { text-align:left; line-height:1.8; word-break:keep-all; overflow-wrap:anywhere; }
+:root .daily-reading-body .daily-evidence { color:var(--ink-2); font-size:14px; }
+:root .daily-reading-body .daily-evidence summary { cursor:pointer; }
+:root .daily-product-link.m-month-offer, :root .daily-product-link.m-month-offer small,
+:root .daily-product-link.m-month-offer p, :root .daily-product-link.m-month-offer h4,
+:root .has-tool main .reading-guide-links, :root .has-tool main .reading-guides,
+:root .has-tool main .article, :root .has-tool main #public-example { text-align:left; }
+.three-months { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.three-months section { padding:14px; border-top:3px solid var(--line); }
+.three-months .is-peak { background:var(--accent-soft); border-color:var(--accent); }
+.three-months h4 { margin:0 0 10px; font-size:18px; }
+.three-months p { margin:0; line-height:1.7; font-size:16px; }
+.current-reader { color:var(--ink); font-weight:700; font-size:14px; background:var(--accent-soft);
+  padding:8px 12px; min-height:40px; max-width:16em; border-radius:20px; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; cursor:pointer; border:1px solid var(--line); }
+:root .tti-row[data-animal] { position:relative; }
+:root .tti-row[data-animal] > a::after { content:""; position:absolute; inset:0; }
+:root .tti-row.my-sign-row { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:-2px; border-radius:12px; }
+[data-my-sign]:not(:empty) { margin:16px 0; }
+[data-my-sign] .my-sign-link { display:flex; gap:8px; align-items:center; color:inherit; font-weight:700; overflow-wrap:anywhere; }
+[data-my-sign] img { width:48px; height:48px; }
+[data-cohort-compare] { overflow:auto; }
+[data-cohort-compare] table { width:100%; font-variant-numeric:tabular-nums; }
+:root .tti-personal-next a { text-align:center; justify-content:center; white-space:normal; word-break:keep-all; padding:12px; }
+:root .tti-daily-field p, :root .tti-story { line-height:1.8; word-break:keep-all; overflow-wrap:anywhere; }
+@media(max-width:1100px) {
+  :root[data-design] .head-row:has(.current-reader:not([hidden])) { flex-wrap:wrap; }
+  .current-reader { order:8; max-width:100%; margin:2px 0 5px auto; }
+}
+@media(max-width:800px) {
+  :root .daily-cats.seven-readings .seven-picks { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  :root .seven-readings .seven-picks a { min-height:146px; }
+  .three-months { grid-template-columns:1fr; }
+  .three-months section { padding:12px 6px; }
+  .three-months .is-peak { padding:12px; }
+}
+
+body[data-page*="/tti/"] :is(.article, .cohort-picker, .box-sec, .monthly-flow, .monthly-flow > article, .table-wrap) {
+  min-width:0; max-width:100%; box-sizing:border-box;
+}
+body[data-page*="/tti/"] :is(.cohort-picker, #tti-cohort) :is(select, label, .chip) {
+  max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere;
+}
+body[data-page*="/tti/"] .table-wrap { overflow-x:auto; }
+@media(max-width:480px) {
+  body[data-page*="/tti/"] .monthly-flow { grid-template-columns:minmax(0,1fr); }
+  body[data-page*="/tti/"] .current-reader { max-width:100%; }
+}
+body[data-page*="/tti/"] :is(.box-sec:has(.monthly-flow), .monthly-flow article) {
+  grid-template-columns:minmax(0,1fr);
+}
+body[data-page*="/tti/"] .monthly-flow :is(section, p, header) {
+  min-width:0; overflow-wrap:anywhere;
+}

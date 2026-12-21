@@ -17,7 +17,7 @@ for (const lang of ['ko', 'en']) test(`${lang}: 홈의 운세 예시는 실제 �
     await expect(preview.locator(`[data-example-area-score="${cat.key}"]`)).toHaveText(`${cat.score}${lang === 'ko' ? '점' : ' pts'}`);
     await expect(preview).toContainText(cat.reading.outlook);
   }
-  await expect(preview).toContainText(lang === 'ko' ? '가상 사례' : 'fictional example');
+  await expect(preview).toContainText(lang === 'ko' ? '위 출생 정보를 기준으로 계산했습니다.' : 'fictional example');
   await expect(page.locator('#a-y')).toHaveValue('');
   await expect(page.locator('#result')).toBeEmpty();
   const story = withLanguage(lang, () => lifeStory(buildChart(EXAMPLE_INPUT), { y, m, d }));

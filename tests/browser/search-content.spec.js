@@ -330,8 +330,8 @@ test('검색 유입 경로는 스크립트 없이 좁은 화면에서 신년 비
     await next.click();
     await expect(page).toHaveURL(url => url.pathname === href);
     await page.locator('section[aria-labelledby="new-year-zodiac-comparison"]').getByRole('link', { name: '원숭이띠', exact: true }).click();
-    await expect(page.locator('#tti-cohort summary')).toContainText('출생 연도별 점수와 월별 흐름');
-    await expect(page.locator('#tti-cohort').getByRole('rowheader', { name: '1992' })).toBeVisible();
+    await expect(page.locator('.cohort-picker + details summary')).toContainText('출생 연도별 점수와 월별 흐름');
+    await expect(page.locator('.cohort-picker + details').getByRole('rowheader', { name: '1992' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   } finally {
     await context.close();
