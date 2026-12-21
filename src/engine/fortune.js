@@ -1,4 +1,4 @@
-import { monthPassage, publishedReading } from '../domain/published-reading.js';
+import { calendarMonthReading, monthPassage, publishedReading } from '../domain/published-reading.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, stemName, branchName, elementName, weekdayName } from '../i18n/terms.js';
 // 기간 운세: 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 관계를 7개 분야 점수와 해설로 바꾼다.
@@ -241,6 +241,7 @@ function buildReport(c, comb, kind, ctx) {
   const shortPeriod = kind === 'day' || kind === 'week';
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
+    if (ctx.monthCopy) return { ...base, text: ctx.monthCopy(i,cat) };
     if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, !isEnglish() && ctx.rhythm?.(i, cat), !isEnglish() && ctx.timeline?.(i)) };
     if (!isEnglish()) {
       // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
@@ -257,6 +258,11 @@ function buildReport(c, comb, kind, ctx) {
         return { ...base, focus: plain.title, reading, text: reading.text };
       }
       const rhythm = weekRhythm(ctx.days, i);
+      if (ctx.published) {
+        const evidence = [factors.main,factors.counter].filter(Boolean).map(([id,value])=>({id,value}));
+        const copy = publishedReading({...base,evidence},'week');
+        return { ...base, focus:copy.headline, text:[rhythm.text,copy.headline,copy.reason,copy.scene,copy.action].filter(Boolean).join(' ') };
+      }
       if (ctx.formatWeek) {
         const timeline = ctx.timeline(i);
         const context = readingContext(cat,sc.cats[i],factors,timeline);
@@ -420,7 +426,7 @@ function priorWeek(c,start) {
   cache.set(key,facts);
   return facts;
 }
-export function week(c,o,{formatWeek,trace}={}) {
+export function week(c,o,{formatWeek,trace,published=false}={}) {
   const start = addDays(o, -((dow(o) + 6) % 7));
   const {days,parts,comb}=weekEvidence(c,start);
   const prior=[];
@@ -433,7 +439,7 @@ export function week(c,o,{formatWeek,trace}={}) {
   const r = buildReport(c, comb, 'week', {
     key: `w${start.y}-${start.m}-${start.d}`, P: tr('이번 주는', 'This week'), unit: tr('한 주', 'Week'), label: `${fmtShort(start)} ~ ${fmtShort(end)}`,
     timeline: i=>({ field:CATS[i], previous:prior.map(row=>row[i]), scores:days.map(day=>day.cats[i]), rows:parts.map(([ev],j)=>[days[j].label+'요일',ev.acc[i]]) }),
-    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace,
+    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace, published,
   });
   r.start = start; r.days = days;
   r.bestByCat = CATS.map((cat, i) => { const b = days.slice().sort((x, y) => y.cats[i] - x.cats[i])[0]; return { cat, name: T.catName[cat], day: b.label, short: b.short }; });
@@ -472,16 +478,17 @@ function monthEvidence(c,y,m) {
   recent.set(key,data);
   return data;
 }
-export function month(c,y,m,{trace}={}) {
+export function month(c,y,m,{trace, published=false}={}) {
   const {mp,mEv,comb,days:raw,facts}=monthEvidence(c,y,m);
   const days=raw.map(row=>({...row,date:{...row.date},pillar:{...row.pillar}}));
   const previous=[];
-  if (!isEnglish()) for (let back=1;back<=9;back++) {
+  if (!isEnglish() && !published) for (let back=1;back<=9;back++) {
     const prior=m-back;
     if (y===1900 && prior<=0) break;
     previous.push(monthEvidence(c,prior>0?y:y-1,prior>0?prior:prior+12).facts);
   }
   const r = buildReport(c, comb, 'month', {
+    monthCopy: published && !isEnglish() && ((i,cat)=>calendarMonthReading(cat,facts[i].context)),
     timeline: i=>({...facts[i].timeline,trace,previous:previous.map(row=>row[i].context)}),
     key: `m${y}-${m}`, P: tr('이번 달은', 'This month'), unit: tr('한 달', 'Month'), label: tr(`${y}년 ${m}월`, `${y}-${String(m).padStart(2, '0')}`),
     intro: introFor(c, mEv, tr(`이번 달은 ${pillarLabel(mp)}월입니다.`, `This is a ${pillarLabel(mp)} month.`)),

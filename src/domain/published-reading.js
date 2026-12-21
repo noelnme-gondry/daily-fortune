@@ -55,3 +55,18 @@ export function monthPassage(key, score, factors, month, basis) {
   const { headline, reason, scene, action } = publishedReading({key,score,evidence}, 'month');
   return [month + '월은 ' + headline, basis, reason, basis ? '' : scene, action].filter(Boolean).join(' ');
 }
+
+/** Daily scores belong to this field, not to the combined calendar score. */
+export function calendarMonthReading(key, {score, main, counter, support, scores}) {
+  const evidence = [main, counter, support].filter(Boolean).map(([id,value])=>({id,value,source:'month'}));
+  const {headline,reason,scene,action} = publishedReading({key,score,evidence}, 'month');
+  const high = Math.max(...scores), low = Math.min(...scores);
+  const at = value => scores.flatMap((s,i)=>s===value?[i+1+'일']:[]).join('·');
+  const dates = high===low ? '이달에는 날짜별 점수가 모두 '+high+'점으로 같습니다.'
+    : '이달에는 '+at(high)+'에 '+high+'점으로 가장 높고, '+at(low)+'에 '+low+'점으로 가장 낮습니다.';
+  const positive = evidence.filter(x=>x.value>0).map(x=>x.id).join('·');
+  const negative = evidence.filter(x=>x.value<0).map(x=>x.id).join('·');
+  const basis = positive && negative ? positive+'의 기운이 힘을 보태지만 '+negative+'의 부담도 함께 따릅니다.'
+    : positive ? positive+'의 기운이 힘을 보탭니다.' : negative ? negative+'의 영향으로 부담을 느끼기 쉽습니다.' : '';
+  return [headline, basis, reason, scene, action, dates].filter(Boolean).join(' ');
+}

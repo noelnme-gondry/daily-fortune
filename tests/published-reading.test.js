@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATS, TG, buildChart, day, addDays, ttiDay, ttiMonths, ttiYear, yearMonths } from '../src/engine/index.js';
+import { CATS, TG, buildChart, day, week, month, year, addDays, ttiDay, ttiMonths, ttiYear, yearMonths } from '../src/engine/index.js';
+import { annualPlan } from '../src/client/annual-plan.js';
 import { cases, monthCases, passages } from '../src/content/reading-editions.js';
 import { publishedReading } from '../src/domain/published-reading.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
@@ -101,6 +102,27 @@ test('육십갑자 × 12띠의 총운과 일곱 분야 및 연간·출생연도�
         assert.equal(months.length,12);
         for(const m of months) assert.doesNotMatch(m.text,bad);
       }
+    }
+  }
+});
+
+test('개인 월간·주간 및 연간 계획의 일곱 분야에서 생활 과제와 메뉴 제안을 빼고 실제 점수만 표시한다', () => {
+  for (const input of profiles) {
+    const chart = buildChart({...input,calendar:'solar',timeMode:'exact'});
+    const annual = year(chart,2027);
+    const plan = annualPlan(annual,yearMonths(chart,2027));
+    assert.doesNotMatch(plan,bad);
+    for (let m=1;m<=12;m++) {
+      const original = month(chart,2027,m);
+      const result = month(chart,2027,m,{published:true});
+      assert.deepEqual(result.days,original.days);
+      assert.equal(result.overall.score,original.overall.score);
+      assert.equal(result.overall.headline,original.overall.headline);
+      assert.doesNotMatch(result.overall.outlook,bad);
+      assert.deepEqual(result.cats.map(c=>c.score),original.cats.map(c=>c.score));
+      const weekly = week(chart,{y:2027,m,d:10},{published:true});
+      for (const cat of [...weekly.cats,...result.cats]) assert.doesNotMatch(cat.text,bad);
+      for (const cat of result.cats) assert.match(cat.text,/일에 \d+점|날짜별 점수/);
     }
   }
 });

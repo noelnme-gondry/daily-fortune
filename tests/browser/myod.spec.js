@@ -132,7 +132,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
       await expect(readings).toHaveCount(7);
       const today=todayKST();
       const chart=buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
-      const expected=week(chart,today);
+      const expected=week(chart,today,{published:true});
       const dates=await page.locator('#result .week [data-reading-date]').evaluateAll(nodes=>nodes.map(n=>n.dataset.readingDate));
       const day=new Date(Date.UTC(today.y,today.m-1,today.d)).getUTCDay();
       const monday=addDays(today,-((day+6)%7));

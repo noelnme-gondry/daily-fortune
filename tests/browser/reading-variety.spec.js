@@ -30,7 +30,7 @@ for (const lang of ['ko', 'en']) {
       await page.locator('#a-time').fill('03:40');
       await completeProfile(page);
       await page.locator('button[type="submit"]').click();
-      const expected = withLanguage(lang, () => mode === 'week' ? week(c, today) : day(c, mode === 'tomorrow' ? addDays(today, 1) : today, mode));
+      const expected = withLanguage(lang, () => mode === 'week' ? week(c, today, {published:true}) : day(c, mode === 'tomorrow' ? addDays(today, 1) : today, mode));
       await expect(page.locator('#result [data-result-heading]')).toHaveText(expected.overall.headline);
       if (mode === 'week') await expect(page.locator('#result .cats .cat > p')).toHaveText(expected.cats.map(cat => cat.text));
       else await expect(page.locator('#result [data-daily-action]')).toHaveText(expected.cats.map(cat => lang === 'ko' ? `이렇게 하세요 ${cat.reading.action}` : cat.reading.action));
