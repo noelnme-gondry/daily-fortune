@@ -6,6 +6,26 @@ import { unzipSync } from 'fflate';
 import { buildMemberReports } from '../src/server/group-order.js';
 import { sendGroupZip, sendMemberPdf } from '../src/server/group-pdf.js';
 
+// PDF 단언을 끝낸 뒤에만 임시 서버를 정리한다. 테스트 제한 시간이 지나면
+// 열려 있는 요청도 취소해 HTTP 연결 대기 시간이 실제 실패 지점을 가리지 않도록 한다.
+async function pdfClient(t, app) {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  return async path => {
+    const timer = setTimeout(() => t.diagnostic('PDF 응답 헤더 대기 중 ' + path), 30000);
+    try {
+      return await fetch(base + path, { signal: t.signal, headers: { connection: 'close' } });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 test('배포용 Linux Chromium으로 등록한 사람별 운세책을 순번 PDF로 내보내고, 범위·한 사람 PDF를 지원한다', { skip: process.platform !== 'linux', timeout: 120000 }, async t => {
   const birth = { name: '출력 검증', y: 1990, m: 5, d: 17, calendar: 'solar', gender: 'F', noTime: true };
   const members = await buildMemberReports({ targetYear: 2027, tojeongYear: 2027, createdAt: Date.UTC(2026, 11, 1) }, [birth, { ...birth, d: 18 }, { ...birth, name: '셋째', d: 19 }], { y: 2026, m: 12, d: 1 });
@@ -21,20 +41,17 @@ test('배포용 Linux Chromium으로 등록한 사람별 운세책을 순번 PDF
     try { await sendMemberPdf(stored[2], res); }
     catch (err) { exportError = err; res.destroy(err); }
   });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const url = 'http://127.0.0.1:' + server.address().port;
-  const res = await fetch(url + '/zip').catch(err => { throw exportError || err; });
+  const download = await pdfClient(t, app);
+  const res = await download('/zip').catch(err => { throw exportError || err; });
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-disposition'), /fortune-bundle-une-test-1-3\.zip/);
   const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
   assert.deepEqual(Object.keys(files), ['1. 출력 검증.pdf', '2. 출력 검증.pdf', '3. 셋째.pdf']);
   for (const bytes of Object.values(files)) assert.equal(Buffer.from(bytes.subarray(0, 5)).toString(), '%PDF-');
   assert.notDeepEqual(files['1. 출력 검증.pdf'], files['2. 출력 검증.pdf']);
-  const range = unzipSync(new Uint8Array(await (await fetch(url + '/zip?from=2&to=3')).arrayBuffer()));
+  const range = unzipSync(new Uint8Array(await (await download('/zip?from=2&to=3')).arrayBuffer()));
   assert.deepEqual(Object.keys(range), ['2. 출력 검증.pdf', '3. 셋째.pdf']);
-  const one = await fetch(url + '/one');
+  const one = await download('/one');
   assert.equal(one.headers.get('content-type'), 'application/pdf');
   assert.match(decodeURIComponent(one.headers.get('content-disposition')), /3\. 셋째 운세책\.pdf/);
   assert.equal(Buffer.from(await one.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
@@ -76,11 +93,9 @@ test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개�
     const order = orders[req.params.kind];
     try { await sendOrderPdf(order, order.reports ? null : presentStoredReport(order), res); } catch (err) { exportError = err; res.destroy(err); }
   });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  const download = await pdfClient(t, app);
   for (const kind of Object.keys(orders)) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/${kind}`).catch(err => { throw exportError || err; });
+    const res = await download(`/${kind}`).catch(err => { throw exportError || err; });
     assert.equal(res.headers.get('content-type'), 'application/pdf', kind);
     const pdf = Buffer.from(await res.arrayBuffer());
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-', kind);
@@ -89,6 +104,9 @@ test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개�
     if (kind !== 'pair') assert.ok(embedded.has('NotoSerifKR'), `${kind}: 한자 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
   }
   // 동시에 두 개보다 많이 받아도 거절하지 않고 차례로 만든다.
-  const together = await Promise.all(['pair', 'pair', 'pair'].map(kind => fetch(`http://127.0.0.1:${server.address().port}/${kind}`).catch(err => { throw exportError || err; })));
-  for (const res of together) assert.equal(res.headers.get('content-type'), 'application/pdf');
+  const together = await Promise.all(['pair', 'pair', 'pair'].map(kind => download(`/${kind}`).catch(err => { throw exportError || err; })));
+  for (const res of together) {
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  }
 });
