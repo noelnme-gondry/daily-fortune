@@ -118,10 +118,10 @@ test('주간·월간 날짜 상세에도 색은 표시하고 배너는 바깥에
   }
 });
 
-test('실제 결과가 목·화·토·금·수로 바뀌면 오늘·평생운·만세력의 발급 배너도 바뀐다', async ({ page }) => {
+test.describe('실제 계산 결과에 따른 발급 배너', () => {
   const reportDates = [{ m: 1, d: 9 }, { m: 1, d: 2 }, { m: 1, d: 1 }, { m: 1, d: 8 }, { m: 1, d: 13 }];
   const chartDates = [{ m: 1, d: 5 }, { m: 1, d: 7 }, { m: 1, d: 1 }, { m: 1, d: 8 }, { m: 2, d: 7 }];
-  for (let element = 0; element < EL_SLUG.length; element++) {
+  for (const [element, slug] of EL_SLUG.entries()) test(slug + ' · 오늘·평생운·만세력', async ({ page }) => {
     for (const path of ['/today/', '/lifetime/', '/manseryeok/']) {
       const profile = { ...input, ...(path === '/today/' ? reportDates : chartDates)[element] };
       const computed = buildChart(profile);
@@ -133,7 +133,7 @@ test('실제 결과가 목·화·토·금·수로 바뀌면 오늘·평생운·�
       expect(await page.evaluate(() => window.partnerCalls.at(-1))).toEqual(bannerConfig(element, path.slice(1, -1)));
       await expect(slot.locator('iframe')).toHaveCount(1);
     }
-  }
+  });
 });
 
 test('발급 배너를 재계산해도 공통 배너·SDK를 중복 생성하지 않는다', async ({ page, context }) => {
