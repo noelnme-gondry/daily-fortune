@@ -44,7 +44,7 @@ test('daily output keeps the actual task when links are absent or exhausted',()=
   for (const [y,m,d,time,date,field,source,task] of [
     [1972,2,6,'00:01',{y:2031,m:7,d:27},'money','+상관',/대가|금액|비용|가격/],
     [1969,7,24,'00:01',{y:2032,m:2,d:18},'study','+정관',/배점|시험|채점/],
-    [1986,3,4,'22:03',{y:2031,m:9,d:26},'health','+식신',/먹|식사/],
+    [1986,3,4,'22:03',{y:2031,m:9,d:26},'health','+식신',/한숨 돌리면.*힘/],
   ]) {
     const c=E.buildChart({calendar:'solar',y,m,d,gender:'M',timeMode:'exact',noTime:false,time});
     const trace=[];

@@ -9,7 +9,7 @@ const pace={장생:'start',관대:'capacity',건록:'endurance',제왕:'breaks',
 const storyGroups={
   career:{conflict:'합의',delegation:'분담 인계',review:'검토',opportunity:'소개 기회',improve:'반복',teach:'전수',workload:'범위 마감',orderShift:'변경',prototype:'발표'},
   money:{split:'분배 정산',sharedCosts:'한도 모임',cash:'잔액 기록',offer:'거래 협상',outflow:'내역',fee:'기술 재능',buffer:'비상'},
-  health:{voice:'목소리 말쉼',wrist:'손목',meal:'식사 간식',start:'활동',fatigueBody:'소모 피곤',support:'나눔 교환',endurance:'체력',breaks:'여백',rigid:'몸풀기',mentalRest:'쉼',stiffness:'자세 경직'},
+  health:{voice:'목소리 말쉼',wrist:'손목',meal:'휴식 쉼표',start:'활동',fatigueBody:'소모 피곤',support:'나눔 교환',endurance:'체력',breaks:'여백',rigid:'몸풀기',mentalRest:'쉼',stiffness:'자세 경직'},
   social:{rumor:'인용 비밀',courtesy:'약속',spokesperson:'대리',pressure:'보류',listen:'경청',advice:'상담',network:'인연',gather:'초대 기획'},
   study:{longStudy:'몰입 진도',mentor:'질문 조언',memorize:'암기',apply:'응용 연습',ideas:'예시 연결고리',teach:'설명',rule:'규정',depth:'탐구 근거',solution:'실수'},
   love:{keepInTouch:'안부',honest:'표현 진심',listen:'경청',difference:'차이 고집',gratitude:'고마움',meaning:'오해',timeTogether:'시간'},

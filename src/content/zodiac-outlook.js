@@ -58,7 +58,7 @@ export const ZODIAC_CATEGORY_OUTLOOK = {
   ],
   health: [
     ['건강운은 내 몸을 몰아붙이기보다 즐겁게 돌보는 주제로 읽습니다. 좋아하는 취미와 편안한 활동을 누리며 나를 위한 시간을 가져 보세요.', 'Wellbeing is read as enjoyment in caring for yourself. Make room for favorite pastimes and comfortable activities rather than pushing your body.'],
-    ['건강운은 익숙한 일상에서 나를 챙기는 만족을 찾는 흐름입니다. 편한 한 끼와 느긋한 저녁도 충분히 소중한 시간이 될 수 있습니다.', 'Wellbeing favors satisfaction in ordinary care. A comfortable meal or an unhurried evening can be worthwhile time for yourself.'],
+    ['건강운은 활동과 휴식의 균형을 찾기 좋은 흐름입니다. 바쁜 시기가 지나면서 평소의 리듬을 되찾기 수월합니다.', 'Work and rest can find a balance. It may feel easier to return to a familiar rhythm after a busy stretch.'],
     ['건강운은 일정을 덜어 내고 쉬는 시간을 확보하는 데 초점을 둡니다. 피곤할 때는 다른 사람의 속도를 따라가지 마세요.', 'Wellbeing calls for easing the schedule and making time to rest. Avoid matching someone else’s pace when tired.'],
   ],
 };

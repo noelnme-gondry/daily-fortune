@@ -1,3 +1,4 @@
+import { publishedDay } from '../../src/domain/published-day.js';
 import { test, expect } from '@playwright/test';
 import { buildChart, day, lifeStory } from '../../src/engine/index.js';
 import { EXAMPLE_INPUT } from '../../src/site/public-examples.js';
@@ -13,9 +14,10 @@ for (const lang of ['ko', 'en']) test(`${lang}: 홈의 운세 예시는 실제 �
   const reading = withLanguage(lang, () => day(buildChart(EXAMPLE_INPUT), { y, m, d }));
   await expect(preview.locator('[data-example-score]')).toHaveText(String(reading.overall.score));
   await expect(preview.locator('[data-example-outlook]')).toHaveText(reading.overall.outlook);
+  const stories = lang === 'ko' && publishedDay(buildChart(EXAMPLE_INPUT), reading);
   for (const cat of reading.cats) {
     await expect(preview.locator(`[data-example-area-score="${cat.key}"]`)).toHaveText(`${cat.score}${lang === 'ko' ? '점' : ' pts'}`);
-    await expect(preview).toContainText(cat.reading.outlook);
+    await expect(preview).toContainText(stories ? stories[reading.cats.indexOf(cat)].headline : cat.reading.outlook);
   }
   await expect(preview).toContainText(lang === 'ko' ? '위 출생 정보를 기준으로 계산했습니다.' : 'fictional example');
   await expect(page.locator('#a-y')).toHaveValue('');

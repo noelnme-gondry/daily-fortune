@@ -3,7 +3,7 @@ import { myodVoice } from './myod-daily.js';
 
 // 기존 행동 원고의 의미를 보존하고 주간 기준으로 시점과 어미만 바꾼다.
 const endings = Object.entries({
-  '좋겠습니다':'좋겠어', '따릅니다':'따라', '편안하겠습니다':'편안하겠어', '하지 마세요':'하지 마', '짜 보세요':'짜 봐', '손을 드세요': '손을 들어 봐', '챙겨 드세요': '챙겨 먹어',
+  '잘 맞습니다':'잘 맞아', '좋겠습니다':'좋겠어', '따릅니다':'따라', '편안하겠습니다':'편안하겠어', '하지 마세요':'하지 마', '짜 보세요':'짜 봐', '손을 드세요': '손을 들어 봐', '챙겨 드세요': '챙겨 먹어',
   하세요: '해 봐', 내세요: '내 봐', 잡으세요: '잡아 봐', 알리세요: '알려 줘',
   주세요: '줘', 보세요: '봐', 두세요: '둬', 세우세요: '세워 봐', 내리세요: '내려 봐',
   마세요: '마', 챙기세요: '챙겨', 사세요: '사 봐', 지키세요: '지켜', 미루세요: '미뤄 봐',
@@ -42,9 +42,6 @@ function advice(action, rhythm, cat, context) {
   if (!context) return line;
   // A factor can peak on a different day from the overall score.
   // Never postpone a precaution to the best day of the week.
-  if (cat==='health' && !context.main && action==='충분히 자는 것이 오늘의 할 일입니다.') {
-    return names(rhythm.quiet)+'에 잠을 줄이지 않도록 저녁 일정을 하나 비워 둬.';
-  }
   if (context.manuscript?.scope && (cat==='health' || cat==='love')) {
     const day=context.peak;
     const negative=context.main[1]<0;

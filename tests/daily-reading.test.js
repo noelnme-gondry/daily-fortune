@@ -9,7 +9,9 @@ import { DAILY_ACTION_ALTERNATIVES, DAILY_SCENES } from '../src/content/daily-sc
 import { READING_ACTIONS } from '../src/content/reading-actions.js';
 import { dailyReading, dailyOverview } from '../src/domain/daily-reading.js';
 import { withLanguage } from '../src/i18n/runtime.js';
-import { CONCLUSION, ACTION } from '../src/content/plain-reading.js';
+import { dayReadingFactors } from '../src/engine/fortune.js';
+import { publishedReading } from '../src/domain/published-reading.js';
+import { CONCLUSION } from '../src/content/plain-reading.js';
 import { plainBand } from '../src/domain/plain-reading.js';
 
 const start = { y: 2026, m: 10, d: 26 };
@@ -46,10 +48,13 @@ for (const lang of ['ko', 'en']) {
         for (let i = 0; i < r.cats.length; i++) {
           const cat = r.cats[i], band = bandOf(cat.score);
           if (lang === 'ko') {
-            // 한국어: 결론과 할 일은 반드시 그 점수대의 원고에서 나온다(점수와 반대되는 문장 금지).
+            // 한국어: 결론은 점수대로, 조언은 같은 날의 근거로 검증한다.
             const plain = plainBand(cat.score);
             assert.ok(CONCLUSION[cat.key][plain].map(t => t.replaceAll('{U}', '날')).includes(cat.reading.outlook), `${cat.key} ${cat.score} ${cat.reading.outlook}`);
-            assert.ok(ACTION[cat.key][plain].includes(cat.reading.action));
+            const { main, counter, support } = dayReadingFactors(chart, date)[i];
+            const evidence = [main, counter, support].filter(Boolean).map(([id, value]) => ({ id, value }));
+            const copy = publishedReading({ key: cat.key, score: cat.score, evidence });
+            assert.equal(cat.reading.action, [copy.reason, copy.scene, copy.action].filter(Boolean).join(' '));
             assert.doesNotMatch(cat.text, /해설은 제공되지 않습니다|읽어요|판단할 수는 없습니다|장면과 연결/);
           } else {
             assert.ok(cat.reading.outlook === cat.reading.basis || cat.reading.outlook === DAILY_OUTLOOK[cat.key][band][0][1]);

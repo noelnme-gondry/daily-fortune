@@ -244,15 +244,20 @@ function buildReport(c, comb, kind, ctx) {
     if (ctx.monthCopy) return { ...base, text: ctx.monthCopy(i,cat) };
     if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, !isEnglish() && ctx.rhythm?.(i, cat), !isEnglish() && ctx.timeline?.(i)) };
     if (!isEnglish()) {
-      // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
+      // 날짜 순번은 결론의 표현에만 적용한다.
       const factors = plainFactors(topFactors(c, cat, ctx.dayFactors?.[i] || comb.acc[i]), sc.cats[i]);
       // B 주간은 다른 분야에 같은 근거가 있어도 이 분야의 풀이에서 지우지 않는다.
       const seed = (ctx.cycle ?? 0) + hash(c.key + '|' + cat);
       const plain = plainReading(cat, sc.cats[i], {
-        ...factors, unit: kind === 'day' ? '날' : '한 주', seed, actionSeed: seed * 3 + 2,
+        ...factors, unit: kind === 'day' ? '날' : '한 주', seed,
         elW: ctx.dayEl || comb.elW, used: ctx.formatWeek ? undefined : usedReasons,
       });
       if (kind === 'day') {
+        // 기본 보기에도 같은 날의 실제 작용만 쓴다. 반대 근거가 있으면 보조 근거로 바꾸지 않는다.
+        const { main, counter, support } = withSupport(factors, ctx.dayFactors[i]);
+        const evidence = [main, counter, support].filter(Boolean).map(([id, value]) => ({ id, value }));
+        const copy = publishedReading({ key: cat, score: sc.cats[i], evidence });
+        plain.action = [copy.reason, copy.scene, copy.action].filter(Boolean).join(' ');
         const change = dayChangeText(sc.cats[i], ctx.previous.cats[i]);
         const reading = { outlook: plain.conclusion, reason: plain.reason, action: plain.action, change, text: [plainText(plain), change].join(' ') };
         return { ...base, focus: plain.title, reading, text: reading.text };
