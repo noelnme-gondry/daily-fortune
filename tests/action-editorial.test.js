@@ -45,6 +45,8 @@ test('모든 해석의 도입·장면·행동과 교열 원고의 실제 연결�
         }
         assert.doesNotMatch([title,row.subject,row.headline,row.scene,row.action].join(' '),
           /장\s*보기|장을 보러|장바구니|식사|식비|끼니|음식|한 끼|함께 먹|같이 먹|간식|메뉴|외식|식당|산책하기 좋은 길/,where);
+        assert.doesNotMatch([title,row.subject,row.headline,row.scene,row.action].join(' '),
+          /골라\s*(?:봐|보세요)|산책|휴대폰|알림을 (?:꺼|끄|걸|맞|설정)|한 줄씩 써|세 줄로|타이머를|한 블록 옆|함께 먹|장을 보러/,where);
         checkOperation(where,row);
         const replacement=edit?.replace?.[row.action];
         if (replacement) assert.deepEqual([row.headline,row.scene,row.action,row.subject],[...replacement.slice(0,3),replacement[3]],where);
@@ -98,7 +100,7 @@ test('도와주는 사람과 소개자, 재검토와 업무 재개를 섞지 않
 const operations={
   'career/promise':[/날짜|기한|언제까지/],
   'move/farReady':[/먼|왕복|오래 이동|멀리/],
-  'move/returnSpot':[/사진|저장|적어/],
+  'move/returnSpot':[/출구.*다음 방문|장소.*저장|이름.*정류장|다시.*운영 시간|들어가는 길/],
   'career/combineWork':[/초안|자료|작업|합친/,/채워|합쳐|붙이고|대조/],
   'career/hearFirst':[/윗사람/,/물어|듣고|들은|질문/],
   'money/bill':[/금액|잔액|비용/,/떼고|빼고|더해|확인|미뤄/],
@@ -131,5 +133,51 @@ test('편관 업무 부담의 모든 후보가 일하는 중 쉴 틈을 남긴�
     assert.match(line,/쉴|쉬|휴식/);
     assert.doesNotMatch(line,/수면|잠을|퇴근/);
     assert.notEqual(scopedTag(line).scene,'수면');
+  }
+});
+
+// 직접 판독한 원고의 연결 범위. 보조 해석·운성 분기는 위 검사에서 따로 순회한다.
+test('전수 검토한 일곱 분야의 기본·세부 해석 후보가 빠지지 않는다',()=>{
+  const counts={};
+  for (const [field,sources] of Object.entries(goals)) {
+    const plans=new Map();
+    for (const [kind,entries] of Object.entries(sources)) {
+      for (const [signed,ids] of Object.entries(entries)) {
+        for (const [index,id] of [ids].flat().entries()) {
+          if (!id || plans.has(id)) continue;
+          const plan=interpretation(field,signed.replace(/^-/u,''),signed.startsWith('-')?-1:1,kind,index);
+          assert.equal(plan.id,id);
+          plans.set(id,plan);
+        }
+      }
+    }
+    counts[field]=[...plans.values()].reduce((n,p)=>n+p.rows.length,0);
+  }
+  assert.deepEqual(counts,{career:184,money:162,love:207,move:188,health:161,social:216,study:176});
+});
+
+test('같은 근거라도 정산·관계·과제 평가의 대상이 뒤섞이지 않는다',()=>{
+  const money=interpretation('money','일지원진',1);
+  const study=interpretation('study','일지원진',1);
+  const love=interpretation('love','일지원진',1);
+  for (const plan of [money,study,love]) assert.equal(plan.id,'reconsider');
+  for (const row of money.rows) {
+    assert.match(row.scene,/금액/);
+    assert.match(row.action,/지급일.*입금일/);
+  }
+  for (const row of study.rows) {
+    assert.match(row.scene,/과제/);
+    assert.match(row.action,/근거.*보완/);
+  }
+  for (const row of love.rows) assert.match(row.action,/행동.*사정/);
+  for (const row of interpretation('money','화개',1).rows) {
+    assert.match(row.scene,/비용|요금/);
+    assert.match(row.action,/단가|청구액/);
+    assert.doesNotMatch(row.scene,/활동량|몸이/);
+  }
+  for (const field of ['career','money','love','move','social']) {
+    const plan=interpretation(field,'화개',-1);
+    assert.equal(plan.id,'quiet');
+    assert.ok(editorial[field].quiet.rows);
   }
 });

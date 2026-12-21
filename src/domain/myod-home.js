@@ -80,7 +80,8 @@ export function homePick(chart, reading) {
     const options = fresh(copy) ? [copy] : dailyStories[key]
       .filter(([span])=>band>=+span[0]&&band<=+span[1])
       .map(([, , , title, , action])=>title+' '+action)
-      .filter(t=>parts(t).length===2 && fresh(t));
+      // 홈의 짧은 구어체 예비 문장에 설명형 존댓말 원고가 섞이지 않도록 한다.
+      .filter(t=>parts(t).length===2 && !/(?:니다|세요)\./.test(t) && fresh(t));
     const pick = { key, tag, copy: options[(hash(key)+firstDay+i)%options.length] ?? copy };
     memo.set(i,pick);
     return pick;
