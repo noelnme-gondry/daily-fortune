@@ -226,7 +226,8 @@ test('실제 API: 상품 페이지의 운세책 미리보기는 가상 인물의
   const book = await request(app, '/sample/book/');
   assert.equal(book.status, 200);
   assert.match(book.text, /data-book-version=/);
-  assert.match(book.text, /가상 인물/);
+  assert.match(book.text, /공개 견본/);
+  assert.doesNotMatch(book.text, /가상 인물|메뉴를 골라/);
   assert.equal(book.headers['x-robots-tag'], 'noindex, nofollow');
   assert.match(String(book.headers['content-security-policy']), /sandbox; frame-ancestors 'self'/);
 });

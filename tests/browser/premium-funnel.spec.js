@@ -120,7 +120,7 @@ test('개인 무료 결과의 첫 해설과 다음 분야 사이에 운세책 �
   await expect(offer).toHaveCount(1);
   await expect(page.locator('[data-reading-offer] + #reading-money')).toHaveCount(1);
   await expect(offer).toContainText('990원');
-  await expect(offer).toContainText('가상 인물의 운세책 예시');
+  await expect(offer).toContainText('내 운세책 3부 발췌');
   await expect(page.locator('#reading-summary')).toBeInViewport();
   await offer.getByRole('link').scrollIntoViewIfNeeded();
   await expect.poll(() => events(page, 'view_item_list')).toHaveLength(1);
@@ -307,7 +307,7 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   await year.focus();
   await page.keyboard.press('Enter');
   await expect(year).toHaveAttribute('aria-expanded', 'true');
-  await expect(preview.locator('.sample-caption:visible')).toContainText('가상 인물');
+  await expect(preview.locator('.sample-caption:visible')).toContainText('운세책 미리보기');
   await preview.getByRole('button', { name: '금전운', exact: true }).click();
   await expect(preview.locator('[data-sample-passage]:visible')).toHaveAttribute('data-sample-passage', 'annual-money');
   await year.click();

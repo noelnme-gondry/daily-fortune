@@ -6,7 +6,16 @@ export async function showProfileGuide() {
     if (await consumeProfileGuide()) document.querySelector('[data-profile-coach]').hidden = false;
   } catch { /* 저장 안내 실패가 운세 이용을 막지 않는다. */ }
 }
+export function refreshReader() {
+  return import('./reader-sign.js').then(m => m.showReader()).catch(() => {});
+}
+
 export function initProfileNavigation() {
+  refreshReader();
+  document.addEventListener('profile-selected', e => {
+    if (e.detail.slot === 'a') import('./reader-sign.js').then(m => m.showReader(e.detail.profile));
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) refreshReader(); });
   let opening = false;
   document.addEventListener('click', async event => {
     if (event.target.closest('[data-dismiss-profile-guide]')) document.querySelector('[data-profile-coach]').hidden = true;

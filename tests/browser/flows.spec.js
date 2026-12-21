@@ -656,7 +656,7 @@ test('12띠 생성형 심볼이 띠 메뉴·일별 상세·연간 운세에 로�
   expect(sources.every((src) => /^\/zodiac\/[a-z]+\.webp$/.test(src))).toBe(true);
   await page.goto('/tti/today/');
   await page.locator('.tti-name').first().click();
-  const daily = page.locator('dialog[open] .animal-icon');
+  const daily = page.locator('main .chips a[href="/tti/today/rat/"] .animal-icon').first();
   await expect(daily).toHaveAttribute('src', sources[0]);
   await expect.poll(() => daily.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
   for (const y of [todayKST().y, todayKST().y + 1]) {
@@ -686,9 +686,10 @@ test('띠 안내 허브에서 오늘로 진입 · 쥐띠 라이트박스 · 날�
   await expect(page.locator('h1')).toContainText('오늘');
   await expect(page.locator('.tti-nav a[href="/tti/tomorrow/"]')).toBeVisible();
   await page.locator('.tti-name').first().click();
-  await expect(page.locator('dialog[open]')).toContainText('쥐띠의 오늘');
+  await expect(page).toHaveURL(/\/tti\/today\/rat\/$/);
+  await expect(page.locator('.tti-week-list li')).toHaveCount(7);
+  await page.goBack();
   await expect(page).toHaveURL(/\/tti\/today\/$/);
-  await page.keyboard.press('Escape');
   await page.evaluate(() => { window._navIdentity = document.querySelector('.tti-nav'); });
   const yearLink = page.locator(`.tti-nav a[href="/tti/${todayKST().y}/"]`);
   await yearLink.click();

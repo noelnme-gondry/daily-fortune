@@ -78,12 +78,13 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  const offer = page.locator('#reading-study + [data-reading-offer="money"]');
+  const offer = page.locator('.seven-readings + [data-reading-offer="money"]');
   await expect(offer).toHaveCount(1);
   expect(await hits(page, 'premium_month_view')).toEqual([]);
   const link = offer.locator('[data-all-chapters]');
-  await link.scrollIntoViewIfNeeded();
+  await offer.locator('[data-month-reading]').scrollIntoViewIfNeeded();
   await expect.poll(() => hits(page, 'premium_month_view')).toEqual([group]);
+  await link.scrollIntoViewIfNeeded();
   await expect.poll(() => hits(page, 'premium_route_view')).toContain(group);
   await page.locator('#reading-summary').scrollIntoViewIfNeeded();
   await link.scrollIntoViewIfNeeded();
@@ -123,7 +124,7 @@ for (const width of [320, 390, 1440]) test(`운세책 주문 안내 · ${width}p
   await page.goto('/shop/bundle/');
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('.book-from-today')).toHaveCount(0);
-  await expect(page.locator('.book-full-example summary')).toHaveText('가상 인물의 운세책 전체 보기');
+  await expect(page.locator('.book-full-example summary')).toHaveText('출생 정보로 계산한 운세책 전체 보기');
   await page.getByRole('link', { name: '주문서 작성하기 · 990원' }).click();
   await page.locator('#a-name').fill('하늘');
   await page.locator('#a-y').fill('1990');
@@ -156,7 +157,7 @@ for (const key of ['move', 'health', 'study', 'social', 'career', 'money', 'love
     await expect.poll(() => page.evaluate(() => window.hits.find(([name]) => name === 'premium_entry')?.[1].book_action)).toBe('compare');
     const panel = page.locator('[data-sample-passage]:visible');
     expect(await panel.getAttribute('data-sample-passage')).toBe('annual-' + key);
-    await expect(panel.locator('.sample-caption')).toContainText('가상 인물');
+    await expect(panel.locator('.sample-caption')).toContainText('운세책 미리보기');
     await expect(page.locator('[data-book-field]')).toHaveCount(7);
     await expect(panel.locator('.sample-scores li')).toHaveCount(12);
     await expect(panel.locator('.sample-pair section')).toHaveCount(2);
@@ -170,7 +171,7 @@ for (const key of ['move', 'health', 'study', 'social', 'career', 'money', 'love
   });
 }
 
-test('첫 분야 뒤 무료 한 달로 이동하고 돌아와도 결제 클릭 없이 선택 분야가 바뀐다', async ({ page }) => {
+test('선택한 분야의 최고점으로 이동하고 돌아와도 결제 클릭 없이 선택 분야가 바뀐다', async ({ page }) => {
   await page.goto('/today/');
   await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
   await page.locator('#a-y').fill('1990');
@@ -178,7 +179,7 @@ test('첫 분야 뒤 무료 한 달로 이동하고 돌아와도 결제 클릭 �
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  const jump = page.locator('#reading-career + .m-month-jump');
+  const jump = page.locator('.seven-readings > .m-month-jump');
   const offer = page.locator('#month-offer');
   await expect(jump).toHaveCount(1);
   await jump.scrollIntoViewIfNeeded();
@@ -190,7 +191,7 @@ test('첫 분야 뒤 무료 한 달로 이동하고 돌아와도 결제 클릭 �
   expect(await hits(page, 'premium_route_click')).toHaveLength(0);
   await offer.getByRole('button', { name: /이어 읽기/ }).press('Enter');
   await expect(jump).toBeFocused();
-  await page.locator('.reading-area-nav a[href="#reading-study"]').click();
+  await page.locator('.seven-picks a[href="#reading-study"]').click();
   await expect(jump).toContainText('학업·문서운');
   await expect(offer).toHaveAttribute('data-reading-offer', 'study');
   await jump.press('Space');

@@ -1,3 +1,4 @@
+import { calendarMonthReading, monthPassage, publishedReading } from '../domain/published-reading.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, stemName, branchName, elementName, weekdayName } from '../i18n/terms.js';
 // 기간 운세: 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 관계를 7개 분야 점수와 해설로 바꾼다.
@@ -154,7 +155,16 @@ function withSupport(selected, weights) {
   return { ...selected, support };
 }
 export function catText(c, cat, m, score, P, key, used, elW, rhythm, timeline) {
-  if (!isEnglish()) return plainText(periodReading(cat, score, { ...withSupport(plainFactors(topFactors(c, cat, m), score), m), unit: unitOf(P), seed: hash(key + cat), actionSeed: hash(cat + '|action|' + key), elW, rhythm, timeline }));
+  if (!isEnglish()) {
+    const factors = withSupport(plainFactors(topFactors(c, cat, m), score), m);
+    const unit = unitOf(P);
+    const seed = unit === '해' ? hash(JSON.stringify([cat,score,factors,rhythm])) : hash(key + cat);
+    const reading = periodReading(cat, score, { ...factors, unit, seed, actionSeed: hash(cat + '|action|' + key), elW, rhythm, timeline });
+    if (unit !== '해') return plainText(reading);
+    const evidence = [factors.main, factors.counter, factors.support].filter(Boolean).map(([id,value]) => ({id,value}));
+    const copy = publishedReading({key:cat, score, evidence}, 'year');
+    return [reading.conclusion, reading.reason, copy.reason, copy.action].filter(Boolean).join(' ');
+  }
   const band = bandOf(score);
   const C = T.cat[cat];
   // 보조 문장(다만/그래도)은 같은 요인이 한 리포트 안에서 두 번까지만 나오게 한다
@@ -231,6 +241,7 @@ function buildReport(c, comb, kind, ctx) {
   const shortPeriod = kind === 'day' || kind === 'week';
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
+    if (ctx.monthCopy) return { ...base, text: ctx.monthCopy(i,cat) };
     if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, !isEnglish() && ctx.rhythm?.(i, cat), !isEnglish() && ctx.timeline?.(i)) };
     if (!isEnglish()) {
       // 한국어: 결론(점수대) → 이유(그날·그 주 요인) → 할 일. 날짜 순번으로 돌려 이어지는 날에 같은 문장을 피한다.
@@ -247,6 +258,11 @@ function buildReport(c, comb, kind, ctx) {
         return { ...base, focus: plain.title, reading, text: reading.text };
       }
       const rhythm = weekRhythm(ctx.days, i);
+      if (ctx.published) {
+        const evidence = [factors.main,factors.counter].filter(Boolean).map(([id,value])=>({id,value}));
+        const copy = publishedReading({...base,evidence},'week');
+        return { ...base, focus:copy.headline, text:[rhythm.text,copy.headline,copy.reason,copy.scene,copy.action].filter(Boolean).join(' ') };
+      }
       if (ctx.formatWeek) {
         const timeline = ctx.timeline(i);
         const context = readingContext(cat,sc.cats[i],factors,timeline);
@@ -410,7 +426,7 @@ function priorWeek(c,start) {
   cache.set(key,facts);
   return facts;
 }
-export function week(c,o,{formatWeek,trace}={}) {
+export function week(c,o,{formatWeek,trace,published=false}={}) {
   const start = addDays(o, -((dow(o) + 6) % 7));
   const {days,parts,comb}=weekEvidence(c,start);
   const prior=[];
@@ -423,7 +439,7 @@ export function week(c,o,{formatWeek,trace}={}) {
   const r = buildReport(c, comb, 'week', {
     key: `w${start.y}-${start.m}-${start.d}`, P: tr('이번 주는', 'This week'), unit: tr('한 주', 'Week'), label: `${fmtShort(start)} ~ ${fmtShort(end)}`,
     timeline: i=>({ field:CATS[i], previous:prior.map(row=>row[i]), scores:days.map(day=>day.cats[i]), rows:parts.map(([ev],j)=>[days[j].label+'요일',ev.acc[i]]) }),
-    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace,
+    cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace, published,
   });
   r.start = start; r.days = days;
   r.bestByCat = CATS.map((cat, i) => { const b = days.slice().sort((x, y) => y.cats[i] - x.cats[i])[0]; return { cat, name: T.catName[cat], day: b.label, short: b.short }; });
@@ -462,16 +478,17 @@ function monthEvidence(c,y,m) {
   recent.set(key,data);
   return data;
 }
-export function month(c,y,m,{trace}={}) {
+export function month(c,y,m,{trace, published=false}={}) {
   const {mp,mEv,comb,days:raw,facts}=monthEvidence(c,y,m);
   const days=raw.map(row=>({...row,date:{...row.date},pillar:{...row.pillar}}));
   const previous=[];
-  if (!isEnglish()) for (let back=1;back<=9;back++) {
+  if (!isEnglish() && !published) for (let back=1;back<=9;back++) {
     const prior=m-back;
     if (y===1900 && prior<=0) break;
     previous.push(monthEvidence(c,prior>0?y:y-1,prior>0?prior:prior+12).facts);
   }
   const r = buildReport(c, comb, 'month', {
+    monthCopy: published && !isEnglish() && ((i,cat)=>calendarMonthReading(cat,facts[i].context)),
     timeline: i=>({...facts[i].timeline,trace,previous:previous.map(row=>row[i].context)}),
     key: `m${y}-${m}`, P: tr('이번 달은', 'This month'), unit: tr('한 달', 'Month'), label: tr(`${y}년 ${m}월`, `${y}-${String(m).padStart(2, '0')}`),
     intro: introFor(c, mEv, tr(`이번 달은 ${pillarLabel(mp)}월입니다.`, `This is a ${pillarLabel(mp)} month.`)),
@@ -505,7 +522,22 @@ export function year(c, y, which = 'this') {
   if (dy) intro += tr(` 이 해는 ${dy.age}세부터 이어지는 ${pillarLabel(dy)} 대운(${tenGod(c.dm, dy.s)}·${tenGod(c.dm, BR_MAIN[dy.b])})의 영향 아래 있습니다.`, ` This year falls within the ${pillarLabel(dy)} major luck cycle that begins at age ${dy.age}, associated with ${term(tenGod(c.dm, dy.s))} and ${term(tenGod(c.dm, BR_MAIN[dy.b]))}.`);
   const projections = !isEnglish() && Array.from({ length: 12 }, (_, j) => projectedMonth(c,y,j+1));
   const months = projections && projections.map(x=>x.sc.cats);
-  const rhythm = (i, cat) => yearRhythm(months, i, cat);
+  const rhythm = (i, cat) => {
+    const quarter = yearRhythm(months, i, cat);
+    const scores = months.map(row=>row[i]);
+    const peak = Math.max(...scores), low = Math.min(...scores);
+    if (peak-low<4) return quarter;
+    const at = score => projections.flatMap(({mp},j) => {
+      if (scores[j] !== score) return [];
+      return [(j+1)+'월('+pillarLabel(mp).split('(')[0]+')'];
+    }).join('·');
+    const first = scores.indexOf(peak);
+    const rest = months[first].filter((_,j)=>j!==i);
+    const top = Math.max(...rest);
+    const names = CATS.filter((_,j)=>j!==i && months[first][j]===top).map(key=>T.catName[key]);
+    const related = top<60 || names.length>2 ? '' : (first+1)+'월에는 다른 여섯 분야 중 '+names.join('·')+'이 '+top+'점으로 가장 높습니다.';
+    return [quarter, '월별로는 '+at(peak)+'에 '+peak+'점으로 가장 높고 '+at(low)+'에 '+low+'점으로 가장 낮습니다.', related].filter(Boolean).join(' ');
+  };
   const r = buildReport(c, comb, 'year', { timeline:i=>({ field:CATS[i], rows: projections.map((x,j)=>[(j+1)+'월',x.comb.acc[i]]) }), rhythm, key: `y${y}`, P: isEnglish() ? `In ${y}` : which === 'next' ? '내년에는' : `${y}년에는`, unit: tr('한 해', 'Year'), label: tr(`${y}년`, String(y)), intro });
   r.year = y; r.pillar = yp; r.pillarText = tr(`${pillarLabel(yp)}년`, `${pillarLabel(yp)} year`); r.daeun = dy;
   return r;
@@ -526,10 +558,17 @@ export function yearMonths(c, y, { areaReadings = false } = {}) {
     const key = `${c.key}|ym${y}-${m}`;
     const ranked = CATS.map((cat, i) => [cat, sc.cats[i], i]).sort((a, b) => b[1] - a[1]);
     const top = ranked[0], low = ranked[ranked.length - 1];
+    const monthText = (cat, i) => {
+      const score = sc.cats[i];
+      if (isEnglish()) return catText(c, cat, comb.acc[i], score, `In month ${m}`, key, undefined, comb.elW);
+      const {main, counter, support} = withSupport(plainFactors(topFactors(c, cat, comb.acc[i]), score), comb.acc[i]);
+      const basis = periodReading(cat, score, { main, counter, support, unit:'달', seed:hash(key + cat), elW:comb.elW }).reason;
+      return monthPassage(cat, score, [main, counter, support], m, basis);
+    };
     out.push({
       m, pillar: mp, pillarText: pillarLabel(mp), tgS: mEv.tgS, tgB: mEv.tgB, score: sc.overall,
       cats: CATS.map((cat, i) => ({ key: cat, name: T.catName[cat], score: sc.cats[i],
-        ...(areaReadings ? { text: catText(c, cat, comb.acc[i], sc.cats[i], tr(`${m}월은`, `In month ${m}`), key, undefined, comb.elW) } : {}),
+        ...(areaReadings ? { text: monthText(cat, i) } : {}),
       })),
       headline: headline(sc, tr('달', 'Month')),
       // 한국어: 가장 좋은 분야의 결론·이유·할 일에 가장 약한 분야의 결론을 덧붙인다.

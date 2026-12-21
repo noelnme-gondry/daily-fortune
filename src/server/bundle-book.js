@@ -169,14 +169,13 @@ export function bookExcerpt(card) {
     </style></head><body>${card}</body></html>`;
 }
 
-function partYear(c, yb, career) {
+function partYear(c, yb) {
   const good = yb.overall >= 55;
   const rels = yb.palace.map(r => `<li><b>${PALACE[r.pos]} 자리와 ${r.rel}</b> ${esc(PALACE_REL[r.rel][r.pos])}</li>`).join('');
   // 한 달씩 넓은 카드: 이달의 흐름 → 좋은 분야(결론·이유·할 일) → 조심할 분야 → 일곱 분야 점수
-  // The free result selects a peak for each of seven areas. Career already has
-  // its own excerpt. Include the others at the same month without duplicating a bar.
+  // Include every peak once, inside its own month. Keep the standalone excerpt for preview only.
   const memory = new Map();
-  const previews = yb.cats.filter(cat => cat.key !== 'career')
+  const previews = yb.cats
     .map(cat => bookPreview(yb.months, cat.key));
   const months = yb.months.map(m => {
     const [top, low] = featuredAreas(m);
@@ -193,7 +192,7 @@ function partYear(c, yb, career) {
   return partHead(3, `${yb.y}년 운세`, `${yb.y}년 ${pillarLabel(yb.pillar)}년 한 해의 흐름을 분야별·달별로 정리했습니다. 월은 양력 기준입니다.`)
     + section('year-summary', '한눈에 보는 한 해', `<div class="book-year-head"><div><b>${yb.overall}</b><span>점</span></div><div><p class="book-lead">${esc(yb.headline)}</p>${badge(yb.overall)}</div></div>${p(`${yb.y}년은 ${pillarLabel(yb.pillar)}년입니다. 천간은 ${yb.tgS}(${ROLE_KO[yb.roleS]}), 지지는 ${yb.tgB}(${ROLE_KO[yb.roleB]})으로 들어옵니다. ${good ? '나를 돕는 기운이 들어와 해 볼 만한 한 해입니다.' : '부담되는 기운이 섞여 있어 속도를 조절하며 지켜 가는 한 해입니다.'} 이 해의 주제는 ‘${DAEUN_TG[yb.tgB].theme}’입니다.`)}${p(DAEUN_TG[yb.tgB][good ? 'good' : 'bad'].replace('시기입니다', '해입니다'))}${(() => { const r = [...yb.cats].sort((a, b) => b.score - a.score); return p(`분야별로는 ${r[0].name}(${r[0].score}점)이 가장 좋고, ${r.at(-1).name}(${r.at(-1).score}점)은 가장 조심해야 합니다.`); })()}${rels ? `<ul class="book-rels">${rels}</ul>` : ''}<p class="book-peaks"><span>좋은 달 <b>${yb.bestMonths.map(m => m + '월').join(' · ')}</b></span><span>조심할 달 <b>${yb.lowMonths.map(m => m + '월').join(' · ')}</b></span></p>`, '3-1')
     + section('year-areas', '분야별 운', yb.cats.map(cat => `<article class="book-area">${bar(cat.name, cat.score)}${p(cat.text)}</article>`).join(''), '3-2')
-    + section('year-months', '열두 달 운세', `<div class="book-month-list">${career}${months}</div>`, '3-3');
+    + section('year-months', '열두 달 운세', `<div class="book-month-list">${months}</div>`, '3-3');
 }
 
 // 사주(양력 달)와 토정비결(음력 달)을 같은 달끼리 겹쳐 읽는다. 양력 15일이 속한 음력 달을 짝으로 삼는다.
@@ -245,7 +244,7 @@ export function bundleBook({ chart: c, person, today, targetYear, tojeong }) {
   const career = peak ? careerCard(yb, peak, person.name) : '';
   const name = person.name || '나';
   const body = cover(c, person, profile, targetYear, today, tojeong) + toc(cycles, targetYear, tojeong)
-    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb, career)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
+    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
     + '<footer class="book-footer"><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${targetYear}년`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;

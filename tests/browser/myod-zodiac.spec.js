@@ -21,18 +21,13 @@ test('B 한국어 · 오늘과 내일 12띠 목록, 팝업, 상세, 개인 풀�
     for (const [i, r] of readings.entries()) {
       await expect(page.locator('.tti-list .tti-row').nth(i)).toContainText(r.outlook);
     }
-    if (period === 'today') {
-      await page.locator('.tti-list .tti-name').nth(6).click();
-      await expect(page.locator('dialog[open] .tti-story')).toHaveText(readings[6].story);
-      await page.locator('dialog[open] [data-ga-cta="zodiac_week_detail"]').click();
-    } else {
-      await page.locator('.tti-list .tti-name').nth(6).click();
-    }
+    await page.locator('.tti-list .tti-name').nth(6).click();
+    await expect(page.locator('main .tti-week-list li')).toHaveCount(7);
     await expect(page.locator('main .tti-story')).toHaveText(readings[6].story);
     await expect(page.locator('main .tti-daily-field p')).toHaveText(Object.values(readings[6].areas));
     await expect(page.locator('main .tti-day-context')).toHaveText(readings[6].context);
-    await expect(page.locator('main .tti-daily-field [data-zodiac-handoff]')).toHaveCount(7);
-    await expect(page.locator('main .tti-story + [data-zodiac-handoff]')).toHaveAttribute('data-reading-period', period);
+    await expect(page.locator('main .tti-daily-field [data-zodiac-handoff]')).toHaveCount(0);
+    await expect(page.locator('main .tti-personal-next [data-reading-target=area]')).toHaveAttribute('data-reading-period', period);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.locator(`main .chips a[href="/tti/${period}/rat/"]`).first().click();
     await expect(page.locator('main .tti-story')).toHaveText(readings[0].story);

@@ -6,7 +6,7 @@ import { buildChart } from '../engine/index.js';
 import { wireBirthForm, fillForm, readForm, check, syncTime } from './birth-form.js';
 import { listPeople, removeSaved, savePerson, deletePerson, selectPerson, profileLabel, toEngine } from './profile.js';
 import { myodEnabled } from '../domain/design-experiment.js';
-import { showProfileGuide } from './profile-navigation.js';
+import { showProfileGuide, refreshReader } from './profile-navigation.js';
 import { track } from './analytics.js';
 
 export async function openProfiles(opener) {
@@ -79,7 +79,7 @@ export async function openProfiles(opener) {
       } else if ('cancelDelete' in data) {
         button.closest('li').querySelector('[data-delete-person]').focus(); button.closest('[data-confirm-person]').hidden = true;
       } else if (data.confirmDelete) {
-        busy = true; await deletePerson(data.confirmDelete); await renderList();
+        busy = true; await deletePerson(data.confirmDelete); await refreshReader(); await renderList();
         feedback.textContent = tr('저장 정보를 삭제했습니다.', 'Saved person deleted.'); content.querySelector('[data-add-person]').focus();
       } else if (data.usePerson) {
         track('profile_select', { selection_source: 'manager' });
@@ -89,8 +89,9 @@ export async function openProfiles(opener) {
         const saved = people.find(person => person.id === data.usePerson);
         const profile = tojeong || calculator ? { ...saved.profile, profileId: saved.id } : await selectPerson(data.usePerson);
         dialog.close();
-        if (calculator || tojeong) document.dispatchEvent(new globalThis.CustomEvent('profile-selected', { detail: { profile, slot: 'a' } }));
-        else location.href = languagePath('/today/', isEnglish() ? 'en' : 'ko');
+        if (calculator || tojeong || /^\/(en\/)?tti\//.test(location.pathname)) {
+          document.dispatchEvent(new globalThis.CustomEvent('profile-selected', { detail: { profile, slot: 'a' } }));
+        } else location.href = languagePath('/today/', isEnglish() ? 'en' : 'ko');
       }
     } catch { failure(); } finally { busy = false; }
   };

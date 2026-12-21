@@ -78,9 +78,12 @@ export async function removeSaved(who) {
   }
   changed();
 }
-export function sessionLoad(who) {
+export function peekSession(who) {
   try { const p = JSON.parse(sessionStorage.getItem(KEY[who])); if (validFor(who, p)) return p; } catch { /* 접근 제한 */ }
-  return takeLegacy(who);
+  return null;
+}
+export function sessionLoad(who) {
+  return peekSession(who) || takeLegacy(who);
 }
 export function sessionSave(who, p) {
   try {

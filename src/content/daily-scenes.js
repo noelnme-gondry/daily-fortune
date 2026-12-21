@@ -246,9 +246,9 @@ export const DAILY_ACTION_ALTERNATIVES = {
     ['낮에 들은 이야기가 머릿속에 맴돈다면 내일 누구와 이야기하고 싶은지만 정해 두어도 좋아요.', 'If a conversation is lingering, decide who you might like to talk it through with tomorrow.', 'choose-someone-to-talk-to'],
   ],
   'health-meal': [
-    ['끼니를 챙길 때 오늘은 무엇이 먹기 편한지 잠깐 생각해 보세요.', 'Before a meal, take a moment to notice what sounds easy and pleasant to eat.', 'choose-comfortable-food'],
-    ['식사 시간이 빠듯하다면 다음 일정이 언제 시작하는지 먼저 보고 자리를 잡으세요.', 'If time for a meal is tight, check when your next commitment begins before settling in.', 'budget-mealtime'],
-    ['함께 먹을 일이 있다면 메뉴를 고르기 전에 서로 피하고 싶은 음식이 있는지 물어보세요.', 'If you are sharing a meal, ask whether there is anything either of you would rather skip.', 'ask-food-preferences'],
+    ['오늘은 바깥일에 신경을 쓰다가 정작 쉴 때를 놓치기 쉽습니다.', 'Before a meal, take a moment to notice what sounds easy and pleasant to eat.', 'choose-comfortable-food'],
+    ['일정 사이의 여유가 적을수록 피로가 오래 남기 쉽습니다.', 'If time for a meal is tight, check when your next commitment begins before settling in.', 'budget-mealtime'],
+    ['남의 속도에 맞춰 무리하면 뒤늦게 피로를 느낄 수 있습니다.', 'If you are sharing a meal, ask whether there is anything either of you would rather skip.', 'ask-food-preferences'],
   ],
   'health-pace': [
     ['일이 잘 풀려도 잠깐 멈출 수 있는 지점을 미리 하나 골라 두세요.', 'Even if things are going well, choose a convenient stopping point in advance.', 'choose-stopping-point'],

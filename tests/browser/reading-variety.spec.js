@@ -30,7 +30,7 @@ for (const lang of ['ko', 'en']) {
       await page.locator('#a-time').fill('03:40');
       await completeProfile(page);
       await page.locator('button[type="submit"]').click();
-      const expected = withLanguage(lang, () => mode === 'week' ? week(c, today) : day(c, mode === 'tomorrow' ? addDays(today, 1) : today, mode));
+      const expected = withLanguage(lang, () => mode === 'week' ? week(c, today, {published:true}) : day(c, mode === 'tomorrow' ? addDays(today, 1) : today, mode));
       await expect(page.locator('#result [data-result-heading]')).toHaveText(expected.overall.headline);
       if (mode === 'week') await expect(page.locator('#result .cats .cat > p')).toHaveText(expected.cats.map(cat => cat.text));
       else await expect(page.locator('#result [data-daily-action]')).toHaveText(expected.cats.map(cat => lang === 'ko' ? `이렇게 하세요 ${cat.reading.action}` : cat.reading.action));
@@ -53,11 +53,9 @@ for (const lang of ['ko', 'en']) {
     await expect(page.locator('.tti-list')).not.toContainText(detail.story);
     await expect(page.locator('.tti-list .tti-reading-headline').nth(1)).toHaveText(headline);
     await page.locator('.tti-name').nth(1).click();
-    await expect(page.locator('dialog[open] .tti-reading-headline')).toHaveText(headline);
-    await expect(page.locator('dialog[open] .tti-story')).toHaveText(detail.story);
-    const basis = page.locator('dialog[open] .tti-reading-basis');
+    const basis = page.locator('main details.tti-reading-basis');
+    await basis.locator('summary').click();
     await expect(basis.locator('.tti-factors')).toBeVisible();
-    await page.locator('dialog[open] [data-ga-cta="zodiac_week_detail"]').click();
     await expect(page).toHaveURL(new RegExp(prefix + '/tti/today/ox/$'));
     await expect(page.locator('main .tti-story')).toHaveText(detail.story);
     await expect(page.locator('.tti-daily-field p')).toHaveText(lang==='ko' ? Object.values(detail.areas) : detail.areas.map(area => area.text));

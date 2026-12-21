@@ -3,7 +3,7 @@ export const ZODIAC_DAY_AREAS = {
   money: [
     [
       [
-        '지인과 함께 돈을 쓸 일이 생기는 날입니다. 내게는 가벼운 자리가 상대에게는 부담이 될 수도 있습니다. 메뉴나 장소를 고르기 전에 편한 금액부터 나누세요. 돈 이야기를 먼저 꺼낸 사람이 오히려 신뢰를 얻습니다.',
+        '지인과 함께 돈을 쓸 일이 생기는 날입니다. 내게는 가벼운 자리가 상대에게는 부담이 될 수도 있습니다. 서로 부담 없이 쓸 수 있는 금액을 알아 두면 어색함이 줄겠습니다. 돈 이야기를 먼저 꺼낸 사람이 오히려 신뢰를 얻습니다.',
         'Shared spending can bring different budgets into view. An amount that feels small to you may take planning for someone else. Agreeing on a comfortable price before choosing a place keeps the bill from becoming an awkward surprise. It also makes the next invitation easier to accept.',
       ],
       [

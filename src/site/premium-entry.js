@@ -15,7 +15,7 @@ function dailyPremiumEntry(product, ctx) {
       <p class="daily-product-meta"><b>${esc(product.name)} · PDF</b><span>${product.price}원</span></p>
       <h3 id="daily-product-title">${esc(title)}</h3>
       <p>${esc(description)}</p>
-      ${preview ? `<blockquote class="daily-product-example"><span>가상 인물의 운세책 예시</span><p><b>${esc(preview.heading)}</b> ${esc(preview.text)}</p></blockquote>` : ''}
+      ${preview ? `<blockquote class="daily-product-example"><span>내 운세책 3부 발췌</span><p><b>${esc(preview.heading)}</b> ${esc(preview.text)}</p></blockquote>` : ''}
       <a class="btn" data-commerce-select href="${url}#${hash}">${esc(label)} <span aria-hidden="true">→</span></a>
     </aside>
   </template>`;

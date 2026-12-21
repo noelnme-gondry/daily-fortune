@@ -56,7 +56,7 @@ export function tomorrowPersonalEvidence(today, tomorrow) {
   });
   return `<section class="prose box-sec" aria-labelledby="${id}">
     <h2 id="${id}">${tr('같은 내일, 개인 운세는 얼마나 다를까요?', 'How much do personal readings vary for the same tomorrow?')}</h2>
-    <p>${tr('가상 인물 세 명의 출생 정보는 각각 그대로 두고, 대상 날짜만 오늘에서 내일로 바꿨습니다. 마지막 열에는 일곱 분야 중 점수 변화가 가장 큰 분야를 모두 표시했습니다.', 'For each of three fictional people, only the reading date changes. The last column lists every area tied for the largest absolute score change.')}</p>
+    <p>${tr('세 가지 출생 정보는 각각 그대로 두고, 대상 날짜만 오늘에서 내일로 바꿨습니다. 마지막 열에는 일곱 분야 중 점수 변화가 가장 큰 분야를 모두 표시했습니다.', 'For each of three fictional people, only the reading date changes. The last column lists every area tied for the largest absolute score change.')}</p>
     ${scoreTable(id, [tr('가상 출생 정보 (양력)', 'Fictional birth details (solar)'), fmtDate(today), fmtDate(tomorrow), tr('종합 변화', 'Overall change'), tr('변화가 큰 분야', 'Largest area change')], rows)}
     <p>${tr('이 표는 개인 원국으로 계산한 사례입니다. 내 출생 정보로 계산하면 변화의 크기와 방향이 달라질 수 있습니다.', 'These are worked examples based on individual charts. Your own chart may produce a different size or direction of change.')}</p>
     <p><a href="/today/#today-birth-time-comparison">${tr('오늘 운세에서 출생 시간의 영향 보기', 'See how birth time changes today’s reading')}</a></p></section>`;
@@ -91,7 +91,7 @@ export function newYearEvidence(y) {
     <h2 id="${id}">${tr(`${y}년 신년운세를 내 사주로 계산하면`, `A personal ${y} New Year reading, worked through`)}</h2>${boundary}
     <p>${tr(`가상 입력(양력 ${birthDate(EXAMPLE_INPUT)}, 남성)으로 계산한 ${y}년 종합은 ${reading.overall.score}점입니다. 월별로는 같은 원국에 각 달의 간지를 적용합니다.`, `For a fictional male born ${birthDate(EXAMPLE_INPUT)} (solar calendar), the ${y} overall score is ${reading.overall.score}. Each month applies its own pillars to the same birth chart.`)}</p>
     ${scoreTable(id, [tr('월', 'Month'), tr('15일 기준 월주', 'Month pillar on the 15th'), tr('종합 점수', 'Overall score'), tr('점수가 높은 분야', 'Highest-scoring area')], months.map(month => [month.m, month.pillarText, month.score, `${month.best.name} ${month.best.score}`]))}
-    <p>${tr('월별 표에는 한 가상 인물의 계산값을 표시했습니다. 위의 12띠 비교는 띠 공통 풀이이므로 두 표의 점수는 비교 조건이 다릅니다.', 'This table shows one fictional person’s calculation. The twelve-sign comparison above uses sign-wide inputs, so it answers a different question.')}</p></section>`;
+    <p>${tr('월별 표에는 한 가지 출생 정보로 계산한 값을 표시했습니다. 위의 12띠 비교는 띠 공통 풀이이므로 두 표의 점수는 비교 조건이 다릅니다.', 'This table shows one fictional person’s calculation. The twelve-sign comparison above uses sign-wide inputs, so it answers a different question.')}</p></section>`;
 }
 
 export function zodiacBirthEvidence(y, cohorts, data, years) {
