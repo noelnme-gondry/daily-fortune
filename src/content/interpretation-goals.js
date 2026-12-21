@@ -425,7 +425,7 @@ export const goals = {
     case: {
       '겁재': ['companionship', 'smallChallenge'],
       '-편관': ['easeBody', 'breaks', 'bedtime', 'overpace'],
-      '식신': ['meal', 'sleepRhythm', 'meal'],
+      '식신': ['meal', 'recovery', 'meal'],
       '정인': ['mentalRest', 'sleepRhythm', 'recovery'],
       '-일지형': ['stiffness', 'rigid', 'stiffness'],
       '-일지충': ['injury', 'slowdown', 'injury'],

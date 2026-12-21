@@ -237,6 +237,8 @@ export function myodWeekText({ conclusion, reason, action, context }, rhythm, ca
   const basis = reason
     ? reason.split(/(?<=[.!?])\s+/).map(myodVoice).join(' ')
     : '이번 주 점수를 한 가지 기운만으로 설명하긴 어려워.';
+  // 과거 주간 형식에서만 기존 어미로 통일한다. 공개 원고는 publishedReading이 담당한다.
+  if (context?.manuscript?.via==='purpose') action=myodVoice(action);
   let practice=action;
   if (context?.manuscript?.via!=='purpose') practice=advice(action,rhythm,cat,context);
   else if (context.main) {

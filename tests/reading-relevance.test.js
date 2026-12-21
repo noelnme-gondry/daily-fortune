@@ -4,12 +4,28 @@ import { dailyPurpose, authoredRows } from '../src/domain/daily-purpose.js';
 import { buildChart, day } from '../src/engine/index.js';
 import { publishedDay } from '../src/domain/published-day.js';
 import { dayExample, homeReadingPreview, EXAMPLE_INPUT } from '../src/site/public-examples.js';
+import { dailyStories } from '../src/content/myod-daily.js';
+import { pairStories } from '../src/content/myod-pairs.js';
+import { driverImpact } from '../src/content/driver-impact.js';
 import { esc } from '../src/site/util.js';
 import { interpretation } from '../src/domain/interpretation.js';
 import { monthPractices } from '../src/domain/premium-reading.js';
 import { READINGS } from '../src/content/tojeong-readings.js';
 
-const unrelated = /장\s*보기|장을 보러|장바구니|식사|식비|끼니|음식|한 끼|함께 먹|같이 먹|간식|메뉴|외식|식당|산책하기 좋은 길/;
+const unrelated = /장\s*보기|(?:^|\s)장을 (?:보|봐)|장바구니|식사|식비|끼니|음식|한 끼|함께 먹|같이 먹|간식|메뉴|외식|식당|산책하기 좋은 길/;
+
+test('띠 궁합 78쌍과 일간 후보, 연간 연애운의 식신 원고는 생활 과제를 부여하지 않는다', () => {
+  assert.equal(Object.keys(pairStories).length, 78);
+  for (const pair of Object.values(pairStories)) assert.doesNotMatch(pair.join(' '), unrelated);
+  for (const rows of Object.values(dailyStories)) {
+    for (const row of rows) assert.doesNotMatch(row.slice(3).join(' '), unrelated);
+  }
+  for (const secondary of [true, false]) {
+    const sentence = driverImpact('love', '식신', 1, secondary);
+    assert.match(sentence, /호감|다정/);
+    assert.doesNotMatch(sentence, unrelated);
+  }
+});
 
 test('연애운 식신은 즐거움과 만남에 관한 단어가 겹쳐도 호감 표현만 고른다', () => {
   const plan = interpretation('love', '식신', 1);

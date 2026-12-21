@@ -119,7 +119,7 @@ T.cat.money={
  factor:{
  '정재':['Direct Wealth highlights regular income and patient accumulation.','Direct Wealth may bring additional worries or responsibilities around money.'],
  '편재':['Indirect Wealth highlights side income, investments and unexpected financial opportunities.','Indirect Wealth may encourage speculation. Avoid staking too much on one outcome.'],
- '식신':['Eating God generating Wealth links financial themes to your own skills and effort.','Eating God may increase spending on food and leisure.'],
+ '식신':['Eating God generating Wealth links financial themes to your own skills and effort.','Eating God may increase leisure expenses.'],
  '상관':['Hurting Officer links ideas to earning potential, including side projects or new business models.','Hurting Officer may encourage impulse purchases or spending to impress.'],
  '겁재':['Rival can turn competition into motivation to earn more.','Rival calls for care with lending, guarantees and partnerships, where money may be hard to recover.'],
  '비견':['Peer energy supports exchanging useful information with people you know.','Peer energy may increase spending on other people.'],
@@ -149,7 +149,7 @@ T.cat.love={
  '비견M':["Peer highlights the ease of meeting on equal terms.", "Peer brings comparison into focus. Affection does not need a scoreboard."],
  '겁재M':["", "Rival brings comparison into focus. If a remark stays with you, listen a little longer before deciding what it means."],
  '상관':["Hurting Officer highlights expressing a feeling you have kept to yourself.", "With Hurting Officer, expression may run ahead of intention. Consider how an important remark might land."],
- '식신':['Eating God favors simple pleasures such as a shared meal or relaxed date.','Eating God may bring complacency about keeping in touch.'],
+ '식신':['Eating God favors expressing affection in a relaxed conversation.','Eating God may bring complacency about keeping in touch.'],
  '비견':['Peer energy suggests that an easy friendship could develop into romance.','Peer energy may make both people reluctant to compromise.'],
  '겁재':['Rival supports a more active approach to expressing affection.','Rival may stir jealousy or competition within a relationship.'],
  '정인':['Direct Resource supports warm, considerate exchanges.','Strong Direct Resource may lead to overthinking and hesitation in romance.'],
@@ -165,7 +165,7 @@ T.cat.love={
  '간합':['A combination with the Day Master highlights a connection with someone who understands you.',''],
  '간충':['','A clash with the Day Master may reduce emotional room and increase sensitivity.'],
  },
- advice:{high:['Suggest a meal or walk you would enjoy sharing.','Share appreciation you have not expressed or a moment you enjoyed together.'],good:['Share something you both like without needing a special event.','Make time to relax together without having to impress.'],mid:['Give the other person time to finish their story.','Make room for easy conversation without rushing the relationship.'],low:['Wait before replying when emotions run high.','Avoid bringing old disagreements back into the conversation.']},
+ advice:{high:['Let the other person know you were glad to see them.','Share appreciation you have not expressed or a moment you enjoyed together.'],good:['Share something you both like without needing a special event.','Make time to relax together without having to impress.'],mid:['Give the other person time to finish their story.','Make room for easy conversation without rushing the relationship.'],low:['Wait before replying when emotions run high.','Avoid bringing old disagreements back into the conversation.']},
 };
 T.cat.move={
  lead:{high:['{P}, a visit may bring a welcome face or a place you like.','{P}, unfamiliar surroundings may offer inspiration, or a delayed visit may become a good memory.'],good:['{P}, a simple outing or short visit may offer a fresh feeling.','{P}, a familiar route may reveal a shop or view worth enjoying.'],mid:['{P}, necessary journeys fit the flow without major changes.','{P}, familiar routes may feel most comfortable.'],low:['{P}, allow for delays and keep track of your belongings.','{P}, give demanding travel or moving plans another review.']},
@@ -189,9 +189,9 @@ T.cat.move={
  advice:{high:['If you have wanted to see somewhere, begin with a manageable visit.','Take your time with the conversations and scenery a new place offers.'],good:['Choose one place you would enjoy, even close to home.','Leave a little room to look around between plans.'],mid:['Recheck your schedule and essentials before leaving.','Leave extra time for travel.'],low:['Drive calmly and keep valuables secure.','Consider a less demanding time for a long trip.']},
 };
 T.cat.health={
- lead:{high:['{P}, make room to enjoy favorite activities and restful time for yourself.','{P}, look for enjoyment in a neglected hobby or a gentle walk.'],good:['{P}, familiar pleasures such as an easy meal or unhurried evening may feel precious.','{P}, enjoy the satisfaction of caring for yourself without an elaborate plan.'],mid:['{P}, review your schedule alongside time for rest.','{P}, separate time for tasks from time for rest.'],low:['{P}, look for demands you can reduce in your routine.','{P}, adjust your schedule using how you actually feel.']},
+ lead:{high:['{P}, make room to enjoy favorite activities and restful time for yourself.','{P}, look for enjoyment in a neglected hobby or a gentle walk.'],good:['{P}, you may find it easier to recover your usual rhythm.','{P}, enjoy the satisfaction of caring for yourself without an elaborate plan.'],mid:['{P}, review your schedule alongside time for rest.','{P}, separate time for tasks from time for rest.'],low:['{P}, look for demands you can reduce in your routine.','{P}, adjust your schedule using how you actually feel.']},
  factor:{
- '식신':['Eating God symbolizes daily enjoyment. Leave time for meals.','Eating God symbolizes enjoyment of food. Review your actual eating routine.'],
+ '식신':['Eating God suggests ease. Leave room to rest between commitments.','Eating God suggests finding a comfortable balance between activity and rest.'],
  '정인':['Direct Resource symbolizes care and rest. Review your resting environment.','Direct Resource highlights self-care. Review time for movement and rest.'],
  '편인':['Indirect Resource highlights quiet reflection. Choose a calming activity.','Indirect Resource symbolizes reflection. Leave time to set tasks aside before bed.'],
  '편관':['Seven Killings symbolizes demands and challenges. Keep activity goals manageable.','Seven Killings highlights responsibility. Check your actual schedule for excessive demands.'],
@@ -199,7 +199,7 @@ T.cat.health={
  '비견':['Peer symbolizes your own pace. Base activity on your actual condition.','Peer symbolizes personal standards. Check whether you are persisting despite tiredness.'],
  '겁재':['Rival symbolizes competition. Set your own pace rather than comparing with others.','Rival highlights competition and sharing. Divide time between activity and rest.'],
  '상관':['Hurting Officer symbolizes expression. Organize thoughts through conversation or hobbies.','Hurting Officer highlights expression and thought. Leave some quiet time to rest.'],
- '편재':['Indirect Wealth symbolizes activity and expansion. Review outside commitments and rest.','Indirect Wealth highlights outside activity. Check meal times on busy travel days.'],
+ '편재':['Indirect Wealth symbolizes activity and expansion. Review outside commitments and rest.','Indirect Wealth highlights outside activity. Leave enough time between trips.'],
  '정재':['Direct Wealth symbolizes steady management. Choose a habit you can repeat.','Direct Wealth highlights daily management. Leave time to move away from work.'],
  '일지충':['','A day-branch clash symbolizes changes in routine. Check what an unusual schedule requires.'],
  '일지형':['','A day-branch penalty symbolizes everyday friction. It does not predict treatment or surgery.'],
