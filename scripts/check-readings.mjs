@@ -184,8 +184,15 @@ function premium(input, c, id, today) {
   assert.ok(halves.length >= 9 && halves.length <= 18);
   distinct('2부 시기 해설', halves, id);
   distinct('2부 연도·점수 제외', halves.map(t=>t.replace(/\d+/g,'')), id);
-  const cards = matches(html, /<article class="book-month-card [^"]+">([\s\S]+?)<\/article>/g);
+  const cards = matches(html, /<article class="book-month-card [^"]+" id="solar-month-\d+">([\s\S]+?)<\/article>/g);
   assert.equal(cards.length, 12);
+  for (const kind of ['solar','lunar']) {
+    for (let month = 1; month <= 12; month++) {
+      const target = kind + '-month-' + month;
+      assert.equal(html.split('id="' + target + '"').length, 2, target);
+      assert.ok(html.includes('href="#' + target + '"'), target);
+    }
+  }
   const summary = cards.map(x => x.match(/class="book-lead">[^<]+<\/p><p>([^<]+)<\/p>/)?.[1]);
   distinct('3부 월별 총평', summary, id);
   distinct('3부 월·점수 제외',summary.map(t=>t.replace(/\d+/g,'')),id);
