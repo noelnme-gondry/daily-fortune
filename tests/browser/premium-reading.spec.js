@@ -91,7 +91,12 @@ for (const productId of ids) for (const colorScheme of ['light', 'dark']) test(`
 for (const status of ['PENDING', 'REVIEW', 'CANCELLED']) test(`${status}: 결과 화면에서 구매 이벤트와 본문을 열지 않는다`, async ({ page }) => {
   await mockOrder(page, 'lifetime', { status });
   await expect(page.locator('[data-purchase-report]')).toBeHidden();
-  await expect(page.locator('[data-purchase-result-status]')).toHaveText('결제가 완료되지 않았습니다.');
+  await expect(page.locator('[data-purchase-result-status]')).toHaveText(status === 'REVIEW'
+    ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.'
+    : '결제가 완료되지 않았습니다.');
+  if (status === 'REVIEW' || status === 'CANCELLED') {
+    await expect(page.getByRole('button', { name: /다시 시도/ })).toHaveCount(0);
+  }
   expect(await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'purchase'))).toHaveLength(0);
 });
 test('테스트 결제와 보고서 권한 재검증 실패는 매출로 기록하지 않는다', async ({ page }) => {
