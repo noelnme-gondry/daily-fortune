@@ -61,8 +61,16 @@ function wireBookContents(product, book) {
     focusSample();
   });
   const followLink = () => {
-    if (location.hash.startsWith('#sample-')) show(location.hash.slice('#sample-'.length), 'link');
-    else if (location.hash === '#book-contents' || !location.hash) show('');
+    if (location.hash.startsWith('#sample-')) {
+      const key = location.hash.slice('#sample-'.length);
+      show(key, 'link');
+      const panel = active;
+      // The target is hidden during native fragment navigation. Allow the header and fonts to settle.
+      if (panel) document.fonts.ready.then(() => requestAnimationFrame(() => {
+        if (panel !== active || location.hash !== '#sample-' + key) return;
+        panel.querySelector('h3')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }));
+    } else if (location.hash === '#book-contents' || !location.hash) show('');
   };
   book.querySelector('[data-start-purchase]').addEventListener('click', () => {
     product.querySelector('#report-start').focus({ preventScroll: true });

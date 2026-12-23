@@ -359,6 +359,10 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#book-contents')).toBeInViewport();
   await expect(page.getByRole('heading', { name: bookPromotion(todayKST()).title, exact: true }).first()).toBeInViewport();
+  if (arm === 'A') {
+    await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
+    expect(await page.locator('[data-active-reader]').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
+  }
   if (arm === 'B') {
     await expect(sample.locator('.edition-preview .strip-bars button')).toHaveCount(12);
     await expect(sample.locator('.sample-pair section')).toHaveCount(2);
