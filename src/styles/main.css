@@ -1,4 +1,5 @@
 @import "./myod.css";
+@import "./letter.css";
 
 /* make your own day — 책력(冊曆): 한지 바탕, 먹 글자, 인주 하나로 강조하는 인쇄 지면 */
 :root {
@@ -100,7 +101,7 @@
 .book-contents { margin-block: 18px 24px; scroll-margin-top: calc(var(--site-head-height, 0px) + 12px); }
 .book-contents > h2 { font-size: 20px; margin-bottom: 8px; }
 .book-chapters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.book-chapters button {
+.book-chapters > button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -115,10 +116,10 @@
   text-align: start;
   cursor: pointer;
 }
-.book-chapters button strong { font-family: var(--f-display); font-size: 17px; line-height: 1.35; }
-.book-chapters button span { color: var(--ink-2); font-size: 13px; line-height: 1.45; }
-.book-chapters button[aria-expanded="true"] { border-color: var(--reading-warm-ink); background: var(--reading-peach); }
-.book-chapters button[aria-expanded="true"] strong { color: var(--reading-warm-ink); }
+.book-chapters > button strong { font-family: var(--f-display); font-size: 17px; line-height: 1.35; }
+.book-chapters > button span { color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+.book-chapters > button[aria-expanded="true"] { border-color: var(--reading-warm-ink); background: var(--reading-peach); }
+.book-chapters > button[aria-expanded="true"] strong { color: var(--reading-warm-ink); }
 .book-samples { margin-top: 12px; padding: 13px 14px; border: 1px solid var(--reading-warm-line); border-radius: 18px; background: var(--paper); }
 .book-samples .sample-caption { color: var(--ink-2); font-size: 13px; font-weight: 400; }
 .book-samples h3 { margin: 4px 0 8px; font-size: clamp(20px, 4.8vw, 24px); text-wrap: balance; }

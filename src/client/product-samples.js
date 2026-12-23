@@ -37,6 +37,10 @@ function wireBookContents(product, book) {
       button.setAttribute('aria-expanded', String(button.dataset.bookChapter === chapter));
     }
     for (const button of fieldButtons) button.setAttribute('aria-pressed', String(button.dataset.bookField === key));
+    const expanded = chapters.find(button => button.getAttribute('aria-expanded') === 'true');
+    if (expanded && document.documentElement.dataset.design === 'B' && expanded.nextElementSibling !== samples) {
+      expanded.after(samples);
+    }
     samples.hidden = !chapter;
     fields.hidden = chapter !== 'year';
     if (next && next !== active && key !== 'nature-overview') {

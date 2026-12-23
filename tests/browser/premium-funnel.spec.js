@@ -359,7 +359,10 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#book-contents')).toBeInViewport();
   await expect(page.getByRole('heading', { name: bookPromotion(todayKST()).title, exact: true }).first()).toBeInViewport();
-  if (todayKST().y === 2026) {
+  if (arm === 'B') {
+    await expect(sample.locator('.edition-preview .strip-bars button')).toHaveCount(12);
+    await expect(sample.locator('.sample-pair section')).toHaveCount(2);
+  } else if (todayKST().y === 2026) {
     await expect(sample.getByRole('heading', { name: '9월 · 76점', exact: true })).toBeVisible();
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
     await expect(sample.getByRole('heading', { name: /9월 · 76점 .*가장 높은 달/ })).toBeVisible();

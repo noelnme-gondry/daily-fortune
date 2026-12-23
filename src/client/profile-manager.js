@@ -89,7 +89,7 @@ export async function openProfiles(opener) {
         const saved = people.find(person => person.id === data.usePerson);
         const profile = tojeong || calculator ? { ...saved.profile, profileId: saved.id } : await selectPerson(data.usePerson);
         dialog.close();
-        if (calculator || tojeong || /^\/(en\/)?tti\//.test(location.pathname)) {
+        if (calculator || tojeong || document.querySelector('[data-personal-year],[data-score-guide]') || /^\/(en\/)?tti\//.test(location.pathname)) {
           document.dispatchEvent(new globalThis.CustomEvent('profile-selected', { detail: { profile, slot: 'a' } }));
         } else location.href = languagePath('/today/', isEnglish() ? 'en' : 'ko');
       }

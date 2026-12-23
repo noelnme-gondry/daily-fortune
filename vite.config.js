@@ -1,3 +1,4 @@
+import { monthExcerpts } from './src/domain/tojeong-plain.js';
 import { READINGS } from './src/content/tojeong-readings.js';
 import fs from 'node:fs';
 import { defineConfig } from 'vite';
@@ -65,6 +66,9 @@ function sitePages() {
 // 토정비결 해설: 브라우저는 144괘 전체 대신 자기 괘 하나(/data/tojeong/{괘}.json)만 받는다.
 // 원본은 src/content/tojeong-144.json 하나로 두고, 개발 서버는 즉석 응답·빌드는 괘별 파일로 내보낸다.
 function tojeongData() {
+  function serialize(reading, ko) {
+    return JSON.stringify(ko ? { ...reading, excerpts: monthExcerpts(reading.code) } : reading);
+  }
   const read = (language = 'ko') => language === 'ko' ? READINGS
     : JSON.parse(fs.readFileSync(new URL('./src/content/tojeong-144.en.json', import.meta.url), 'utf8'));
   return {
@@ -75,13 +79,13 @@ function tojeongData() {
         const reading = match && read(match[1] ? 'en' : 'ko')[match[2]];
         if (!reading) return next();
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.end(JSON.stringify(reading));
+        res.end(serialize(reading, !match[1]));
       });
     },
     generateBundle() {
       for (const language of ['ko', 'en']) {
         for (const [code, reading] of Object.entries(read(language))) {
-          this.emitFile({ type: 'asset', fileName: `data/tojeong/${language === 'en' ? 'en/' : ''}${code}.json`, source: JSON.stringify(reading) });
+          this.emitFile({ type: 'asset', fileName: `data/tojeong/${language === 'en' ? 'en/' : ''}${code}.json`, source: serialize(reading, language === 'ko') });
         }
       }
     },

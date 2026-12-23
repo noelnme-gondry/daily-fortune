@@ -1,4 +1,6 @@
 // 띠 연도 페이지: 출생 연도를 고르면 서버가 넣어 둔 연생별 월간 흐름을 보여 준다(사주 엔진을 불러오지 않는다).
+import { monthStrip } from './month-strip.js';
+import { myodEnabled } from '../domain/design-experiment.js';
 import { tr } from '../i18n/runtime.js';
 import { ttiMonthCards } from '../site/tti-months.js';
 import { peekSession, load } from './profile.js';
@@ -11,9 +13,33 @@ export async function mountTti() {
   const data = JSON.parse(source.textContent);
   const text = document.querySelector('[data-cohort-text]');
   let touched = false;
+  let active = 1;
+  const flow = document.querySelector('[data-monthly-flow]');
+  const controls = document.createElement('div');
+  if (myodEnabled()) {
+    controls.className = 'sign-months';
+    const label = select.closest('label');
+    flow.parentElement.prepend(label,controls);
+    flow.parentElement.classList.add('annual-sign');
+    const table = flow.parentElement.querySelector('details[open]');
+    if (table) table.open = false;
+  }
   function update() {
     const cohort = data.cohorts[select.value];
-    document.querySelector('[data-monthly-flow]').innerHTML = ttiMonthCards(cohort ? cohort.months : data.all);
+    const rows = cohort ? cohort.months : data.all;
+    flow.innerHTML = ttiMonthCards(rows);
+    if (myodEnabled()) {
+      const delta = document.createElement('p');
+      delta.className = 'sign-difference';
+      delta.hidden = !cohort;
+      const choose = m => {
+        active = m;
+        for (const [i,card] of [...flow.children].entries()) card.hidden = i !== m-1;
+        if (cohort) delta.textContent = tr(m+'월 · 띠 공통 '+data.all[m-1].score+'점 → '+select.value+'년생 '+rows[m-1].score+'점', 'Month '+m+' · All '+data.all[m-1].score+' → Born '+select.value+' · '+rows[m-1].score);
+      };
+      controls.replaceChildren(monthStrip(rows,active,choose),delta);
+      choose(active);
+    }
     const label = document.querySelector('[data-month-basis]');
     if (label) label.textContent = cohort ? tr(select.value+'년생 기준','Born in '+select.value) : tr('띠 공통','All birth years');
     const comparison = document.querySelector('[data-cohort-compare]');
@@ -42,6 +68,7 @@ export async function mountTti() {
   select.addEventListener('change', () => { touched = true; update(); });
   // 모듈을 불러오는 동안 이미 선택한 값도 반영한다.
   if (select.value) { touched = true; update(); }
+  if (myodEnabled() && !select.value) update();
   select.dataset.ready = 'true';
   try {
     const birth = birthYearOf(peekSession('a') || await load('a'));

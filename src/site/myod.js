@@ -45,11 +45,11 @@ export function myodHome({ today: day }) {
   return `<div class="myod-only m-home">
     <div class="m-front">
       <a class="m-hero" data-ga-cta="home_personal" href="${TOOLS.today.path}">
-        <span class="m-photo"><em>GOOD<br>LUCK!</em><strong>${tr('오늘 운세<br>도착!', 'Today’s<br>fortune!')}</strong><small>VOL. ${day.m}/${day.d}</small></span>
-        <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 무료 운세 열기','My free birth reading')}</span><b>↗</b></span>
+        <span class="m-photo"><em>GOOD<br>LUCK!</em><strong>${tr('오늘의 운세가<br>도착했어요', 'Today’s<br>fortune!')}</strong><small>${day.y}. ${day.m}. ${day.d}</small></span>
+        <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 오늘 운세 열기','My free birth reading')}</span><b>↗</b></span>
       </a>
       <div class="m-signs">
-        <div class="m-heading"><h2>${tr('내 띠는?','My sign')}</h2><a data-ga-cta="home_zodiac_entry" href="/tti/today/">${tr('입력 없이 바로 보기','No birth date needed')}</a></div>
+        <div class="m-heading"><h2>${tr('띠로 바로 보기','My sign')}</h2><a data-ga-cta="home_zodiac_entry" href="/tti/today/">${tr('생일 입력 없이','No birth date needed')}</a></div>
         <div class="m-zodiac">${ANIMAL_SLUG.map((slug,i)=>`<a data-ga-cta="home_zodiac_entry" href="/tti/today/${slug}/"><span style="background-image:url('/myod/zodiac/${slug}.webp')"></span>${tr(animalName(i)+'띠',animalName(i))}${badge(i)}</a>`).join('')}</div>
         <div data-commerce-list="home_reports" data-commerce-item="${book.id}"><a class="m-banner" data-commerce-select href="/shop/bundle/">
           <span class="m-cover" data-edition="${promotion.year}">${promotion.year}</span><span><small>${tr(book.price+'원 · PDF',promotion.year+' EDITION')}</small><b>${esc(tr(promotion.title,'Fortune book · KRW '+book.price))}</b>${tr(promotion.description,'Preview your career outlook')}</span><i>↗</i>

@@ -28,7 +28,7 @@ export function wireBundlePurchase(form) {
   for (const [selector, delta] of [['[data-quantity-decrease]', -1], ['[data-quantity-increase]', 1]]) {
     form.querySelector(selector).addEventListener('click', () => {
       quantity.value = String(Math.min(BUNDLE_MAX_QUANTITY, Math.max(1, (quantity.valueAsNumber || 0) + delta)));
-      update();
+      quantity.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   }
   update();

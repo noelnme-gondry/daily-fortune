@@ -21,7 +21,7 @@ export function syncReadingNavigation(root, hash = location.hash, focus = false)
   });
   const cards = [...root.querySelectorAll('.seven-readings > .daily-cat')];
   if (cards.length) {
-    const current = cards.includes(target) ? target : cards.find(card => card.id === 'reading-' + root.querySelector('[data-reading-end="month"]')?.dataset.readingOffer) || cards[0];
+    const current = cards.includes(target) ? target : cards.find(card => card.id === 'reading-' + root.querySelector('[data-reading-end="month"]')?.dataset.readingOffer) || cards.find(card=>card.id === 'reading-'+card.parentElement.dataset.initial) || cards[0];
     for (const card of cards) card.hidden = card !== current;
     for (const link of root.querySelectorAll('.seven-picks a')) {
       if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
