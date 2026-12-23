@@ -159,7 +159,7 @@ for (const key of ['move', 'health', 'study', 'social', 'career', 'money', 'love
     expect(await panel.getAttribute('data-sample-passage')).toBe('annual-' + key);
     await expect(panel.locator('.sample-caption')).toContainText('운세책 미리보기');
     await expect(page.locator('[data-book-field]')).toHaveCount(7);
-    await expect(panel.locator('.sample-scores li')).toHaveCount(12);
+    await expect(panel.locator('.edition-preview .strip-bars button')).toHaveCount(12);
     await expect(panel.locator('.sample-pair section')).toHaveCount(2);
     await expect.poll(() => page.evaluate(() => window.hits.find(([name]) => name === 'product_sample_view')?.[1].sample_open)).toBe('comparison');
     expect(await hits(page, 'product_sample_read')).toHaveLength(0);

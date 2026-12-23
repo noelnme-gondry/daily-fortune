@@ -175,7 +175,7 @@ export function nextYearPage(y, ctx) {
     path: `/year/${y}/`, title, description, section: '/year/',
     supplement: yearGuide(y, ctx, `/year/${y}/`),
     crumbs: [[siteText('신년운세'), '/year/'], [tr(`${y}년 운세`, `${y} fortune`), `/year/${y}/`]],
-    body: `${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), description)}
+    body: `<section class="personal-edition" data-personal-year="${y}" hidden></section>${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), description)}
       <p>${tr('내 띠를 고르면 출생 연도별 점수와 월별 흐름을 확인할 수 있습니다. 올해 내 사주로 계산한 결과가 필요하다면 ', 'Choose your sign to see birth-year scores and monthly details. For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
       <p><a href="#next-year-personal-example">${tr(`${y}년 입춘·설날과 개인 사주 계산 예시 보기`, `See ${y} dates and a personal reading example`)}</a></p>
       ${comparison}

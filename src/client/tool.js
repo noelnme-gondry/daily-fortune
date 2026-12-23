@@ -30,6 +30,8 @@ import { myodEnabled } from '../domain/design-experiment.js';
 import { initCommerceLists } from './purchase-analytics.js';
 import { arrangeReadingForm, personalizeOffer, showMonthOffer } from './myod-reading.js';
 
+import { arrangeLetter } from './letter.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const scrollBehavior = event => event.detail === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
 const sexIdx = (p) => [...Array(60).keys()].find((n) => n % 10 === p.s && n % 12 === p.b);
@@ -149,7 +151,7 @@ export async function mount(root) {
     summary.focus({ preventScroll: true });
     // 페이지 이동 직후에는 스타일과 글꼴이 적용되면서 결과의 위치가 바뀐다.
     const scroll = () => document.fonts.ready.then(() => {
-      if (document.activeElement === summary) summary.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+      if (document.activeElement === summary) (compact && !area && !handoff ? out : summary).scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
     });
     if (document.readyState === 'complete') scroll();
     else window.addEventListener('load', scroll, { once: true });
@@ -273,6 +275,7 @@ export async function mount(root) {
     if (banner) {
       out.append(banner);
     }
+    if (myodEnabled()) arrangeLetter(out, mode, ca, res);
     if (!compact) applyReadingPreferences(out);
     if (handoff) {
       stopHandoffView?.();
@@ -332,9 +335,10 @@ export async function mount(root) {
     sessionStorage.removeItem('myod:calc-handoff');
     if (handoff?.path === location.pathname && Date.now() - handoff.at >= 0 && Date.now() - handoff.at < 60000) { restoreOrigin = 'form'; originEntry = 'home'; }
   } catch { /* 분석용 출처 전달 실패는 계산을 막지 않는다. */ }
-  const restoredResult = entryPoint !== 'home' && a0 && (!pair || b0) && render(a0, b0, restoreOrigin);
+  const restoredResult = (entryPoint !== 'home' || compact) && a0 && (!pair || b0) && render(a0, b0, restoreOrigin);
   const savedEntry = $('[data-saved-entry]', root);
-  if (savedEntry && a0 && !check(a0)) {
+  if (restoredResult && entryPoint === 'home') document.querySelector('.m-home')?.prepend(root);
+  if (!restoredResult && savedEntry && a0 && !check(a0)) {
     const restored = readForm(form, 'a');
     if (compact) $('[data-edit-profile]', savedEntry).textContent = tr('정보 수정', 'Edit details');
     savedEntry.hidden = false;
@@ -419,6 +423,12 @@ export async function mount(root) {
   document.addEventListener('profile-selected', event => {
     if (!slots.includes(event.detail.slot)) return;
     applyPerson(event.detail.profile, event.detail.slot);
+    if (myodEnabled() && !pair && !editing && render(event.detail.profile, null, 'profile')) {
+      if (entryPoint === 'home') document.querySelector('.m-home')?.prepend(root);
+      const date = selectedDateButton?.dataset.readingDate;
+      if (date) out.querySelector(`[data-reading-date="${date}"]`)?.click();
+      return;
+    }
     editing = true;
     form.hidden = false;
     if (savedEntry) savedEntry.hidden = true;

@@ -1,7 +1,7 @@
 import { LAST_SIGN_KEY, myodEnabled } from '../domain/design-experiment.js';
 import { compactHome } from './myod-home.js';
 import { ANIMAL_SLUG } from '../engine/core.js';
-import { tr } from '../i18n/runtime.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
 import { esc } from '../site/util.js';
 
@@ -81,8 +81,22 @@ export function initMyod() {
     node.textContent = node.dataset.myodCharacter;
     node.removeAttribute('data-myod-character');
   }
+  if (location.pathname.endsWith('/guides/fortune-scores/')) {
+    const hero = document.querySelector('.reading-guide .page-hero');
+    if (hero) hero.insertAdjacentHTML('afterend','<section class="personal-edition" data-score-guide hidden></section>');
+  }
+  if (document.querySelector('[data-purchase-orders]')) {
+    document.querySelector('.share-bar')?.remove();
+    document.querySelector('.fortune-shop .shop-nav')?.remove();
+  }
+  const year = document.querySelector('[data-personal-year],[data-score-guide]');
+  if (year) import('./edition-preview.js').then(m=>m.personalizedYear(year)).catch(()=>{});
   const profile = document.querySelector('.profiles-tab');
   if (profile) profile.textContent = tr('마이페이지', 'My page');
+  const library = document.querySelector('.site-head [data-active-reader]');
+  if (library && !document.querySelector('.letter-library') && !isEnglish()) {
+    library.insertAdjacentHTML('afterend','<a class="letter-library" href="/shop/orders/" aria-label="구매 보관함"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>');
+  }
   const coach = document.querySelector('[data-profile-coach] p');
   if (coach) coach.textContent = tr('마이페이지에서 저장한 사람을 고르거나 수정하고 구매한 운세도 볼 수 있어요.', 'Open My page to edit people and find your purchased reports.');
   document.querySelectorAll('.site-menu a[href$="/shop/orders/"], .site-foot a[href$="/shop/orders/"]').forEach(link => (link.closest('li') || link).remove());
@@ -93,6 +107,31 @@ export function initMyod() {
   const sample = document.querySelector('.home-reading:not(.m-sample)');
   if (sample) compactHome(sample);
   if (document.querySelector('.fortune-shop[lang=ko]')) mountCatalog();
+  const list = document.querySelector('.tti-list');
+  if (list && !list.parentElement.querySelector('.sign-grid')) {
+    const grid = document.createElement('nav');
+    grid.className = 'sign-grid';
+    grid.setAttribute('aria-label',tr('띠 선택','Choose a sign'));
+    for (const row of list.querySelectorAll('[data-animal]')) {
+      const link = row.querySelector('.tti-name').cloneNode(true);
+      link.replaceChildren();
+      link.innerHTML = hat(row.dataset.animal);
+      link.append(signName(ANIMAL_SLUG.indexOf(row.dataset.animal)));
+      grid.append(link);
+    }
+    list.before(grid);
+    const calendar = list.parentElement.querySelector('.daybox');
+    if (calendar) list.after(calendar);
+  }
+  const week = document.querySelector('.tti-week-list[data-start]');
+  if (week) {
+    const article = document.querySelector('.m-daily + article');
+    if (article) {
+      const box = week.closest('.tti-week');
+      article.before(box);
+      import('./sign-week.js').then(m => m.wireWeek(week,article)).catch(() => {});
+    }
+  }
   const sign = document.querySelector('.m-daily')?.dataset.sign;
   if (sign) {
     try { sessionStorage.setItem(LAST_SIGN_KEY, sign); } catch { /* optional */ }

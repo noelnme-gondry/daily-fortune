@@ -39,6 +39,6 @@ export function myodZodiacDetail(r, date, period, preview = false) {
   }
   const relation = r.rel === '없음' ? '뚜렷한 합충이 없습니다' : r.rel === '같음' ? '지지가 같습니다' : r.rel + ' 관계입니다';
   const day = dayPillar(date);
-  const context = `${pillarKo(day)}일의 두 글자는 ${STEM_K[day.s]}(${STEM_H[day.s]})와 ${BR_K[day.b]}(${BR_H[day.b]})입니다. 이날의 지지는 ${r.animal}띠와 ${relation}. ${josa(T.catName[r.focus], '을/를')} 중심으로 살펴본 ${r.animal}띠의 공통 운세입니다.`;
+  const context = `${pillarKo(day)}일의 두 글자는 ${STEM_K[day.s]}(${STEM_H[day.s]})${josa(STEM_K[day.s], '과/와').slice(-1)} ${BR_K[day.b]}(${BR_H[day.b]})입니다. 이날의 지지는 ${r.animal}띠와 ${relation}. ${josa(T.catName[r.focus], '을/를')} 중심으로 살펴본 ${r.animal}띠의 공통 운세입니다.`;
   return { ...myodZodiacSummary(r, period), areas, context };
 }

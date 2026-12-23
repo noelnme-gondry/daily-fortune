@@ -19,6 +19,8 @@ async function seed(page, variant) {
   await expect(page.locator('html')).toHaveAttribute('data-design',variant);
 }
 async function expectLuckyTitles(root, title) {
+  const notes = root.locator('.daily-cat:visible .letter-notes:not([open]) > summary');
+  if (await notes.count()) await notes.click();
   await expect(root.getByRole('complementary', { name: title, exact: true })).toHaveCount(await root.locator('.seven-picks').count() ? 1 : 7);
   await expect(root.locator('.m-symbols strong')).toHaveText(Array(7).fill('✦ ' + title));
 }
@@ -29,7 +31,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await expect(page.locator('[data-tool]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('a[href="#today-birth-time-comparison"]')).toBeVisible();
   const inputLead = page.locator('.calculator-intro .lead');
-  await expect(inputLead).toHaveText('생년월일을 입력하면 직장운부터 연애운까지 일곱 분야의 점수와 풀이를 볼 수 있어.');
+  await expect(inputLead).toHaveText('생년월일로 오늘의 총운과 일곱 분야를 살펴보세요.');
   await expect(inputLead).toBeVisible();
   const form = page.locator('#tool-form');
   await expect(form.locator('.m-remember')).toHaveAttribute('aria-pressed', 'false');
@@ -62,27 +64,28 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   expect(await page.locator('#result .m-symbols').evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
   await expect(page.locator('#result .reading-controls, #result [data-save-result], #result .chart-relations')).toHaveCount(0);
   await expect(page.locator('.m-profile-actions button')).toHaveCount(2);
-  const active = page.locator('.reading-area-nav [aria-current]');
+  const active = page.locator('.seven-picks [aria-current]');
   await expect(active).toHaveCSS('text-decoration-line', 'none');
   await expect(active).toHaveCSS('background-color', 'rgb(40, 72, 221)');
   await expect(form).toBeHidden();
   const banner = page.locator('.seven-readings + [data-reading-offer]');
   await expect(banner).toHaveCount(1);
   await expect(page.locator('[data-reading-offer]')).toHaveCount(1);
-  await expect(banner.locator('button:visible, details, dialog')).toHaveCount(0);
+  await expect(banner.locator('.strip-bars button:visible')).toHaveCount(12);
+  await expect(banner.locator('details, dialog')).toHaveCount(0);
   await expect(banner.locator('[data-compare]')).toHaveAttribute('href', '/shop/bundle/#book-contents');
   const chartForDay = buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
   const best = day(chartForDay, todayKST()).cats.reduce((a,b) => a.score >= b.score ? a : b);
   await expect(banner).toHaveAttribute('data-reading-offer', best.key);
   const months = yearMonths(chartForDay, Number(await page.locator('template[data-daily-premium]').getAttribute('data-daily-premium')), { areaReadings: true });
   for (const key of [best.key, 'money', 'health', 'study']) {
-    if (key !== best.key) await page.locator(`.reading-area-nav a[href="#reading-${key}"]`).click();
+    if (key !== best.key) await page.locator(`.seven-picks a[href="#reading-${key}"]`).click();
     const rows = months.map(m => m.cats.find(c => c.key === key));
     const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
     await expect(banner).toHaveAttribute('data-reading-offer', key);
     await expect(banner.locator('[data-month-reading]')).toHaveText(peak.text);
-    await expect(banner.locator('li')).toHaveCount(3);
-    await expect(banner.locator('.peak b')).toHaveText(peak.score + '점');
+    await expect(banner.locator('.strip-bars [aria-pressed=true] strong')).toHaveText(String(peak.score));
+    await expect(banner.locator('.strip-bars [aria-pressed=true]')).toHaveAttribute('data-month',String(rows.indexOf(peak)+1));
   }
   await expect(page.locator('.m-chart .evidence-grid article')).toHaveCount(4);
   await expect(page.locator('.m-pillars table').first()).toBeHidden();
@@ -168,7 +171,8 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await page.locator('.m-profile-actions [data-edit-profile]').click();
   await expect(inputLead).toBeVisible();
   await page.goto('/');
-  await expect(page.locator('[data-saved-entry]')).toContainText('열매');
+  await expect(page.locator('#result .recipient')).toContainText('열매');
+  await expect(page.locator('[data-active-reader]')).toContainText('열매');
   await expect(page.locator('#tool-form')).toBeHidden();
   expect(JSON.stringify(await page.evaluate(() => window.events))).not.toMatch(/하늘|열매|1990/);
 });
@@ -307,7 +311,7 @@ test('랭킹 공개, 실제 저장 일주, 공동 순위와 60개 항목, 인생
 test('한국어 홈에선 유효한 저장 정보가 있을 때만 두 진입 버튼에서 바로 열기', async ({ page }) => {
   await seed(page, 'B');
   const labels = page.locator('[data-start-label]');
-  const defaultTitle = '내 생일로 무료 운세 열기';
+  const defaultTitle = '내 생일로 오늘 운세 열기';
   await expect(labels).toHaveText([defaultTitle, defaultTitle]);
   const person = { y: 1990, m: 5, d: 17, calendar: 'solar', gender: 'M', noTime: true };
   await page.evaluate(async p => {
@@ -317,9 +321,9 @@ test('한국어 홈에선 유효한 저장 정보가 있을 때만 두 진입 �
   }, person);
   await page.reload();
   await expect(labels).toHaveText(['내 운세 바로 보기', '내 운세 바로 보기']);
-  await page.locator('.m-hero').click();
+  await expect(page.locator('.m-hero')).toBeHidden();
   await expect(page.locator('.m-profile-actions')).toBeVisible();
-  await page.goBack();
+  await expect(page.locator('#result .seven-picks')).toBeVisible();
   await page.evaluate(p => {
     sessionStorage.setItem('ohaeng:profile', JSON.stringify({ ...p, m: 2, d: 31 }));
     document.dispatchEvent(new window.CustomEvent('profiles-changed'));

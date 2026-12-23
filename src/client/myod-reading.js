@@ -1,3 +1,4 @@
+import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
 import { yearMonths } from '../engine/fortune.js';
@@ -13,7 +14,7 @@ export function arrangeReadingForm(form) {
     const lead = tool.previousElementSibling?.querySelector('.page-hero .lead');
     if (lead) {
       lead.classList.add('m-input-lead');
-      lead.textContent = '생년월일을 입력하면 직장운부터 연애운까지 일곱 분야의 점수와 풀이를 볼 수 있어.';
+      lead.textContent = '생년월일로 오늘의 총운과 일곱 분야를 살펴보세요.';
     }
   }
   const submit = form.querySelector('.form-actions');
@@ -194,6 +195,17 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid)
       <div class="three-months">${readings}</div>
       <p class="m-month-next">내 운세책 3부에는 열두 달의 ${esc(peak.name)} 점수를 포함해 일곱 분야의 점수와 달마다 눈여겨볼 분야의 풀이가 실립니다.</p>
       <small>내 운세책 PDF · ${esc(price)} 1회 결제</small>`;
+    const panel = offer.querySelector('.three-months');
+    const values = months.map(({m,cats}) => ({m,...cats.find(cat => cat.key === selected)}));
+    const read = month => {
+      const row = values[month-1];
+      const near = values.filter(v => Math.abs(v.m-month) === 1);
+      panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(row.text)}</p></section>` +
+        near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(v.text.split(/(?<=\.) /)[0])}</p></section>`).join('');
+    };
+    const strip = monthStrip(values,peak.m,read,peak.name+' 월별 점수');
+    offer.querySelector('ul').after(strip);
+    panel.setAttribute('aria-live','polite');
     link.textContent = peak.name + ' · 운세책 두 달 비교 보기 →';
     offer.append(link, contents, back);
     return true;

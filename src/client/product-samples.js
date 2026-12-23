@@ -37,6 +37,10 @@ function wireBookContents(product, book) {
       button.setAttribute('aria-expanded', String(button.dataset.bookChapter === chapter));
     }
     for (const button of fieldButtons) button.setAttribute('aria-pressed', String(button.dataset.bookField === key));
+    const expanded = chapters.find(button => button.getAttribute('aria-expanded') === 'true');
+    if (expanded && document.documentElement.dataset.design === 'B' && expanded.nextElementSibling !== samples) {
+      expanded.after(samples);
+    }
     samples.hidden = !chapter;
     fields.hidden = chapter !== 'year';
     if (next && next !== active && key !== 'nature-overview') {
@@ -57,8 +61,16 @@ function wireBookContents(product, book) {
     focusSample();
   });
   const followLink = () => {
-    if (location.hash.startsWith('#sample-')) show(location.hash.slice('#sample-'.length), 'link');
-    else if (location.hash === '#book-contents' || !location.hash) show('');
+    if (location.hash.startsWith('#sample-')) {
+      const key = location.hash.slice('#sample-'.length);
+      show(key, 'link');
+      const panel = active;
+      // The target is hidden during native fragment navigation. Allow the header and fonts to settle.
+      if (panel) document.fonts.ready.then(() => requestAnimationFrame(() => {
+        if (panel !== active || location.hash !== '#sample-' + key) return;
+        panel.querySelector('h3')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }));
+    } else if (location.hash === '#book-contents' || !location.hash) show('');
   };
   book.querySelector('[data-start-purchase]').addEventListener('click', () => {
     product.querySelector('#report-start').focus({ preventScroll: true });

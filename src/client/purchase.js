@@ -1,3 +1,5 @@
+import { birthTimesFor } from '../engine/chart.js';
+import { resolveBirthTime } from '../domain/birth-time.js';
 import { todayKST } from '../engine/core.js';
 import { track } from './analytics.js';
 import { wireProductSamples } from './product-samples.js';
@@ -72,7 +74,7 @@ async function mountProduct(root) {
     heading.className = 'm-payment-head';
     heading.append($('#purchase-title'), $('[data-purchase-edit]'));
     review.prepend(heading);
-    review.querySelector('.purchase-method').before(previewOptions);
+    review.append(previewOptions);
     previewOptions.querySelector('summary').textContent = root.dataset.readingYear + '년 직장운 한 쪽 무료로 보기';
     previewOptions.querySelector('.hint').textContent = '직장운이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.';
     preview.textContent = '정보 처리에 동의하고 직장운 보기';
@@ -83,6 +85,19 @@ async function mountProduct(root) {
     bulkDetails.innerHTML = '<summary>여러 명 구매 · 할인 안내</summary>';
     quantityNote.after(bulkDetails);
     bulkDetails.append(quantityNote);
+    const field = form.querySelector('#purchase-quantity').closest('.field');
+    const group = document.createElement('details');
+    group.className = 'order-group';
+    group.innerHTML = '<summary>여러 명 주문하기</summary>';
+    form.querySelector('[data-bundle-checkout]').before(group);
+    group.append(field);
+    group.addEventListener('toggle', () => {
+      if (!group.open && !busy) {
+        const input = field.querySelector('input');
+        input.value = '1';
+        input.dispatchEvent(new window.Event('input',{bubbles:true}));
+      }
+    });
     form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `이 선택은 4부 토정비결에만 적용돼요. 일곱 분야를 담은 3부는 ${root.dataset.readingYear}년 기준이에요.`;
     const price = document.createElement('strong');
     price.className = 'm-payment-price';
@@ -105,7 +120,7 @@ async function mountProduct(root) {
 
   function describe(p) {
     const parts = [p.name, p.calendar === 'lunar' ? (p.leap ? '음력 윤달' : '음력') : '양력', `${p.y}.${p.m}.${p.d}`];
-    parts.push(p.gender === 'M' ? '남성' : '여성', p.noTime ? '시간 모름' : p.timeMode === 'branch' ? `시진 ${p.timeBranch}` : p.time);
+    parts.push(p.gender === 'M' ? '남성' : '여성', p.noTime ? '시간 모름' : p.timeMode === 'branch' ? resolveBirthTime(p.timeBranch,birthTimesFor(p).off)?.label || '시진 확인 필요' : p.time);
     return parts.filter(Boolean).join(' · ');
   }
   function populate(slot, p, collapse) {
@@ -127,6 +142,7 @@ async function mountProduct(root) {
     if (busy) return;
     confirmed = null;
     form.hidden = false; review.hidden = true;
+    form.dispatchEvent(new window.Event('preview-refresh'));
     excerptObserver?.disconnect();
     summary.hidden = true; summary.textContent = '';
     if (careerPreview) { summary.classList.remove('m-excerpt'); preview.hidden = false; previewOptions.querySelector('.hint').hidden = false; }
@@ -137,6 +153,11 @@ async function mountProduct(root) {
   function update() {
     pay.disabled = !confirmed || !config.enabled || !method.value || busy;
     method.disabled = !config.enabled || !config.methods?.length || busy;
+    root.querySelectorAll('[data-method-choice]').forEach(button=>{
+      const select = button.closest('.purchase-method').querySelector('select');
+      button.disabled = busy || !config.enabled;
+      button.setAttribute('aria-pressed',String(button.dataset.methodChoice===select.value));
+    });
     if (bulk) {
       bulk.method.disabled = method.disabled;
       form.querySelector('[data-purchase-submit]').disabled = busy || (careerPreview && bulk.many() && !config.enabled);
@@ -221,6 +242,7 @@ async function mountProduct(root) {
     else if (targetYear) rows.push(['풀이 연도', targetYear + '년']);
     $('[data-purchase-details]').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
     form.hidden = true; review.hidden = false;
+    if (careerPreview) root.querySelector('[data-book-chapter][aria-expanded=true]')?.click();
     trackCommerceStep('checkout_subject_confirm', id);
     update(); review.focus(); review.scrollIntoView({ block: 'start' });
   });
@@ -278,10 +300,35 @@ async function mountProduct(root) {
     else syncTime(form, slot);
   }
   form.inert = false;
+  if (myodEnabled() && (pair || careerPreview)) import('./edition-preview.js').then(m=>m.mountPreviews(root,form,pair)).catch(()=>{});
   try {
     config = await api('/config');
     fillPaymentMethods(method, config);
     if (bulk) fillPaymentMethods(bulk.method, config);
+    if (myodEnabled() && config.enabled) for (const select of [method,bulk?.method].filter(Boolean)) {
+      const group = document.createElement('div');
+      group.className = 'method-buttons';
+      for (const option of select.options) {
+        if (!option.value) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.methodChoice = option.value;
+        button.textContent = option.text;
+        button.addEventListener('click',()=>{
+          if (select.disabled) return;
+          select.value = option.value;
+          select.dispatchEvent(new window.Event('change',{bubbles:true}));
+          update();
+        });
+        group.append(button);
+      }
+      if (group.children.length) {
+        select.after(group);
+        select.hidden = true;
+        group.setAttribute('role','group');
+        group.setAttribute('aria-label','결제수단');
+      }
+    }
     const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 직장운은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
     status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '나이스페이 테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
   } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); status.textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
@@ -297,7 +344,7 @@ async function mountOrders(root) {
   const orders = await api('/orders');
   const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.quantity}개 중 ${o.used}개 사용</p>` : '';
   const action = o => o.status !== 'PAID' ? '주문 상태 확인' : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
-  root.innerHTML = orders.length ? orders.map(o => `<article class="card box purchase-order"><div><h2>${esc(o.title)}</h2><p>${won(o.amount)} · ${o.status === 'PAID' ? '결제 완료' : o.status === 'CANCELLED' ? '취소됨' : o.status === 'REVIEW' ? '결제 확인 필요' : '결제 대기'}</p>${credits(o)}<p class="hint">주문번호 ${esc(o.id)}</p></div><a class="btn ghost" href="/shop/result/?orderId=${encodeURIComponent(o.id)}">${action(o)}</a></article>`).join('') : '<section class="card box"><h2>아직 구매한 운세가 없습니다.</h2><p><a href="/shop/">운세 상품 둘러보기</a></p></section>';
+  root.innerHTML = orders.length ? orders.map(o => `<article class="card box purchase-order"><div><h2>${esc(o.title)}</h2><p>${won(o.amount)} · ${o.status === 'PAID' ? '결제 완료' : o.status === 'CANCELLED' ? '취소됨' : o.status === 'REVIEW' ? '결제 확인 필요' : '결제 대기'}</p>${credits(o)}<p class="hint">주문번호 ${esc(o.id)}</p></div><a class="btn ghost" href="/shop/result/?orderId=${encodeURIComponent(o.id)}">${action(o)}</a></article>`).join('') : '<section class="card box"><h2>아직 구매한 운세가 없습니다.</h2><p>구매한 적이 있다면 결제한 기기와 브라우저인지 확인해 주세요. 쿠키를 삭제했다면 결제 시각과 금액을 준비해 <a href="/contact/">문의해 주세요</a>.</p><p><a href="/shop/">운세 상품 둘러보기</a></p></section>';
   if (new URLSearchParams(location.search).has('payment')) error('결제가 완료되지 않았거나 확인이 필요합니다. 주문 상태를 확인해 주세요. 같은 주문으로 결제를 반복하지 마세요.');
 }
 async function mountResult() {
@@ -306,14 +353,14 @@ async function mountResult() {
   const order = await api(`/orders/${encodeURIComponent(id)}`);
   $('[data-purchase-result-title]').textContent = order.title;
   if (order.status !== 'PAID') {
-    $('[data-purchase-result-status]').textContent = '결제가 완료되지 않았습니다.';
+    $('[data-purchase-result-status]').textContent = order.status === 'REVIEW' ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.' : '결제가 완료되지 않았습니다.';
     $('[data-purchase-result-note]').textContent = order.status === 'CANCELLED' ? '취소된 주문입니다. 상품을 다시 선택해 주세요.' : '결제 상태 확인이 필요합니다. 잠시 후 페이지를 새로고침하거나 주문번호와 함께 운영자에게 문의해 주세요.';
     if (order.freeAnnual && Number.isInteger(order.targetYear)) {
       const link = document.createElement('a');
       link.href = `/year/${order.targetYear}/`;
       link.textContent = `${order.targetYear}년 무료 상세 운세 보기`;
       $('[data-purchase-result-note]').replaceChildren(link);
-    } else if (order.canPay) {
+    } else if (order.canPay && order.status !== 'REVIEW' && order.status !== 'CANCELLED') {
       const config = await api('/config'), field = document.createElement('div'); field.className = 'field purchase-method';
       field.innerHTML = '<label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select>';
       const method = field.querySelector('select'); fillPaymentMethods(method, config);

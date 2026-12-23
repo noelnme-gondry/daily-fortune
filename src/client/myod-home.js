@@ -76,6 +76,13 @@ export function compactHome(sample) {
   feature.append(row);
   overview.replaceChildren(badge, headline, score);
   const start = document.querySelector('.m-hero');
+  const front = start.parentElement;
+  const signs = front.querySelector('.m-signs');
+  const banner = signs.querySelector('[data-commerce-list]');
+  const features = front.parentElement.querySelector('.m-picks');
+  signs.append(features.previousElementSibling, features);
+  front.after(banner);
+  banner.classList.add('letter-book-link');
   const action = start.cloneNode(false);
   action.className = 'm-sample-start';
   action.append(start.querySelector('.m-start').cloneNode(true));

@@ -1,0 +1,84 @@
+import { tr } from '../i18n/runtime.js';
+import { esc } from '../site/util.js';
+import { applyReadingPreferences } from './reading-preferences.js';
+
+function fold(parent, title, ...nodes) {
+  const details = document.createElement('details');
+  details.className = 'letter-notes';
+  const summary = document.createElement('summary');
+  summary.textContent = title;
+  details.append(summary, ...nodes.filter(Boolean));
+  parent.append(details);
+}
+
+export function arrangeLetter(out, mode, chart, report) {
+  out.classList.add('letter-result');
+  const find = selector => out.querySelector(selector);
+  const profile = find('.applied-profile');
+  const summary = find('#reading-summary');
+  const intro = find('.reading-navigation');
+  if (mode === 'rank') {
+    find('#rank-identity').hidden = false;
+    find('[data-rank-intro]').hidden = true;
+    const reveal = find('[data-rank-reveal]');
+    reveal.setAttribute('aria-controls', 'rank-details rank-share');
+    reveal.textContent = tr('분야별 순위와 내 특기 보기', 'Explore my rankings');
+  }
+  const primary = find('.reading-overview, .report-head');
+  if (!summary && profile && primary) primary.after(profile);
+  if (profile && intro && summary) profile.before(intro);
+  if (!summary?.querySelector('.report-text') || !report?.overall) return;
+  if (mode === 'year') {
+    const marker = document.createElement('section');
+    marker.className = 'personal-edition';
+    summary.after(marker);
+    import('./edition-preview.js').then(m => marker.append(m.monthReader(chart,report.year))).catch(()=>marker.remove());
+  }
+  out.classList.add('letter-period');
+  const text = summary.querySelector('.report-text');
+  const notes = text.querySelector('.overall-basis');
+  const note = text.querySelector('.score-note');
+  const date = text.querySelector('.when');
+  const line = document.createElement('div');
+  line.className = 'letter-date';
+  line.append(date);
+  line.insertAdjacentHTML('beforeend',`<select data-reading-size aria-label="${tr('글자 크기','Text size')}"><option value="normal">${tr('기본 글자','Default')}</option><option value="large">${tr('큰 글자','Large')}</option></select>`);
+  (intro || summary).before(line);
+  const stamp = mode === 'tomorrow' ? 'night' : 'daily';
+  text.insertAdjacentHTML('afterbegin',`<div class="postmark" aria-hidden="true"><img src="/myod/${stamp}.webp" width="60" height="60" alt="">M.Y.O.D</div><b class="recipient">TO. ${esc(chart.name || tr('나','Me'))} · ${tr('총운','Overall')} ${report.overall.score}${tr('점',' pts')}</b>`);
+  const grid = find('.seven-picks');
+  const fields = find('.daily-cats');
+  const nav = find('.daily-links');
+  const calendar = find('.box:has([data-reading-date])');
+  if (grid) {
+    out.classList.add('letter-day');
+    const overall = document.createElement('button');
+    overall.type = 'button';
+    overall.innerHTML = `<b>총운</b><strong>${report.overall.score}점</strong>`;
+    overall.addEventListener('click', () => {
+      const more = summary.querySelector('details');
+      more.open = true;
+      more.querySelector('summary').focus();
+    });
+    grid.prepend(overall);
+    if (!find('[data-reading-end="month"]') && !location.hash.startsWith('#reading-')) {
+      const top = report.cats.reduce((a,b)=>a.score>=b.score?a:b);
+      fields.dataset.initial = top.key;
+    }
+    nav?.remove();
+    const heading = find('.daily-intro h2');
+    heading.textContent = '총운과 일곱 분야';
+    heading.insertAdjacentHTML('afterend','<small>100점 기준</small>');
+    for (const block of out.querySelectorAll('.m-symbols')) fold(block.parentElement, '행운의 색과 숫자', block);
+    fields.querySelector('.daily-cat').before(profile);
+  } else if (calendar) {
+    out.classList.add('letter-calendar');
+    summary.after(calendar);
+    const detail = find('#calendar-day-detail');
+    calendar.after(detail);
+    if (nav) detail.after(nav);
+    if (profile) detail.after(profile);
+  } else if (profile) summary.after(profile);
+  fold(summary, tr('풀이의 근거와 행운 정보','Reading notes and lucky details'),notes,note,summary.querySelector('.lucky'));
+  applyReadingPreferences(out);
+}

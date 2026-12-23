@@ -193,6 +193,12 @@ function editions() {
   return calendar;
 }
 
+export function monthExcerpts(code) {
+  return editions().get(String(code)).map(({ m, label, line }) => ({
+    m, label, line: line.split(/(?<=\.)\s/)[0],
+  }));
+}
+
 function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
   const a = analyzeText(text), tone = toneOf(a.score);
   const goodThemes = a.themes.filter(t => t.pos > t.neg && t.key !== 'loss' && t.key !== 'dispute').sort((x, y) => (y.pos - y.neg) - (x.pos - x.neg));

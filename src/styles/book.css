@@ -210,3 +210,28 @@ blockquote { margin: 16px 0; padding: 14px 18px; border-left: 3px solid var(--go
   .book-graph, .book-pillars, .book-yong, .book-halves, .book-peaks, .book-area, .book-checks li { break-inside: avoid; }
   .book-month, .book-cycle, .book-part-head, .book-half, .book-badge, .book-bar-track span, .book-el-track span, .book-year-head > div:first-child, .book-yong, .book-peaks { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.book-jump{display:none}
+@media screen{
+ .fortune-book .book-cover{background:linear-gradient(98deg,#131c67,#2345df 4%,#192fa8 5%,#2947ea 6%,#203cdf);color:#fff;min-height:0}
+ .fortune-book .book-cover .book-brand,.fortune-book .book-cover .book-cover-kicker{color:#deff64}
+ .fortune-book .book-cover-frame{border-color:#ffffff77;background:transparent}
+ .fortune-book .book-jump{display:flex;align-items:center;justify-content:space-around;gap:4px;background:#172fbc;color:#fff;padding:8px;border-radius:12px;font-size:14px;position:sticky;top:56px;z-index:2}
+ .fortune-book .book-nav{top:0;border-radius:0;background:#141522;z-index:3}
+ .fortune-book .book-jump a{color:white;padding:9px 1px;text-align:center;flex:1;text-decoration:none;line-height:1.3}
+ .fortune-book .book-jump a:hover,.fortune-book .book-jump a:focus-visible{background:white;color:#172fbc;border-radius:8px}
+ .fortune-book .book-jump strong{display:block;color:#deff64}
+ .fortune-book .book-jump a:is(:hover,:focus-visible) strong{color:inherit}
+ .fortune-book :target{scroll-margin-top:70px}
+ .fortune-book .book-month-card:target,.fortune-book .book-tj-month:target{scroll-margin-top:190px;outline:3px solid #2445e9}
+ .fortune-book .book-month-card{display:flex;flex-direction:column}
+ .fortune-book .book-month-card header{order:-2}
+ .fortune-book .book-month-card .book-month-bars{order:-1}
+}
+@media screen and (max-width:650px){
+ .fortune-book .book-jump{font-size:12px;gap:2px;padding:6px}
+ .fortune-book .book-jump:not(.book-nav){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .fortune-book .book-jump>b{display:none}
+ .fortune-book .book-jump a{padding:6px 0}
+ .fortune-book .book-nav a{flex:auto}
+}

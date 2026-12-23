@@ -1,0 +1,209 @@
+import { buildChart } from '../engine/chart.js';
+import { ttiDay } from '../engine/tti.js';
+import { animalName } from '../i18n/terms.js';
+import { day, yearMonths } from '../engine/fortune.js';
+import { todayKST, pillarKo, STEM_H } from '../engine/core.js';
+import { esc } from '../site/util.js';
+import { tr, isEnglish } from '../i18n/runtime.js';
+import { toEngine, sessionLoad, load } from './profile.js';
+import { check, readForm } from './birth-form.js';
+import { monthStrip } from './month-strip.js';
+import { track } from './analytics.js';
+import { featuredAreas } from '../domain/book-preview.js';
+
+export function monthReader(chart, year, area, initial) {
+  const months = yearMonths(chart,year,{areaReadings:true});
+  const rows = months.map(m => area ? {m:m.m,...m.cats.find(t=>t.key === area)} : m);
+  const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
+  const root = document.createElement('div');
+  root.className = 'edition-months';
+  const excerpt = document.createElement('div');
+  excerpt.setAttribute('aria-live','polite');
+  function choose(n) {
+    const m = months[n-1];
+    const [top,low] = featuredAreas(m);
+    const featured = area ? rows[n-1] : top;
+    excerpt.innerHTML = `<h3>${tr(n+'월','Month '+n)} · ${esc(featured.name)} ${featured.score}${tr('점',' pts')}</h3>
+      <p>${esc(featured.text)}</p>
+      ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${esc(low.text)}</p>`}
+      <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
+      ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
+      </details>`;
+  }
+  if (area) {
+    const low = rows.reduce((a,b) => a.score < b.score ? a : b);
+    const pair = [peak,low].sort((a,b)=>a.m-b.m);
+    root.innerHTML = `<div class="sample-pair">${pair.map((r,i)=>`<section class="pair-${i}"><h4>${r.m}월 · ${r.score}점</h4><p>${esc(r.text.split(/(?<=\.) /)[0])}</p></section>`).join('')}</div>
+      <details class="book-sample-context sample-original"><summary>두 달의 풀이 전문 읽기</summary>${pair.map(r=>`<h4>${r.m}월 ${esc(r.name)}</h4><p>${esc(r.text)}</p>`).join('')}</details>`;
+    const details = root.querySelector('details');
+    details.addEventListener('toggle', () => {
+      if (details.open) track('product_sample_read', { product_id:'bundle', sample_reading:'annual-'+area });
+    });
+  }
+  root.append(monthStrip(rows,initial || peak.m,choose,area ? year+'년 '+peak.name : tr(year+'년 월별 총운',year+' monthly scores')),excerpt);
+  choose(initial || peak.m);
+  return root;
+}
+
+export async function personalizedYear(root) {
+  let revision = 0;
+  async function draw(selected) {
+    const ticket = ++revision;
+    root.replaceChildren();
+    root.hidden = true;
+    const person = selected || sessionLoad('a') || await load('a').catch(()=>null);
+    if (ticket !== revision || !person || check(person)) return;
+    const chart = buildChart(toEngine(person));
+    if (root.hasAttribute('data-score-guide')) {
+      const now = todayKST();
+      const sign = chart.pillars.year.b;
+      const who = esc(person.name || tr('나','Me'));
+      const animal = esc(animalName(sign));
+      root.innerHTML = `<h2>${tr('오늘의 두 점수는 어떻게 계산할까요?','How today’s scores work')}</h2>
+        <div class="score-example">
+        <a href="${tr('','/en')}/today/">${who} · ${tr('개인 총운','Personal')}<strong>${day(chart,now).overall.score}</strong></a>
+        <a href="${tr('','/en')}/tti/today/">${animal}${tr('띠 공통',' sign')}<strong>${ttiDay(sign,now).score}</strong></a></div>
+        <p>${tr('띠별 점수는 같은 띠라면 모두 같아요. 개인 총운은 태어난 연월일과 알고 있는 출생 시각까지 반영해요. 두 점수 모두 100점 기준이며 일이 일어날 확률을 뜻하지 않아요.', 'Everyone with the same sign shares one score. Your own chart uses the birth date and, when known, time. Both scores are out of 100. Neither is a probability.')}</p>`;
+      root.hidden = false;
+      return;
+    }
+    const year = +root.dataset.personalYear;
+    root.innerHTML = `<h2>${esc(chart.name || tr('나','Me'))} · ${tr(year+'년 내 운세',year+' personal outlook')}</h2>`;
+    root.append(monthReader(chart,year));
+    root.hidden = false;
+  }
+  document.addEventListener('profile-selected',e=>{if(e.detail.slot==='a') draw(e.detail.profile);});
+  document.addEventListener('profiles-changed',()=>draw());
+  await draw();
+}
+
+async function tojeongPreview(node,input,year) {
+  const { calculateTojeong } = await import('../domain/tojeong.js');
+  const result = calculateTojeong(input, year);
+  const response = await fetch(`/data/tojeong/${result.code}.json`);
+  if (!response.ok) throw new Error('Missing Tojeong reading');
+  const t = await response.json();
+  node.innerHTML = `<b>${year}년 · 토정비결 ${t.code}괘</b><h3>음력 열두 달의 흐름</h3><p>${esc(t.interpretation)}</p>
+    <div class="lunar-grid">${t.excerpts.map(v=>`<button type="button"><b>${v.m}월</b>${esc(v.label)}</button>`).join('')}</div><div aria-live="polite"></div>`;
+  const buttons = [...node.querySelectorAll('button')];
+  function show(m) {
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===m)));
+    const entry = t.excerpts[m-1];
+    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(entry.line)}</p>`;
+  }
+  buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i+1)));
+  show(1);
+}
+
+async function renderExcerpt(node,subject,chapter,field,edition,toYear) {
+  const input = toEngine(subject);
+  const chart = buildChart(input);
+  if (chapter==='year') {
+    node.append(monthReader(chart,edition,field));
+    return;
+  }
+  if (chapter==='tojeong') return tojeongPreview(node,input,toYear);
+  const { lifetime } = await import('../engine/lifetime.js');
+  const {dayMaster,daeun} = lifetime(chart,todayKST());
+  if (chapter==='nature') {
+    node.innerHTML = `<div class="edition-master"><span>${STEM_H[chart.dm]}</span><div><b>내 일간 · ${esc(dayMaster.title)}</b><h3>${esc(dayMaster.image)}</h3></div></div>
+      <p>${esc(dayMaster.summary)}</p><div class="edition-traits">${dayMaster.strengths.slice(0,2).map(s=>`<b>${esc(s)}</b>`).join('')}</div>`;
+    return;
+  }
+  const i = daeun.findIndex(q=>q.current);
+  const cur = daeun[i] || daeun[0];
+  const start = Math.max(0,Math.min(i-1,daeun.length-3));
+  node.innerHTML = `<b>${i<0?'첫 대운':'지금의 대운'}</b><h3>${cur.pillarText} 대운 · ${esc(cur.keyword)}</h3>
+    <div class="edition-eras">${daeun.slice(start,start+3).map(q=>`<div class="${q===cur?'active':''}"><small>${q.startYear}–${q.startYear+9}</small><b>${pillarKo(q)} 대운</b>${esc(q.best)}</div>`).join('')}</div>
+    <p>${cur.startYear}년부터 ${cur.startYear+9}년까지는 ‘${esc(cur.best)}’에 주목해 보세요.</p>`;
+}
+
+export function mountPreviews(product, form, pair) {
+  if (isEnglish()) return;
+  const book = product.querySelector('#book-contents');
+  const host = document.createElement('div');
+  host.className = 'edition-preview';
+  host.hidden = true;
+  const slots = pair ? ['a','b'] : ['a'];
+  if (book) {
+    const head = product.querySelector('.book-product-head');
+    const link = document.createElement('a');
+    link.className = 'open-edition';
+    link.href = '#book-contents';
+    link.textContent = '책 펼쳐 보기　→';
+    link.addEventListener('click',event=>{
+      event.preventDefault();
+      const first = book.querySelector('[data-book-chapter]');
+      if (!book.querySelector('[aria-expanded=true]')) first.click();
+      first.focus({preventScroll:true});
+      book.scrollIntoView({block:'start'});
+    });
+    head.append(link);
+    book.querySelector('[data-book-samples]').prepend(host);
+  } else if (pair) form.querySelector('[data-purchase-submit]').before(host);
+  else return;
+  const topics = {
+    nature: ['어떤 일을 할 때 강점이 드러날까요?', '나를 나타내는 일간과 오행의 분포를 읽고, 성격과 일에서 반복되는 강점을 살펴봅니다.'],
+    life: ['지금은 어느 대운을 지나고 있을까요?', '대운이 바뀌는 해와 그 전후에 두드러지는 분야를 비교합니다.'],
+    year: ['가장 눈여겨볼 달은 언제일까요?', '열두 달의 총운을 비교하고 그달에 특히 눈여겨볼 두 분야의 풀이를 읽습니다.'],
+    tojeong: ['음력으로 보면 어느 달이 좋을까요?', '음력 생일로 구한 괘에서 한 해의 주제와 달마다 조심할 점을 읽습니다.'],
+  };
+  let restorePanel;
+  let useOverall = false;
+  let revision = 0;
+  async function refresh() {
+    const request = ++revision;
+    host.hidden = true;
+    host.replaceChildren();
+    restorePanel?.();
+    restorePanel = null;
+    if (form.inert || form.hidden || form.querySelector('#purchase-quantity')?.valueAsNumber > 1) return;
+    const chapter = book?.querySelector('[data-book-chapter][aria-expanded=true]')?.dataset.bookChapter;
+    if (!chapter && !pair) return;
+    const people = slots.map(s=>readForm(form,s));
+    const missing = people.some(p=>check(p));
+    const node = document.createElement('div');
+    if (missing) {
+      if (pair || location.hash.startsWith('#sample-') || book.querySelector('[data-pick-field]:not([hidden])')) return;
+      const [title, copy] = topics[chapter];
+      node.innerHTML = `<h3>${title}</h3><p>${copy}</p><a href="#report-start">내 생일로 이 장 보기 →</a>`;
+    } else if (pair) {
+      const { compat } = await import('../engine/compat.js');
+      const result = compat(...people.map(p=>buildChart(toEngine(p))),todayKST());
+      node.innerHTML = `<b>두 사람의 첫 장</b><h3>${esc(result.headline)}</h3><p>${esc(result.lines[0])}</p>`;
+    } else {
+      const field = !useOverall && book.querySelector('[data-book-field][aria-pressed=true]')?.dataset.bookField.replace('annual-','');
+      await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,+form.querySelector('#purchase-year').value);
+    }
+    if (revision!==request) return;
+    host.dataset.part = chapter || 'pair';
+    const label = document.createElement('strong');
+    label.className = 'sample-caption';
+    label.textContent = missing ? '운세책 미리보기' : people.map((p,i)=>p.name || (i?'상대':'나')).join(' × ')+(pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기');
+    const panel = book?.querySelector('[data-book-panel]:not([hidden])');
+    if (panel) {
+      const original = [...panel.childNodes];
+      panel.replaceChildren(host);
+      restorePanel = () => {
+        book.querySelector('[data-book-samples]').prepend(host);
+        panel.replaceChildren(...original);
+      };
+    }
+    host.replaceChildren(label,node);
+    host.hidden = false;
+  }
+  const update = () => refresh().catch(()=>{ /* Keep the public chapter and order form available. */ });
+  book?.addEventListener('click',e=>{
+    const target = e.target.closest('[data-book-chapter],[data-book-field]');
+    if (target) {
+      useOverall = target.dataset.bookChapter === 'year' && !target.classList.contains('book-from-today');
+      if (useOverall) book.querySelectorAll('[data-book-field]').forEach(b => b.setAttribute('aria-pressed','false'));
+      update();
+    }
+  });
+  for (const event of ['change','input']) form.addEventListener(event,update);
+  form.addEventListener('preview-refresh',update);
+  document.addEventListener('profile-selected',update);
+  window.addEventListener('hashchange',update);
+  update();
+}

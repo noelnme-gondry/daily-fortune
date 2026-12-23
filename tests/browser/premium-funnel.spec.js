@@ -359,7 +359,14 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#book-contents')).toBeInViewport();
   await expect(page.getByRole('heading', { name: bookPromotion(todayKST()).title, exact: true }).first()).toBeInViewport();
-  if (todayKST().y === 2026) {
+  if (arm === 'A') {
+    await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
+    expect(await page.locator('[data-active-reader]').evaluate(el => window.getComputedStyle(el, '::before').content)).toBe('none');
+  }
+  if (arm === 'B') {
+    await expect(sample.locator('.edition-preview .strip-bars button')).toHaveCount(12);
+    await expect(sample.locator('.sample-pair section')).toHaveCount(2);
+  } else if (todayKST().y === 2026) {
     await expect(sample.getByRole('heading', { name: '9월 · 76점', exact: true })).toBeVisible();
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
     await expect(sample.getByRole('heading', { name: /9월 · 76점 .*가장 높은 달/ })).toBeVisible();
@@ -374,7 +381,7 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
   await expect(link).toBeFocused();
 });
 
-test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 유지', async ({page}) => {
+test('전체 보기에서 실판매 상품을 열고 네 장의 질문과 생일 입력 경로를 확인한다', async ({page}) => {
   await page.addInitScript(key => localStorage.setItem(key, 'B'), DESIGN_KEY);
   await page.goto('/shop/');
   const books = page.locator('[data-commerce-list="shop_catalog"]');
@@ -384,10 +391,16 @@ test('B안 전체 보기에서 실판매 상품 링크와 상시 노출 질문 �
   await expect(books.last().locator('[data-commerce-select]')).toHaveAttribute('href','/compatibility/');
   await books.first().locator('[data-commerce-select]').click();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
-  await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
-  await expect(page.locator('[data-book-chapter="year"] span')).toHaveText('일곱 분야의 월별 점수와 풀이');
-  await page.locator('[data-book-chapter="year"]').click();
-  await expect(page.locator('[data-book-samples]')).toBeVisible();
+  await expect(page.locator('[data-book-chapter] strong:visible')).toHaveCount(4);
+  const questions = ['강점', '대운', '눈여겨볼 달', '음력'];
+  const chapters = page.locator('[data-book-chapter]');
+  for (const [index, question] of questions.entries()) {
+    await chapters.nth(index).click();
+    const preview = page.locator('[data-book-chapter][aria-expanded=true] + [data-book-samples] .edition-preview');
+    await expect(preview).toBeVisible();
+    await expect(preview.locator('h3')).toContainText(question);
+    await expect(preview.getByRole('link', { name: /내 생일로 이 장 보기/ })).toHaveAttribute('href','#report-start');
+  }
 });
 
 async function startRecovery(page, response) {
