@@ -118,7 +118,7 @@ test('한국어 홈과 삼재 검색 문구는 KST 연도가 바뀔 때 실제 �
   ]) {
     const current = createSite({ site: origin, assets: {}, now: Date.parse(instant) });
     const home = current.render('/');
-    assert.ok(home.includes(`${nextYear - 1}년 신년운세는 무료`));
+    assert.ok(home.includes(`${nextYear - 1}년 신년운세 총운은 무료`));
     assert.ok(home.includes(`${nextYear}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원`));
     assert.ok(home.includes(`href="/year/${nextYear}/">${nextYear}년 무료 신년운세 · 12띠 비교`));
     assert.match(current.render(`/year/${nextYear}/`), /new-year-zodiac-comparison/);

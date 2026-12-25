@@ -232,7 +232,7 @@ export async function mount(root) {
       html += weekView(res, today);
     }
     else if (mode === 'month') { res = month(ca, today.y, today.m, { published:true }); html += monthView(res, today); }
-    else if (mode === 'year') { res = year(ca, yr); html += yearView(res, yearMonths(ca, yr), today, { detailed: root.dataset.annualTier === 'full' }); }
+    else if (mode === 'year') { res = year(ca, yr); html += yearView(res, yearMonths(ca, yr), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
     else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
     else if (mode === 'compatibility') { res = compatTool.compat(ca, cb, today); html += compatTool.compatView(res, ca, cb, today); }
     else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca); }
