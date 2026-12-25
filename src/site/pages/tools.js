@@ -28,6 +28,9 @@ import { guideLinks, periodExample } from './guides.js';
 import { zodiacScoreComparison } from '../zodiac-comparison.js';
 import { dailyEvidence, newYearEvidence } from '../forecast-evidence.js';
 
+// 이 해의 책을 지금 파는가. 1~6월에는 올해 개인 운세도 책과 같은 풀이를 쓰므로 일부만 연다.
+const bookYearOpen = (y, ctx) => !isEnglish() && !!ctx.cfg.paidReadings && y === bundleYear(ctx.today);
+
 const BAND = (s) => (s >= 75 ? ['high', siteText('대길')] : s >= 60 ? ['good', siteText('길')] : s >= 45 ? ['mid', siteText('평')] : ['low', siteText('주의')]);
 export const bandChip = (s) => { const [k, n] = BAND(s); return `<span class="band band-${k}">${siteValue(n)}</span>`; };
 
@@ -37,7 +40,7 @@ const HINT = () => `<div class="storage-options"><label class="check"><input typ
 export function toolBlock(mode, ctx, extra = {}) {
   const pair = mode === 'compatibility';
   const home = mode === 'home';
-  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.preview ? ' data-preview="1"' : ''}${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year <= ctx.today.y ? 'full' : 'preview'}"` : ''}`;
+  const data = `data-tool="${mode}" data-date="${ctx.todayISO}"${extra.preview ? ' data-preview="1"' : ''}${extra.year ? ` data-year="${extra.year}" data-annual-tier="${extra.year > ctx.today.y ? 'preview' : bookYearOpen(extra.year, ctx) ? 'locked' : 'full'}"` : ''}`;
   const label = { today: siteText('오늘의 운세 보기'), tomorrow: siteText('내일의 운세 보기'), week: siteText('이번 주 운세 보기'), month: siteText('이달의 운세 보기'), year: `${extra.year}${siteText("년 운세 보기")}`, lifetime: siteText('평생 운세 보기'), compatibility: siteText('궁합 보기'), manseryeok: siteText('사주 원국 계산'), story: siteText('내 인생 캐릭터 보기'), rank: siteText('내 사주 순위 보기'), home: siteText('오늘의 운세 보기') }[mode];
   const form = pair
     ? `<form class="pform card pair-form" id="tool-form" novalidate><h2 class="form-title">${siteText("두 사람의 사주 입력")}</h2><div class="pair-grid">${personFields('a', siteText('나'))}${personFields('b', siteText('상대'))}</div><div class="form-actions"><button class="btn" type="submit">${label}</button></div>${HINT()}</form>`
@@ -150,7 +153,7 @@ export const manseryeok = (ctx) => toolPage('manseryeok', ctx, {
 
 export function yearPage(y, ctx) {
   const rel = y === ctx.today.y ? siteText('올해') : '';
-  const t = yearTool(y, rel);
+  const t = yearTool(y, rel, bookYearOpen(y, ctx));
   const yp = yearPillar(y);
   const sj = samjaeYear(y);
   const top = `<section class="daybox card" aria-label="${y}${siteText("년 세운")}"><div class="daybox-main"><span class="daybox-k">${y}${siteText("년")}${rel ? ` · ${rel}` : ''}</span><b class="daybox-d">${pillarLabel(yp)}${siteText("년")}</b><span class="muted">${STEM_EL[yp.s] === BR_EL[yp.b] ? `${siteText("천간과 지지가 모두 ")}${elementName(STEM_EL[yp.s])}(${EL_H[STEM_EL[yp.s]]})` : `${siteText("천간 ")}${elementName(STEM_EL[yp.s])}(${EL_H[STEM_EL[yp.s]]}${siteText(") · 지지 ")}${elementName(BR_EL[yp.b])}(${EL_H[BR_EL[yp.b]]})`}${siteText("의 해, ")}${animalName(yp.b)}${siteText("띠 해")}</span></div>
@@ -162,7 +165,7 @@ export function yearPage(y, ctx) {
 }
 // 신년운세를 찾아온 사람에게 그 해의 개인 운세책을 먼저 보여 준다.
 function yearBookCard(y, ctx) {
-  if (isEnglish() || !ctx.cfg.paidReadings || y !== bundleYear(ctx.today)) return '';
+  if (!bookYearOpen(y, ctx)) return '';
   const { price } = fortuneProduct('bundle');
   return `<aside class="year-book" aria-labelledby="year-book-title"><img src="/myod/${y === 2027 ? 'cover' : 'chart'}.webp" width="320" height="480" alt="">
     <div><p>띠 말고 내 생일로 보는</p><h2 id="year-book-title">${bookPromotion(ctx.today).title}</h2><p>일곱 분야의 열두 달 풀이에 평생 사주와 토정비결까지 PDF 한 권</p></div>

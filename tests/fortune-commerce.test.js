@@ -358,7 +358,10 @@ test('한국 시간 새해에 상세판은 무료로 이동하고 2027년판 결
     assert.match(before.render(prefix + '/year/2026/'), /data-annual-tier="full"/);
     assert.match(before.render(prefix + '/year/2027/'), /new-year-zodiac-comparison/);
     assert.doesNotMatch(before.render(prefix + '/year/2027/'), /data-annual-tier/);
-    assert.match(after.render(prefix + '/year/2027/'), /data-annual-tier="full"/);
+    // 책을 파는 상반기에는 올해 개인 운세도 일부만 연다. 책이 한국어뿐이라 영어 화면은 그대로다.
+    assert.match(after.render(prefix + '/year/2027/'), prefix ? /data-annual-tier="full"/ : /data-annual-tier="locked"/);
+    assert.match(after.render(prefix + '/year/2026/'), /data-annual-tier="full"/);
+    assert.match(siteAt(Date.parse('2027-07-01T00:00:00+09:00')).render(prefix + '/year/2027/'), /data-annual-tier="full"/);
     assert.match(after.render(prefix + '/year/2028/'), /new-year-zodiac-comparison/);
     assert.doesNotMatch(after.render(prefix + '/year/2028/'), /data-annual-tier/);
     assert.ok(after.has(prefix + '/year/2028/premium/'));

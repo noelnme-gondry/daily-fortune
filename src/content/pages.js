@@ -139,13 +139,13 @@ export const TOOLS = bilingual({
   },
 }, EN.TOOLS);
 // 연도별 운세 페이지 (빌드 연도와 다음 해)
-export function yearTool(y, rel) {
+export function yearTool(y, rel, locked = false) {
   if (isEnglish()) return { path: `/year/${y}/`, ...EN.yearTool(y, rel) };
   return {
     path: `/year/${y}/`, nav: `${y}년 운세`, h1: `${y}년 운세`,
     title: `[무료] ${y}년 신년운세 — 사주로 보는 개인 총운과 월별 점수`,
-    desc: `회원가입 없이 무료로 보는 ${y}년 신년운세. ${y}년 세운이 내 사주·대운과 맺는 관계로 ${y}년 총운과 직장·금전·연애·이동·건강운, 1월부터 12월까지의 월별 운세를 점수와 해설로 알려 드립니다.`,
-    lead: `${y}년 운세는 ${y}년의 세운(그 해의 간지)이 내 사주 원국과 맺는 관계에 지금 지나고 있는 대운을 더해 계산합니다. 한 해의 총운과 7개 분야 점수, 그리고 절기 기준 월주로 계산한 1월~12월 월별 운세를 함께 보여 드립니다.`,
+    desc: `회원가입 없이 무료로 보는 ${y}년 신년운세. ${y}년 세운이 내 사주·대운과 맺는 관계로 ${y}년 총운과 직장·금전·연애·이동·건강운, ${locked ? '1월부터 12월까지의 월별 점수를 보고, 가장 좋은 달의 풀이를 읽어 보세요.' : '1월부터 12월까지의 월별 운세를 점수와 해설로 알려 드립니다.'}`,
+    lead: `${y}년 운세는 ${y}년의 세운(그 해의 간지)이 내 사주 원국과 맺는 관계에 지금 지나고 있는 대운을 더해 계산합니다. 한 해의 총운과 7개 분야 점수, 그리고 절기 기준 월주로 계산한 1월~12월 월별 운세를 함께 보여 드립니다.${locked ? ' 총운과 모든 점수, 가장 좋은 분야와 달의 풀이는 무료이고, 나머지 풀이는 한 문장씩 보여 드립니다. 전문은 990원 운세책에 있습니다.' : ''}`,
     faq: [
       { q: `${y}년 운세는 언제부터 적용되나요?`, a: `사주에서 해는 입춘(양력 2월 4일 무렵)에 바뀝니다. ${y}년 1월은 전년도 세운의 영향이 남아 있어, 월별 운세의 1월에는 그 달의 실제 년주를 반영합니다.` },
       { q: '월별 운세는 어떻게 계산하나요?', a: '각 달 15일의 절기 기준 월주(65%)와 그 시점의 년주(35%)를 원국에 대입해 계산합니다.' },
@@ -157,7 +157,7 @@ export function yearTool(y, rel) {
 
 export const HOME_ACCESS = bilingual({
   q: FREE_FAQ.q,
-  a: '오늘의 운세와 만세력, 올해 개인 신년운세, 내년 12띠 운세 비교는 무료입니다. 사주 원국으로 보는 연간 운세는 타고난 사주·인생 흐름·토정비결과 함께 990원 운세책에 담겨 있습니다. 두 사람의 궁합은 별도 990원입니다.',
+  a: '오늘의 운세와 만세력, 올해 개인 신년운세의 총운과 월별 점수, 내년 12띠 운세 비교는 무료입니다. 사주 원국으로 보는 연간 운세는 타고난 사주·인생 흐름·토정비결과 함께 990원 운세책에 담겨 있습니다. 두 사람의 궁합은 별도 990원입니다.',
 }, {
   q: EN.FREE_FAQ.q,
   a: 'Today’s reading, the birth chart, this year’s personal reading and next year’s twelve-sign comparison are free. A personal annual reading comes with your birth chart, life cycles and Tojeong in the KRW 990 fortune book. Two-person compatibility is a separate KRW 990 purchase.',
@@ -166,7 +166,7 @@ export const HOME_ACCESS = bilingual({
 export const HOME = bilingual({
   title: `무료운세 | 오늘의 운세·사주·궁합 - ${BRAND.name}`,
   h1: '오늘의 운세, 내 사주로 읽어보세요',
-  description: '오늘의 운세·만세력·{year}년 신년운세는 무료입니다. 사주·인생 흐름·연간 운세·토정비결을 담은 운세책과 궁합은 각 990원입니다.',
+  description: '오늘의 운세·만세력·{year}년 신년운세 총운은 무료입니다. 사주·인생 흐름·연간 운세·토정비결을 담은 운세책과 궁합은 각 990원입니다.',
   lead: '생년월일로 오늘의 일곱 분야 운세를 봅니다.',
   faq: [
     HOME_ACCESS,
