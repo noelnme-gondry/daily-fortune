@@ -59,7 +59,7 @@ test('닫기는 이번 방문에만, 하루 동안 보지 않기는 24시간 동
   await first.goto('/');
   await first.locator(home).getByRole('button', { name: '닫기' }).click();
   await expect(first.locator(home)).toBeHidden();
-  expect(await hits(first, 'popup_close')).toMatchObject([{ popup_id: 'home', popup_action: 'close' }]);
+  await expect.poll(() => hits(first, 'popup_close')).toMatchObject([{ popup_id: 'home', popup_action: 'close' }]);
   await first.reload();
   await first.waitForTimeout(1500);
   await expect(first.locator(home)).toBeHidden();
@@ -67,7 +67,7 @@ test('닫기는 이번 방문에만, 하루 동안 보지 않기는 24시간 동
   const second = await context.newPage();
   await second.goto('/');
   await second.locator(home).getByRole('button', { name: '하루 동안 보지 않기' }).click();
-  expect(await hits(second, 'popup_close')).toMatchObject([{ popup_action: 'hide_day' }]);
+  await expect.poll(() => hits(second, 'popup_close')).toMatchObject([{ popup_action: 'hide_day' }]);
   const third = await context.newPage();
   await third.goto('/');
   await third.waitForTimeout(1500);

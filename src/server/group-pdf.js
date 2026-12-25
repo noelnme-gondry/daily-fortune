@@ -47,6 +47,7 @@ function within(promise, ms, stage) {
       console.error(`[pdf] ${stage} did not finish within ${ms / 1000}s`);
       reject(new PurchaseError('PDF를 만드는 데 시간이 오래 걸리고 있습니다. 잠시 후 다시 다운로드해 주세요.', 503));
     }, ms);
+    timer.unref();
   });
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
@@ -57,6 +58,21 @@ async function launchBrowser() {
   try { return await within(launching, 90000, 'launch'); }
   catch (err) { launching.then(browser => browser.close()).catch(() => {}); throw err; }
 }
+
+// 죽은 Chromium에 보낸 요청은 끝나지 않을 수 있다. 연결이 끊기면 바로 오류로 바꿔 다시 시도하게 한다.
+function whileConnected(browser, promise) {
+  let onGone;
+  const gone = new Promise((_, reject) => {
+    onGone = () => {
+      console.error('[pdf] browser disconnected');
+      reject(new PurchaseError('PDF를 만드는 중 문제가 생겼습니다. 잠시 후 다시 다운로드해 주세요.', 503));
+    };
+    browser.once('disconnected', onGone);
+  });
+  return Promise.race([promise, gone]).finally(() => browser.off('disconnected', onGone));
+}
+// 닫기가 끝나지 않아도 다음 사람의 차례는 넘긴다.
+const closeQuietly = target => target && within(target.close(), 10000, 'close').catch(() => {});
 
 // 웹 글꼴이 하나도 적용되지 않았으면 빈 PDF를 보내지 않고 다시 시도하도록 알린다.
 async function fontsReady(page, family = /Gowun/) {
@@ -145,15 +161,13 @@ function releasePrintSlot() {
   const next = waiting.shift();
   if (next) next(); else active--;
 }
-// 출력 한 건(한 사람)마다 새 페이지를 쓰고, 실패하면 브라우저를 새로 띄워 한 번 더 시도한다.
-// 여러 사람을 한 페이지에 이어 찍으면 메모리가 쌓이고, 한 명이 실패하면 ZIP 전체가 끊기기 때문이다.
+// 출력 한 건(한 사람)마다 브라우저를 새로 띄우고, 실패하면 한 번 더 시도한다.
+// 서버용 Chromium은 한 프로세스로 돌아, 페이지를 닫고 다시 열면 죽거나 그대로 멈춘다. 띄우는 데는 0.1초도 걸리지 않는다.
 async function withPrinter(res, task) {
   await acquirePrintSlot();
   // 줄을 서는 동안 받는 사람이 창을 닫거나 다시 눌렀으면 만들지 않는다.
   if (res.destroyed) { releasePrintSlot(); return; }
-  let browser;
-  async function newPage() {
-    if (!browser?.isConnected()) { await browser?.close().catch(() => {}); browser = await launchBrowser(); }
+  async function openPage(browser) {
     const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
     await page.route('**/*', fontRoute);
     await page.emulateMedia({ media:'print' });
@@ -161,23 +175,23 @@ async function withPrinter(res, task) {
   }
   async function print(render) {
     for (let attempt = 1; ; attempt++) {
-      let page;
+      let browser, page;
       try {
-        page = await newPage();
-        return await render(page);
+        browser = await launchBrowser();
+        page = await within(whileConnected(browser, openPage(browser)), 30000, 'page');
+        return await whileConnected(browser, render(page));
       } catch (err) {
         if (attempt >= 2) throw err;
-        await browser?.close().catch(() => {});
-        browser = null;
       } finally {
-        await page?.close().catch(() => {});
+        if (browser?.isConnected()) await closeQuietly(page);
+        await closeQuietly(browser);
       }
     }
   }
   try {
     return await task(print);
   } finally {
-    try { await browser?.close(); } finally { releasePrintSlot(); }
+    releasePrintSlot();
   }
 }
 
