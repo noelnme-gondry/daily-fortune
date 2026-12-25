@@ -6,17 +6,18 @@ import { createFortuneReport } from '../src/server/fortune-report.js';
 import { tojeongPlain } from '../src/domain/tojeong-plain.js';
 import { READINGS } from '../src/content/tojeong-readings.js';
 import { withLanguage } from '../src/i18n/runtime.js';
+import { createSite } from '../src/site/render.js';
 
 const today = { y: 2026, m: 12, d: 2 };
 const person = { name: '책 검증', y: 1991, m: 7, d: 21, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '09:15' };
 
-test('결제 전 직장운 한 쪽은 운세책 3부에 실리는 카드 원문 하나만 사용한다', () => {
+for (const [area, name] of [['career', '직장운'], ['love', '연애운'], ['study', '학업·문서운']]) test(`결제 전 ${name} 한 쪽은 운세책 3부에 실리는 카드 원문 하나만 사용한다`, () => {
   const input = { productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true };
-  const { excerpt } = createFortuneReport({ ...input, previewArea: 'career' }, today);
+  const { excerpt } = createFortuneReport({ ...input, previewArea: area }, today);
   const paid = createFortuneReport(input, today);
   const card = excerpt.match(/<body>([\s\S]+)<\/body>/)[1];
   assert.equal((card.match(/<article/g) || []).length, 1);
-  assert.match(card, /직장운이 가장 높은 달/);
+  assert.ok(card.includes(name + '이 가장 높은 달'));
   const third = paid.reports.book.split('id="part-3"')[1].split('id="part-4"')[0];
   const passage = card.match(/<h5>[^<]+<\/h5><p>([^<]+)<\/p>/)[1];
   assert.equal(third.split(passage).length - 1, 1);
@@ -109,4 +110,17 @@ test('운세책과 무료 운세 문장에 받침과 맞지 않는 조사가 없
   }
   // 검사기 자체 확인: 실제로 있었던 실수 세 가지를 모두 잡는다.
   assert.deepEqual(josaErrors('혀이 약해지기 화(火)이 뜻하는 남편를 뜻하는'), ['화(…)이', '혀이', '남편를']);
+});
+
+test('신년운세 화면은 판매 중인 해에만 운세책 카드를 두고, 상품 화면은 첫 화면에 주문 버튼을 둔다', () => {
+  const at = (y, m, d) => createSite({ site: 'https://example.test', assets: {}, now: Date.UTC(y, m - 1, d, 3) });
+  const dec = at(2026, 12, 26), jan = at(2027, 1, 2), aug = at(2027, 8, 1);
+  assert.match(dec.render('/year/2027/'), /class="year-book"/);
+  assert.match(jan.render('/year/2027/'), /class="year-book"/);
+  assert.doesNotMatch(dec.render('/year/2026/'), /class="year-book"/);
+  assert.doesNotMatch(aug.render('/year/2027/'), /class="year-book"/);
+  assert.doesNotMatch(dec.render('/en/year/2027/'), /class="year-book"/);
+  const shop = dec.render('/shop/bundle/');
+  assert.ok(shop.indexOf('data-head-purchase') < shop.indexOf('id="book-contents"'));
+  assert.ok(shop.indexOf('data-purchase-person="a"') < shop.indexOf('data-year-options'));
 });

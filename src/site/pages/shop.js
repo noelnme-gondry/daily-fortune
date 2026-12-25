@@ -38,7 +38,7 @@ export function productPage(id, ctx, year) {
   const tojeongYear = year ?? defaultTojeongYear(ctx.today);
   const pagePath = `/shop/${id}/`;
   if (isEnglish()) return englishShop(pagePath, p.nameEn, p, bundle ? annualYear : null);
-  const yearField = bundle ? `<div class="field"><label for="purchase-year">토정비결을 볼 해</label><select class="input" id="purchase-year">${[ctx.today.y, ctx.today.y + 1].map(y => `<option value="${y}"${y === tojeongYear ? ' selected' : ''}>${y}년</option>`).join('')}</select></div><p class="hint">토정비결은 고른 해의 음력 열두 달을 풀이하고, 3부 연간 운세는 ${annualYear}년을 봅니다.</p>` : '';
+  const yearField = bundle ? `<details class="order-group" data-year-options><summary>토정비결 볼 해 · <span data-year-label>${tojeongYear}년</span></summary><div class="field"><label for="purchase-year">토정비결을 볼 해</label><select class="input" id="purchase-year">${[ctx.today.y, ctx.today.y + 1].map(y => `<option value="${y}"${y === tojeongYear ? ' selected' : ''}>${y}년</option>`).join('')}</select></div><p class="hint">토정비결은 고른 해의 음력 열두 달을 풀이하고, 3부 연간 운세는 ${annualYear}년을 봅니다.</p></details>` : '';
   const quantityField = bundle ? `<div class="field"><label for="purchase-quantity">구매 수량 (명)</label>
     <div class="purchase-quantity"><button type="button" class="sbtn" data-quantity-decrease aria-label="수량 줄이기" disabled>−</button><input class="input" type="number" id="purchase-quantity" min="1" max="${BUNDLE_MAX_QUANTITY}" step="1" value="1" inputmode="numeric" aria-describedby="purchase-discount"><button type="button" class="sbtn" data-quantity-increase aria-label="수량 늘리기">+</button></div>
     <p class="hint" id="purchase-discount">2명 이상은 먼저 결제하고, 결제 후에 한 사람씩 입력하거나 명단 파일로 등록해요. ${BUNDLE_DISCOUNT_FROM}명 이상이면 전체 수량에 ${BUNDLE_DISCOUNT_PERCENT}% 할인이 적용됩니다.</p><strong data-quantity-price aria-live="polite">1명 × ${p.price}원 = ${p.price}원</strong></div>` : '';
@@ -57,7 +57,7 @@ export function productPage(id, ctx, year) {
   }).join('');
   const checkout = `<div class="shop-purchase-grid" id="report-start" tabindex="-1"><section>
     <form class="pform card" id="purchase-form" novalidate inert>
-      <h2>누구의 운세를 볼까요?</h2>${quantityField}${yearField}${people}${bulkCheckout}
+      <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
       <button class="btn" type="submit" data-purchase-submit>${p.price}원 · 주문 내용 확인</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
@@ -67,6 +67,7 @@ export function productPage(id, ctx, year) {
       <button class="sbtn" type="button" data-purchase-edit>대상 수정</button>
       <div class="field purchase-method"><label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select></div>
       <p class="hint">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다.${bundle ? '' : ' 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다.'} <a href="/privacy/#fortune-purchase">개인정보 처리 안내</a></p>
+      <p class="pay-promise"><span>결제 후 바로 열람</span><span>정기결제 아님</span><a href="/contact/">문의</a></p>
       <div class="form-actions"><button class="btn" type="button" data-purchase-pay disabled>동의하고 ${p.price}원 결제하기</button></div>
       <details data-preview-options><summary>무료로 한 줄 미리보기</summary>
         <p class="hint">미리보기에도 출생 정보의 서버 처리가 필요합니다.</p>
@@ -78,12 +79,12 @@ export function productPage(id, ctx, year) {
   const orderSummary = `<aside class="shop-order-summary card box"><h2>${bundle ? '운세책 이용 안내' : '이 상품에 담긴 이야기'}</h2>
     ${bundle ? '' : `<ul>${p.includes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`}
     <p><b>${p.price}원</b> / ${bundle ? '한 사람 · 4부 구성 운세책' : '두 사람 한 쌍'}</p>
-    <p>결제하면 바로 PDF ${bundle ? '운세책을' : '궁합 풀이를'} 받습니다. 한 번 결제로 끝나고 구독은 없습니다.</p>
+    <p>결제하면 바로 PDF ${bundle ? '운세책을' : '궁합 풀이를'} 받습니다. 한 번 결제로 끝나고 구독은 없습니다.${bundle ? ' 상담 없이 계산과 풀이를 자동으로 만들기 때문에 이 가격에 드려요.' : ''}</p>
     <p class="hint">구매한 운세는 이 브라우저의 구매 보관함에 남습니다. 다른 기기에서 보려면 PDF를 받아 두세요.</p></aside>`;
   if (bundle) {
     const promotion = bookPromotion(ctx.today);
     return shell(pagePath, `${promotion.title} ${p.price}원`, `<div data-fortune-product="bundle" data-reading-year="${annualYear}">
-      <header class="book-product-head"><div><small class="myod-only m-edition">M.Y.O.D / ${annualYear}</small><div class="book-product-title"><h1>${esc(promotion.title)}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">${promotion.description}</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""><span class="myod-only m-cover" data-edition="${annualYear}">${annualYear}</span></header>
+      <header class="book-product-head"><div><small class="myod-only m-edition">M.Y.O.D / ${annualYear}</small><div class="book-product-title"><h1>${esc(promotion.title)}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">${promotion.description}</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""><span class="myod-only m-cover" data-edition="${annualYear}">${annualYear}</span><a class="btn book-head-buy" data-head-purchase href="#report-start">${p.price}원에 내 운세책 받기</a></header>
       ${bookContents(p, ctx.today)}${checkout}${orderSummary}</div></div>`, true);
   }
   return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="${p.id}"><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.</p></div></header>
@@ -123,7 +124,12 @@ const creditSection = () => `<section class="bundle-credits" data-bundle-credits
     <a class="btn ghost" data-credit-zip>전체 PDF 다운로드 (ZIP)</a>
   </section>
 </section>`;
+// 결제를 마친 화면의 다음 상품. 승인된 주문에서만 보인다.
+const nextBooks = `<aside class="after-purchase card box" data-after-purchase hidden aria-labelledby="after-purchase-title">
+  <h2 id="after-purchase-title">이어서 볼까요?</h2>
+  <a class="btn ghost" data-after="compatibility" href="/compatibility/#report-start">그 사람과의 궁합 보기 · ${fortuneProduct('compatibility').price}원</a>
+  <a class="btn ghost" data-after="bundle" href="/shop/bundle/#family">가족 운세책 만들기 · 한 사람 ${fortuneProduct('bundle').price}원</a></aside>`;
 export function resultPage() {
   if (isEnglish()) return englishShop('/shop/result/', 'Your purchased reading');
-  return shell('/shop/result/', '구매한 운세', `<section data-purchase-result><header class="shop-product-head"><div><p data-purchase-result-status>결제 상태를 확인하는 중입니다.</p><h1 data-purchase-result-title>구매한 운세</h1></div><a class="btn" data-purchase-download hidden>PDF 받기</a></header><p data-purchase-result-note>승인이 확인되면 상세 풀이와 다운로드가 열립니다.</p><p role="alert" class="form-error" data-purchase-error hidden></p>${creditSection()}<iframe class="purchase-report" title="구매한 상세 운세" data-purchase-report sandbox="allow-same-origin" hidden></iframe></section>`);
+  return shell('/shop/result/', '구매한 운세', `<section data-purchase-result><header class="shop-product-head"><div><p data-purchase-result-status>결제 상태를 확인하는 중입니다.</p><h1 data-purchase-result-title>구매한 운세</h1></div><a class="btn" data-purchase-download hidden>PDF 받기</a></header><p data-purchase-result-note>승인이 확인되면 상세 풀이와 다운로드가 열립니다.</p><p role="alert" class="form-error" data-purchase-error hidden></p>${creditSection()}<iframe class="purchase-report" title="구매한 상세 운세" data-purchase-report sandbox="allow-same-origin" hidden></iframe>${nextBooks}</section>`);
 }

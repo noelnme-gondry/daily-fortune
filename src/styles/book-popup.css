@@ -74,3 +74,30 @@
 
 @keyframes book-popup-in { from { transform:translateY(40px) scale(.96); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .book-popup[open], .book-mini { animation:none; } }
+
+/* 신년운세 화면의 운세책 카드 */
+.year-book { --pop-lime:#e0f908; --pop-blue:#001fac; --pop-ink:#13141e; display:grid; grid-template-columns:92px minmax(0,1fr); align-items:center; gap:14px 18px; margin:20px 0 26px; padding:18px 18px 23px; border-radius:20px; background:var(--pop-blue); color:#fff; letter-spacing:-.03em; }
+.year-book img { display:block; width:92px; height:auto; border-radius:5px; }
+.year-book p { margin:0; font-size:15px; line-height:1.45; word-break:keep-all; }
+.year-book p:first-child { color:var(--pop-lime); font-weight:700; }
+:root[data-design="B"] .year-book h2 { margin:3px 0 6px; padding:0; border:0; color:#fff; font:800 24px/1.25 var(--f-body); letter-spacing:-.05em; word-break:keep-all; }
+:root[data-design="B"] .year-book a { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; min-height:54px; padding:0 18px; border:2px solid var(--pop-ink); border-radius:14px; background:var(--pop-lime); color:var(--pop-ink); box-shadow:0 5px 0 var(--pop-ink); font-size:18px; font-weight:800; text-decoration:none; }
+.year-book a:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+@media (min-width:760px) { :root[data-design="B"] .year-book { grid-template-columns:112px minmax(0,1fr) auto; } .year-book img { width:112px; } :root[data-design="B"] .year-book a { grid-column:auto; gap:16px; } }
+
+/* 미리보기에서 첫 문장 뒤를 책으로 잇는 줄 */
+.month-lock { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; margin:12px 0 0; padding:12px 14px; border-radius:12px; background:var(--sunk); font-size:15px; }
+.month-lock a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:800; }
+
+/* 상품 화면 */
+:root[data-design=B] body .book-product-head .book-head-buy { grid-column:1 / -1; justify-content:center; min-height:56px; background:#e0f908; color:#13141e; border:2px solid #13141e; font-size:18px; font-weight:800; }
+.book-pages { margin:22px 0 18px; }
+.book-pages > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.book-pages img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+.book-pages figcaption { margin-top:10px; color:var(--ink-2); font-size:14px; line-height:1.5; text-align:center; }
+.pay-promise { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 14px; margin:0; font-size:14px; font-weight:700; }
+.pay-promise a { display:inline-flex; align-items:center; min-height:44px; }
+.after-purchase { display:grid; gap:10px; margin-top:20px; }
+.after-purchase[hidden] { display:none; }
+#purchase-form .order-group { margin:0; }
+#purchase-form [data-purchase-person] > .form-error { margin:12px 0 0; }

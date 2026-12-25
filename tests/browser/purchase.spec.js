@@ -75,7 +75,11 @@ for (const product of ['bundle', 'compatibility']) test(`${product}: 정보 입�
   await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
   await fillPerson(page, 'a');
   if (product === 'compatibility') await fillPerson(page, 'b', '1991');
-  if (product === 'bundle') await expect(page.locator('#purchase-year')).toBeVisible();
+  if (product === 'bundle') {
+    await expect(page.locator('#purchase-year')).toBeHidden();
+    await page.locator('[data-year-options] > summary').click();
+    await expect(page.locator('#purchase-year')).toBeVisible();
+  }
   await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-review]')).toBeVisible();
   await page.locator('[data-preview-options] summary').click();
@@ -151,7 +155,7 @@ for (const method of methods) test(`${method}: 선택한 결제수단이 서버 
   await expect(button).toBeEnabled();
 });
 
-for (const [initial, next] of [['naverpayCard', 'kakaopay'], ['samsungpayCard', 'bank']]) test(`미결제 주문도 설정된 수단만 표시하고 ${initial}에서 ${next}로 변경할 수 있다`, async ({ page }) => {
+for (const [initial, next] of [['kakaopay', 'naverpayCard'], ['samsungpayCard', 'bank']]) test(`미결제 주문도 설정된 수단만 표시하고 ${initial}에서 ${next}로 변경할 수 있다`, async ({ page }) => {
   await mockCheckout(page, [initial, next]);
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PENDING', amount: 990, title: '평생 사주', canPay: true } }));
   await page.goto(`/shop/result/?orderId=${orderId}`);

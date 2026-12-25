@@ -1,9 +1,11 @@
 import { bundleYear } from '../../domain/book-edition.js';
+import { fortuneProduct } from '../../domain/fortune-products.js';
+import { bookPromotion } from '../book-promotion.js';
 import { groupedLinks } from '../purpose-navigation.js';
 import { myodHome } from '../myod.js';
 import { productCards } from './shop.js';
 import { elementName, animalName } from '../../i18n/terms.js';
-import { tr } from '../../i18n/runtime.js';
+import { isEnglish, tr } from '../../i18n/runtime.js';
 import { siteText, siteValue } from '../copy.js';
 // 계산기(도구) 페이지와 홈. 폼과 설명·FAQ는 서버에서 그리고, 결과는 브라우저에서 계산한다.
 import { HOME, HOME_ACCESS, TOOLS, SITE, FREE_ACCESS, FREE_FAQ, yearTool } from '../../content/pages.js';
@@ -156,7 +158,15 @@ export function yearPage(y, ctx) {
   const ipchun = solarTerms(y).find(term => term.name === '입춘');
   const boundary = ipchun ? `<p class="note">${tr(`${y}년 세운의 경계는 ${fmtDate(ipchun.date)} ${ipchun.time} 입춘(한국 시각)입니다. 1월부터 입춘 전까지의 절기와 달별 간지는 `, `The ${y} annual cycle starts at Ipchun on ${fmtDate(ipchun.date)} at ${ipchun.time} in Korea. To check the calendar before this boundary, `)}<a href="/manseryeok/${y}/">${tr('연도별 만세력에서 확인하세요.', 'open the annual calendar.')}</a></p>` : '';
   const next = y === ctx.today.y ? `<p><a href="/year/${y + 1}/">${tr(`${y + 1}년 무료 신년운세 · 12띠 비교`, `Free ${y + 1} reading · Compare the 12 signs`)}</a></p>` : '';
-  return toolPage('year', ctx, { tool: t, mode: 'year', year: y, top: top + boundary + next, example: yearExample(y, ctx), guide: yearGuide(y, ctx, t.path), crumbs: [[siteText('신년운세'), '/year/'], [`${y}${siteText("년 운세")}`, t.path]] });
+  return toolPage('year', ctx, { tool: t, mode: 'year', year: y, top: top + boundary + next, example: yearExample(y, ctx), guide: yearBookCard(y, ctx) + yearGuide(y, ctx, t.path), crumbs: [[siteText('신년운세'), '/year/'], [`${y}${siteText("년 운세")}`, t.path]] });
+}
+// 신년운세를 찾아온 사람에게 그 해의 개인 운세책을 먼저 보여 준다.
+function yearBookCard(y, ctx) {
+  if (isEnglish() || !ctx.cfg.paidReadings || y !== bundleYear(ctx.today)) return '';
+  const { price } = fortuneProduct('bundle');
+  return `<aside class="year-book" aria-labelledby="year-book-title"><img src="/myod/${y === 2027 ? 'cover' : 'chart'}.webp" width="320" height="480" alt="">
+    <div><p>띠 말고 내 생일로 보는</p><h2 id="year-book-title">${bookPromotion(ctx.today).title}</h2><p>일곱 분야의 열두 달 풀이에 평생 사주와 토정비결까지 PDF 한 권</p></div>
+    <a href="/shop/bundle/#report-start">${price}원에 내 운세책 받기 <span aria-hidden="true">↗</span></a></aside>`;
 }
 export function nextYearPage(y, ctx) {
   const bookYear = bundleYear(ctx.today);
@@ -176,7 +186,8 @@ export function nextYearPage(y, ctx) {
     supplement: yearGuide(y, ctx, `/year/${y}/`),
     crumbs: [[siteText('신년운세'), '/year/'], [tr(`${y}년 운세`, `${y} fortune`), `/year/${y}/`]],
     body: `<section class="personal-edition" data-personal-year="${y}" hidden></section>${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), description)}
-      <p>${tr('내 띠를 고르면 출생 연도별 점수와 월별 흐름을 확인할 수 있습니다. 올해 내 사주로 계산한 결과가 필요하다면 ', 'Choose your sign to see birth-year scores and monthly details. For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
+      ${yearBookCard(y, ctx)}
+      <p>${tr(`내 띠를 고르면 ${y}년의 출생 연도별 점수와 월별 흐름을 무료로 확인할 수 있습니다. ${previous}년을 내 사주로 보려면 `, 'Choose your sign to see birth-year scores and monthly details. For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
       <p><a href="#next-year-personal-example">${tr(`${y}년 입춘·설날과 개인 사주 계산 예시 보기`, `See ${y} dates and a personal reading example`)}</a></p>
       ${comparison}
       <p class="note">${tr('점수는 해당 연도의 간지와 띠의 관계를 서비스 기준으로 계산한 값입니다. 성과나 사건의 확률을 뜻하지 않습니다.', 'Scores apply this site’s interpretation rules to each sign and the year’s pillars. They do not measure the chance of real outcomes.')}</p>

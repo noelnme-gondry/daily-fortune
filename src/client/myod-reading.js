@@ -1,8 +1,9 @@
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
+import { monthLock } from './month-lock.js';
 import { yearMonths } from '../engine/fortune.js';
-import { bookPreview } from '../domain/book-preview.js';
+import { bookPreview, lockedLine } from '../domain/book-preview.js';
 import { esc } from '../site/util.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 
@@ -178,7 +179,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid)
     const start = Math.max(0, Math.min(peak.m - 2, months.length - 3));
     const readings = months.slice(start, start + 3).map(month => {
       const row = month.cats.find(c => c.key === selected);
-      return `<section${month.m === peak.m ? ' class="is-peak"' : ''}><h4>${month.m}월 · ${row.score}점</h4><p${month.m === peak.m ? ' data-month-reading' : ''}>${esc(row.text)}</p></section>`;
+      return `<section${month.m === peak.m ? ' class="is-peak"' : ''}><h4>${month.m}월 · ${row.score}점</h4><p${month.m === peak.m ? ' data-month-reading' : ''}>${esc(month.m === peak.m ? row.text : lockedLine(row.text))}</p></section>`;
     }).join('');
     jump.innerHTML = `<span>${year}년 내 ${esc(peak.name)} 최고점</span><b>${peak.m}월 전후 흐름 보기 ↓</b>`;
     offer.id = 'month-offer';
@@ -200,8 +201,8 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid)
     const read = month => {
       const row = values[month-1];
       const near = values.filter(v => Math.abs(v.m-month) === 1);
-      panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(row.text)}</p></section>` +
-        near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(v.text.split(/(?<=\.) /)[0])}</p></section>`).join('');
+      panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(month === peak.m ? row.text : lockedLine(row.text))}</p>${month === peak.m ? '' : monthLock(month)}</section>` +
+        near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(lockedLine(v.text))}</p></section>`).join('');
     };
     const strip = monthStrip(values,peak.m,read,peak.name+' 월별 점수');
     offer.querySelector('ul').after(strip);

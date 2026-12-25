@@ -146,14 +146,14 @@ const monthArea = (cat, label, color) => `<section class="is-${color}"><h5>${lab
 const monthBars = m => `<div class="book-month-bars">${m.cats.map(cat => `<span class="is-${tone(cat.score)}"><em>${esc(cat.name.replace(/운$/, ''))}</em><b>${cat.score}</b></span>`).join('')}</div>`;
 
 // 구매 전에 허용하는 범위는 가장 높은 한 달의 한 분야와 그 달의 점수표다.
-function careerCard(year, peak, name) {
+function areaCard(year, peak, name) {
   const month = year.months.find(row => row.m === peak.m);
   const months = [peak.m, ...peak.tied].join('월, ') + '월';
   const color = peak.score < 50 ? 'bad' : peak.score >= 60 ? 'good' : 'mid';
   return `<article class="book-month-card is-${tone(peak.score)}">
     <header><div><small>${esc(name || '나')}의 운세책 · 3부</small><h4>${year.y}년 ${peak.m}월</h4></div>
-    <div class="book-month-score"><b>${peak.score}점</b><small>직장운</small></div></header>
-    <p class="book-lead">직장운이 가장 높은 달은 ${months}이에요.</p>
+    <div class="book-month-score"><b>${peak.score}점</b><small>${esc(peak.name)}</small></div></header>
+    <p class="book-lead">${esc(peak.name)}이 가장 높은 달은 ${months}이에요.</p>
     <div class="book-month-areas" style="grid-template-columns:1fr">${monthArea(peak, peak.m + '월', color)}</div>
     ${monthBars(month)}</article>`;
 }
@@ -243,17 +243,17 @@ function partTojeong(tj, yb) {
     + section('tojeong-months', '음력 열두 달', `${monthIndex(tj.months, 'lunar')}<div class="book-months is-wide">${months}</div>`, '4-3');
 }
 
-export function bundleBook({ chart: c, person, today, targetYear, tojeong }) {
+export function bundleBook({ chart: c, person, today, targetYear, tojeong, previewArea = 'career' }) {
   const profile = natalProfile(c);
   const cycles = lifeCycles(c, today);
   const yb = yearBook(c, targetYear);
-  const peak = bookPreview(yb.months, 'career');
-  const career = peak ? careerCard(yb, peak, person.name) : '';
+  const peak = bookPreview(yb.months, previewArea);
+  const excerpt = peak ? areaCard(yb, peak, person.name) : '';
   const name = person.name || '나';
   const body = cover(c, person, profile, targetYear, today, tojeong) + `<nav class="book-jump book-nav" aria-label="운세책 빠른 이동"><a href="#toc">목차</a><a href="#part-1">타고난 나</a><a href="#part-2">인생 흐름</a><a href="#year-months">${targetYear}년 운세</a><a href="#tojeong-months">토정비결</a></nav>` + toc(cycles, targetYear, tojeong)
     + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb)}</div>` : ''}`
     + '<footer class="book-footer"><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${targetYear}년`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;
-  return { html, title, summary: DAEUN_TG[yb.tgB].theme, profile, cycles, year: yb, peak, career };
+  return { html, title, summary: DAEUN_TG[yb.tgB].theme, profile, cycles, year: yb, peak, excerpt };
 }

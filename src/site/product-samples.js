@@ -82,6 +82,7 @@ export function bookContents(product, today) {
       <h3 data-pick-field hidden>비교할 분야를 골라 보세요</h3>
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
+    <figure class="book-pages"><div>${[['cover', '표지'], ['life', '평생 운 그래프'], ['month', '토정비결 음력 열두 달']].map(([file, label]) => `<img src="/myod/book-page-${file}.webp" width="480" height="624" loading="lazy" alt="견본 운세책의 ${label} 페이지">`).join('')}</div><figcaption>실제 PDF 견본 · 45쪽 안팎<br>생년월일에 따라 쪽수가 조금씩 달라요.</figcaption></figure>
     <a class="btn book-buy" data-start-purchase href="#report-start">주문서 작성하기 · ${product.price}원</a>
     <details class="book-full-example"><summary>출생 정보로 계산한 운세책 전체 보기</summary>
       <figure class="book-preview"><figcaption><span>${sampleBirth(example)}로 계산한 공개 견본입니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="견본의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>

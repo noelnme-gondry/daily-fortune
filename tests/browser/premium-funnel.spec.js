@@ -285,6 +285,7 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   await expect(page.locator('[data-purchase-details]')).toContainText('1992.3.17');
   await page.getByRole('button', { name: '대상 수정' }).click();
   const year = todayKST().y + 1;
+  await page.locator('[data-year-options] > summary').click();
   await page.locator('#purchase-year').selectOption(String(year));
   await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-details]')).toContainText(year + '년');
