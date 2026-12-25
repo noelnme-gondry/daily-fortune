@@ -133,19 +133,15 @@ export function mountPreviews(product, form, pair) {
   host.hidden = true;
   const slots = pair ? ['a','b'] : ['a'];
   if (book) {
-    const head = product.querySelector('.book-product-head');
-    const link = document.createElement('a');
-    link.className = 'open-edition';
-    link.href = '#book-contents';
-    link.textContent = '책 펼쳐 보기　→';
-    link.addEventListener('click',event=>{
+    const open = product.querySelector('.open-edition');
+    open.addEventListener('click',event=>{
       event.preventDefault();
       const first = book.querySelector('[data-book-chapter]');
       if (!book.querySelector('[aria-expanded=true]')) first.click();
       first.focus({preventScroll:true});
       book.scrollIntoView({block:'start'});
     });
-    head.append(link);
+    open.inert = false;
     book.querySelector('[data-book-samples]').prepend(host);
   } else if (pair) form.querySelector('[data-purchase-submit]').before(host);
   else return;

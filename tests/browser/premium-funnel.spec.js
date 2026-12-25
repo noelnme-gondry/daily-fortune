@@ -353,6 +353,8 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     await expect(page.locator('#book-contents')).toBeInViewport();
     await expect.poll(() => events(page, 'premium_entry')).toEqual([expect.objectContaining({ content_group: '/tomorrow/|after_career|book' })]);
     await expect(page.locator('[data-book-samples]')).toBeHidden();
+    // inert일 때 누르면 Playwright가 스크롤하며 다시 시도해 도착 위치가 달라진다.
+    await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
     await page.locator('#book-contents [data-book-chapter="year"]').click();
   }
   await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');

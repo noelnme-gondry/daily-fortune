@@ -90,7 +90,15 @@
 .month-lock a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:800; }
 
 /* 상품 화면 */
-:root[data-design=B] body .book-product-head .book-head-buy { grid-column:1 / -1; justify-content:center; min-height:56px; background:#e0f908; color:#13141e; border:2px solid #13141e; font-size:18px; font-weight:800; }
+.book-product-title h1 { text-wrap:balance; }
+.book-head-actions { display:flex; gap:10px; }
+.book-head-actions a { display:flex; align-items:center; justify-content:center; min-height:56px; white-space:nowrap; font-size:17px; font-weight:800; text-decoration:none; }
+.book-head-actions .book-head-buy { flex:1; }
+.book-head-actions .open-edition { padding:0 16px; border-radius:13px; background:#141522; color:#fff; }
+:root[data-design=B] body .book-product-head .book-head-actions { grid-column:1 / -1; }
+:root[data-design=B] body .book-product-head .book-head-buy { background:#e0f908; color:#13141e; border:2px solid #13141e; font-size:18px; }
+/* 무료 운세에서 목차로 바로 들어와도 상품 이름·가격·주문 버튼이 함께 보이게 한다. */
+:root[data-design=B] body #book-contents:target { scroll-margin-top:min(275px,32vh); }
 .book-pages { margin:22px 0 18px; }
 .book-pages > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .book-pages img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }

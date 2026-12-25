@@ -84,7 +84,7 @@ export function productPage(id, ctx, year) {
   if (bundle) {
     const promotion = bookPromotion(ctx.today);
     return shell(pagePath, `${promotion.title} ${p.price}원`, `<div data-fortune-product="bundle" data-reading-year="${annualYear}">
-      <header class="book-product-head"><div><small class="myod-only m-edition">M.Y.O.D / ${annualYear}</small><div class="book-product-title"><h1>${esc(promotion.title)}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">${promotion.description}</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""><span class="myod-only m-cover" data-edition="${annualYear}">${annualYear}</span><a class="btn book-head-buy" data-head-purchase href="#report-start">${p.price}원에 내 운세책 받기</a></header>
+      <header class="book-product-head"><div><small class="myod-only m-edition">M.Y.O.D / ${annualYear}</small><div class="book-product-title"><h1>${esc(promotion.title)}</h1><p class="book-product-price">${p.price}원</p></div><p class="book-product-format">${promotion.description}</p></div><img src="/characters/384/book.webp" width="96" height="96" alt=""><span class="myod-only m-cover" data-edition="${annualYear}">${annualYear}</span><div class="book-head-actions"><a class="btn book-head-buy" data-head-purchase href="#report-start">${p.price}원에 받기</a><a class="open-edition" href="#book-contents" inert>펼쳐 보기</a></div></header>
       ${bookContents(p, ctx.today)}${checkout}${orderSummary}</div></div>`, true);
   }
   return shell(pagePath, `${p.name} ${p.price}원`, `<div data-fortune-product="${p.id}"><header class="shop-product-head"><div><h1>${p.name}</h1><p class="lead">두 사람의 사주를 성격·애정·소통·경제·가정의 다섯 분야에서 함께 읽어보세요.</p></div></header>

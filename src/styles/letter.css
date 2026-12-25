@@ -172,7 +172,6 @@
 :root[data-design=B] body .book-product-head{display:grid;grid-template-columns:minmax(0,1fr) 28%;align-items:center;gap:16px;padding:22px;border-radius:20px}
 :root[data-design=B] body .book-product-head .m-cover{grid-column:2;grid-row:1;width:100%;align-self:center}
 :root[data-design=B] body .book-product-head>div:first-child{grid-column:1;grid-row:1}
-:root[data-design=B] body .book-product-head .open-edition{grid-column:1/-1;background:#141522;color:white;border-radius:13px;text-decoration:none;padding:15px 18px;font-size:17px;font-weight:800}
 :root[data-design=B] body #book-contents{border:var(--letter-border);background:var(--paper) var(--air) top left/100% 5px no-repeat;border-radius:20px;padding:22px;scroll-margin-top:90px}
 :root[data-design=B] body #book-contents .book-chapters{display:flex;flex-direction:column;gap:0;counter-reset:chapter}
 :root[data-design=B] body #book-contents [data-book-chapter]{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;counter-increment:chapter;text-align:left;border:0;border-radius:0;border-top:var(--letter-border);padding:12px 0;min-height:60px;background:none;box-shadow:none;color:var(--ink)}
