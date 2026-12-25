@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { memberReports } from './group-order.js';
 import { LEGACY_BUNDLE_READINGS } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
+import { dressBook } from './bundle-book.js';
 
 const require = createRequire(import.meta.url);
 const assetOrigin = 'https://fortune-print.invalid';
@@ -58,12 +59,12 @@ async function launchBrowser() {
 }
 
 // 웹 글꼴이 하나도 적용되지 않았으면 빈 PDF를 보내지 않고 다시 시도하도록 알린다.
-async function fontsReady(page) {
+async function fontsReady(page, family = /Gowun/) {
   const loaded = await within(page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
   }), 30000, 'fonts');
-  if (!loaded.some(family => /Gowun/.test(family))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
+  if (!loaded.some(name => family.test(name))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
 }
 
 // 고운 글꼴에는 한자가 없다. 한자 범위만 같은 글꼴 이름에 이어 붙여 壬·水 같은 글자가 빈칸으로 나오지 않게 한다.
@@ -71,12 +72,16 @@ async function fontsReady(page) {
 const hanjaFile = fileURLToPath(new URL('./fonts/hanja-serif.woff2', import.meta.url));
 // 굵기도 고운 글꼴과 똑같이 맞춰야 같은 글꼴 묶음으로 합쳐진다(범위로 쓰면 한글 글꼴을 밀어낸다).
 const hanjaCss = [['Gowun Batang', 400], ['Gowun Batang', 700], ['Gowun Dodum', 400]].map(([family, weight]) => `@font-face { font-family: '${family}'; font-style: normal; font-weight: ${weight}; font-display: block; src: url(${assetOrigin}/hanja-serif.woff2) format('woff2'); unicode-range: U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF; }`).join('\n');
+// 운세책의 본문·제목은 사이트와 같은 글꼴을 쓴다. 여기에 없는 이름 글자와 한자는 고운 글꼴이 잇는다.
+const brandFiles = { '/medium.woff2': 'Medium.woff2', '/extrabold.woff2': 'ExtraBold.woff2' };
+const brandCss = [['medium', '400 599'], ['extrabold', '600 950']].map(([file, weight]) => `@font-face { font-family: Pretendard; font-weight: ${weight}; font-display: block; src: url(${assetOrigin}/${file}.woff2) format('woff2'); }`).join('\n');
 const fontLinks = [...fonts, 'hanja'].map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('');
 
 async function fontRoute(route) {
   const url = new URL(route.request().url());
   if (url.origin === assetOrigin && url.pathname === '/hanja.css') return route.fulfill({ body:hanjaCss, contentType:'text/css', headers:{'Access-Control-Allow-Origin':'*'} });
   if (url.origin === assetOrigin && url.pathname === '/hanja-serif.woff2') return route.fulfill({ body:await readFile(hanjaFile), contentType:'font/woff2', headers:{'Access-Control-Allow-Origin':'*'} });
+  if (url.origin === assetOrigin && brandFiles[url.pathname]) return route.fulfill({ body:await readFile(fileURLToPath(new URL('../../public/myod/' + brandFiles[url.pathname], import.meta.url))), contentType:'font/woff2', headers:{'Access-Control-Allow-Origin':'*'} });
   if (url.origin !== assetOrigin || !/^\/(gowun-batang|gowun-dodum)\/(400\.css|700\.css|files\/[\w.-]+\.woff2?)$/.test(url.pathname)) return route.abort();
   const file = require.resolve('@fontsource' + url.pathname);
   return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
@@ -86,9 +91,9 @@ const printPdf = page => within(page.pdf({ format:'A4', preferCSSPageSize:true, 
 
 // 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
 async function bookPdf(page, html) {
-  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks);
+  const local = dressBook(html).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, () => fontLinks + `<style>${brandCss}</style>`);
   await page.setContent(local);
-  await fontsReady(page);
+  await fontsReady(page, /Pretendard/);
   return printPdf(page);
 }
 

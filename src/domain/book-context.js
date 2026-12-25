@@ -126,39 +126,17 @@ export function cycleSummary({score,cats,years,past,age}) {
   return outlook+'로, '+rhythm+' '+opening+' '+caution;
 }
 
-// Compute every transition before writing the first paragraph. Keep all
-// ties and the two five-year windows. The table carries repeated facts.
-export function planCycles(cycles,roles,positions) {
+// 대운마다 앞 시기와 달라진 점을 쓰되, 숫자만 다른 같은 문장은 책에 한 번만 싣는다.
+export function planCycles(cycles) {
   const seen=new Set();
-  const relation=d=>[...d.palace.map(r=>positions[r.pos]+' 자리 '+r.rel),
-    ...(['합','충'].includes(d.stemRel)?['일간 '+d.stemRel]:[])];
-  const trend=d=>{
-    const sum=list=>list.reduce((n,r)=>n+r.score,0);
-    const delta=(sum(d.years.slice(5))-sum(d.years.slice(0,5)))/5;
-    return Math.abs(delta)<4?0:Math.sign(delta);
-  };
-  return cycles.map((now,i)=>{
-    const prior=cycles[i-1];
-    const facts=[];
-    if (prior) {
-      for (const [key,name] of [['roleS','천간'],['roleB','지지']]) {
-        if (prior[key]!==now[key]) facts.push([name+' 역할',roles[prior[key]]+' → '+roles[now[key]]]);
-      }
-      const direction=['후반 하락','평균 차이 4점 미만','후반 상승'];
-      if (trend(prior)!==trend(now)) facts.push(['앞뒤 5년 평균',direction[trend(prior)+1]+' → '+direction[trend(now)+1]]);
-      const old=relation(prior),next=relation(now);
-      const added=next.filter(k=>!old.includes(k)),gone=old.filter(k=>!next.includes(k));
-      if (added.length) facts.push(['새로 생긴 관계',added.join(' · ')]);
-      if (gone.length) facts.push(['사라진 관계',gone.join(' · ')]);
-    }
-    const summary=cycleChange(now,prior).split(/(?<=[.!?])\s+/).filter(line=>{
+  return cycles.map((now,i)=>({
+    summary: cycleChange(now,cycles[i-1]).split(/(?<=[.!?])\s+/).filter(line=>{
       const shape=line.replace(/[+-]?\d+(?:\.\d+)?/g,'#');
       if (seen.has(shape)) return false;
       seen.add(shape);
       return true;
-    }).join(' ');
-    return {facts,summary};
-  });
+    }).join(' '),
+  }));
 }
 export function cycleChange(now,previous) {
   if (!previous) return cycleSummary(now);
@@ -204,44 +182,18 @@ const trends = {
   social: ['친한 사이에서도 서로의 사정을 헤아릴 여유가 줄어들 수 있습니다.', '오래 쌓은 신뢰가 관계의 중심을 잡아 줍니다.', '한동안 소식이 뜸했던 인연과 다시 가까워질 여지가 있습니다.'],
   study: ['익숙한 내용일수록 세부 조건을 지나치기 쉽습니다.', '공들여 익힌 내용을 차분히 다지는 때입니다.', '따로 익혀 둔 지식이 이어지면서 막혔던 부분을 이해하기 쉬워집니다.'],
 };
-export function togetherAdvice(month, tone, lunarTone, used, prior, comparisons=new Map()) {
+// 두 풀이가 각각 무엇을 말하는지 한 줄로 묶고, 그 분야의 이달 변화를 덧붙인다.
+export function togetherAdvice(month, tone, lunarTone, used, prior, themes = []) {
   const favorable = (tone === 'good' || lunarTone === 'good') && ![tone,lunarTone].includes('low');
-  const mixed = tone === 'mid' && lunarTone === 'mid';
   const ranked = [...month.cats].sort((a,b) => b.score - a.score);
-  const area = favorable || mixed ? ranked[0] : ranked.at(-1);
-  const others = ranked.filter(x=>x.score!==area.score);
-  // Compare against a contrasting trend. Exposure only breaks ties
-  // among fields moving in the same direction relative to the focus.
-  const delta=field=>field.score-(prior?.cats.find(c=>c.key===field.key)?.score??field.score);
-  const contrast=field=>Math.sign(delta(area))*Math.sign(delta(field));
-  const pair=field=>area.key+'/'+field.key;
-  const other=others.sort((a,b)=>contrast(a)-contrast(b) ||
-    Number(used.has(pair(a)))-Number(used.has(pair(b))) ||
-    Math.abs(delta(b)-delta(area))-Math.abs(delta(a)-delta(area)))[0];
-  if (other) used.add(pair(other));
-  const premise = tone===lunarTone ? '사주와 토정비결의 흐름이 일치하며' :
-    (tone==='low'||lunarTone==='low') ? (tone==='low'?'사주에서 신중함을 강조하는 달로':'토정비결에서 신중함을 강조하는 달로')
-      : (tone==='good'?'사주에서 기회가 보이는 달로':'토정비결에서 기회가 보이는 달로');
-  const trend = trends[area.key][Math.sign(delta(area))+1];
-  const tip = prior && !used.has(trend) ? ' '+trend : '';
-  if (tip) used.add(trend);
-  const changes=[area,other].flatMap(field=>{
-    const before=field && prior?.cats.find(c=>c.key===field.key);
-    if (!before) return [];
-    const diff=delta(field);
-    return [field.name+' '+(!diff?'변동 없음':Math.abs(diff)+'점 '+(diff>0?'상승':'하락'))];
-  });
-  const change=changes.length?' (지난달 대비 '+changes.join(', ')+')':'';
-  const basis = premise+', '+(other
-    ? area.name+'은 '+area.score+'점으로 '+other.name+'('+other.score+'점)보다 '+Math.abs(area.score-other.score)+'점 '+(area.score>other.score?'높습니다':'낮습니다')
-    : '일곱 분야가 모두 '+area.score+'점으로 같습니다')+change;
-  if (!other) return basis+'.'+tip;
-  const key=[premise,pair(other),area.score>other.score,Math.sign(delta(area)),Math.sign(delta(other))].join('/');
-  const previous=comparisons.get(key);
-  const gap=Math.abs(area.score-other.score);
-  comparisons.set(key,{m:month.m,gap});
-  if (!previous) return basis+'.'+tip;
-  const shift=gap===previous.gap?gap+'점으로 같습니다':previous.gap+'점에서 '+gap+'점으로 '+(gap>previous.gap?'커졌습니다':'줄었습니다');
-  return premise+', '+previous.m+'월처럼 '+area.name+'('+area.score+'점)과 '+other.name+
-    '('+other.score+'점)의 흐름이 이어지고, 두 분야의 격차는 '+shift+'.'+tip;
+  const area = favorable || (tone === 'mid' && lunarTone === 'mid') ? ranked[0] : ranked.at(-1);
+  const flat = ranked[0].score === ranked.at(-1).score;
+  const change = area.score - (prior?.cats.find(c => c.key === area.key)?.score ?? area.score);
+  const topics = themes.map(theme => String(theme).replace(/과 /, '·')).join(', ');
+  const basis = (flat ? `사주는 일곱 분야가 모두 ${area.score}점으로 같고, ` : `사주는 ${area.name}(${area.score}점)이 가장 ${area === ranked[0] ? '높고' : '낮고'}, `)
+    + (topics ? `토정비결은 ${topics} 이야기를 합니다.` : `토정비결은 ${{ good: '밝은', mid: '무난한', low: '조심스러운' }[lunarTone]} 달로 봅니다.`);
+  const trend = trends[area.key][Math.sign(change) + 1];
+  if (!prior || used.has(trend)) return basis;
+  used.add(trend);
+  return `${basis} ${trend}`;
 }

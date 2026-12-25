@@ -305,6 +305,8 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   const year = page.locator('[data-book-chapter="year"]');
   await expect(preview).toBeHidden();
   await expect(buy).toBeVisible();
+  // 목차 버튼은 스크립트가 준비될 때까지 inert라 그 전의 키 입력은 무시된다.
+  await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
   await year.focus();
   await page.keyboard.press('Enter');
   await expect(year).toHaveAttribute('aria-expanded', 'true');

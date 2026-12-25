@@ -5,7 +5,7 @@ export const READING_CHAPTERS = Object.freeze({
   bundle: [
     { id: 'nature', title: '타고난 나', titleEn: 'Who you are', detail: '성격·사주의 구조·일과 적성·재물·연애와 결혼·건강' },
     { id: 'life', title: '인생 흐름', titleEn: 'Your life in ten-year cycles', detail: '평생의 10년 대운을 시기마다 자세히, 평생 운 그래프' },
-    { id: 'year', title: '연간 운세', titleEn: 'Annual fortune', detail: '한 해의 일곱 분야와 열두 달 운세' },
+    { id: 'year', title: '연간 운세', titleEn: 'Annual fortune', detail: '한 해의 일곱 분야와 열두 달 운세, 분야별 좋은 날짜와 1년 달력' },
     { id: 'tojeong', title: '토정비결', titleEn: 'Tojeong', detail: '선택한 해의 괘와 음력 열두 달을 쉬운 말로' },
   ],
   // 2026-12 이전 묶음 주문은 세 풀이를 따로 저장했다.

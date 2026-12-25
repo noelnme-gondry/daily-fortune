@@ -376,6 +376,15 @@ function dayComb(c, o) {
   const parts = Object.entries(background).map(([source, ev]) => [ev, DAY_WEIGHTS[source]]);
   return { dEv, background, comb: combine([[dEv, DAY_WEIGHTS.day], ...parts]) };
 }
+// 운세책의 날짜 고르기: 문장 없이 한 해의 하루 점수만 계산한다. day()와 같은 점수다.
+export function yearDays(c, y) {
+  const rows = [];
+  for (let m = 1; m <= 12; m++) for (let d = 1; d <= daysIn(y, m); d++) {
+    const date = { y, m, d }, scores = scoresOf(dayComb(c, date).comb, 'day');
+    rows.push({ m, d, dow: dow(date), score: scores.overall, cats: Object.fromEntries(CATS.map((key, i) => [key, scores.cats[i]])) });
+  }
+  return rows;
+}
 // 일간 문구 달력을 재구성할 때 전체 리포트나 영문 행동 달력을 재귀적으로 만들지 않는다.
 export function dayReadingFactors(c, date, diagnostic=false) {
   const { dEv, comb, background } = dayComb(c, date);

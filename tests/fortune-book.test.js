@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildChart } from '../src/engine/chart.js';
-import { bundleBook } from '../src/server/bundle-book.js';
+import { day } from '../src/engine/index.js';
+import { yearBook } from '../src/engine/book.js';
+import { editYear, bestDays } from '../src/domain/book-edit.js';
+import { bundleBook, dressBook } from '../src/server/bundle-book.js';
 import { createFortuneReport } from '../src/server/fortune-report.js';
 import { tojeongPlain } from '../src/domain/tojeong-plain.js';
 import { READINGS } from '../src/content/tojeong-readings.js';
@@ -40,6 +43,34 @@ test('운세책은 표지·목차와 네 파트를 담고 목차의 모든 링�
   const together = html.slice(html.indexOf('id="tojeong-together"'), html.indexOf('id="tojeong-year"'));
   assert.equal((together.match(/<tr class="is-/g) || []).length, 12);
   assert.doesNotMatch(html, /3종|이 모델이|로 읽습니다|undefined|NaN/);
+});
+
+test('3부는 같은 문장을 되풀이하지 않고 달마다 그 달의 실제 좋은 날을 싣는다', () => {
+  for (const birth of [person, { ...person, y: 1965, m: 2, d: 20 }, { ...person, y: 2001, m: 11, d: 3, gender: 'F' }]) {
+    const chart = buildChart(birth), yb = yearBook(chart, 2027), edited = editYear(yb);
+    assert.equal(yb.days.length, 365);
+    for (const at of [0, 58, 364]) {
+      const { m, d, score, cats } = yb.days[at], report = day(chart, { y: 2027, m, d });
+      assert.equal(score, report.overall.score);
+      for (const cat of report.cats) assert.equal(cats[cat.key], cat.score);
+    }
+    const lines = [...edited.areas, ...edited.months.flatMap(m => [m.top, m.low, ...m.extras])]
+      .flatMap(cat => cat.text.split(/(?<=[.!?])\s+/)).map(line => line.replace(/^\d+월은 /, '')).filter(line => !/비슷한 흐름/.test(line));
+    assert.equal(new Set(lines).size, lines.length);
+    for (const key of ['career', 'love']) {
+      const best = bestDays(yb.days, key), floor = Math.min(...best.map(x => x.cats[key]));
+      assert.equal(best.length, 3);
+      assert.ok(yb.days.filter(x => x.cats[key] > floor).length < 3);
+    }
+  }
+});
+
+test('예전에 저장한 책도 본문은 그대로 두고 지금의 디자인을 입힌다', () => {
+  const old = '<html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang"><style>old{}</style></head><body><main data-book-version="1"><p>구매 당시 문장 $& 990</p></main></body></html>';
+  const next = dressBook(old);
+  assert.ok(next.includes('<p>구매 당시 문장 $& 990</p>'));
+  assert.doesNotMatch(next, /old\{\}|Gowun\+Batang/);
+  assert.match(next, /--art-cover:url\(data:image\/jpeg/);
 });
 
 test('토정비결 쉬운 풀이는 144괘 모두 새 문장으로 쓰고 옛 문체를 옮기지 않는다', () => {

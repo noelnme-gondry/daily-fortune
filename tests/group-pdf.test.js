@@ -100,7 +100,8 @@ test('단건 주문은 운세책·예전 세 풀이·궁합 모두 PDF 한 개�
     const pdf = Buffer.from(await res.arrayBuffer());
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-', kind);
     const embedded = new Set(pdfText(pdf).match(/\/(?:BaseFont|FontName)\s*\/[A-Z]{6}\+[\w-]+/g)?.map(name => name.split('+')[1].split('-')[0]));
-    assert.ok(embedded.has('GowunDodum'), `${kind}: 한글 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
+    const korean = kind === 'book' ? 'Pretendard' : 'GowunDodum';
+    assert.ok(embedded.has(korean), `${kind}: 한글 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
     if (kind !== 'pair') assert.ok(embedded.has('NotoSerifKR'), `${kind}: 한자 글꼴이 PDF에 들어가지 않았습니다 (${[...embedded]})`);
   }
   // 동시에 두 개보다 많이 받아도 거절하지 않고 차례로 만든다.
