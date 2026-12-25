@@ -14,6 +14,7 @@ import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
 import { initHomeScreen } from './home-screen.js';
 import { initMyod } from './myod.js';
+import { initBookPopup } from './book-popup.js';
 
 initTheme();
 initLanguage();
@@ -32,6 +33,7 @@ initAutoEvents();
 initCommerceLists();
 trackShopPage();
 initInteractions();
+initBookPopup();
 initHomeScreen();
 initTtiNavigation();
 initPartnerAd();

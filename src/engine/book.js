@@ -1,7 +1,7 @@
 // 유료 운세책의 계산 결과: 타고난 나(원국), 인생 흐름(대운), 내년 운세(세운·월운).
 // 문장은 content/book-text.js, 화면은 server/bundle-book.js가 맡는다.
 import { STEM_EL, BR_EL, BR_MAIN, tenGod, branchRels, stemHe, stemChung, pillarLabel } from './core.js';
-import { CATS, year, yearOverview, yearMonths, daeunScores } from './fortune.js';
+import { CATS, year, yearOverview, yearMonths, yearDays, daeunScores } from './fortune.js';
 import { daeunAt } from './chart.js';
 import { yearPillar } from './calendar.js';
 import T from '../content/text.js';
@@ -69,11 +69,12 @@ export function yearBook(c, y) {
     cats: m.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
     roleB: roleOf(c, BR_EL[m.pillar.b]),
   }));
+  const days = yearDays(c, y);
   const ranked = [...months].sort((a, b) => b.score - a.score || a.m - b.m);
   return {
     y, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
     overall: r.overall.score, headline: r.overall.headline, outlook: r.overall.outlook, daeun: r.daeun,
     cats: r.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
-    palace, months, bestMonths: ranked.slice(0, 3).map(m => m.m).sort((a, b) => a - b), lowMonths: ranked.slice(-2).map(m => m.m).sort((a, b) => a - b),
+    palace, months, days, bestMonths: ranked.slice(0, 3).map(m => m.m).sort((a, b) => a - b), lowMonths: ranked.slice(-2).map(m => m.m).sort((a, b) => a - b),
   };
 }

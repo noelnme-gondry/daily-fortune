@@ -6,6 +6,8 @@ import { createFortuneReport } from '../server/fortune-report.js';
 import { passageBody } from '../server/reading-passages.js';
 import { annualPassages } from '../server/reading-passages.js';
 import { buildChart, year, yearMonths, isoDate } from '../engine/index.js';
+import { yearBook } from '../engine/book.js';
+import { editYear } from '../domain/book-edit.js';
 import T from '../content/text.js';
 import { esc } from './util.js';
 
@@ -30,8 +32,11 @@ export function publicSamplePassages(id, today) {
     if (id === 'annual') {
       const chart = buildChart(example);
       const months = yearMonths(chart, targetYear, { areaReadings: true });
+      // 견본의 전문은 책에 실리는 편집본과 글자까지 같아야 한다.
+      const edited = editYear(yearBook(chart, targetYear)).months;
+      const printed = months.map((month, i) => ({ ...month, cats: month.cats.map(cat => [edited[i].top, edited[i].low, ...edited[i].extras].find(x => x.key === cat.key) || cat) }));
       passages = annualPassages(year(chart, targetYear), months).map(p => ({
-        ...p, comparison: exampleMonths(months, targetYear, p.id.slice('annual-'.length)),
+        ...p, comparison: exampleMonths(printed, targetYear, p.id.slice('annual-'.length)),
       }));
     } else {
       passages = createFortuneReport({ productId: id, targetYear, people, privacyConsent: true }, today).passages;
@@ -82,6 +87,7 @@ export function bookContents(product, today) {
       <h3 data-pick-field hidden>비교할 분야를 골라 보세요</h3>
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
+    <figure class="book-pages"><div>${[['cover', '표지'], ['summary', '한 장 요약'], ['calendar', '좋은 날 달력']].map(([file, label]) => `<img src="/myod/book-sheet-${file}.webp" width="480" height="679" loading="lazy" alt="견본 운세책의 ${label} 페이지">`).join('')}</div><figcaption>실제 PDF 견본 · 생년월일에 따라 30쪽 안팎<br>한 장 요약, 분야별 좋은 날, 1년 달력까지 담았어요.</figcaption></figure>
     <a class="btn book-buy" data-start-purchase href="#report-start">주문서 작성하기 · ${product.price}원</a>
     <details class="book-full-example"><summary>출생 정보로 계산한 운세책 전체 보기</summary>
       <figure class="book-preview"><figcaption><span>${sampleBirth(example)}로 계산한 공개 견본입니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="견본의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>

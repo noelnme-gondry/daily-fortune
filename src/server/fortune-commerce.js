@@ -259,7 +259,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       requireSaleProduct(req.body);
       if (req.body.quantity !== undefined && req.body.quantity !== 1) throw new PurchaseError('미리보기는 한 사람의 운세에서 이용할 수 있습니다.');
       const r = createFortuneReport(req.body);
-      res.json({ productId: r.product.id, title: r.title, summary: r.careerPreview || r.summary,
+      res.json({ productId: r.product.id, title: r.title, summary: r.areaPreview || r.summary,
         ...(r.excerpt ? { excerpt: r.excerpt } : {}), amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear });
     } catch (e) { next(e); }
   });

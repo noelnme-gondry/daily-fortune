@@ -199,7 +199,13 @@ function premium(input, c, id, today) {
   const yearAreas = matches(html.split('id="year-areas"')[1].split('id="year-months"')[0], /<article class="book-area">[\s\S]*?<p>([^<]+)<\/p>/g);
   assert.equal(yearAreas.length,7);
   const annual = E.year(c,y,'next');
-  annual.cats.forEach((area,i) => assert.equal(area.text,yearAreas[i],id + ' ' + area.key));
+  // 분야별 운은 월별 풀이와 겹치는 문장만 덜어 낸다. 연간 풀이의 모든 문장은 3부 어딘가에 한 번 실려야 한다.
+  const part3 = html.split('id="part-3"')[1].split('id="part-4"')[0];
+  const plain = s => s.replace(/^\d+월은 /, '').replace(/^(또|다만|그래도) /, '');
+  annual.cats.forEach((area,i) => {
+    assert.ok(yearAreas[i].length > 60, id + ' ' + area.key);
+    for (const line of area.text.split(/(?<=[.!?])\s+/)) if (!/다른 여섯 분야 중/.test(line)) assert.equal(part3.split(plain(line)).length - 1, 1, id + ' ' + area.key + ' ' + line);
+  });
 
   const months = E.yearMonths(c, y, {areaReadings:true});
   // 한 문단 안에서 자리만 다른 동일 풀이를 찾는다. '배우자·내 몸'처럼 띄어 쓴 이름도 포함한다.

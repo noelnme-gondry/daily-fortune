@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { memberReports } from './group-order.js';
 import { LEGACY_BUNDLE_READINGS } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
+import { dressBook } from './bundle-book.js';
 
 const require = createRequire(import.meta.url);
 const assetOrigin = 'https://fortune-print.invalid';
@@ -46,6 +47,7 @@ function within(promise, ms, stage) {
       console.error(`[pdf] ${stage} did not finish within ${ms / 1000}s`);
       reject(new PurchaseError('PDF를 만드는 데 시간이 오래 걸리고 있습니다. 잠시 후 다시 다운로드해 주세요.', 503));
     }, ms);
+    timer.unref();
   });
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
@@ -57,13 +59,28 @@ async function launchBrowser() {
   catch (err) { launching.then(browser => browser.close()).catch(() => {}); throw err; }
 }
 
+// 죽은 Chromium에 보낸 요청은 끝나지 않을 수 있다. 연결이 끊기면 바로 오류로 바꿔 다시 시도하게 한다.
+function whileConnected(browser, promise) {
+  let onGone;
+  const gone = new Promise((_, reject) => {
+    onGone = () => {
+      console.error('[pdf] browser disconnected');
+      reject(new PurchaseError('PDF를 만드는 중 문제가 생겼습니다. 잠시 후 다시 다운로드해 주세요.', 503));
+    };
+    browser.once('disconnected', onGone);
+  });
+  return Promise.race([promise, gone]).finally(() => browser.off('disconnected', onGone));
+}
+// 닫기가 끝나지 않아도 다음 사람의 차례는 넘긴다.
+const closeQuietly = target => target && within(target.close(), 10000, 'close').catch(() => {});
+
 // 웹 글꼴이 하나도 적용되지 않았으면 빈 PDF를 보내지 않고 다시 시도하도록 알린다.
-async function fontsReady(page) {
+async function fontsReady(page, family = /Gowun/) {
   const loaded = await within(page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
   }), 30000, 'fonts');
-  if (!loaded.some(family => /Gowun/.test(family))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
+  if (!loaded.some(name => family.test(name))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
 }
 
 // 고운 글꼴에는 한자가 없다. 한자 범위만 같은 글꼴 이름에 이어 붙여 壬·水 같은 글자가 빈칸으로 나오지 않게 한다.
@@ -71,12 +88,16 @@ async function fontsReady(page) {
 const hanjaFile = fileURLToPath(new URL('./fonts/hanja-serif.woff2', import.meta.url));
 // 굵기도 고운 글꼴과 똑같이 맞춰야 같은 글꼴 묶음으로 합쳐진다(범위로 쓰면 한글 글꼴을 밀어낸다).
 const hanjaCss = [['Gowun Batang', 400], ['Gowun Batang', 700], ['Gowun Dodum', 400]].map(([family, weight]) => `@font-face { font-family: '${family}'; font-style: normal; font-weight: ${weight}; font-display: block; src: url(${assetOrigin}/hanja-serif.woff2) format('woff2'); unicode-range: U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF; }`).join('\n');
+// 운세책의 본문·제목은 사이트와 같은 글꼴을 쓴다. 여기에 없는 이름 글자와 한자는 고운 글꼴이 잇는다.
+const brandFiles = { '/medium.woff2': 'Medium.woff2', '/extrabold.woff2': 'ExtraBold.woff2' };
+const brandCss = [['medium', '400 599'], ['extrabold', '600 950']].map(([file, weight]) => `@font-face { font-family: Pretendard; font-weight: ${weight}; font-display: block; src: url(${assetOrigin}/${file}.woff2) format('woff2'); }`).join('\n');
 const fontLinks = [...fonts, 'hanja'].map(font => `<link rel="stylesheet" href="${assetOrigin}/${font}.css">`).join('');
 
 async function fontRoute(route) {
   const url = new URL(route.request().url());
   if (url.origin === assetOrigin && url.pathname === '/hanja.css') return route.fulfill({ body:hanjaCss, contentType:'text/css', headers:{'Access-Control-Allow-Origin':'*'} });
   if (url.origin === assetOrigin && url.pathname === '/hanja-serif.woff2') return route.fulfill({ body:await readFile(hanjaFile), contentType:'font/woff2', headers:{'Access-Control-Allow-Origin':'*'} });
+  if (url.origin === assetOrigin && brandFiles[url.pathname]) return route.fulfill({ body:await readFile(fileURLToPath(new URL('../../public/myod/' + brandFiles[url.pathname], import.meta.url))), contentType:'font/woff2', headers:{'Access-Control-Allow-Origin':'*'} });
   if (url.origin !== assetOrigin || !/^\/(gowun-batang|gowun-dodum)\/(400\.css|700\.css|files\/[\w.-]+\.woff2?)$/.test(url.pathname)) return route.abort();
   const file = require.resolve('@fontsource' + url.pathname);
   return route.fulfill({ body:await readFile(file), contentType:file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers:{'Access-Control-Allow-Origin':'*'} });
@@ -86,9 +107,9 @@ const printPdf = page => within(page.pdf({ format:'A4', preferCSSPageSize:true, 
 
 // 운세책은 그대로 인쇄한다. 외부 글꼴 주소는 내장 글꼴로 바꾸고, 인쇄용 문서에 맞지 않는 CSP 메타는 뺀다.
 async function bookPdf(page, html) {
-  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks);
+  const local = dressBook(html).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, () => fontLinks + `<style>${brandCss}</style>`);
   await page.setContent(local);
-  await fontsReady(page);
+  await fontsReady(page, /Pretendard/);
   return printPdf(page);
 }
 
@@ -140,15 +161,13 @@ function releasePrintSlot() {
   const next = waiting.shift();
   if (next) next(); else active--;
 }
-// 출력 한 건(한 사람)마다 새 페이지를 쓰고, 실패하면 브라우저를 새로 띄워 한 번 더 시도한다.
-// 여러 사람을 한 페이지에 이어 찍으면 메모리가 쌓이고, 한 명이 실패하면 ZIP 전체가 끊기기 때문이다.
+// 출력 한 건(한 사람)마다 브라우저를 새로 띄우고, 실패하면 한 번 더 시도한다.
+// 서버용 Chromium은 한 프로세스로 돌아, 페이지를 닫고 다시 열면 죽거나 그대로 멈춘다. 띄우는 데는 0.1초도 걸리지 않는다.
 async function withPrinter(res, task) {
   await acquirePrintSlot();
   // 줄을 서는 동안 받는 사람이 창을 닫거나 다시 눌렀으면 만들지 않는다.
   if (res.destroyed) { releasePrintSlot(); return; }
-  let browser;
-  async function newPage() {
-    if (!browser?.isConnected()) { await browser?.close().catch(() => {}); browser = await launchBrowser(); }
+  async function openPage(browser) {
     const page = await browser.newPage({ javaScriptEnabled:false, serviceWorkers:'block' });
     await page.route('**/*', fontRoute);
     await page.emulateMedia({ media:'print' });
@@ -156,23 +175,23 @@ async function withPrinter(res, task) {
   }
   async function print(render) {
     for (let attempt = 1; ; attempt++) {
-      let page;
+      let browser, page;
       try {
-        page = await newPage();
-        return await render(page);
+        browser = await launchBrowser();
+        page = await within(whileConnected(browser, openPage(browser)), 30000, 'page');
+        return await whileConnected(browser, render(page));
       } catch (err) {
         if (attempt >= 2) throw err;
-        await browser?.close().catch(() => {});
-        browser = null;
       } finally {
-        await page?.close().catch(() => {});
+        if (browser?.isConnected()) await closeQuietly(page);
+        await closeQuietly(browser);
       }
     }
   }
   try {
     return await task(print);
   } finally {
-    try { await browser?.close(); } finally { releasePrintSlot(); }
+    releasePrintSlot();
   }
 }
 

@@ -51,7 +51,8 @@ function sitePages() {
           const lang = path.startsWith('/en/') ? 'en' : 'ko';
           let html = path === '/share/' || path === '/en/share/' ? site.renderShare(url.searchParams, lang) : site.render(path);
           res.statusCode = html ? 200 : 404;
-          html = await server.transformIndexHtml(req.url, html || site.notFound(lang));
+          // 쿼리가 붙은 '/?a=b'를 넘기면 Vite가 파일 '/'로 읽어 디스크 전체를 감시하다 죽는다. 경로만 넘긴다.
+          html = await server.transformIndexHtml(path, html || site.notFound(lang));
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.end(html);
         } catch (e) {

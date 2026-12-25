@@ -14,6 +14,8 @@ import { esc } from '../site/util.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 import { trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
 import { requestWithRecovery } from './payment-window.js';
+import { rememberPurchase } from './book-popup.js';
+import T from '../content/text.js';
 
 const $ = s => document.querySelector(s);
 async function api(path, body, signal) {
@@ -23,6 +25,13 @@ async function api(path, body, signal) {
   return data;
 }
 const error = message => { const el = $('[data-purchase-error]'); el.textContent = message; el.hidden = !message; };
+// 입력 오류는 그 사람의 입력칸 바로 아래에, 결제 오류는 원래 자리에 보여 준다.
+let errorHome;
+function placeError(panel) {
+  const el = $('[data-purchase-error]');
+  errorHome ??= el.previousElementSibling;
+  if (panel) panel.querySelector('summary').after(el); else errorHome.after(el);
+}
 const errorCode = e => e.status >= 500 ? 'http_5xx' : e.status >= 400 ? 'http_4xx' : 'request_failed';
 let sdkPromise;
 function nicepaySdk() {
@@ -68,6 +77,14 @@ async function mountProduct(root) {
   const previewOptions = $('[data-preview-options]');
   const status = $('[data-purchase-status]');
   let excerptObserver;
+  // 오늘의 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
+  let previewArea = 'career';
+  function labelPreview() {
+    const name = T.catName[previewArea];
+    previewOptions.querySelector('summary').textContent = `${root.dataset.readingYear}년 ${name} 한 쪽 무료로 보기`;
+    previewOptions.querySelector('.hint').textContent = `${name}이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.`;
+    preview.textContent = `정보 처리에 동의하고 ${name} 보기`;
+  }
   if (careerPreview) {
     review.classList.add('m-payment');
     const heading = document.createElement('header');
@@ -75,9 +92,7 @@ async function mountProduct(root) {
     heading.append($('#purchase-title'), $('[data-purchase-edit]'));
     review.prepend(heading);
     review.append(previewOptions);
-    previewOptions.querySelector('summary').textContent = root.dataset.readingYear + '년 직장운 한 쪽 무료로 보기';
-    previewOptions.querySelector('.hint').textContent = '직장운이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.';
-    preview.textContent = '정보 처리에 동의하고 직장운 보기';
+    labelPreview();
     form.querySelector('h2').textContent = '내 운세책 주문';
     const quantityNote = form.querySelector('#purchase-discount');
     const bulkDetails = document.createElement('details');
@@ -88,7 +103,7 @@ async function mountProduct(root) {
     const field = form.querySelector('#purchase-quantity').closest('.field');
     const group = document.createElement('details');
     group.className = 'order-group';
-    group.innerHTML = '<summary>여러 명 주문하기</summary>';
+    group.innerHTML = '<summary>가족 것까지 함께 주문하기</summary>';
     form.querySelector('[data-bundle-checkout]').before(group);
     group.append(field);
     group.addEventListener('toggle', () => {
@@ -98,6 +113,12 @@ async function mountProduct(root) {
         input.dispatchEvent(new window.Event('input',{bubbles:true}));
       }
     });
+    // 결제가 끝난 화면의 '가족 운세책 만들기'에서 오면 두 명으로 열어 둔다.
+    if (location.hash === '#family') {
+      group.open = true;
+      field.querySelector('input').value = '2';
+      $('#report-start').scrollIntoView({ block: 'start' });
+    }
     form.querySelector('#purchase-year').closest('.field').nextElementSibling.textContent = `이 선택은 4부 토정비결에만 적용돼요. 일곱 분야를 담은 3부는 ${root.dataset.readingYear}년 기준이에요.`;
     const price = document.createElement('strong');
     price.className = 'm-payment-price';
@@ -117,6 +138,15 @@ async function mountProduct(root) {
   const slotName = slot => pair ? (slot === 'a' ? '나' : '상대') : '구매 대상';
   trackCommerceStep('view_item', id);
   wireProductSamples(root);
+  const handed = root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
+  if (handed && Object.hasOwn(T.catName, handed)) previewArea = handed;
+  if (careerPreview) labelPreview();
+  root.addEventListener('click', event => {
+    const field = event.target.closest('[data-book-field]')?.dataset.bookField.replace('annual-', '');
+    if (careerPreview && field && !confirmed) { previewArea = field; labelPreview(); }
+  });
+  $('[data-head-purchase]')?.addEventListener('click', () => $('#report-start').focus({ preventScroll: true }));
+  $('#purchase-year')?.addEventListener('change', event => { form.querySelector('[data-year-label]').textContent = event.target.value + '년'; });
 
   function describe(p) {
     const parts = [p.name, p.calendar === 'lunar' ? (p.leap ? '음력 윤달' : '음력') : '양력', `${p.y}.${p.m}.${p.d}`];
@@ -214,6 +244,7 @@ async function mountProduct(root) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (busy || confirmed) return;
+    placeError();
     error('');
     if (bulk?.many()) { payCredits(); return; }
     const subjects = [];
@@ -221,6 +252,7 @@ async function mountProduct(root) {
       const p = readForm(form, slot);
       const issue = check(p);
       if (issue) {
+        placeError(panel(slot));
         error(pair ? slotName(slot) + ' · ' + issue : issue);
         trackCheckoutError(id, 'input', 'invalid_input');
         panel(slot).open = true;
@@ -250,12 +282,12 @@ async function mountProduct(root) {
     if (!confirmed || busy) return;
     busy = true; update(); error('');
     try {
-      const p = await api('/preview', { ...confirmed, privacyConsent: true, ...(careerPreview ? { previewArea: 'career' } : {}) });
+      const p = await api('/preview', { ...confirmed, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) });
       summary.hidden = false; summary.textContent = p.summary;
       if (careerPreview) {
         if (p.excerpt) {
           const frame = document.createElement('iframe');
-          frame.title = '내 운세책 3부 · 직장운 미리보기';
+          frame.title = `내 운세책 3부 · ${T.catName[previewArea]} 미리보기`;
           frame.setAttribute('sandbox', 'allow-same-origin');
           frame.addEventListener('load', () => {
             if (!frame.isConnected || !frame.contentDocument?.body) return;
@@ -329,7 +361,7 @@ async function mountProduct(root) {
         group.setAttribute('aria-label','결제수단');
       }
     }
-    const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 직장운은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
+    const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 한 쪽은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
     status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '나이스페이 테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
   } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); status.textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
   if (careerPreview && !config.enabled) {
@@ -342,6 +374,7 @@ async function mountProduct(root) {
 async function mountOrders(root) {
   if (new URLSearchParams(location.search).get('payment') === 'check') trackCheckoutError(null, 'payment_return', 'provider_check_required');
   const orders = await api('/orders');
+  if (orders.some(o => o.status === 'PAID')) rememberPurchase();
   const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.quantity}개 중 ${o.used}개 사용</p>` : '';
   const action = o => o.status !== 'PAID' ? '주문 상태 확인' : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
   root.innerHTML = orders.length ? orders.map(o => `<article class="card box purchase-order"><div><h2>${esc(o.title)}</h2><p>${won(o.amount)} · ${o.status === 'PAID' ? '결제 완료' : o.status === 'CANCELLED' ? '취소됨' : o.status === 'REVIEW' ? '결제 확인 필요' : '결제 대기'}</p>${credits(o)}<p class="hint">주문번호 ${esc(o.id)}</p></div><a class="btn ghost" href="/shop/result/?orderId=${encodeURIComponent(o.id)}">${action(o)}</a></article>`).join('') : '<section class="card box"><h2>아직 구매한 운세가 없습니다.</h2><p>구매한 적이 있다면 결제한 기기와 브라우저인지 확인해 주세요. 쿠키를 삭제했다면 결제 시각과 금액을 준비해 <a href="/contact/">문의해 주세요</a>.</p><p><a href="/shop/">운세 상품 둘러보기</a></p></section>';
@@ -371,6 +404,10 @@ async function mountResult() {
     }
     return;
   }
+  rememberPurchase();
+  const next = $('[data-after-purchase]');
+  next.hidden = false;
+  if (order.productId === 'compatibility') next.querySelector('[data-after=compatibility]').remove();
   const base = `/api/commerce/orders/${encodeURIComponent(id)}/report`;
   let url = base;
   const search = new URLSearchParams(location.search);
@@ -475,7 +512,7 @@ async function mountResult() {
   download.textContent = viewingMember ? `${order.members.find(m => m.index === viewingMember).name} PDF 받기` : 'PDF 받기';
   download.hidden = false;
   $('[data-purchase-result-status]').textContent = '구매가 완료되었습니다.';
-  $('[data-purchase-result-note]').textContent = '목차에서 읽고 싶은 이야기를 골라보세요. PDF로 받아 두면 인터넷 없이도 이어 읽을 수 있습니다.';
+  $('[data-purchase-result-note]').textContent = '목차에서 읽고 싶은 이야기를 골라보세요. 이 풀이는 지금 쓰는 브라우저에서만 다시 열려요. 잃어버리지 않게 PDF를 꼭 저장해 두세요.';
 }
 export async function mountPurchase() {
   try {

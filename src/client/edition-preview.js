@@ -9,7 +9,9 @@ import { toEngine, sessionLoad, load } from './profile.js';
 import { check, readForm } from './birth-form.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
-import { featuredAreas } from '../domain/book-preview.js';
+import { featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
+import { bundleYear } from '../domain/book-edition.js';
+import { monthLock } from './month-lock.js';
 
 export function monthReader(chart, year, area, initial) {
   const months = yearMonths(chart,year,{areaReadings:true});
@@ -19,13 +21,18 @@ export function monthReader(chart, year, area, initial) {
   root.className = 'edition-months';
   const excerpt = document.createElement('div');
   excerpt.setAttribute('aria-live','polite');
+  // 지금 파는 책의 연도는 가장 높은 한 달만 전문을 보여 준다. 지난 연도는 그대로 무료다.
+  const onSale = !isEnglish() && year === bundleYear(todayKST());
   function choose(n) {
+    const locked = onSale && n !== peak.m;
+    const body = text => esc(locked ? lockedLine(text) : text);
     const m = months[n-1];
     const [top,low] = featuredAreas(m);
     const featured = area ? rows[n-1] : top;
     excerpt.innerHTML = `<h3>${tr(n+'월','Month '+n)} · ${esc(featured.name)} ${featured.score}${tr('점',' pts')}</h3>
-      <p>${esc(featured.text)}</p>
-      ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${esc(low.text)}</p>`}
+      <p>${body(featured.text)}</p>
+      ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${body(low.text)}</p>`}
+      ${locked ? monthLock(n) : ''}
       <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
@@ -33,8 +40,8 @@ export function monthReader(chart, year, area, initial) {
   if (area) {
     const low = rows.reduce((a,b) => a.score < b.score ? a : b);
     const pair = [peak,low].sort((a,b)=>a.m-b.m);
-    root.innerHTML = `<div class="sample-pair">${pair.map((r,i)=>`<section class="pair-${i}"><h4>${r.m}월 · ${r.score}점</h4><p>${esc(r.text.split(/(?<=\.) /)[0])}</p></section>`).join('')}</div>
-      <details class="book-sample-context sample-original"><summary>두 달의 풀이 전문 읽기</summary>${pair.map(r=>`<h4>${r.m}월 ${esc(r.name)}</h4><p>${esc(r.text)}</p>`).join('')}</details>`;
+    root.innerHTML = `<div class="sample-pair">${pair.map((r,i)=>`<section class="pair-${i}"><h4>${r.m}월 · ${r.score}점</h4><p>${esc(firstSentence(r.text))}</p></section>`).join('')}</div>
+      <details class="book-sample-context sample-original"><summary>${onSale ? peak.m+'월 풀이 전문 읽기' : '두 달의 풀이 전문 읽기'}</summary>${(onSale ? [peak] : pair).map(r=>`<h4>${r.m}월 ${esc(r.name)}</h4><p>${esc(r.text)}</p>`).join('')}</details>`;
     const details = root.querySelector('details');
     details.addEventListener('toggle', () => {
       if (details.open) track('product_sample_read', { product_id:'bundle', sample_reading:'annual-'+area });
@@ -89,7 +96,7 @@ async function tojeongPreview(node,input,year) {
   function show(m) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===m)));
     const entry = t.excerpts[m-1];
-    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(entry.line)}</p>`;
+    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(m === 1 ? entry.line : firstSentence(entry.line))}</p>${m === 1 ? '' : monthLock(m, true)}`;
   }
   buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i+1)));
   show(1);
@@ -126,19 +133,15 @@ export function mountPreviews(product, form, pair) {
   host.hidden = true;
   const slots = pair ? ['a','b'] : ['a'];
   if (book) {
-    const head = product.querySelector('.book-product-head');
-    const link = document.createElement('a');
-    link.className = 'open-edition';
-    link.href = '#book-contents';
-    link.textContent = '책 펼쳐 보기　→';
-    link.addEventListener('click',event=>{
+    const open = product.querySelector('.open-edition');
+    open.addEventListener('click',event=>{
       event.preventDefault();
       const first = book.querySelector('[data-book-chapter]');
       if (!book.querySelector('[aria-expanded=true]')) first.click();
       first.focus({preventScroll:true});
       book.scrollIntoView({block:'start'});
     });
-    head.append(link);
+    open.inert = false;
     book.querySelector('[data-book-samples]').prepend(host);
   } else if (pair) form.querySelector('[data-purchase-submit]').before(host);
   else return;

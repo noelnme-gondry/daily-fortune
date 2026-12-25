@@ -1,0 +1,111 @@
+/* 운세책 팝업: 홈 포스터와 띠별 화면의 작은 카드. 밝기 설정과 관계없이 같은 색을 쓴다. */
+:is(.book-popup,.book-mini) { --pop-lime:#e0f908; --pop-blue:#001fac; --pop-ink:#13141e; font-family:var(--f-body); letter-spacing:-.03em; }
+:root[data-design="B"] :is(.book-popup,.book-mini) .book-popup-buy {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:56px; padding:0 18px;
+  border:2px solid var(--pop-ink); border-radius:14px; background:var(--pop-lime); color:var(--pop-ink);
+  box-shadow:0 5px 0 var(--pop-ink); font-size:19px; font-weight:800; letter-spacing:-.045em; text-decoration:none;
+}
+:root[data-design="B"] :is(.book-popup,.book-mini) .book-popup-buy:active { transform:translateY(4px); box-shadow:0 1px 0 var(--pop-ink); }
+:root[data-design="B"] :is(.book-popup,.book-mini) .book-popup-buy:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.book-popup-foot { display:grid; grid-template-columns:1.5fr 1fr; background:#fff; }
+.book-popup-foot button { min-height:48px; padding:0 8px; border:0; background:none; color:var(--pop-ink); font:500 15px/1.3 var(--f-body); letter-spacing:inherit; cursor:pointer; }
+.book-popup-foot button + button { border-left:1px solid #dedde1; font-weight:800; }
+:root[data-design="B"] .book-popup-foot button:focus-visible { outline:3px solid #2447db; outline-offset:-4px; }
+
+.book-popup { width:min(346px, calc(100vw - 24px)); max-height:calc(100dvh - 16px); margin:auto; padding:0; border:0; border-radius:20px; background:#fff; color:#fff; overflow:hidden auto; }
+.book-popup::backdrop { background:#13141eb3; }
+.book-popup[open] { animation:book-popup-in .42s cubic-bezier(.2,1.2,.4,1); }
+.book-popup-poster { position:relative; background:var(--pop-lime); color:var(--pop-ink); }
+.book-popup-poster p { margin:0; padding-top:11px; text-align:center; font:italic 900 14px/1 var(--f-body); letter-spacing:-.04em; }
+.book-popup-poster strong { display:block; height:78px; margin-left:-.075em; text-align:center; font:900 120px/78px var(--f-body); letter-spacing:-.075em; -webkit-text-stroke:4px; transform:translateY(5px); }
+.book-popup-poster img { display:block; width:100%; height:clamp(104px, calc(100dvh - 398px), 266px); object-fit:cover; object-position:top; }
+.book-popup-poster::after { content:""; position:absolute; inset:auto 0 0; height:26px; background:linear-gradient(#001fac00, var(--pop-blue)); }
+.book-popup-deal { padding:2px 20px 21px; background:var(--pop-blue); }
+:root[data-design="B"] .book-popup-deal h2 { margin:0; color:#fff; font:800 25px/1.24 var(--f-body); letter-spacing:-.05em; outline:0; }
+.book-popup-price { display:flex; align-items:center; gap:9px; margin:6px 0 11px; color:var(--pop-lime); }
+.book-popup-price em { padding:6px 9px; border-radius:8px; background:var(--pop-lime); color:var(--pop-ink); font:800 17px/1 var(--f-body); transform:rotate(-6deg); }
+.book-popup-price b { font:900 50px/.95 var(--f-body); letter-spacing:-.07em; -webkit-text-stroke:1px; }
+.book-popup-price span { margin-left:auto; color:#fff; font-size:14px; line-height:1.35; text-align:right; }
+.book-popup .book-popup-foot { position:sticky; bottom:0; }
+
+@media (max-width:359px) {
+  .book-popup-deal { padding-inline:14px; }
+  .book-popup-price b { font-size:42px; }
+  :root[data-design="B"] .book-popup .book-popup-buy { font-size:17px; padding-inline:14px; }
+}
+@media (min-width:900px) and (min-height:500px) {
+  .book-popup { grid-template-columns:400px 440px; width:840px; border-radius:24px; }
+  .book-popup[open] { display:grid; }
+  .book-popup-poster { grid-row:1 / 3; }
+  .book-popup-poster p { padding-top:20px; font-size:17px; }
+  .book-popup-poster strong { height:112px; font-size:164px; line-height:112px; }
+  .book-popup-poster img { height:314px; }
+  .book-popup-poster::after { display:none; }
+  .book-popup-deal { display:flex; flex-direction:column; justify-content:center; padding:44px 36px 30px; }
+  :root[data-design="B"] .book-popup-deal h2 { font-size:36px; }
+  .book-popup-price { margin:20px 0 24px; }
+  .book-popup-price b { font-size:76px; }
+  .book-popup-price em { font-size:20px; }
+  .book-popup-price span { font-size:15px; }
+  :root[data-design="B"] .book-popup .book-popup-buy { min-height:64px; font-size:22px; }
+  .book-popup .book-popup-foot { position:static; }
+}
+
+/* 가로로 돌린 휴대폰 */
+@media (min-width:640px) and (max-height:499px) {
+  .book-popup { grid-template-columns:240px minmax(0,1fr); width:600px; }
+  .book-popup[open] { display:grid; }
+  .book-popup-poster { grid-row:1 / 3; }
+  .book-popup-poster strong { height:58px; font-size:88px; line-height:58px; }
+  .book-popup-poster img { height:clamp(150px, calc(100dvh - 105px), 188px); }
+  .book-popup-poster::after { display:none; }
+  .book-popup-deal { padding:14px 20px 19px; }
+}
+
+.book-mini { position:fixed; z-index:24; inset-inline-end:max(12px, env(safe-area-inset-right)); bottom:max(16px, env(safe-area-inset-bottom)); width:min(366px, calc(100% - 24px)); overflow:hidden; border-radius:18px; background:#fff; color:#fff; box-shadow:0 10px 34px #0006; animation:book-popup-in .42s cubic-bezier(.2,1.2,.4,1); }
+.book-mini[hidden] { display:none; }
+.book-mini[data-suspended], body:has(dialog[open], .profile-coach:not([hidden])) .book-mini { visibility:hidden; }
+.book-mini-body { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; gap:10px 14px; padding:12px 14px 17px; background:var(--pop-blue); }
+.book-mini-body img { display:block; width:64px; height:auto; border-radius:4px; }
+.book-mini-body p { margin:0 0 3px; color:var(--pop-lime); font-size:14px; font-weight:700; line-height:1.3; }
+:root[data-design="B"] .book-mini h2 { margin:0; color:#fff; font:800 20px/1.28 var(--f-body); letter-spacing:-.05em; }
+:root[data-design="B"] .book-mini .book-popup-buy { grid-column:1 / -1; min-height:48px; font-size:17px; box-shadow:0 4px 0 var(--pop-ink); }
+.book-mini .book-popup-foot button { min-height:44px; font-size:14px; }
+
+@keyframes book-popup-in { from { transform:translateY(40px) scale(.96); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .book-popup[open], .book-mini { animation:none; } }
+
+/* 신년운세 화면의 운세책 카드 */
+.year-book { --pop-lime:#e0f908; --pop-blue:#001fac; --pop-ink:#13141e; display:grid; grid-template-columns:92px minmax(0,1fr); align-items:center; gap:14px 18px; margin:20px 0 26px; padding:18px 18px 23px; border-radius:20px; background:var(--pop-blue); color:#fff; letter-spacing:-.03em; }
+.year-book img { display:block; width:92px; height:auto; border-radius:5px; }
+.year-book p { margin:0; font-size:15px; line-height:1.45; word-break:keep-all; }
+.year-book p:first-child { color:var(--pop-lime); font-weight:700; }
+:root[data-design="B"] .year-book h2 { margin:3px 0 6px; padding:0; border:0; color:#fff; font:800 24px/1.25 var(--f-body); letter-spacing:-.05em; word-break:keep-all; }
+:root[data-design="B"] .year-book a { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; min-height:54px; padding:0 18px; border:2px solid var(--pop-ink); border-radius:14px; background:var(--pop-lime); color:var(--pop-ink); box-shadow:0 5px 0 var(--pop-ink); font-size:18px; font-weight:800; text-decoration:none; }
+.year-book a:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+@media (min-width:760px) { :root[data-design="B"] .year-book { grid-template-columns:112px minmax(0,1fr) auto; } .year-book img { width:112px; } :root[data-design="B"] .year-book a { grid-column:auto; gap:16px; } }
+
+/* 미리보기에서 첫 문장 뒤를 책으로 잇는 줄 */
+.month-lock { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; margin:12px 0 0; padding:12px 14px; border-radius:12px; background:var(--sunk); font-size:15px; }
+.month-lock a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:800; }
+
+/* 상품 화면 */
+.book-product-title h1 { text-wrap:balance; }
+.book-head-actions { display:flex; gap:10px; }
+.book-head-actions a { display:flex; align-items:center; justify-content:center; min-height:56px; white-space:nowrap; font-size:17px; font-weight:800; text-decoration:none; }
+.book-head-actions .book-head-buy { flex:1; }
+.book-head-actions .open-edition { padding:0 16px; border-radius:13px; background:#141522; color:#fff; }
+:root[data-design=B] body .book-product-head .book-head-actions { grid-column:1 / -1; }
+:root[data-design=B] body .book-product-head .book-head-buy { background:#e0f908; color:#13141e; border:2px solid #13141e; font-size:18px; }
+/* 무료 운세에서 목차로 바로 들어와도 상품 이름·가격·주문 버튼이 함께 보이게 한다. */
+:root[data-design=B] body #book-contents:target { scroll-margin-top:min(275px,32vh); }
+.book-pages { margin:22px 0 18px; }
+.book-pages > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.book-pages img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+.book-pages figcaption { margin-top:10px; color:var(--ink-2); font-size:14px; line-height:1.5; text-align:center; }
+.pay-promise { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 14px; margin:0; font-size:14px; font-weight:700; }
+.pay-promise a { display:inline-flex; align-items:center; min-height:44px; }
+.after-purchase { display:grid; gap:10px; margin-top:20px; }
+.after-purchase[hidden] { display:none; }
+#purchase-form .order-group { margin:0; }
+#purchase-form [data-purchase-person] > .form-error { margin:12px 0 0; }

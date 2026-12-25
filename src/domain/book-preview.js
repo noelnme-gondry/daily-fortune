@@ -12,3 +12,8 @@ export function featuredAreas(month) {
   const sorted = [...month.cats].sort((a, b) => b.score - a.score);
   return [sorted[0], sorted.at(-1)];
 }
+
+export const firstSentence = text => text.split(/(?<=[.!?]) /)[0];
+// 판매 중인 책의 미리보기 범위: 가장 높은 달은 전문, 나머지 달은 그 달의 이유를 말하는 한 문장까지.
+// 첫 문장은 여러 달이 같은 경우가 많아 둘째 문장을 쓴다.
+export const lockedLine = text => text.split(/(?<=[.!?]) /)[1] || firstSentence(text);

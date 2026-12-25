@@ -78,13 +78,20 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   const best = day(chartForDay, todayKST()).cats.reduce((a,b) => a.score >= b.score ? a : b);
   await expect(banner).toHaveAttribute('data-reading-offer', best.key);
   const months = yearMonths(chartForDay, Number(await page.locator('template[data-daily-premium]').getAttribute('data-daily-premium')), { areaReadings: true });
-  for (const key of [best.key, 'money', 'health', 'study']) {
+  for (const key of new Set([best.key, 'money', 'health', 'study'])) {
     if (key !== best.key) await page.locator(`.seven-picks a[href="#reading-${key}"]`).click();
     const rows = months.map(m => m.cats.find(c => c.key === key));
     const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
     await expect(banner).toHaveAttribute('data-reading-offer', key);
     await expect(banner.locator('[data-month-reading]')).toHaveText(peak.text);
     await expect(banner.locator('.strip-bars [aria-pressed=true] strong')).toHaveText(String(peak.score));
+    // 최고 달이 아닌 달은 한 문장만 보여 주고 책으로 잇는다.
+    const other = rows.indexOf(peak) === 0 ? 1 : 0;
+    await banner.locator(`.strip-bars [data-month="${other + 1}"]`).click();
+    await expect(banner.locator('.month-lock a')).toHaveAttribute('href', '/shop/bundle/#report-start');
+    await expect(banner.locator('[data-month-reading]')).toHaveText(rows[other].text.split(/(?<=[.!?]) /)[1]);
+    await banner.locator(`.strip-bars [data-month="${rows.indexOf(peak) + 1}"]`).click();
+    await expect(banner.locator('.month-lock')).toHaveCount(0);
     await expect(banner.locator('.strip-bars [aria-pressed=true]')).toHaveAttribute('data-month',String(rows.indexOf(peak)+1));
   }
   await expect(page.locator('.m-chart .evidence-grid article')).toHaveCount(4);

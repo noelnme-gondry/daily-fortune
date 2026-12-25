@@ -290,7 +290,8 @@ test('운영 결제수단 5개를 함께 설정해도 삼성페이와 계좌이�
   });
   assert.equal(config.enabled, true);
   assert.equal(config.mode, 'live');
-  assert.deepEqual(config.methods, NICEPAY_PAYMENT_METHODS.map(m => m.id));
+  assert.deepEqual([...config.methods].sort(), NICEPAY_PAYMENT_METHODS.map(m => m.id).sort());
+  assert.equal(NICEPAY_PAYMENT_METHODS[0].id, 'kakaopay');
 });
 
 test('결제수단 설정은 세 SDK 값을 보존하고 간편결제만 허용한 상점도 열며 잘못된 목록은 닫는다', () => {

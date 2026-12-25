@@ -163,9 +163,9 @@ for (const key of ['move', 'health', 'study', 'social', 'career', 'money', 'love
     await expect(panel.locator('.sample-pair section')).toHaveCount(2);
     await expect.poll(() => page.evaluate(() => window.hits.find(([name]) => name === 'product_sample_view')?.[1].sample_open)).toBe('comparison');
     expect(await hits(page, 'product_sample_read')).toHaveLength(0);
-    await panel.getByText('두 달의 풀이 전문 읽기').click();
+    await panel.getByText(/^\d+월 풀이 전문 읽기$/).click();
     await expect.poll(() => hits(page, 'product_sample_read')).toHaveLength(1);
-    await expect(panel.locator('.sample-original p:visible')).toHaveCount(2);
+    await expect(panel.locator('.sample-original p:visible')).toHaveCount(1);
     await expect(page.locator('[data-book-field][aria-pressed="true"]')).toHaveAttribute('data-book-field', 'annual-' + key);
     await expect.poll(() => hits(page, 'product_sample_view')).toHaveLength(1);
   });

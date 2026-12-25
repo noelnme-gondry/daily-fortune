@@ -285,6 +285,7 @@ test('토정비결은 최근 사람·확정한 연도를 표시하고 수정 후
   await expect(page.locator('[data-purchase-details]')).toContainText('1992.3.17');
   await page.getByRole('button', { name: '대상 수정' }).click();
   const year = todayKST().y + 1;
+  await page.locator('[data-year-options] > summary').click();
   await page.locator('#purchase-year').selectOption(String(year));
   await page.getByRole('button', { name: /주문 내용 확인/ }).click();
   await expect(page.locator('[data-purchase-details]')).toContainText(year + '년');
@@ -304,6 +305,8 @@ for (const width of [320, 390, 1280]) test(`${width}px: 챕터 예시를 골라 
   const year = page.locator('[data-book-chapter="year"]');
   await expect(preview).toBeHidden();
   await expect(buy).toBeVisible();
+  // 목차 버튼은 스크립트가 준비될 때까지 inert라 그 전의 키 입력은 무시된다.
+  await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
   await year.focus();
   await page.keyboard.press('Enter');
   await expect(year).toHaveAttribute('aria-expanded', 'true');
@@ -350,6 +353,8 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     await expect(page.locator('#book-contents')).toBeInViewport();
     await expect.poll(() => events(page, 'premium_entry')).toEqual([expect.objectContaining({ content_group: '/tomorrow/|after_career|book' })]);
     await expect(page.locator('[data-book-samples]')).toBeHidden();
+    // inert일 때 누르면 Playwright가 스크롤하며 다시 시도해 도착 위치가 달라진다.
+    await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
     await page.locator('#book-contents [data-book-chapter="year"]').click();
   }
   await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');

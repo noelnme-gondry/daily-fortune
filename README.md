@@ -91,6 +91,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 PR과 `main` 푸시마다 lint →
 | `calc_complete` | `tool`, `calc_origin=form`, `entry_point`, `reading_date` | 직접 제출한 계산 성공만. 홈 제출 후 오늘 페이지로 넘긴 결과도 한 번 포함 |
 | `form_error` | `tool`, `entry_point`, `error_field` | `birth_date`·`gender`·`birth_time`·`reading_load`. 입력값이나 오류 원문은 전송하지 않음 |
 | `ad_slot_view` | `ad_provider`(coupang), `ad_slot`(common/lucky), `ad_context`(content/result_footer/result), `ad_measurement_version`(1), `page_path`, query·fragment 없는 `page_location` | 활성 탭에서 슬롯 영역 50% 이상 도달, 같은 문서의 경로·슬롯 유형당 한 번 |
+| `popup_eligible` / `view_promotion` / `select_promotion` / `popup_close` | `popup_id`, `popup_group` / `promotion_id`, `creative_slot` / 같음 / `popup_id`, `popup_action` | 운세책 팝업의 대상·노출·구매 버튼 클릭·닫기. 자세한 기준은 `docs/premium-funnel-measurement.md` |
 | `ad_experiment_exposure` | 과거 실험 매개변수 | 과거 자료 전용. 새 배치에서는 전송하지 않음 |
 | `result_view` | `ad_layout_version`, `ad_placement`, `tool`, `page_path`, `reading_date` | 활성 탭에서 결과의 첫 제목 50% 이상 도달, 같은 문서의 경로·운세 날짜당 한 번 |
 | `result_section_view` | `tool`, `calc_origin`, `reading_date`, `section`, `page_path` | 요약·공유·분야·원국·캐릭터의 작은 섹션 표지 50% 도달. 경로·운세 날짜·섹션당 한 번. 본문 완독 지표가 아님 |

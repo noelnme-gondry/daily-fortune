@@ -1,6 +1,6 @@
 import { bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
-import { buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
+import { CATS, buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
 import { calculateTojeong } from '../domain/tojeong.js';
 import { yearView } from '../client/views.js';
 import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
@@ -60,11 +60,12 @@ export function createFortuneReport(input, today = todayKST()) {
       // 한 사람의 운세책 한 권: 타고난 나 · 인생 흐름 · 연간 운세 · 토정비결
       const chart = buildChart(engineInput(people[0]));
       const tj = calculateTojeong(people[0], tojeongYear);
-      const book = bundleBook({ chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
-      const peak = input.previewArea === 'career' && book.peak;
-      const careerPreview = peak && `${targetYear}년 직장운이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;
+      const previewArea = CATS.includes(input.previewArea) ? input.previewArea : undefined;
+      const book = bundleBook({ previewArea, chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
+      const peak = previewArea && book.peak;
+      const areaPreview = peak && `${targetYear}년 ${peak.name}이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;
       return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${targetYear}년`, summary: book.summary,
-        ...(peak ? { careerPreview, excerpt: bookExcerpt(book.career) } : {}), reports: { book: book.html } };
+        ...(peak ? { areaPreview, excerpt: bookExcerpt(book.excerpt) } : {}), reports: { book: book.html } };
     }
     let targetYear = null, title, summary, body, passages;
     if (product.id === 'tojeong') {
