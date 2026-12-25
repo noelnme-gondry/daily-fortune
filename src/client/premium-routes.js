@@ -21,6 +21,7 @@ function placement(link) {
   const area = link.closest('[data-reading-offer]')?.dataset.readingOffer;
   if (area && /^[a-z]+$/.test(area)) return 'after_' + area;
   for (const [selector, slot] of [
+    ['.book-popup', 'popup'], ['.book-mini', 'popup_mini'],
     ['.m-top', 'top'], ['.m-bottom', 'bottom'], ['.site-menu', 'menu'],
     ['.site-foot', 'footer'], ['.gnav', 'nav'], ['.m-banner', 'banner'],
     ['.m-link', 'all'], ['.crumbs', 'crumb'], ['.life-locked', 'life_locked'],

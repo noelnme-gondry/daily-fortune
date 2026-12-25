@@ -23,6 +23,23 @@
 `item_list_id`는 `home_reports`, `shop_catalog`, `reading_footer`다.
 `purchase`는 주문 ID를 `transaction_id`로 사용하며 기존 메모리·로컬 저장 중복 방지를 유지한다. 테스트 주문, 단순 클릭, 대기 주문은 매출로 보내지 않는다.
 
+## 운세책 팝업 (2026-12-26)
+
+한국어 홈에 들어오면 뜨는 포스터(`home`)와 띠별 본문을 다 읽은 뒤 뜨는 작은 카드(`zodiac`)다. 신년운세 판매 기간(2월 말까지)에만 HTML에 들어간다. 노출 규칙은 `src/domain/book-popup.js`, 동작은 `src/client/book-popup.js`에 있다.
+
+| 이벤트 | 실제 발생 조건 | 주요 매개변수 |
+| --- | --- | --- |
+| `popup_eligible` | 노출 조건을 채움. **두 비교군 모두** 방문(탭)·지면당 1회 | `popup_id`(home·zodiac), `popup_group`(popup·control) |
+| `view_promotion` | 팝업이 실제로 열림. 작은 카드는 절반 이상 보일 때 | `promotion_id`(book_2027_home·book_2027_zodiac), `creative_name`, `creative_slot` |
+| `select_promotion` | 팝업의 구매 버튼 클릭 | 위와 같음 |
+| `popup_close` | 팝업을 닫음 | `popup_id`, `popup_action`(close·hide_day·outside) |
+
+- 기존 `premium_route_view/click`, `premium_entry`에도 `/|popup|book`, `/tti/…|popup_mini|book`으로 남아 주문서 도착까지 이어서 볼 수 있다.
+- `popup_group`은 사용자 속성으로도 보낸다. 상품 조회·주문서·결제 이벤트를 비교군별로 나눌 때 쓴다. GA4 관리 화면에서 **사용자 범위** 맞춤 측정기준 `popup_group`, **이벤트 범위** `popup_id`, `popup_action`을 등록해야 보고서에서 나눌 수 있다. 등록 전 데이터는 소급되지 않는다.
+- 비교군 비율은 `POPUP_SHARE`(0.5)다. 비교군끼리는 `popup_eligible` 사용자 수를 분모로 쓴다. `view_promotion`은 팝업군에만 있으므로 분모로 쓰지 않는다.
+- 닫기는 그 방문의 그 지면에만, '하루 동안 보지 않기'는 24시간 동안 두 지면에 적용한다. 이 브라우저에서 결제한 사람, 저장이 막힌 브라우저, 영어 화면, `#`이 붙은 주소에는 띄우지 않는다.
+- `/?popup=show`, `/tti/today/?popup=show`는 확인용 주소다. 비교군·숨김 기록과 관계없이 띄우고 팝업 이벤트를 보내지 않는다.
+
 ## 지면별 조회와 구매
 
 | 지면 | 페이지 조회 | 상품별 구매 완료 |

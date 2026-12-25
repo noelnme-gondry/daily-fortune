@@ -14,6 +14,7 @@ import { allowsAds } from './ad-policy.js';
 import { PUBLISHER } from '../content/publisher.js';
 import { premiumEntry } from './premium-entry.js';
 import { homeScreenMenu, homeScreenUi } from './home-screen.js';
+import { bookPopup } from './book-popup.js';
 import { almanacStrip } from './almanac.js';
 
 const koreanBrand = withLanguage('ko', () => ({ name: BRAND.name, alt: BRAND.alt, description: SITE.description }));
@@ -219,6 +220,7 @@ ${myodMenu(ctx.today, true)}
   </div>
 </footer>
 ${homeScreenUi()}
+${bookPopup(page, ctx)}
 <script type="module" src="${ctx.assets.js}"></script>
 </body>
 </html>

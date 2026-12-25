@@ -94,7 +94,7 @@ export function initHomeScreen() {
     }
     const box = card.getBoundingClientRect();
     const inForm = document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
-    const overlay = document.querySelector('dialog[open], .profile-coach:not([hidden])');
+    const overlay = document.querySelector('dialog[open], .profile-coach:not([hidden]), .book-mini:not([hidden])');
     if (!overlay) card.toggleAttribute('data-suspended', inForm || box.height > window.innerHeight * 0.5 || overlapsControls(box));
     if (overlay || card.hasAttribute('data-suspended')) {
       stopExposure?.();

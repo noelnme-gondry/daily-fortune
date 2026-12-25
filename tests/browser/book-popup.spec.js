@@ -1,0 +1,164 @@
+import { expect, test } from '@playwright/test';
+import { POPUP_KEYS, HIDE_MS } from '../../src/domain/book-popup.js';
+
+test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 664 } });
+const home = '[data-book-popup="home"]', mini = '[data-book-popup="zodiac"]';
+const zodiac = '/tti/today/horse/';
+
+async function setup(context, group = 'popup') {
+  await context.route('https://**/*', route => route.abort());
+  await context.addInitScript(([key, group]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, group);
+    window.hits = []; window.user = {};
+    window.gtag = (op, name, params) => {
+      if (op === 'event') window.hits.push([name, params]);
+      if (op === 'set' && name === 'user_properties') Object.assign(window.user, params);
+    };
+  }, [POPUP_KEYS.group, group]);
+}
+const hits = (page, event) => page.evaluate(name => window.hits.filter(([e]) => e === name).map(([, p]) => p), event);
+const readTo = (page, selector = '[data-zodiac-read-end], [data-book-read-end]') =>
+  page.locator(selector).first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+const ready = page => expect(page.locator('[data-active-reader]')).toBeAttached();
+
+test('홈 팝업은 첫 화면 안에 다 들어오고, 구매 버튼은 주문서로 이어지며 클릭이 집계된다', async ({ page, context }) => {
+  await setup(context);
+  await page.goto('/?name=private');
+  const popup = page.locator(home);
+  await expect(popup).toBeVisible();
+  await expect(popup.getByRole('heading')).toHaveText(/2027년 신년운세\s*\+ 평생 사주 \+ 토정비결/);
+  await popup.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  const fit = await popup.evaluate(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, scroll: el.scrollHeight - el.clientHeight }; });
+  expect(fit.top).toBeGreaterThanOrEqual(0);
+  expect(fit.bottom).toBeLessThanOrEqual(664);
+  expect(fit.scroll).toBeLessThanOrEqual(1);
+  await expect.poll(() => hits(page, 'view_promotion')).toMatchObject([{ promotion_id: 'book_2027_home', creative_slot: 'home', items: [{ item_id: 'bundle', price: 990 }] }]);
+  expect(await hits(page, 'popup_eligible')).toMatchObject([{ popup_id: 'home', popup_group: 'popup' }]);
+  expect(await page.evaluate(() => window.user)).toEqual({ popup_group: 'popup' });
+  expect(JSON.stringify(await page.evaluate(() => window.hits))).not.toContain('private');
+  await page.evaluate(() => window.addEventListener('pagehide', () => sessionStorage.setItem('test:hits', JSON.stringify(window.hits))));
+  await popup.locator('[data-popup-buy]').click();
+  await expect(page).toHaveURL(/\/shop\/bundle\/#report-start$/);
+  await expect(page.locator('#purchase-form')).toBeInViewport();
+  const before = await page.evaluate(() => JSON.parse(sessionStorage.getItem('test:hits')).map(([n, p]) => [n, p.content_group]));
+  expect(before.filter(([n]) => n === 'select_promotion')).toHaveLength(1);
+  expect(before).toContainEqual(['premium_route_click', '/|popup|book']);
+  await expect.poll(async () => (await hits(page, 'premium_entry')).map(p => p.content_group)).toEqual(['/|popup|book']);
+  expect(await page.evaluate(() => window.user)).toEqual({ popup_group: 'popup' });
+  // 주문서에서 뒤로 돌아와도 다시 가리지 않는다.
+  await page.goBack();
+  await ready(page);
+  await page.waitForTimeout(1500);
+  await expect(page.locator(home)).toBeHidden();
+});
+
+test('닫기는 이번 방문에만, 하루 동안 보지 않기는 24시간 동안 두 팝업을 모두 막는다', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 664 } });
+  await setup(context);
+  const first = await context.newPage();
+  await first.goto('/');
+  await first.locator(home).getByRole('button', { name: '닫기' }).click();
+  await expect(first.locator(home)).toBeHidden();
+  expect(await hits(first, 'popup_close')).toMatchObject([{ popup_id: 'home', popup_action: 'close' }]);
+  await first.reload();
+  await first.waitForTimeout(1500);
+  await expect(first.locator(home)).toBeHidden();
+  // 새 방문에서는 다시 보인다.
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.locator(home).getByRole('button', { name: '하루 동안 보지 않기' }).click();
+  expect(await hits(second, 'popup_close')).toMatchObject([{ popup_action: 'hide_day' }]);
+  const third = await context.newPage();
+  await third.goto('/');
+  await third.waitForTimeout(1500);
+  await expect(third.locator(home)).toBeHidden();
+  expect(await hits(third, 'popup_eligible')).toEqual([]);
+  await third.goto(zodiac);
+  await readTo(third);
+  await third.waitForTimeout(500);
+  await expect(third.locator(mini)).toBeHidden();
+  await third.evaluate(([key, ms]) => localStorage.setItem(key, String(Date.now() - 1 + 0 * ms)), [POPUP_KEYS.until, HIDE_MS]);
+  const fourth = await context.newPage();
+  await fourth.goto('/');
+  await expect(fourth.locator(home)).toBeVisible();
+  await fourth.keyboard.press('Escape');
+  await expect(fourth.locator(home)).toBeHidden();
+  await expect.poll(() => hits(fourth, 'popup_close')).toMatchObject([{ popup_action: 'outside' }]);
+  await context.close();
+});
+
+test('비교군·구매자·저장 차단·영문·해시 진입에는 띄우지 않는다', async ({ browser, baseURL }) => {
+  const cases = [
+    ['비교군', '/', 'control', null],
+    ['구매자', '/', 'popup', key => localStorage.setItem(key, '1')],
+    ['이전 구매 기록', '/', 'popup', () => localStorage.setItem('myod:purchase:fortune_old', 'sent')],
+    ['영문', '/en/', 'popup', null],
+    ['해시', '/#tool', 'popup', null],
+    ['저장 차단', '/', 'popup', () => { window.Storage.prototype.setItem = () => { throw Error('blocked'); }; }],
+  ];
+  for (const [name, path, group, script] of cases) {
+    const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 664 } });
+    await setup(context, group);
+    if (script) await context.addInitScript(script, POPUP_KEYS.bought);
+    const page = await context.newPage();
+    await page.goto(path);
+    await page.waitForTimeout(1500);
+    expect(await page.locator('dialog[open]').count(), name).toBe(0);
+    expect((await hits(page, 'popup_eligible')).length, name).toBe(name === '비교군' ? 1 : 0);
+    expect(await hits(page, 'view_promotion'), name).toEqual([]);
+    await context.close();
+  }
+});
+
+test('띠별 카드는 본문을 다 읽은 뒤에만 뜨고 개인 운세 버튼을 가리지 않는다', async ({ page, context }) => {
+  await setup(context);
+  await page.goto(zodiac);
+  await ready(page);
+  await page.waitForTimeout(800);
+  await expect(page.locator(mini)).toBeHidden();
+  await readTo(page);
+  await expect(page.locator(mini)).toBeVisible();
+  await expect.poll(() => hits(page, 'view_promotion')).toMatchObject([{ promotion_id: 'book_2027_zodiac', creative_slot: 'zodiac' }]);
+  await page.locator('[data-zodiac-handoff]').first().evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().bottom - window.innerHeight + 90, behavior: 'instant' }));
+  await expect(page.locator(mini)).toHaveCSS('visibility', 'hidden');
+  await readTo(page);
+  await expect(page.locator(mini)).toHaveCSS('visibility', 'visible');
+  await page.locator(mini).getByRole('button', { name: '닫기' }).click();
+  await expect(page.locator(mini)).toBeHidden();
+  expect(await hits(page, 'popup_close')).toMatchObject([{ popup_id: 'zodiac', popup_action: 'close' }]);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--book-mini-inset'))).toBe('');
+});
+
+test('띠별 화면 안에서 이동하면 접었다가 새 본문 끝에서 다시 보이고 주문서로 이어진다', async ({ page, context }) => {
+  await setup(context);
+  await page.goto('/tti/2027/');
+  await ready(page);
+  await readTo(page);
+  await expect(page.locator(mini)).toBeVisible();
+  await page.locator('.tti-nav a[href="/tti/today/"]').evaluate(el => el.click());
+  await expect(page).toHaveURL(/\/tti\/today\/$/);
+  await expect(page.locator('h1')).toContainText('오늘');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await readTo(page);
+  await expect(page.locator(mini)).toBeVisible();
+  expect(await hits(page, 'view_promotion')).toHaveLength(1);
+  await page.locator(mini).locator('[data-popup-buy]').click();
+  await expect(page).toHaveURL(/\/shop\/bundle\/#report-start$/);
+  await expect.poll(async () => (await hits(page, 'premium_entry')).map(p => p.content_group)).toEqual(['/tti/today/|popup_mini|book']);
+});
+
+for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [844, 390], [1280, 800]]) {
+  test(`${width}×${height} 화면에서 닫기와 구매 버튼을 모두 누를 수 있다`, async ({ page, context }) => {
+    await setup(context);
+    await page.setViewportSize({ width, height });
+    await page.goto('/?popup=show');
+    const popup = page.locator(home);
+    await expect(popup).toBeVisible();
+    await popup.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await expect(popup.locator('[data-popup-close]')).toBeInViewport({ ratio: 1 });
+    await expect(popup.locator('[data-popup-buy]')).toBeInViewport({ ratio: 1 });
+    expect(await popup.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // 확인용 주소는 통계에 넣지 않는다.
+    expect(await page.evaluate(() => window.hits.filter(([n]) => /promotion|^popup/.test(n)).length)).toBe(0);
+  });
+}

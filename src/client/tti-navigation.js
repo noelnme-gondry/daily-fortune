@@ -6,6 +6,7 @@ import { updateLanguageLinks } from './language.js';
 import { initCommerceLists } from './purchase-analytics.js';
 import { observeView } from './view-tracking.js';
 import { watchHomeScreenReading } from './home-screen.js';
+import { watchBookPopup } from './book-popup.js';
 const viewed = new Set();
 let stopViews = [];
 function observePersonalLinks() {
@@ -88,6 +89,7 @@ export function initTtiNavigation() {
       syncPersonalArea();
       observePersonalLinks();
       watchHomeScreenReading('zodiac_daily', content.querySelector('[data-zodiac-read-end]'));
+      watchBookPopup();
       initAdSlotTracking();
       initCommerceLists();
       if (content.querySelector('[data-cohort]')) import('./tti-client.js').then((m) => m.mountTti()).catch(() => {});

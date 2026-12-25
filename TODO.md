@@ -29,6 +29,7 @@
   - [ ] `reading_date`, `usage_date`, `completion_type`, `page_path`, `section`
   - [ ] `ad_slot`, `ad_context`, `ad_provider`, `ad_layout_version`, `ad_placement`, `ad_measurement_version`
   - [ ] `area`, `detail_type`, `save_enabled`, `save_status`, `save_action`, `selection_source`
+  - [ ] `popup_id`, `popup_action` (이벤트 범위), `popup_group` (**사용자 범위**) — 운세책 팝업
 - [ ] **관리 → 이벤트**의 기존 수정 규칙·핵심 이벤트 확인 (`calc_result → fortune_view`가 적용되어 있으면 수신 이벤트명 기준). 핵심 이벤트를 구매로 해석하지 않기
 - [ ] 직접 계산 전환을 `calc_complete`로 구분하고 `calc_result`의 자동 복원 포함 여부를 확인. 배포 전후 `measurement_version=2/3`을 구분
 - [ ] (선택) 데이터 보관 기간 14개월로 변경
