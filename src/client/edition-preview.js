@@ -152,7 +152,6 @@ export function mountPreviews(product, form, pair) {
     tojeong: ['음력으로 보면 어느 달이 좋을까요?', '음력 생일로 구한 괘에서 한 해의 주제와 달마다 조심할 점을 읽습니다.'],
   };
   let restorePanel;
-  let useOverall = false;
   let revision = 0;
   async function refresh() {
     const request = ++revision;
@@ -169,6 +168,7 @@ export function mountPreviews(product, form, pair) {
     if (!chapter && !pair) return;
     const people = slots.map(s=>readForm(form,s));
     const missing = people.some(p=>check(p));
+    const selected = book?.querySelector('[data-book-field][aria-pressed=true]');
     const node = document.createElement('div');
     if (missing) {
       if (pair) {
@@ -192,7 +192,7 @@ export function mountPreviews(product, form, pair) {
         return;
       }
     } else {
-      const field = !useOverall && book.querySelector('[data-book-field][aria-pressed=true]')?.dataset.bookField.replace('annual-','');
+      const field = selected?.dataset.bookField.replace('annual-','');
       await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,+form.querySelector('#purchase-year').value);
     }
     if (revision!==request) return;
@@ -200,6 +200,7 @@ export function mountPreviews(product, form, pair) {
     const label = document.createElement('strong');
     label.className = 'sample-caption';
     label.textContent = missing ? '운세책 미리보기' : people.map((p,i)=>p.name || (i?'상대':'나')).join(' × ')+(pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기');
+    if (selected && !missing) label.textContent += ' · ' + selected.textContent;
     const panel = book?.querySelector('[data-book-panel]:not([hidden])');
     if (panel) {
       const original = [...panel.childNodes];
@@ -215,11 +216,7 @@ export function mountPreviews(product, form, pair) {
   const update = () => refresh().catch(()=>{ /* Keep the public chapter and order form available. */ });
   book?.addEventListener('click',e=>{
     const target = e.target.closest('[data-book-chapter],[data-book-field]');
-    if (target) {
-      useOverall = target.dataset.bookChapter === 'year' && !target.classList.contains('book-from-today');
-      if (useOverall) book.querySelectorAll('[data-book-field]').forEach(b => b.setAttribute('aria-pressed','false'));
-      update();
-    }
+    if (target) update();
   });
   for (const event of ['change','input']) form.addEventListener(event,update);
   form.addEventListener('preview-refresh',update);

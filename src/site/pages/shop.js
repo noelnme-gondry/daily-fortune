@@ -70,7 +70,11 @@ export function productPage(id, ctx, year) {
       ${personFields(slot, p.people === 2 ? label : null)}</details>`;
   }).join('');
   const checkout = `<div class="shop-purchase-grid" id="report-start" tabindex="-1"><section>
-    <form class="pform card" id="purchase-form" novalidate inert>
+    ${ctx.cfg.questions ? `<form class="card box" data-purchase-reload method="get" action="#report-start">
+      <p role="status">주문서를 준비하고 있어요. 입력란이 열리지 않으면 연결을 확인하고 다시 불러와 주세요.</p>
+      <button class="sbtn" type="submit">주문서 다시 불러오기</button>
+    </form>` : ''}
+    <form class="pform card" id="purchase-form" novalidate inert${ctx.cfg.questions ? ' hidden' : ''}>
       ${ctx.cfg.questions ? orderHeader(p) : ''}
       <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
       ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 화면에서 원하는 강화판을 한 권당 ${EDITION_EXTRA}원에 추가할 수 있어요.</p>` : ''}

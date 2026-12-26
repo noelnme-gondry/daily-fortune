@@ -355,10 +355,22 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     await expect(page.locator('[data-book-samples]')).toBeHidden();
     // inert일 때 누르면 Playwright가 스크롤하며 다시 시도해 도착 위치가 달라진다.
     await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
+    // 지연 로드된 미리보기가 이미 준비된 상태에서도 같은 분야로 연결돼야 한다.
+    await expect(page.locator('.open-edition')).not.toHaveAttribute('inert');
     await page.locator('#book-contents [data-book-chapter="year"]').click();
   }
   await expect(page.locator('.book-preview iframe')).toHaveAttribute('src', '/api/commerce/sample/book/');
   const sample = page.locator('[data-sample-passage="annual-career"]');
+  if (arm === 'B') {
+    await expect(sample.locator('.edition-preview .strip-bars button')).toHaveCount(12);
+    await expect(sample.locator('.sample-pair section')).toHaveCount(2);
+    await expect(sample.locator('.strip-caption')).toContainText('직장운');
+    await expect(page.locator('[data-book-field][aria-pressed=true]')).toHaveAttribute('data-book-field', 'annual-career');
+    await expect.poll(() => sample.getByRole('heading').first().evaluate(el =>
+      el.getBoundingClientRect().bottom <= document.querySelector('.m-bottom').getBoundingClientRect().top
+    )).toBe(true);
+    if (process.env.FORTUNE_QA_SHOTS) await page.screenshot({path: `${process.env.FORTUNE_QA_SHOTS}/annual.png`});
+  }
   await expect(sample.getByRole('heading').first()).toBeInViewport();
   await expect(sample.locator('.sample-caption')).toBeInViewport();
   await expect(page.locator('#book-contents [data-book-chapter="year"]')).toHaveAttribute('aria-expanded', 'true');
@@ -368,10 +380,7 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     await expect(page.locator('[data-book-chapter] span:visible')).toHaveCount(4);
     expect(await page.locator('[data-active-reader]').evaluate(el => window.getComputedStyle(el, '::before').content)).toBe('none');
   }
-  if (arm === 'B') {
-    await expect(sample.locator('.edition-preview .strip-bars button')).toHaveCount(12);
-    await expect(sample.locator('.sample-pair section')).toHaveCount(2);
-  } else if (todayKST().y === 2026) {
+  if (arm === 'A' && todayKST().y === 2026) {
     await expect(sample.getByRole('heading', { name: '9월 · 76점', exact: true })).toBeVisible();
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
     await expect(sample.getByRole('heading', { name: /9월 · 76점 .*가장 높은 달/ })).toBeVisible();
@@ -397,6 +406,7 @@ test('전체 보기에서 실판매 상품을 열고 네 장의 질문과 생일
   await books.first().locator('[data-commerce-select]').click();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
   await expect(page.locator('[data-book-chapter] strong:visible')).toHaveCount(4);
+  await expect(page.locator('.open-edition')).not.toHaveAttribute('inert');
   const questions = ['강점', '대운', '눈여겨볼 달', '음력'];
   const chapters = page.locator('[data-book-chapter]');
   for (const [index, question] of questions.entries()) {
@@ -404,6 +414,10 @@ test('전체 보기에서 실판매 상품을 열고 네 장의 질문과 생일
     const preview = page.locator('[data-book-chapter][aria-expanded=true] + [data-book-samples] .edition-preview');
     await expect(preview).toBeVisible();
     await expect(preview.locator('h3')).toContainText(question);
+    if (index === 2) {
+      await expect(page.locator('[data-book-field][aria-pressed=true]')).toHaveCount(0);
+      expect((await events(page, 'product_sample_view')).at(-1).sample_reading).toBe('annual-overall');
+    }
     await expect(preview.getByRole('link', { name: /내 생일로 이 장 보기/ })).toHaveAttribute('href','#report-start');
   }
 });

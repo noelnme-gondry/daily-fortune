@@ -27,9 +27,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
-      - name: Check reading quality across users, dates and purchased chapters
-        run: npm run test:readings
       - run: npm run build:release
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -37,7 +34,8 @@ jobs:
         run: npx playwright test tests/browser/purpose-layout.spec.js tests/browser/daily-reading.spec.js --grep "설명 창|일곱 분야" --repeat-each=3
         env:
           CI: 'true'
-      - run: npm run test:browser
+      # Keep the unit, reading quality and both browser suites in sync with local checks.
+      - run: npm run test:all
         env:
           CI: 'true'
       - name: Keep browser layout evidence

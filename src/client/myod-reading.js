@@ -125,6 +125,7 @@ export function personalizeOffer(offer, chart, year) {
     ${peak.tied.length ? `<p>${peak.tied.join('월, ')}월도 같은 점수예요.</p>` : ''}
     </article></dialog>`;
   link.setAttribute('href', link.getAttribute('href').split('#')[0] + '#book-contents');
+  rememberBookArea(link, () => area, year);
   link.textContent = '운세책 전체 구성 보기 →';
   offer.querySelector('.m-book-copy').append(link);
 }

@@ -51,7 +51,7 @@ async function openQuestionSite(page, baseURL, path, sandbox) {
       return route.abort();
     }
     if (req.isNavigationRequest()) return route.fulfill({ contentType: 'text/html', body: site.render(url.pathname) });
-    return route.continue();
+    return route.fallback();
   });
   await page.goto(path);
   return errors;
@@ -153,6 +153,7 @@ const sandboxConfig = () => ({
 });
 
 async function subject(page, slot) {
+  await expect(page.locator('#purchase-form')).not.toHaveAttribute('inert');
   await page.locator(`#${slot}-y`).fill(slot === 'a' ? '1993' : '1994');
   await page.locator(`#${slot}-m`).selectOption('6');
   await page.locator(`#${slot}-d`).selectOption('7');
@@ -204,8 +205,15 @@ for (const width of [390, 1280]) {
       await checkScreen(page, id, 'detail');
       await detail.locator('[data-head-purchase]').click();
       const form = page.locator('#purchase-form');
+      await expect(form).not.toHaveAttribute('inert');
+      await expect(page.locator('[data-purchase-reload]')).toHaveCount(0);
       await expect(form.locator('[aria-current=step]')).toHaveText('출생 정보');
       await expect(form.locator('.rd-step b')).toHaveText(p.name);
+      if (editionIds.includes(id)) {
+        await expect(form.locator('.rd-step small')).toHaveText('미리보기 무료 · 단품 990원');
+        await expect(form.locator('.rd-step small')).toBeInViewport();
+        await expect(detail.locator('.rd-extra')).toContainText('운세책과 함께 사면' + p.name + ' +500원');
+      }
       await expect(page.locator('#a-y')).toBeInViewport();
       await checkScreen(page, id, 'form');
       const submit = form.locator('[data-purchase-submit]');
@@ -262,6 +270,230 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+for (const width of [390, 1280]) test(`직장운 미리보기에서 분야 변경과 주문 확인까지 · ${width}px`, async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 930 });
+  const errors = await openQuestionSite(page, baseURL, '/tomorrow/', sandbox);
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#a-y').fill('1990');
+  await page.locator('#a-m').selectOption('5');
+  await page.locator('#a-d').selectOption('17');
+  await page.locator('[name=a-gender][value=M]').check();
+  await page.locator('#tool form button[type=submit]').first().click();
+  const offer = page.locator('#result [data-reading-offer=career]');
+  await expect(offer).toBeVisible();
+  await offer.locator('[data-dialog=m-book-dialog]').click();
+  await expect(page.locator('#m-book-dialog article')).toContainText('직장운');
+  await checkScreen(page, 'career', 'tomorrow');
+  await page.keyboard.press('Escape');
+  // 모바일은 미리보기 모듈을 늦게 전달하고, 데스크톱은 로드가 끝난 뒤에 연다.
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  if (width === 390) await page.route('**/src/client/edition-preview.js*', async route => {
+    await pending;
+    await route.fallback();
+  });
+  await offer.locator('[data-commerce-select]').click();
+  await expect(page).toHaveURL('/shop/bundle/#book-contents');
+  const host = page.locator('[data-book-samples] .edition-preview');
+  const year = page.locator('[data-book-chapter=year]');
+  const active = page.locator('[data-book-field][aria-pressed=true]');
+  try {
+    await expect(page.locator('[data-book-chapters]')).not.toHaveAttribute('inert');
+    await expect(host).toHaveCount(width === 390 ? 0 : 1);
+    await year.click();
+    await expect(active).toHaveAttribute('data-book-field', 'annual-career');
+  } finally {
+    release();
+  }
+  await expect(host.locator('.strip-caption')).toContainText('직장운');
+  await expect(host.locator('.sample-caption')).toContainText('직장운');
+  await expect(host.locator('.sample-pair section')).toHaveCount(2);
+  await checkScreen(page, 'career', 'annual');
+  await page.locator('[data-book-field=annual-money]').click();
+  await expect(host.locator('.strip-caption')).toContainText('금전운');
+  await year.click();
+  await year.click();
+  await expect(active).toHaveAttribute('data-book-field', 'annual-money');
+  await expect(host.locator('.strip-caption')).toContainText('금전운');
+  await expect(host.locator('.sample-caption')).toContainText('금전운');
+  await checkScreen(page, 'money', 'reopen');
+  await page.locator('[data-start-purchase]').click();
+  await expect(page.locator('#a-y')).toHaveValue('1990');
+  await page.locator('[data-purchase-submit]').click();
+  const review = page.locator('[data-purchase-review]');
+  await expect(review.locator('[data-preview-options] summary')).toContainText('금전운');
+  await expect(review.locator('[data-order-price]')).toHaveText('990원');
+  await expect(review.locator('[data-edition-extra]:checked')).toHaveCount(0);
+  await expect(review.locator('[data-purchase-pay]')).toBeEnabled();
+  await page.goBack();
+  await expect(page.locator('#purchase-form')).toBeVisible();
+  await expect(page.locator('#a-y')).toHaveValue('1990');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('직장운 무료 미리보기 오류 후 재시도 중 뒤로 가면 늦은 응답을 버린다', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await openQuestionSite(page, baseURL, '/shop/bundle/', sandbox);
+  const requests = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(baseURL + '/api/commerce/preview', async route => {
+    const { productId, previewArea } = route.request().postDataJSON();
+    requests.push([productId, previewArea]);
+    if (requests.length === 1) return route.fulfill({ status: 503, json: { message: '모의 미리보기 오류' } });
+    if (requests.length === 2) {
+      await pending;
+      return route.fulfill({ json: { summary: '수정 전 응답' } });
+    }
+    return route.fulfill({ json: { summary: '수정 후 응답' } });
+  });
+  await subject(page, 'a');
+  const submit = page.locator('[data-purchase-submit]');
+  await submit.click();
+  await page.locator('[data-edition-extra=career]').check();
+  const toggle = page.locator('[data-preview-options] summary');
+  await toggle.click();
+  const preview = page.locator('[data-preview-request]');
+  const pay = page.locator('[data-purchase-pay]');
+  await preview.click();
+  await expect(page.locator('#purchase-issue')).toHaveText('모의 미리보기 오류');
+  await expect(pay).toContainText('1,490원');
+  await expect(preview).toBeEnabled();
+  try {
+    await preview.click();
+    await expect.poll(() => requests.length).toBe(2);
+    await expect(pay).toBeDisabled();
+    await page.goBack();
+    await checkScreen(page, 'bundle', 'preview-back');
+    await expect(page.locator('#purchase-form')).toBeVisible();
+    await expect(page.locator('#a-y')).toHaveValue('1993');
+    await submit.click();
+    await expect(pay).toContainText('990원');
+    await expect(pay).toBeEnabled();
+  } finally {
+    release();
+  }
+  await toggle.click();
+  await preview.click();
+  await expect(page.locator('[data-preview-summary]')).toHaveText('수정 후 응답');
+  expect(requests).toEqual(Array(3).fill(['bundle', 'career']));
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('운세책 수량 오류가 1인 주문으로 바뀌지 않고 할인과 입력을 복구한다', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await openQuestionSite(page, baseURL, '/shop/bundle/', sandbox);
+  await subject(page, 'a');
+  const quantity = page.locator('#purchase-quantity');
+  const submit = page.locator('[data-purchase-submit]');
+  const group = page.locator('.order-group').filter({ has: quantity });
+  await group.locator('summary').first().click();
+  for (const value of ['0', '', '-1', '0.5', '1.5', '101']) {
+    await quantity.fill(value);
+    await expect(page.locator('[data-quantity-price]')).toContainText('정수');
+    await submit.click();
+    if (value === '0') await checkScreen(page, 'bundle', 'quantity');
+    await expect(page.locator('[data-purchase-review]')).toBeHidden();
+    await expect(submit).not.toContainText('990원');
+    await expect(quantity).toBeFocused();
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(quantity).toHaveAttribute('aria-errormessage', 'purchase-issue');
+    await expect(page.locator('#purchase-issue')).toContainText('정수');
+    await expect(page.locator('#purchase-issue')).toBeInViewport();
+    await expect(page.locator('[data-bundle-checkout]')).toBeHidden();
+  }
+  for (const [value, amount] of [['2', '1,980원'], ['19', '18,810원'], ['20', '15,840원'], ['100', '79,200원']]) {
+    await quantity.fill(value);
+    await expect(quantity).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#purchase-issue')).toBeHidden();
+    await expect(page.locator('.q-extra-note')).toBeHidden();
+    await expect(page.locator('[data-quantity-price]')).toContainText(amount);
+    await expect(submit).toContainText(amount);
+    await expect(page.locator('[data-bundle-credits-note]')).toContainText(value + '개');
+  }
+  await group.locator('summary').first().click();
+  await expect(quantity).toHaveValue('1');
+  await expect(page.locator('.q-extra-note')).toBeVisible();
+  await submit.click();
+  await expect(page.locator('[data-order-price]')).toHaveText('990원');
+  await expect(page.locator('[data-purchase-details]')).toContainText('가상하늘');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('운세책 강화판 선택과 주문 오류 복구 뒤 재시도 금액 및 뒤로 가기', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  const attempts = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await openQuestionSite(page, baseURL, '/shop/bundle/', sandbox);
+  await page.route(baseURL + '/api/commerce/orders', route => {
+    const { productId, confirmedAmount } = route.request().postDataJSON();
+    attempts.push([productId, confirmedAmount]);
+    return route.fulfill({ status: 409, json: { message: '모의 주문 오류' } });
+  });
+  await subject(page, 'a');
+  const submit = page.locator('[data-purchase-submit]');
+  await submit.click();
+  const review = page.locator('[data-purchase-review]');
+  const pay = review.locator('[data-purchase-pay]');
+  const issue = page.locator('#purchase-issue');
+  const method = review.locator('[data-method-choice=card]');
+  await method.click();
+  for (const [key, id, amount] of [['career', 'bundle_career', 1490], ['love', 'bundle_career_love', 1990]]) {
+    await review.locator(`[data-edition-extra=${key}]`).check();
+    await expect(issue).toBeHidden();
+    await expect(method).toHaveAttribute('aria-pressed', 'true');
+    const price = amount.toLocaleString('ko-KR') + '원';
+    await expect(review.locator('[data-order-price]')).toHaveText(price);
+    await expect(review.locator('[data-order-name]')).toHaveText(fortuneProduct(id).name);
+    await expect(review.locator('[data-edition-total]')).toContainText(price);
+    await expect(pay).toContainText(price);
+    await pay.click();
+    await expect(issue).toHaveText('모의 주문 오류');
+    await expect(pay).toBeEnabled();
+    await checkScreen(page, 'bundle', 'retry-' + amount);
+    await expect(issue).toBeInViewport();
+    expect(attempts.at(-1)).toEqual([id, amount]);
+  }
+  await page.goBack();
+  await expect(page.locator('#a-y')).toHaveValue('1993');
+  await expect(issue).toBeHidden();
+  await page.goForward();
+  await expect(page.locator('#purchase-form')).toBeVisible();
+  await expect(review).toBeHidden();
+  await submit.click();
+  await expect(review.locator('[data-edition-extra]:checked')).toHaveCount(0);
+  await expect(pay).toContainText('990원');
+  expect(attempts).toHaveLength(2);
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('이동운 입력 스크립트가 끊겨도 주문 없이 입력 화면을 다시 연다', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  await page.setViewportSize({ width: 1280, height: 930 });
+  await page.context().route('**/src/client/main.js*', route => route.abort(), { times: 1 });
+  const errors = await openQuestionSite(page, baseURL, '/shop/move/#report-start', sandbox);
+  const retry = page.getByRole('button', { name: '주문서 다시 불러오기' });
+  await expect(retry).toBeInViewport();
+  await expect(page.locator('#purchase-form')).toBeHidden();
+  await checkScreen(page, 'move', 'offline');
+  await retry.click();
+  await expect(page.locator('#purchase-form')).not.toHaveAttribute('inert');
+  await expect(retry).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await expect(page.locator('#a-y')).toBeInViewport();
+  await subject(page, 'a');
+  await page.locator('[data-purchase-submit]').click();
+  await expect(page.locator('[data-order-price]')).toHaveText('990원');
+  expect(sandbox.unexpected).toEqual([]);
+});
 
 test('잘못된 생일과 결제수단이 비어 있어도 잘못된 주문을 만들지 않는다', async ({ page, baseURL }) => {
   const sandbox = sandboxConfig();

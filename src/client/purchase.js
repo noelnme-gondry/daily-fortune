@@ -85,8 +85,8 @@ async function mountProduct(root) {
   const careerPreview = id === 'bundle' && myodEnabled();
   const previewOptions = $('[data-preview-options]');
   const status = $('[data-purchase-status]');
-  let excerptObserver;
-  // 오늘의 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
+  let excerptObserver, previewRequest;
+  // 일일 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
   let previewArea = 'career';
   function labelPreview() {
     const name = T.catName[previewArea];
@@ -228,6 +228,7 @@ async function mountProduct(root) {
     pay.textContent = `동의하고 ${won(product.price)} 결제하기`;
   }
   extra?.addEventListener('change', ({ target }) => {
+    if (!busy) error('');
     syncExtra();
     track('edition_extra_change', { product_id: target.value, selected: target.checked ? 'yes' : 'no' });
   });
@@ -255,6 +256,12 @@ async function mountProduct(root) {
   });
   // 기록에는 단계만 보관한다. 뒤로 가면 입력은 남기고 가격과 추가 상품은 다시 확인한다.
   if (detail) window.addEventListener('popstate', () => {
+    // 무료 견본 요청만 중단한다. 주문·결제 결과를 확인하는 동안에는 재시도를 허용하지 않는다.
+    if (previewRequest && !history.state?.readingReview) {
+      previewRequest.abort();
+      previewRequest = null;
+      busy = false;
+    }
     if (busy) return;
     if (!confirmed) {
       if (history.state?.readingReview) history.replaceState(null, '', '#report-start');
@@ -273,12 +280,13 @@ async function mountProduct(root) {
     edit(); panel('a').querySelector('summary').focus();
     if (detail) form.scrollIntoView({ block: 'start' });
   });
-  method.addEventListener('change', update);
+  method.addEventListener('change', () => {
+    if (!busy) error('');
+    update();
+  });
   // 2명 이상 묶음: 대상 확인 단계 없이 선택권 주문을 만들고 바로 결제창을 연다.
   let creditRetry;
-  async function payCredits() {
-    const quote = bulk.price();
-    if (!quote) { error(form.querySelector('[data-quantity-price]').textContent); bulk.quantity.focus(); return; }
+  async function payCredits(quote) {
     if (!config.enabled || !bulk.method.value) { error('결제 준비 중입니다. 잠시 후 다시 시도해 주세요.'); return; }
     busy = true; update();
     trackCommerceStep('payment_attempt', id, bulk.method.value, quote.quantity);
@@ -294,11 +302,17 @@ async function mountProduct(root) {
     } catch (e) { if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e)); error(e.message); }
     finally { busy = false; update(); }
   }
+  function markIssue(field) {
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-errormessage', 'purchase-issue');
+    field.focus();
+  }
   function clearIssue() {
     const invalid = form.querySelector('[aria-errormessage="purchase-issue"]');
     if (!invalid) return;
     invalid.removeAttribute('aria-invalid');
     invalid.removeAttribute('aria-errormessage');
+    if (invalid === bulk?.quantity) bulk.total.hidden = false;
     error('');
   }
   form.addEventListener('input', clearIssue);
@@ -308,7 +322,18 @@ async function mountProduct(root) {
     clearIssue();
     placeError();
     error('');
-    if (bulk?.many()) { payCredits(); return; }
+    if (bulk) {
+      const quote = bulk.price();
+      if (!quote) {
+        trackCheckoutError(id, 'input', 'invalid_input');
+        bulk.total.hidden = true;
+        bulk.total.after($('[data-purchase-error]'));
+        error(bulk.total.textContent);
+        markIssue(bulk.quantity);
+        return;
+      }
+      if (quote.quantity > 1) { payCredits(quote); return; }
+    }
     const subjects = [];
     for (const slot of slots) {
       const p = readForm(form, slot);
@@ -319,9 +344,7 @@ async function mountProduct(root) {
         trackCheckoutError(id, 'input', 'invalid_input');
         panel(slot).open = true;
         const field = p.leap === null ? $('#' + slot + '-leap') : birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`);
-        field.setAttribute('aria-invalid', 'true');
-        field.setAttribute('aria-errormessage', 'purchase-issue');
-        field.focus();
+        markIssue(field);
         return;
       }
       subjects.push(p);
@@ -356,9 +379,12 @@ async function mountProduct(root) {
   });
   preview.addEventListener('click', async () => {
     if (!confirmed || busy) return;
+    const request = new AbortController();
+    previewRequest = request;
     busy = true; update(); error('');
     try {
-      const p = await api('/preview', { ...confirmed, productId: id, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) });
+      const p = await api('/preview', { ...confirmed, productId: id, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) }, request.signal);
+      if (request.signal.aborted) return;
       summary.hidden = false; summary.textContent = p.summary;
       if (careerPreview) {
         if (p.excerpt) {
@@ -384,8 +410,17 @@ async function mountProduct(root) {
         summary.focus({ preventScroll: true });
       }
       trackCommerceStep('begin_checkout', id);
-    } catch (e) { trackCheckoutError(id, 'preview', errorCode(e)); error(e.message); }
-    finally { busy = false; update(); }
+    } catch (e) {
+      if (request.signal.aborted) return;
+      trackCheckoutError(id, 'preview', errorCode(e));
+      error(e.message);
+    } finally {
+      if (previewRequest === request) {
+        previewRequest = null;
+        busy = false;
+        update();
+      }
+    }
   });
   pay.addEventListener('click', async () => {
     if (!confirmed || pay.disabled || busy) return;
@@ -403,7 +438,7 @@ async function mountProduct(root) {
         return;
       }
       await payOrder(order.id, method.value, productId);
-    } catch (e) { if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e)); error(e.message); }
+    } catch (e) { if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e)); error(e.message); }
     finally { busy = false; update(); }
   });
   try { await refreshPeople(); } catch { /* 세션 입력은 저장소 없이도 사용할 수 있다. */ }
@@ -412,6 +447,11 @@ async function mountProduct(root) {
     const recent = session && !check(session) ? session : await load(slot).catch(() => null);
     if (recent && !check(recent)) populate(slot, recent, true);
     else syncTime(form, slot);
+  }
+  // 스크립트가 끊겨도 입력값 없는 별도 GET 폼으로 같은 상품만 다시 열 수 있다.
+  if (detail) {
+    root.querySelector('[data-purchase-reload]')?.remove();
+    form.hidden = false;
   }
   form.inert = false;
   if (detail && location.hash === '#order-review') {

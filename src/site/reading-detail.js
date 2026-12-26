@@ -16,6 +16,7 @@ export function orderHeader(p, review = false) {
   return `<div class="rd-step">
     ${photo(p.id)}
     <div><b>${esc(p.name)}</b>
+      ${!review && editions[p.id] ? `<small>미리보기 무료 · 단품 ${p.price}원</small>` : ''}
       <ol aria-label="주문 단계">
         <li${review ? '' : ' aria-current="step"'}>출생 정보</li>
         <li${review ? ' aria-current="step"' : ''}>주문 확인</li>

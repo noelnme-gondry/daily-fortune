@@ -200,11 +200,12 @@ test('선택한 분야의 최고점으로 이동하고 돌아와도 결제 클�
   expect(await hits(page, 'select_item')).toHaveLength(0);
 });
 
-for (const mode of ['blocked', 'expired', 'unknown']) {
+for (const mode of ['blocked', 'expired', 'unknown', 'mismatch']) {
   test('분야 전달 실패 시 직장운을 임의로 열지 않고 직접 선택 · ' + mode, async ({ page }) => {
     await page.addInitScript(({ mode, year }) => {
       if (mode === 'blocked') Object.defineProperty(window, 'sessionStorage', { get() { throw Error('blocked'); } });
       else sessionStorage.setItem('myod:book-approach', JSON.stringify({
+        from: mode === 'mismatch' ? '/tomorrow/' : '/today/',
         area: mode === 'unknown' ? 'missing' : 'health', compare: true,
         year,
         at: Date.now() - (mode === 'expired' ? 130000 : 0),

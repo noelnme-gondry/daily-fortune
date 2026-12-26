@@ -11,6 +11,8 @@ export default defineConfig({
   // Keep old layout assertions on the test-only fixture. M.Y.O.D tests use unmodified pages.
   use: {
     storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4176', localStorage: [{ name: DESIGN_KEY, value: 'A' }] }] },
-    baseURL: 'http://127.0.0.1:4176', locale: 'ko-KR', headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure', launchOptions: { executablePath } },
+    baseURL: 'http://127.0.0.1:4176', locale: 'ko-KR', headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure',
+    // 로컬 서버와 Playwright가 대체하는 응답만 사용한다. 외부 광고·폰트의 로딩에 의존하지 않는다.
+    launchOptions: { executablePath, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'] } },
   webServer: { command: 'npm run dev -- --config tests/browser/helpers/vite.config.js --host 127.0.0.1 --port 4176', url: 'http://127.0.0.1:4176', reuseExistingServer: false, env: { ADSENSE_CLIENT: 'off', FORTUNE_PAID_READINGS: '0' } },
 });
