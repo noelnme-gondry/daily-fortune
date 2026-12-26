@@ -897,6 +897,8 @@ body:has(.site-head.is-hidden) .reading-area-nav { top: 0; }
 }
 .sbtn.kakao { background: #fee500; border-color: #fee500; color: #191919; }
 .sbtn.strong { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.purchase-status + .sbtn { display: flex; margin-inline: auto; min-height: 44px; }
+.purchase-status + .sbtn[aria-disabled=true] { cursor: wait; opacity: .7; }
 .share-bar .toast { font-size: 13px; color: var(--ink-2); }
 
 /* 광고 */

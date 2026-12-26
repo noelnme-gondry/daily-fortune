@@ -49,6 +49,14 @@ function nicepaySdk() {
   });
   return sdkPromise;
 }
+async function readPaymentConfig() {
+  const result = await api('/config', undefined, AbortSignal.timeout(10000));
+  if (typeof result?.enabled !== 'boolean' || (result.enabled && !Array.isArray(result.methods))) {
+    throw new Error('결제수단 응답 오류');
+  }
+  const methods = result.enabled ? result.methods : [];
+  return { ...result, methods, enabled: NICEPAY_PAYMENT_METHODS.some(m => methods.includes(m.id)) };
+}
 function fillPaymentMethods(select, config) {
   const methods = NICEPAY_PAYMENT_METHODS.filter(m => config.methods?.includes(m.id));
   select.innerHTML = methods.length ? methods.map(m => `<option value="${m.id}">${m.label}</option>`).join('') : '<option value="">결제 준비 중</option>';
@@ -136,10 +144,7 @@ async function mountProduct(root) {
   }
   const method = $('#purchase-method');
   const bulk = id === 'bundle' ? wireBundlePurchase(form) : null;
-  if (careerPreview) {
-    bulk.quantity.addEventListener('input', update);
-    form.querySelectorAll('[data-quantity-increase], [data-quantity-decrease]').forEach(button => button.addEventListener('click', update));
-  }
+  if (bulk) bulk.quantity.addEventListener('input', update);
   let people = [], confirmed = null, busy = false, started = false;
   let config = { enabled: false };
   const picker = slot => form.querySelector(`[data-profile-picker="${slot}"]`);
@@ -206,7 +211,11 @@ async function mountProduct(root) {
     });
     if (bulk) {
       bulk.method.disabled = method.disabled;
-      form.querySelector('[data-purchase-submit]').disabled = busy || (careerPreview && bulk.many() && !config.enabled);
+      bulk.method.closest('.purchase-method').hidden = !config.enabled;
+      // 가족 구매는 확인 화면 없이 바로 결제한다. 1인으로 돌아오면 무료 미리보기를 다시 연다.
+      const submit = form.querySelector('[data-purchase-submit]');
+      submit.hidden = bulk.many() && !config.enabled;
+      submit.disabled = busy || submit.hidden;
     }
     preview.disabled = busy;
     if (extra) extra.disabled = busy;
@@ -226,6 +235,12 @@ async function mountProduct(root) {
       ? `운세책 ${base} + 강화판 ${keys.length}권 ${won(keys.length * EDITION_EXTRA)} = 총 ${won(product.price)}`
       : `운세책만 구매 · 총 ${base}`;
     pay.textContent = `동의하고 ${won(product.price)} 결제하기`;
+  }
+  function showExtras() {
+    if (!confirmed || !extra || extra.hidden) return;
+    for (const option of options) option.checked = false;
+    syncExtra();
+    track('edition_extra_view', { product_id: id });
   }
   extra?.addEventListener('change', ({ target }) => {
     if (!busy) error('');
@@ -364,11 +379,7 @@ async function mountProduct(root) {
     if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['연간 운세', targetYear + '년']);
     else if (targetYear) rows.push(['풀이 연도', targetYear + '년']);
     $('[data-purchase-details]').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
-    if (extra && !extra.hidden) {
-      for (const option of options) option.checked = false;
-      syncExtra();
-      track('edition_extra_view', { product_id: id });
-    }
+    showExtras();
     form.hidden = true; review.hidden = false;
     if (detail && !history.state?.readingReview) {
       history.pushState({ readingReview: true }, '', '#order-review');
@@ -460,12 +471,31 @@ async function mountProduct(root) {
   }
   if (question && !panel('a').open) putReaderFirst(root);
   if (myodEnabled() && (pair || careerPreview)) import('./edition-preview.js').then(m=>m.mountPreviews(root,form,pair)).catch(()=>{});
-  try {
-    config = await api('/config');
-    // 결제가 켜져도 지원되는 수단이 하나도 없으면 빈 선택창을 노출하지 않는다.
-    if (config.enabled && !NICEPAY_PAYMENT_METHODS.some(m => config.methods?.includes(m.id))) {
-      config.enabled = false;
+  // 입력·무료 견본은 계속 쓸 수 있다. 조회가 끝나기 전에는 추가 상품도 노출하지 않는다.
+  const paymentFields = (careerPreview || question || detail)
+    ? review.querySelectorAll(':scope > :is(.purchase-method, .rd-receipt, .q-extra, .form-actions, .hint, .pay-promise)')
+    : [];
+  for (const field of paymentFields) field.hidden = true;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'sbtn strong';
+  retry.textContent = '결제수단 다시 불러오기';
+  retry.addEventListener('click', loadMethods);
+  async function loadMethods() {
+    if (retry.hasAttribute('aria-disabled')) return;
+    retry.setAttribute('aria-disabled', 'true');
+    status.textContent = '결제수단을 확인하고 있어요.';
+    try {
+      config = await readPaymentConfig();
+    } catch (e) {
+      trackCheckoutError(id, 'configuration', errorCode(e));
+      status.textContent = '결제 연결을 확인하지 못했어요. 입력한 내용은 그대로예요.';
+      retry.removeAttribute('aria-disabled');
+      if (!retry.isConnected) status.after(retry);
+      return;
     }
+    const restoreFocus = document.activeElement === retry;
+    retry.remove();
     fillPaymentMethods(method, config);
     if (bulk) fillPaymentMethods(bulk.method, config);
     if (myodEnabled() && config.enabled) for (const select of [method,bulk?.method].filter(Boolean)) {
@@ -494,22 +524,48 @@ async function mountProduct(root) {
     }
     const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 한 쪽은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
     status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
-  } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); status.textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
-  if ((careerPreview || question || detail) && !config.enabled) {
-    review.querySelector('.purchase-method').hidden = true;
-    if (detail) {
-      review.querySelector('.rd-receipt').hidden = true;
-      if (extra) extra.hidden = true;
-    }
-    review.querySelector('.form-actions').hidden = true;
-    review.querySelector(':scope > .hint').hidden = true;
-    review.querySelector('.pay-promise').hidden = true;
+    for (const field of paymentFields) field.hidden = !config.enabled;
+    showExtras();
+    update();
+    if (!restoreFocus) return;
+    if (!config.enabled) {
+      status.tabIndex = -1;
+      status.focus();
+    } else if (busy) review.focus();
+    else if (!confirmed && !bulk?.many()) panel('a').querySelector('summary').focus();
+    else (confirmed ? review : form).querySelector('[data-edition-extra], [data-method-choice], .purchase-method select:not([hidden])')?.focus();
   }
-  update(); root.dataset.ready = 'true';
+  update();
+  await loadMethods();
+  root.dataset.ready = 'true';
 }
-async function mountOrders(root) {
-  if (new URLSearchParams(location.search).get('payment') === 'check') trackCheckoutError(null, 'payment_return', 'provider_check_required');
-  const orders = await api('/orders');
+function repeatLookup(label, target, lookup) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn ghost';
+  button.textContent = label;
+  button.addEventListener('click', () => {
+    button.remove();
+    error('');
+    target.tabIndex = -1;
+    target.focus();
+    lookup();
+  }, { once: true });
+  $('[data-purchase-error]').after(button);
+}
+async function mountOrders(root, retry = false) {
+  if (!retry && new URLSearchParams(location.search).get('payment') === 'check') trackCheckoutError(null, 'payment_return', 'provider_check_required');
+  root.textContent = '주문을 불러오는 중입니다.';
+  let orders;
+  try {
+    orders = await api('/orders', undefined, AbortSignal.timeout(10000));
+    if (!Array.isArray(orders)) throw new Error('주문 목록 응답 오류');
+  } catch {
+    root.textContent = '';
+    error('구매 내역을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.');
+    repeatLookup('구매 내역 다시 불러오기', root, () => mountOrders(root, true));
+    return;
+  }
   if (orders.some(o => o.status === 'PAID')) rememberPurchase();
   const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.quantity}개 중 ${o.used}개 사용</p>` : '';
   const action = o => o.status !== 'PAID' ? '주문 상태 확인' : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
@@ -518,31 +574,128 @@ async function mountOrders(root) {
 }
 async function mountResult() {
   const id = new URLSearchParams(location.search).get('orderId');
-  if (!id) throw new Error('구매 보관함에서 주문을 선택해 주세요.');
-  const order = await api(`/orders/${encodeURIComponent(id)}`);
-  $('[data-purchase-result-title]').textContent = order.title;
-  if (order.status !== 'PAID') {
-    $('[data-purchase-result-status]').textContent = order.status === 'REVIEW' ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.' : '결제가 완료되지 않았습니다.';
-    $('[data-purchase-result-note]').textContent = order.status === 'CANCELLED' ? '취소된 주문입니다. 상품을 다시 선택해 주세요.' : '결제 상태 확인이 필요합니다. 잠시 후 페이지를 새로고침하거나 주문번호와 함께 운영자에게 문의해 주세요.';
-    if (isQuestionProduct(order.productId) && order.status === 'PENDING' && !order.canPay) {
-      $('[data-purchase-result-note]').textContent = '이 주문은 다시 결제할 수 없어요. 먼저 구매 보관함에서 승인 상태를 확인해 주세요.';
+  const status = $('[data-purchase-result-status]');
+  const note = $('[data-purchase-result-note]');
+  status.setAttribute('role', 'status');
+  if (!id) {
+    status.textContent = '구매 보관함에서 주문을 선택해 주세요.';
+    note.textContent = '';
+    return;
+  }
+  let selectedMethod;
+  const canRetry = order => order.status === 'PENDING' && order.canPay === true &&
+    Number.isSafeInteger(order.amount) && order.amount > 0 && !order.freeAnnual;
+  function recheck(message) {
+    note.textContent = message;
+    repeatLookup('주문 상태 다시 확인', status, refresh);
+  }
+  async function readOrder() {
+    status.textContent = '결제 상태를 확인하는 중입니다.';
+    try {
+      const order = await api(`/orders/${encodeURIComponent(id)}`, undefined, AbortSignal.timeout(10000));
+      if (order?.id !== id || !['PENDING', 'PAID', 'REVIEW', 'CANCELLED'].includes(order.status)) throw new Error('주문 응답 오류');
+      return order;
+    } catch (e) {
+      status.textContent = '주문 상태를 확인하지 못했어요.';
+      note.textContent = '';
+      if (e.status === 404) error('이 브라우저에서 주문을 찾지 못했어요. 구매한 기기와 브라우저를 확인해 주세요.');
+      else {
+        error('승인 여부를 확인하기 전에는 다시 결제하지 마세요.');
+        recheck('');
+      }
+      return null;
     }
+  }
+  async function refresh() {
+    note.textContent = '';
+    const order = await readOrder();
+    if (order) await display(order);
+  }
+  async function display(order) {
+    $('[data-purchase-result-title]').textContent = order.title;
+    if (order.status === 'PAID') {
+      status.textContent = '구매한 운세를 불러오고 있어요.';
+      note.textContent = '';
+      try { await showPaidOrder(order); }
+      catch (e) {
+        status.textContent = '구매한 운세를 불러오지 못했어요.';
+        error(e.message);
+      }
+      return;
+    }
+    status.textContent = order.status === 'REVIEW' ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.' : '결제가 완료되지 않았습니다.';
     if (order.freeAnnual && Number.isInteger(order.targetYear)) {
       const link = document.createElement('a');
       link.href = `/year/${order.targetYear}/`;
       link.textContent = `${order.targetYear}년 무료 상세 운세 보기`;
-      $('[data-purchase-result-note]').replaceChildren(link);
-    } else if (order.canPay && order.status !== 'REVIEW' && order.status !== 'CANCELLED') {
-      const config = await api('/config'), field = document.createElement('div'); field.className = 'field purchase-method';
-      field.innerHTML = '<label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select>';
-      const method = field.querySelector('select'); fillPaymentMethods(method, config);
-      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn'; retry.textContent = won(order.amount) + ' 결제 다시 시도';
-      retry.disabled = method.disabled;
-      retry.addEventListener('click', async () => { retry.disabled = true; method.disabled = true; error(''); trackCommerceStep('payment_attempt', order.productId, method.value, order.quantity); try { await payOrder(id, method.value, order.productId, order.quantity); } catch (e) { error(e.message); } finally { retry.disabled = false; method.disabled = false; } });
-      $('[data-purchase-result-note]').after(field, retry);
+      note.replaceChildren(link);
+      return;
     }
-    return;
+    if (order.status === 'CANCELLED') {
+      note.textContent = '취소된 주문입니다. 상품을 다시 선택해 주세요.';
+      return;
+    }
+    if (!canRetry(order)) {
+      recheck(order.status === 'REVIEW' ? '' : '이 주문은 다시 결제할 수 없어요. 구매 보관함에서 승인 상태를 확인해 주세요.');
+      return;
+    }
+    let config;
+    try { config = await readPaymentConfig(); }
+    catch (e) {
+      trackCheckoutError(order.productId, 'configuration', errorCode(e));
+      error('결제수단을 불러오지 못했어요. 주문 상태부터 다시 확인해 주세요.');
+      recheck('');
+      return;
+    }
+    if (!config.enabled) {
+      recheck('지금은 결제할 수 없어요. 잠시 후 다시 확인해 주세요.');
+      return;
+    }
+    note.textContent = '결제 알림을 받았다면 다시 결제하지 말고 구매 보관함에서 승인 상태를 확인해 주세요.';
+    const field = document.createElement('div');
+    field.className = 'field purchase-method';
+    field.innerHTML = '<label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select>';
+    const method = field.querySelector('select');
+    fillPaymentMethods(method, config);
+    if (selectedMethod && config.methods.includes(selectedMethod)) method.value = selectedMethod;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn';
+    retry.textContent = won(order.amount) + ' 결제 다시 시도';
+    retry.addEventListener('click', async () => {
+      if (retry.disabled) return;
+      retry.disabled = method.disabled = true;
+      selectedMethod = method.value;
+      error('');
+      // 보관함을 열어 둔 사이 다른 탭이나 결제 앱에서 승인·취소될 수 있다.
+      const latest = await readOrder();
+      if (!latest || !canRetry(latest) || latest.amount !== order.amount ||
+          latest.productId !== order.productId || latest.quantity !== order.quantity) {
+        field.remove();
+        retry.remove();
+        status.tabIndex = -1;
+        status.focus();
+        if (!latest) return;
+        if (canRetry(latest)) {
+          status.textContent = '주문 내용이 바뀌었어요.';
+          recheck('상품과 결제 금액을 다시 확인해 주세요.');
+          return;
+        }
+        await display(latest);
+        return;
+      }
+      status.textContent = '결제가 완료되지 않았습니다.';
+      trackCommerceStep('payment_attempt', order.productId, selectedMethod, order.quantity);
+      try { await payOrder(id, selectedMethod, order.productId, order.quantity); }
+      catch (e) { error(e.message); }
+      finally { retry.disabled = method.disabled = false; }
+    });
+    note.after(field, retry);
   }
+  await refresh();
+}
+async function showPaidOrder(order) {
+  const id = order.id;
   rememberPurchase();
   const next = $('[data-after-purchase]');
   next.hidden = false;

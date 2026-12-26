@@ -46,7 +46,10 @@ async function openQuestionSite(page, baseURL, path, sandbox) {
     const url = new URL(req.url());
     if (url.origin !== baseURL) return route.abort();
     if (sandbox && url.pathname.startsWith('/api/commerce/')) {
-      if (url.pathname === '/api/commerce/config' && req.method() === 'GET') return route.fulfill({ json: sandbox.config });
+      if (url.pathname === '/api/commerce/config' && req.method() === 'GET') {
+        if (sandbox.configError) return route.fulfill({ status: 503, json: { message: '모의 연결 오류' } });
+        return route.fulfill({ json: sandbox.config });
+      }
       sandbox.unexpected.push(req.method() + ' ' + url.pathname);
       return route.abort();
     }
@@ -495,6 +498,127 @@ test('이동운 입력 스크립트가 끊겨도 주문 없이 입력 화면을 
   expect(sandbox.unexpected).toEqual([]);
 });
 
+for (const width of [390, 1280]) test(`결제수단 다시 불러오기 · 주문 확인과 직장운 선택 · ${width}px`, async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  sandbox.configError = true;
+  await page.setViewportSize({ width, height: 844 });
+  await page.addInitScript(() => {
+    window.audit = [];
+    window.gtag = (type, name, params) => {
+      if (type === 'event') window.audit.push([name, params.checkout_stage]);
+    };
+  });
+  const errors = await openQuestionSite(page, baseURL, '/shop/bundle/', sandbox);
+  const status = page.locator('[data-purchase-status]');
+  await expect(status).toContainText('결제 연결을 확인하지 못했');
+  await subject(page, 'a');
+  const submit = page.locator('[data-purchase-submit]');
+  await submit.click();
+  const review = page.locator('[data-purchase-review]');
+  const pay = review.locator('[data-purchase-pay]');
+  await expect(pay).toBeDisabled();
+  await expect(review.locator('[data-edition-options]')).toBeHidden();
+  await status.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await checkScreen(page, 'bundle', 'config-error');
+  const retry = page.getByRole('button', { name: '결제수단 다시 불러오기' });
+  await expect(retry).toBeVisible();
+  let attempts = 0;
+  let release;
+  const response = new Promise(resolve => { release = resolve; });
+  await page.route(baseURL + '/api/commerce/config', async route => {
+    attempts++;
+    await response;
+    await route.fulfill({ json: sandbox.config });
+  });
+  await retry.press('Enter');
+  try {
+    await expect(retry).toBeDisabled();
+    await expect(pay).toBeDisabled();
+    await page.keyboard.press('Enter');
+  } finally { release(); }
+  await expect(retry).toHaveCount(0);
+  await expect(status).toContainText('테스트 결제');
+  await expect(review.locator('[data-purchase-details]')).toContainText('가상하늘');
+  await expect(review.locator('[data-method-choice]')).toHaveCount(sandbox.config.methods.length);
+  await expect(review.locator('[data-edition-extra]').first()).toBeFocused();
+  await expect(review.locator('[data-order-price]')).toHaveText('990원');
+  await review.locator('[data-edition-extra=career]').check();
+  await review.locator('[data-method-choice=card]').click();
+  await expect(pay).toBeEnabled();
+  await expect(pay).toContainText('1,490원');
+  await expect(review.locator('[data-order-price]')).toHaveText('1,490원');
+  await pay.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await checkScreen(page, 'bundle', 'config-recovered');
+  expect(attempts).toBe(1);
+  expect(await page.evaluate(() => window.audit.filter(([name]) => name === 'purchase_error' || name === 'edition_extra_view')))
+    .toEqual([['purchase_error', 'configuration'], ['edition_extra_view', undefined]]);
+  await page.goBack();
+  await expect(page.locator('#a-y')).toHaveValue('1993');
+  await submit.click();
+  await expect(review.locator('[data-edition-extra]:checked')).toHaveCount(0);
+  await expect(pay).toContainText('990원');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('결제수단 다시 불러오기 · 반복 오류와 가족 주문 수량 복원', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  sandbox.configError = true;
+  await page.setViewportSize({ width: 320, height: 740 });
+  const errors = await openQuestionSite(page, baseURL, '/shop/bundle/#family', sandbox);
+  const retry = page.getByRole('button', { name: '결제수단 다시 불러오기' });
+  const submit = page.locator('[data-purchase-submit]');
+  const quantity = page.locator('#purchase-quantity');
+  await quantity.fill('20');
+  await expect(submit).toBeDisabled();
+  sandbox.configError = false;
+  const methods = sandbox.config.methods;
+  sandbox.config.methods = 'card';
+  await retry.click();
+  await expect(retry).toBeEnabled();
+  await expect(submit).toBeDisabled();
+  await checkScreen(page, 'family', 'config-error');
+  await expect(page.locator('[data-bundle-checkout] .purchase-method')).toBeHidden();
+  await expect(submit).toBeHidden();
+  await quantity.fill('1');
+  await expect(submit).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await quantity.fill('20');
+  await expect(submit).toBeHidden();
+  sandbox.config.methods = methods;
+  await retry.click();
+  await expect(page.locator('[data-bundle-checkout] [data-method-choice]').first()).toBeFocused();
+  await expect(quantity).toHaveValue('20');
+  await expect(submit).toContainText('15,840원');
+  await expect(submit).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await checkScreen(page, 'family', 'config-recovered');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('결제수단 다시 불러오기 · 직장운 무료 견본과 판매 중단 안내 유지', async ({ page, baseURL }) => {
+  const sandbox = sandboxConfig();
+  sandbox.configError = true;
+  const errors = await openQuestionSite(page, baseURL, '/shop/career/', sandbox);
+  await subject(page, 'a');
+  await page.locator('[data-purchase-submit]').click();
+  const preview = page.locator('[data-question-preview]');
+  await expect(preview).toContainText('인정받기');
+  sandbox.configError = false;
+  sandbox.config.enabled = false;
+  const retry = page.getByRole('button', { name: '결제수단 다시 불러오기' });
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator('[data-purchase-status]')).toBeFocused();
+  await expect(page.locator('[data-purchase-status]')).toContainText('결제 준비 중');
+  await expect(page.locator('[data-purchase-pay]')).toBeDisabled();
+  await expect(page.locator('[data-purchase-pay]')).toBeHidden();
+  await expect(preview).toContainText('인정받기');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('잘못된 생일과 결제수단이 비어 있어도 잘못된 주문을 만들지 않는다', async ({ page, baseURL }) => {
   const sandbox = sandboxConfig();
   sandbox.config.methods = [];
@@ -514,11 +638,121 @@ test('잘못된 생일과 결제수단이 비어 있어도 잘못된 주문을 �
   await expect(page.locator('[data-purchase-review]')).toBeFocused();
   await expect(page.locator('[data-question-preview]')).toContainText('인정받기');
   await expect(page.locator('[data-purchase-status]')).toContainText('결제 준비 중');
+  await expect(page.getByRole('button', { name: '결제수단 다시 불러오기' })).toHaveCount(0);
   await expect(page.locator('[data-purchase-pay]')).toBeHidden();
   await expect(page.locator('[data-purchase-pay]')).toBeDisabled();
   await checkScreen(page, 'career', 'unavailable');
   expect(sandbox.unexpected).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+async function openLibrary(page, baseURL, width, failed = '') {
+  const sandbox = sandboxConfig();
+  const order = { id: 'fortune_00000000-0000-4000-8000-000000000045', productId: 'bundle_career',
+    title: fortuneProduct('bundle_career').name, amount: 1490, quantity: 1, status: 'PENDING', canPay: true, mode: 'sandbox' };
+  const state = { order, failed, reads: [], errors: [], unexpected: sandbox.unexpected };
+  await page.setViewportSize({ width, height: 844 });
+  await page.addInitScript(() => {
+    window.audit = [];
+    window.gtag = (type, name) => { if (type === 'event') window.audit.push(name); };
+    window.AUTHNICE = { requestPay() { throw new Error('결제창 호출 금지'); } };
+  });
+  state.errors = await openQuestionSite(page, baseURL, '/', sandbox);
+  await page.route(baseURL + '/api/commerce/**', route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.slice('/api/commerce/'.length);
+    if (req.method() !== 'GET') return route.fallback();
+    state.reads.push(path);
+    if (state.failed === path) return route.fulfill({ status: 503, json: { message: '목 조회 오류' } });
+    if (path === 'orders') return route.fulfill({ json: [order] });
+    if (path === 'orders/' + order.id) return route.fulfill({ json: order });
+    if (path === 'orders/' + order.id + '/report' && order.status === 'PAID') {
+      return route.fulfill({ contentType: 'text/html', body: '<main>가상 운세책 본문</main>' });
+    }
+    if (path === 'config') return route.fulfill({ json: sandbox.config });
+    return route.fallback();
+  });
+  await page.getByRole('button', { name: '전체 메뉴', exact: true }).click();
+  await page.locator('#site-menu .fm-library').click();
+  await expect(page).toHaveURL('/shop/orders/');
+  return state;
+}
+
+for (const width of [390, 1280]) {
+  test(`보관함 복구 · 목록과 결제수단 조회 실패 · ${width}px`, async ({ page, baseURL }) => {
+    const state = await openLibrary(page, baseURL, width, 'orders');
+    const list = page.locator('[data-purchase-orders]');
+    await expect(page.locator('[data-purchase-error]')).toBeVisible();
+    await checkScreen(page, 'orders', 'list-error');
+    await expect(list).not.toContainText('불러오는 중');
+    state.failed = 'config';
+    await page.getByRole('button', { name: '구매 내역 다시 불러오기' }).press('Enter');
+    await expect(list).toContainText('1,490원');
+    await list.getByRole('link', { name: '주문 상태 확인' }).click();
+    await expect(page.locator('[data-purchase-error]')).toBeVisible();
+    await checkScreen(page, 'orders', 'config-error');
+    state.failed = '';
+    state.order.status = 'REVIEW';
+    state.order.canPay = false;
+    await page.getByRole('button', { name: '주문 상태 다시 확인' }).press('Enter');
+    await expect(page.locator('[data-purchase-result-status]')).toContainText('승인 결과를 확인');
+    await expect(page.locator('[data-purchase-error]')).toBeHidden();
+    await expect(page.getByRole('button', { name: /결제 다시 시도/ })).toHaveCount(0);
+    expect(state.reads.filter(path => path === 'config')).toHaveLength(1);
+    expect(state.unexpected).toEqual([]);
+    expect(state.errors).toEqual([]);
+  });
+
+  test(`보관함 복구 · 재결제 직전 승인 확인 중으로 변경 · ${width}px`, async ({ page, baseURL }) => {
+    const state = await openLibrary(page, baseURL, width);
+    await page.getByRole('link', { name: '주문 상태 확인' }).click();
+    await page.locator('#purchase-method').selectOption('card');
+    state.order.status = 'REVIEW';
+    state.order.canPay = false;
+    await page.getByRole('button', { name: '1,490원 결제 다시 시도' }).click();
+    await expect(page.locator('[data-purchase-result-status]')).toContainText('승인 결과를 확인');
+    await expect(page.getByRole('button', { name: /결제 다시 시도/ })).toHaveCount(0);
+    await checkScreen(page, 'orders', 'review');
+    await expect(page.locator('[data-purchase-result-status]')).toBeFocused();
+    state.order.status = 'PAID';
+    await page.getByRole('button', { name: '주문 상태 다시 확인' }).click();
+    await expect(page.locator('[data-purchase-download]')).toBeVisible();
+    await expect(page.frameLocator('[data-purchase-report]').locator('main')).toHaveText('가상 운세책 본문');
+    await expect(page.getByRole('navigation', { name: '구매한 풀이 2권' }).getByRole('link')).toHaveCount(2);
+    expect(state.unexpected).toEqual([]);
+    expect(await page.evaluate(() => window.audit.filter(name => ['payment_attempt', 'purchase'].includes(name)))).toEqual([]);
+    expect(state.errors).toEqual([]);
+  });
+}
+
+test('보관함 복구 · 주문 조회 오류와 금액 변경 뒤 취소 시 결제하지 않는다', async ({ page, baseURL }) => {
+  const state = await openLibrary(page, baseURL, 320);
+  await page.getByRole('link', { name: '주문 상태 확인' }).click();
+  const method = page.locator('#purchase-method');
+  await method.selectOption('card');
+  const retry = page.getByRole('button', { name: '1,490원 결제 다시 시도' });
+  const check = page.getByRole('button', { name: '주문 상태 다시 확인' });
+  state.failed = 'orders/' + state.order.id;
+  await retry.click();
+  await expect(page.locator('[data-purchase-error]')).toContainText('다시 결제하지');
+  await expect(retry).toHaveCount(0);
+  state.failed = '';
+  await check.click();
+  await expect(method).toHaveValue('card');
+  state.order.amount = 1990;
+  await retry.click();
+  await expect(page.locator('[data-purchase-result-status]')).toContainText('주문 내용이 바뀌었어요');
+  await expect(page.getByRole('button', { name: /결제 다시 시도/ })).toHaveCount(0);
+  await checkScreen(page, 'orders', 'changed');
+  state.order.status = 'CANCELLED';
+  state.order.canPay = false;
+  await check.click();
+  await expect(page.locator('[data-purchase-result-note]')).toContainText('취소된 주문');
+  await expect(method).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /결제 다시 시도/ })).toHaveCount(0);
+  expect(state.unexpected).toEqual([]);
+  expect(state.errors).toEqual([]);
+  expect(await page.evaluate(() => window.audit.filter(name => ['payment_attempt', 'purchase'].includes(name)))).toEqual([]);
 });
 
 test('오늘 보던 질문으로 진입해 비교하고, 추가 선택한 강화판들을 구분해서 읽는다', async ({ page, baseURL }) => {
