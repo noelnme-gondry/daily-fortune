@@ -1,3 +1,4 @@
+import { isEdition } from '../content/editions.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { CATS, buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
@@ -6,7 +7,10 @@ import { yearView } from '../client/views.js';
 import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
-import { fortuneProduct } from '../domain/fortune-products.js';
+import { careerBook } from './career-book.js';
+import { editionBook } from './edition-book.js';
+import { LABEL } from '../content/career.js';
+import { fortuneProduct, hasBook, bundleExtras } from '../domain/fortune-products.js';
 import { bundleBook, bookExcerpt } from './bundle-book.js';
 import { tojeongPlain } from '../domain/tojeong-plain.js';
 import { tojeongPremium, lifetimePremium, compatibilityPremium, reportDocument } from './premium-report.js';
@@ -52,7 +56,34 @@ export function createFortuneReport(input, today = todayKST()) {
     if (input.privacyConsent !== true) throw new PurchaseError('출생 정보 처리에 동의해 주세요.');
     if (!Array.isArray(input.people) || input.people.length !== product.people) throw new PurchaseError('상품에 필요한 출생 정보를 모두 입력해 주세요.');
     const people = input.people.map(p => person(p, product.id === 'tojeong', today));
-    if (product.id === 'bundle') {
+    const extras = bundleExtras(product.id);
+    if (extras.length) {
+      const base = createFortuneReport({ ...input, productId: 'bundle' }, today);
+      const through = {};
+      const reports = { ...base.reports };
+      for (const id of extras) {
+        const edition = createFortuneReport({ ...input, productId: id }, today);
+        reports[id] = edition.reports.book;
+        through[id] = edition.through;
+      }
+      return { ...base, product, title: base.title + ' + ' + extras.map(id => fortuneProduct(id).name).join(' · '),
+        normalized: { ...base.normalized, productId: product.id, start: isoDate(today) }, through, reports };
+    }
+    if (isEdition(product.id)) {
+      const chart = buildChart(engineInput(people[0]));
+      const name = people[0].name || '나';
+      const normalized = { productId: product.id, people, targetYear: null, start: isoDate(today) };
+      if (product.id !== 'career') {
+        const { html, summary, through } = editionBook(product.id, chart, people[0], today);
+        return { product, normalized, title: `${name}의 ${product.name}`, summary, through, reports: { book: html } };
+      }
+      const { html, r } = careerBook(chart, people[0], today);
+      const now = r.months[0];
+      const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
+      const through = isoDate(r.months.at(-1).end);
+      return { product, normalized, title: `${name}의 직장운 · 옮길까, 남을까`, summary, through, reports: { book: html } };
+    }
+    if (hasBook(product.id)) {
       const targetYear = input.targetYear;
       if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
       const tojeongYear = input.tojeongYear ?? targetYear;

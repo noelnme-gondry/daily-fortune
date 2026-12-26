@@ -1,13 +1,25 @@
+import { otherEditions, editionChapters } from '../content/editions.js';
 import { tr } from '../i18n/runtime.js';
 // 풀이의 해석과 생활 적용만 보강한다. 점수·사주·토정 괘는 기존 엔진의 값을 사용한다.
 const closingChapter = { id: 'closing', title: '풀이를 읽고 난 뒤', titleEn: 'Practical next steps', detail: '걱정될 때의 대처·실천·사주 읽기 도움말' };
-export const READING_CHAPTERS = Object.freeze({
-  bundle: [
+const bookChapters = [
     { id: 'nature', title: '타고난 나', titleEn: 'Who you are', detail: '성격·사주의 구조·일과 적성·재물·연애와 결혼·건강' },
     { id: 'life', title: '인생 흐름', titleEn: 'Your life in ten-year cycles', detail: '평생의 10년 대운을 시기마다 자세히, 평생 운 그래프' },
     { id: 'year', title: '연간 운세', titleEn: 'Annual fortune', detail: '한 해의 일곱 분야와 열두 달 운세, 분야별 좋은 날짜와 1년 달력' },
     { id: 'tojeong', title: '토정비결', titleEn: 'Tojeong', detail: '선택한 해의 괘와 음력 열두 달을 쉬운 말로' },
-  ],
+  ];
+const careerChapters = [
+  { id: 'answer', title: '옮기기와 인정받기', detail: '두 흐름을 따로 읽고 비교할 시기' },
+  { id: 'me', title: '나에게 맞는 자리', detail: '일하는 성향과 면접에서 물어볼 세 가지' },
+  { id: 'map', title: '절기별 24개월 지도', detail: '이번 절기부터 24개 구간의 두 점수' },
+  { id: 'good', title: '이직을 검토할 때', detail: '후보 기간별 이유와 준비' },
+  { id: 'stay', title: '지금 자리에 남는다면', detail: '면담을 잡거나 결정을 미룰 때' },
+  { id: 'days', title: '단계별 날짜', detail: '지원부터 퇴사 면담까지 평일 후보' },
+  { id: 'years', title: '다음 기회', detail: '해마다 달라지는 흐름과 대운' },
+];
+export const READING_CHAPTERS = Object.freeze({
+  bundle: bookChapters, career: careerChapters,
+  ...Object.fromEntries(otherEditions.map(id => [id, editionChapters(id)])),
   // 2026-12 이전 묶음 주문은 세 풀이를 따로 저장했다.
   bundleLegacy: [
     { id: 'tojeong', title: '토정비결' }, { id: 'lifetime', title: '평생 사주' }, { id: 'annual', title: '내년 신년운세' },

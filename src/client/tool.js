@@ -28,6 +28,8 @@ import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { initCommerceLists } from './purchase-analytics.js';
+import { mountFreeComparison } from './timing-reader.js';
+import { dailyQuestions } from './questions.js';
 import { arrangeReadingForm, personalizeOffer, showMonthOffer } from './myod-reading.js';
 
 import { arrangeLetter } from './letter.js';
@@ -276,6 +278,11 @@ export async function mount(root) {
       out.append(banner);
     }
     if (myodEnabled()) arrangeLetter(out, mode, ca, res);
+    if (mode === 'month' && !isEnglish() && document.body.hasAttribute('data-questions')) mountFreeComparison(out, ca, today);
+    if (compact && daily && !isEnglish() && document.body.hasAttribute('data-questions') && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
+      dailyQuestions(out);
+      initCommerceLists();
+    }
     if (!compact) applyReadingPreferences(out);
     if (handoff) {
       stopHandoffView?.();

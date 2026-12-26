@@ -95,9 +95,11 @@ export function bookContents(product, today) {
   </section>`;
 }
 
+export const sampleBirths = id => (id === 'compatibility' ? [example, partner] : [example]).map(sampleBirth).join(' / ');
+
 export function compatibilitySamples(today) {
   const entries = publicSamplePassages('compatibility', today);
-  const inputs = [example, partner].map(sampleBirth).join(' / ');
+  const inputs = sampleBirths('compatibility');
   return `<section class="shop-samples" aria-label="구매와 예시">
     <div class="sample-purchase-bar"><a class="btn" data-start-purchase href="#report-start">두 사람 궁합 구매하기</a><span class="sample-mode-label">공개 견본</span></div>
     <details class="sample-disclosure" data-product-samples><summary>궁합 풀이 미리보기</summary>

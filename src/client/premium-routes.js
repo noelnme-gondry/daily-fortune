@@ -1,3 +1,4 @@
+import { isEdition } from '../content/editions.js';
 import { track } from './analytics.js';
 import { observeView } from './view-tracking.js';
 
@@ -9,6 +10,8 @@ let initialized = false;
 // No text, form values, query strings or hashes enter this dimension.
 export function destination(path, paid) {
   const base = path.replace(/^\/en(?=\/)/, '');
+  const edition = base.match(/^\/shop\/([a-z]+)\/$/)?.[1];
+  if (isEdition(edition)) return edition;
   if (base === '/shop/') return 'shop';
   if (base === '/shop/compatibility/' || (paid && base === '/compatibility/')) return 'match';
   if (/^\/(shop\/(bundle|lifetime|tojeong)|year\/\d{4}\/premium)\/$/.test(base)) return 'book';
@@ -16,6 +19,8 @@ export function destination(path, paid) {
 }
 
 function placement(link) {
+  const question = link.closest('[data-question-area]');
+  if (question) return 'question_' + question.dataset.questionArea;
   const end = link.closest('[data-reading-end]');
   if (end) return end.dataset.readingEnd === 'month' ? 'reading_end_month' : 'reading_end_fallback';
   const area = link.closest('[data-reading-offer]')?.dataset.readingOffer;
@@ -23,7 +28,7 @@ function placement(link) {
   for (const [selector, slot] of [
     ['.month-lock', 'month_lock'], ['.year-book', 'year_card'], ['.book-popup', 'popup'], ['.book-mini', 'popup_mini'],
     ['.m-top', 'top'], ['.m-bottom', 'bottom'], ['.site-menu', 'menu'],
-    ['.site-foot', 'footer'], ['.gnav', 'nav'], ['.m-banner', 'banner'],
+    ['.site-foot', 'footer'], ['.gnav', 'nav'], ['.m-banner', 'banner'], ['.quick-shop', 'home_shop'],
     ['.m-link', 'all'], ['.crumbs', 'crumb'], ['.life-locked', 'life_locked'],
     ['.tojeong-locked', 'month_locked'], ['[data-tojeong-offer]', 'months'],
     ['.premium-entry', 'reading_end'], ['.cta', 'cta'],

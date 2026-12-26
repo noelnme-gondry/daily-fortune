@@ -156,8 +156,12 @@ export function mountPreviews(product, form, pair) {
   let revision = 0;
   async function refresh() {
     const request = ++revision;
-    host.hidden = true;
-    host.replaceChildren();
+    // 마지막 입력의 change가 버튼을 누르는 도중 발생해도, 새 궁합을 계산하는 동안
+    // 기존 영역을 접지 않는다. 접으면 mouseup이 다른 요소에서 발생해 제출이 취소된다.
+    if (!pair) {
+      host.hidden = true;
+      host.replaceChildren();
+    }
     restorePanel?.();
     restorePanel = null;
     if (form.inert || form.hidden || form.querySelector('#purchase-quantity')?.valueAsNumber > 1) return;
@@ -167,13 +171,26 @@ export function mountPreviews(product, form, pair) {
     const missing = people.some(p=>check(p));
     const node = document.createElement('div');
     if (missing) {
-      if (pair || location.hash.startsWith('#sample-') || book.querySelector('[data-pick-field]:not([hidden])')) return;
+      if (pair) {
+        host.hidden = true;
+        host.replaceChildren();
+        return;
+      }
+      if (location.hash.startsWith('#sample-') || book.querySelector('[data-pick-field]:not([hidden])')) return;
       const [title, copy] = topics[chapter];
       node.innerHTML = `<h3>${title}</h3><p>${copy}</p><a href="#report-start">내 생일로 이 장 보기 →</a>`;
     } else if (pair) {
-      const { compat } = await import('../engine/compat.js');
-      const result = compat(...people.map(p=>buildChart(toEngine(p))),todayKST());
-      node.innerHTML = `<b>두 사람의 첫 장</b><h3>${esc(result.headline)}</h3><p>${esc(result.lines[0])}</p>`;
+      try {
+        const { compat } = await import('../engine/compat.js');
+        const result = compat(...people.map(p=>buildChart(toEngine(p))),todayKST());
+        node.innerHTML = `<b>두 사람의 첫 장</b><h3>${esc(result.headline)}</h3><p>${esc(result.lines[0])}</p>`;
+      } catch {
+        if (request === revision) {
+          host.hidden = true;
+          host.replaceChildren();
+        }
+        return;
+      }
     } else {
       const field = !useOverall && book.querySelector('[data-book-field][aria-pressed=true]')?.dataset.bookField.replace('annual-','');
       await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,+form.querySelector('#purchase-year').value);

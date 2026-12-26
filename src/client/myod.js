@@ -1,5 +1,7 @@
 import { LAST_SIGN_KEY, myodEnabled } from '../domain/design-experiment.js';
 import { compactHome } from './myod-home.js';
+import { mountShelf } from './edition-shelf.js';
+import { showBookmark } from './timing-bookmark.js';
 import { ANIMAL_SLUG } from '../engine/core.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
@@ -99,13 +101,16 @@ export function initMyod() {
   }
   const coach = document.querySelector('[data-profile-coach] p');
   if (coach) coach.textContent = tr('마이페이지에서 저장한 사람을 고르거나 수정하고 구매한 운세도 볼 수 있어요.', 'Open My page to edit people and find your purchased reports.');
-  document.querySelectorAll('.site-menu a[href$="/shop/orders/"], .site-foot a[href$="/shop/orders/"]').forEach(link => (link.closest('li') || link).remove());
+  document.querySelectorAll('.site-menu:not(.fortune-menu) a[href$="/shop/orders/"], .site-foot a[href$="/shop/orders/"]').forEach(link => (link.closest('li') || link).remove());
   if (document.querySelector('[data-fortune-product], .fortune-shop .shop-hero')) {
     document.querySelector('.fortune-shop .shop-nav')?.remove();
     document.querySelector('[data-fortune-product="bundle"] .shop-order-summary')?.remove();
   }
   const sample = document.querySelector('.home-reading:not(.m-sample)');
   if (sample) compactHome(sample);
+  mountShelf(document.querySelector('.ed-shelf'));
+  const front = document.querySelector('.m-home .m-front');
+  if (front && !isEnglish() && document.body.hasAttribute('data-questions')) showBookmark(front);
   if (document.querySelector('.fortune-shop[lang=ko]')) mountCatalog();
   const list = document.querySelector('.tti-list');
   if (list && !list.parentElement.querySelector('.sign-grid')) {
