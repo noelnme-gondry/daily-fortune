@@ -17,7 +17,7 @@
     "start": "node server.js",
     "preview:purchases": "vite build && node scripts/preview-purchases.mjs",
     "test": "node --test tests/*.test.js",
-    "test:checkout": "playwright test tests/browser/question-products.spec.js --grep '결제 직전까지|잘못된 생일|유료 운세 아홉 권'",
+    "test:checkout": "playwright test tests/browser/question-products.spec.js --grep '결제 직전까지|잘못된 생일|유료 운세 아홉 권|결제수단 다시 불러오기|보관함 복구'",
     "test:browser": "playwright test && playwright test --config playwright.premium.config.js",
     "test:chain": "node --test tests/action-editorial.test.js tests/reading-chain.test.js",
     "test:readings": "npm run test:chain && node scripts/check-readings.mjs && node scripts/check-evidence.mjs && node scripts/check-decisions.mjs --gate && node scripts/check-decisions.mjs --gate --reserve && node scripts/check-decisions.mjs --gate --holdout",
