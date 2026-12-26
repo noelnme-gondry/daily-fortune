@@ -70,8 +70,9 @@ async function checkBannerArea(page) {
 
 for (const lang of ['ko', 'en']) {
   const prefix = lang === 'en' ? '/en' : '';
-  test(`${lang}: 6개 기간 결과에서 총운→실제 행운색→오행별 배너 순서를 재계산·복원에도 유지한다`, async ({ page }) => {
-    for (const [path, report] of periods) {
+  // 각 경로에서 계산과 새로고침을 함께 검증하되 앞선 기간의 로딩 시간과 저장 상태는 공유하지 않는다.
+  for (const [path, report] of periods) {
+    test(`${lang} ${path} 총운→실제 행운색→오행별 배너 순서를 재계산·복원에도 유지한다`, async ({ page }) => {
       await calculate(page, `${prefix}${path}`);
       const color = withLanguage(lang, () => report().lucky.color);
       await expect(page.locator('#result > .reading-overview > .lucky')).toHaveCount(1);
@@ -85,8 +86,8 @@ for (const lang of ['ko', 'en']) {
       await page.reload();
       await expect(page.locator('#result .lucky-banner')).toHaveCount(1);
       await expect(page.locator('#result .lucky > div:first-child b')).toHaveText(color);
-    }
-  });
+    });
+  }
 
   test(`${lang}: 평생운·만세력에 원국 용신·희신 색과 용신 그룹 배너를 표시한다`, async ({ page }) => {
     for (const path of ['/lifetime/', '/manseryeok/']) {

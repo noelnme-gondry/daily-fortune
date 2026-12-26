@@ -1,3 +1,4 @@
+import { editionIds } from '../content/editions.js';
 // 사이트 렌더러: 경로 → HTML. 빌드(정적 생성), 개발 서버, 운영 서버가 모두 이 모듈을 쓴다.
 import { todayKST, isoDate, ANIMAL_SLUG, STEM_SLUG, TG_SLUG, EL_SLUG, sexagenary, iljuSlug, pillarKo, pillarH, pillarLabel, yearPillar, ANIMAL } from '../engine/index.js';
 import { SINSAL, ILJU_TAG, SIPSIN, GLOSSARY } from '../content/knowledge.js';
@@ -37,6 +38,9 @@ function routeTable(ctx) {
   const add = (path, fn, o = {}) => R.push({ path, fn, priority: o.p ?? 0.6, changefreq: o.cf ?? 'monthly', daily: !!o.daily, feed: !!o.feed, canonicalPath: o.canonicalPath || path, noindex: !!o.noindex, introduced: o.introduced });
   add('/', tools.home, { p: 1, cf: 'daily', daily: true });
   add('/shop/', shopPage, { p: 0.8 });
+  if (ctx.cfg.questions) for (const id of editionIds) {
+    add(productPath(id), c => productPage(id, c), { p: 0.8, daily: true });
+  }
   add('/shop/bundle/', c => productPage('bundle', c), { p: 0.9 });
   for (const id of ['tojeong', 'lifetime', 'compatibility']) {
     const saleId = id === 'compatibility' ? id : 'bundle';

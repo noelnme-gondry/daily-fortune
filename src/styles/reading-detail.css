@@ -1,0 +1,144 @@
+/* 한 권의 표지에서 견본과 주문서로 이어지는 상세 페이지 */
+.fortune-shop:has(.rd-page) { min-width: 0; }
+:root[data-design=B] body .fortune-shop .rd-page[data-fortune-product] {
+  display: block; max-width: 1032px; margin: auto; min-width: 0;
+  --rule: 2px solid var(--ink-print); --round: 22px; --pad: clamp(18px,2.6vw,30px);
+}
+.rd-nav, .rd-nav a, .rd-actions a, .rd-extra { display: flex; align-items: center; gap: 8px; }
+.rd-nav { justify-content: space-between; margin-bottom: 12px; }
+.rd-nav a { min-height: 44px; font-weight: 800; text-decoration: none; color: var(--ink); font-size: 15px; }
+.rd-nav .ui-icon { width: 20px; height: 20px; }
+.rd-nav span { font-size: 20px; }
+.rd-hero {
+  display: grid; grid-template-columns: 45fr 55fr; isolation: isolate;
+  color: var(--print); background: var(--sheet); border: var(--rule); border-radius: var(--round);
+  box-shadow: 0 5px var(--ink-print); overflow: hidden; margin-bottom: 34px;
+}
+.rd-intro { min-width: 0; padding: clamp(26px,4vw,46px); word-break: keep-all; align-self: center; }
+:root[data-design=B] .rd-intro h1 {
+  font-size: clamp(35px,3.8vw,46px); font-weight: 900; line-height: 1.15; letter-spacing: -.063em;
+  margin: 18px 0 13px; color: inherit; text-wrap: balance;
+}
+.rd-intro p { font-size: clamp(16px,1.6vw,19px); line-height: 1.6; margin: 0; letter-spacing: -.025em; }
+.rd-actions { display: flex; gap: 10px; margin-top: 22px; }
+.rd-actions a {
+  border: 2px solid var(--print); border-radius: 13px; text-decoration: none; min-height: 54px;
+  padding: 8px 17px; font-size: 17px; font-weight: 800; color: inherit; justify-content: center;
+}
+.rd-actions a:first-child { flex: 1; background: var(--button); color: var(--button-text); border-color: var(--button); }
+.rd-actions span { margin-left: auto; font-size: 20px; }
+.rd-columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); align-items: start; gap: 30px; }
+.rd-sample, .rd-check { min-width: 0; scroll-margin-top: 12px; }
+.rd-sample #book-contents { margin-top: 0; }
+.rd-sample h2 { margin: 0 0 16px; letter-spacing: -.05em; font-size: 24px; }
+.rd-sample .q-example { border-radius: var(--round); margin: 0; padding: var(--pad); }
+.rd-sample .q-example button { min-height: 44px; }
+.rd-sample .q-example h3 { line-height: 1.25; }
+.rd-sample .sample-purchase-bar { position: static; }
+.rd-sample .shop-samples { margin-bottom: 14px; }
+.rd-sample .m-compatibility { border: 1px solid var(--line); padding: var(--pad); background: var(--paper); }
+.rd-extra {
+  background: var(--sheet); color: var(--print); padding: 15px 20px; border-radius: 16px; border: var(--rule);
+  font-size: 15px; text-decoration: none; line-height: 1.45; gap: 16px; font-weight: 600;
+}
+.rd-extra b { display: block; font-size: 18px; font-weight: 800; }
+.rd-extra span:last-child { margin-left: auto; font-size: 20px; }
+.rd-extra .rd-photo { transform: rotate(-7deg); width: 43px; height: auto; border-radius: 2px; box-shadow: 2px 2px white, 4px 4px var(--night); }
+@media (hover:hover) {
+  .rd-nav a:hover { color: var(--accent); text-decoration: underline; }
+  .rd-actions a:hover { box-shadow: 0 0 0 2px var(--sheet),0 0 0 4px var(--print); }
+  .rd-extra:hover { box-shadow: 0 4px var(--ink-print); }
+}
+
+/* 같은 주문서에서 정보 입력과 확인 단계를 교체한다. */
+:root[data-design=B] body .rd-check #report-start { display: block; max-width: none; }
+:root[data-design=B] .rd-check #purchase-form, :root[data-design=B] .rd-check .purchase-review {
+  --space: var(--pad); padding: 0 var(--space) var(--space); border: var(--rule); border-radius: var(--round);
+  scroll-margin-top: 12px; box-shadow: 0 4px var(--ink-print); background: var(--paper);
+}
+.rd-check #purchase-form::before, .rd-check .purchase-review::before { display: none; }
+.rd-check .purchase-review { margin-top: 0; gap: 15px; }
+.rd-check .purchase-review:not(.m-payment) #purchase-title { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.rd-check .purchase-review:not(.m-payment) [data-purchase-edit] { justify-self: start; }
+.rd-step {
+  display: flex; align-items: center; gap: 16px; padding: 16px var(--space); margin-inline: calc(-1 * var(--space));
+  border-radius: calc(var(--round) - 2px) calc(var(--round) - 2px) 0 0;
+  background: var(--sheet); color: var(--print); border-bottom: var(--rule); grid-column: 1/-1;
+}
+.rd-step > div { flex: 1; }
+.rd-step b { display: block; font-size: 23px; font-weight: 850; line-height: 1.28; letter-spacing: -.05em; }
+.rd-page[data-cover=bundle] :is(.rd-receipt,.rd-step) .rd-photo { border-radius: 3px; width: 38px; height: auto; transform: rotate(-6deg); box-shadow: 2px 2px white, 4px 4px var(--night); }
+.rd-photo { width: 74px; height: 74px; object-fit: cover; object-position: 50% 35%; border-radius: 50%; border: var(--rule); flex: none; }
+.rd-step ol { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; margin: 8px 0 0; list-style: none; padding: 0; }
+.rd-step ol::after { content: ''; order: 1; width: 26px; border-bottom: 1px dashed; }
+.rd-step li { margin: 0; }
+.rd-step li:last-child { order: 2; }
+.rd-step li[aria-current] { padding: 4px 11px; line-height: 1.35; background: var(--print); color: var(--sheet); border-radius: 24px; }
+.rd-check #purchase-form h2, .rd-check #purchase-title { font-size: 22px; margin: 6px 0 0; line-height: 1.28; }
+.rd-check .person :is(legend, .field-name > label), .rd-check .purchase-method > label {
+  color: var(--ink); font-weight: 800; font-size: 15px;
+}
+.rd-check .seg input:checked + span { background: var(--button); color: var(--button-text); }
+.rd-check [aria-invalid=true] { outline: 2px solid var(--bad, #cb384e); outline-offset: 1px; }
+.rd-check .purchase-details { margin: 0; border: 0; }
+.rd-check .purchase-details div { align-items: baseline; gap: 8px; grid-template-columns: 5em 1fr; }
+.rd-check .purchase-details dd { overflow-wrap: anywhere; }
+.rd-check .q-personal { background: #2345d6; color: white; padding: 20px; border-radius: 17px; }
+.rd-check .q-personal .q-score i { background: #ffffff40; }
+.rd-check .q-personal .q-score u { background: var(--lime); }
+.rd-check .q-personal .q-score + .q-score u { background: white; }
+.rd-check .q-personal small { color: #f1f5ff; }
+.rd-check .q-personal b:first-child { display: block; margin-bottom: 10px; }
+.rd-check .q-extra-row:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.rd-check .q-extra img { border-radius: 50%; object-fit: cover; }
+.rd-check .q-extra-note { background: var(--accent-soft); border-radius: 12px; padding: 12px; color: var(--ink); }
+.rd-check .q-extra output { text-align: center; font-size: 14px; padding: 10px; }
+.rd-receipt {
+  display: flex; align-items: center; gap: 12px; border-top: 2px dashed var(--line);
+  padding: 20px 0 0; margin-top: 6px; font-weight: 800; font-size: 17px; word-break: keep-all;
+}
+.rd-receipt span { display: block; font-size: 13px; font-weight: 550; color: var(--ink-2); }
+.rd-receipt strong { margin-left: auto; font-size: 23px; letter-spacing: -.055em; white-space: nowrap; }
+.rd-receipt .rd-photo { width: 53px; height: 53px; }
+.rd-check .method-buttons:has(> button:only-child) { grid-template-columns: 1fr; }
+.rd-check .method-buttons button[aria-pressed=true] { background: var(--sheet); color: var(--print); border: var(--rule); }
+.rd-check .method-buttons button[aria-pressed=true]::before { content: '✓'; }
+.rd-check .method-buttons button { display: flex; align-items: center; justify-content: center; }
+.rd-check .purchase-status:empty { display: none; }
+.rd-check .q-fine { margin-block: 18px; }
+@media (min-width: 901px) {
+  .rd-sample { grid-column: 1; grid-row: 1; }
+  .rd-check { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 900px) {
+  :root[data-design=B] body .fortune-shop .rd-page[data-fortune-product] { max-width: 600px; --round: 18px; }
+  .rd-columns { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .rd-nav { margin-block: -8px 7px; }
+  .rd-nav a { font-size: 14px; gap: 5px; }
+  .rd-hero { grid-template-columns: 100%; margin-bottom: 26px; }
+  .rd-hero .print-art { min-height: 0; height: clamp(193px,57vw,355px); border: 0; border-bottom: var(--rule); }
+  .rd-intro { padding: 20px; }
+  :root[data-design=B] .rd-intro h1 { font-size: clamp(28px,7.9vw,39px); margin: 13px 0 10px; }
+  .rd-actions { margin-top: 16px; gap: 8px; }
+  .rd-actions a { font-size: 16px; min-height: 50px; padding: 8px 12px; }
+  .rd-intro p { font-size: 15px; }
+  .rd-step { gap: 13px; }
+  .rd-step b { font-size: 21px; }
+  .rd-step .rd-photo { width: 66px; height: 66px; }
+  .rd-sample h2 { margin-bottom: 12px; font-size: 22px; }
+}
+@media (max-width: 365px) {
+  .rd-intro { padding: 15px; }
+  .rd-actions a { font-size: 14px; padding: 8px 9px; }
+  .rd-actions span { display: none; }
+  .rd-step ol { font-size: 13px; gap: 6px; }
+  .rd-step ol::after { width: 12px; }
+  .rd-step b { font-size: 19px; }
+  .rd-step .rd-photo { width: 56px; height: 56px; }
+  .rd-check { --pad: 14px; }
+  .rd-check .q-personal { padding: 14px; }
+  .rd-check .q-score { grid-template-columns: 6em 1fr 3em; }
+  .rd-receipt { gap: 7px; font-size: 15px; }
+  .rd-receipt .rd-photo { width: 40px; height: 40px; }
+  .rd-receipt strong { font-size: 19px; }
+}

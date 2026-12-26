@@ -1,18 +1,24 @@
 import { track } from './analytics.js';
-import { fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
+import { fortuneProduct, purchasePrice, bundleExtras, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { watchPremiumLinks } from './premium-routes.js';
 import { observeView } from './view-tracking.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 
 const sent = new Set();
 const item = (product, quantity = 1, unit = product.price) => ({ item_id: product.id, item_name: product.name, item_category: '프리미엄 운세', price: unit, quantity });
+function orderItems(product, quote) {
+  const extras = bundleExtras(product.id);
+  return extras.length
+    ? [item(fortuneProduct('bundle')), ...extras.map(id => ({ ...item(fortuneProduct(id), 1, EDITION_EXTRA), item_variant: 'book_extra' }))]
+    : [item(product, quote.quantity, quote.unit)];
+}
 // 실제 판매 화면의 상품을 기준으로 기존 상세 주소도 같은 묶음으로 집계한다.
 export function trackShopPage(path = location.pathname) {
   const base = path.replace(/^\/en(?=\/)/, '');
   if (base === '/shop/') return track('view_shop', { commerce_version: '5' });
   const page = document.querySelector('[data-fortune-product], [data-sale-product]');
   const id = page?.dataset.fortuneProduct || page?.dataset.saleProduct;
-  if (id !== 'bundle' && id !== 'compatibility') return;
+  if (!fortuneProduct(id)) return;
   const year = Number(page.dataset.readingYear);
   return track(`view_${id}`, { commerce_version: '5', ...(year ? { reading_year: year } : {}) });
 }
@@ -21,7 +27,7 @@ export function trackCommerceStep(event, productId, method, quantity = 1) {
   const quote = purchasePrice(product, quantity);
   const paymentType = NICEPAY_PAYMENT_METHODS.find(m => m.id === method)?.id;
   if (quote && ['view_item', 'checkout_input_start', 'checkout_subject_confirm', 'begin_checkout', 'payment_attempt', 'add_payment_info'].includes(event)) track(event, {
-    commerce_version: '5', currency: product.currency, value: quote.total, items: [item(product, quote.quantity, quote.unit)], ...(paymentType ? { payment_type: paymentType } : {}),
+    commerce_version: '5', currency: product.currency, value: quote.total, items: orderItems(product, quote), ...(paymentType ? { payment_type: paymentType } : {}),
   });
 }
 export function trackCheckoutError(productId, stage, errorCode) {
@@ -65,11 +71,11 @@ export function trackPurchase(order) {
   const key = `myod:purchase:${order.id}`;
   if (sent.has(key)) return false;
   try { if (localStorage.getItem(key) === 'sent') return false; } catch { /* GA4 transaction_id 중복 방지와 메모리 기록을 사용한다. */ }
-  const version = product.id === 'bundle' || product.id === 'compatibility' ? '5' : '4';
-  if (!track('purchase', { commerce_version: version, transaction_id: order.id, currency: product.currency, value: order.amount, items: [item(product, quote.quantity, quote.unit)] })) return false;
+  const version = ['annual', 'lifetime', 'tojeong'].includes(product.id) ? '4' : '5';
+  if (!track('purchase', { commerce_version: version, transaction_id: order.id, currency: product.currency, value: order.amount, items: orderItems(product, quote) })) return false;
   sent.add(key);
   // 매출과 통화는 표준 purchase 한 건에서만 집계한다.
-  track(`purchase_${product.id}`, {
+  track(bundleExtras(product.id).length > 1 ? 'purchase_bundle_editions' : `purchase_${product.id}`, {
     product_id: product.id,
     ...(Number.isInteger(order.targetYear) ? { reading_year: order.targetYear } : {}),
   });

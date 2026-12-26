@@ -23,6 +23,9 @@ const fonts = 'https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+
 export const dressBook = html => html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${DRESSED_STYLE}</style>`)
   .replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, () => `<link rel="stylesheet" href="${fonts}">`);
 const CSP = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'";
+export function bookDocument(title, body, style) {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style></style><style>${style}</style></head><body>${body}</body></html>`;
+}
 const p = text => `<p>${esc(text)}</p>`;
 const ul = lines => `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
 const tone = score => verdictOf(score).tone;

@@ -1,3 +1,4 @@
+import { isEdition } from '../content/editions.js';
 import { birthTimesFor } from '../engine/chart.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { todayKST } from '../engine/core.js';
@@ -6,7 +7,10 @@ import { wireProductSamples } from './product-samples.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { wireBundlePurchase, won } from './bundle-purchase.js';
 import { mountCredits } from './bundle-credits.js';
-import { LEGACY_BUNDLE_READINGS, fortuneProduct } from '../domain/fortune-products.js';
+import { mountSamples, personalSample, putReaderFirst, nextQuestion } from './questions.js';
+import { mountReadingCatalog } from './reading-catalog.js';
+import { mountWorksheet } from './edition-reader.js';
+import { LEGACY_BUNDLE_READINGS, fortuneProduct, bundleId, bundleExtras, isQuestionProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
 import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference } from './profile.js';
@@ -70,14 +74,19 @@ async function payOrder(id, method, productId, quantity = 1) {
 async function mountProduct(root) {
   const id = root.dataset.fortuneProduct;
   const pair = id === 'compatibility';
+  const detail = root.classList.contains('rd-page');
+  const question = isEdition(id);
+  if (question) mountSamples(root, id);
+  const extra = root.querySelector('[data-edition-options]');
+  const options = Array.from(root.querySelectorAll('[data-edition-extra]'));
   const slots = pair ? ['a', 'b'] : ['a'];
   const form = $('#purchase-form'), review = $('[data-purchase-review]');
   const pay = $('[data-purchase-pay]'), preview = $('[data-preview-request]'), summary = $('[data-preview-summary]');
   const careerPreview = id === 'bundle' && myodEnabled();
   const previewOptions = $('[data-preview-options]');
   const status = $('[data-purchase-status]');
-  let excerptObserver;
-  // 오늘의 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
+  let excerptObserver, previewRequest;
+  // 일일 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
   let previewArea = 'career';
   function labelPreview() {
     const name = T.catName[previewArea];
@@ -90,7 +99,7 @@ async function mountProduct(root) {
     const heading = document.createElement('header');
     heading.className = 'm-payment-head';
     heading.append($('#purchase-title'), $('[data-purchase-edit]'));
-    review.prepend(heading);
+    review.insertBefore(heading, review.querySelector('.book-delivery'));
     review.append(previewOptions);
     labelPreview();
     form.querySelector('h2').textContent = '내 운세책 주문';
@@ -138,6 +147,9 @@ async function mountProduct(root) {
   const slotName = slot => pair ? (slot === 'a' ? '나' : '상대') : '구매 대상';
   trackCommerceStep('view_item', id);
   wireProductSamples(root);
+  if (pair) root.querySelector('a[href="#reading-sample"]')?.addEventListener('click', () => {
+    root.querySelector('[data-product-samples]').open = true;
+  });
   const handed = root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
   if (handed && Object.hasOwn(T.catName, handed)) previewArea = handed;
   if (careerPreview) labelPreview();
@@ -171,6 +183,10 @@ async function mountProduct(root) {
   function edit() {
     if (busy) return;
     confirmed = null;
+    if (extra) {
+      for (const option of options) option.checked = false;
+      syncExtra();
+    }
     form.hidden = false; review.hidden = true;
     form.dispatchEvent(new window.Event('preview-refresh'));
     excerptObserver?.disconnect();
@@ -193,8 +209,29 @@ async function mountProduct(root) {
       form.querySelector('[data-purchase-submit]').disabled = busy || (careerPreview && bulk.many() && !config.enabled);
     }
     preview.disabled = busy;
+    if (extra) extra.disabled = busy;
     $('[data-purchase-edit]').disabled = busy;
   }
+  function syncExtra() {
+    const keys = options.filter(option => option.checked).map(option => option.value);
+    const product = fortuneProduct(bundleId(keys));
+    if (confirmed) confirmed.productId = product.id;
+    $('#purchase-title').textContent = product.name;
+    review.querySelector('[data-order-name]').textContent = product.name;
+    review.querySelector('[data-order-price]').textContent = won(product.price);
+    const price = review.querySelector('.m-payment-price');
+    if (price) price.textContent = `PDF ${keys.length + 1}권 · ${won(product.price)} 1회 결제`;
+    const base = won(fortuneProduct('bundle').price);
+    extra.querySelector('[data-edition-total]').textContent = keys.length
+      ? `운세책 ${base} + 강화판 ${keys.length}권 ${won(keys.length * EDITION_EXTRA)} = 총 ${won(product.price)}`
+      : `운세책만 구매 · 총 ${base}`;
+    pay.textContent = `동의하고 ${won(product.price)} 결제하기`;
+  }
+  extra?.addEventListener('change', ({ target }) => {
+    if (!busy) error('');
+    syncExtra();
+    track('edition_extra_change', { product_id: target.value, selected: target.checked ? 'yes' : 'no' });
+  });
   function inputStarted() {
     if (!started) trackCommerceStep('checkout_input_start', id);
     started = true;
@@ -217,15 +254,39 @@ async function mountProduct(root) {
     if (busy || !slots.includes(slot)) return;
     edit(); populate(slot, profile, true); inputStarted();
   });
-  $('[data-purchase-edit]').addEventListener('click', () => {
-    edit(); panel('a').querySelector('summary').focus();
+  // 기록에는 단계만 보관한다. 뒤로 가면 입력은 남기고 가격과 추가 상품은 다시 확인한다.
+  if (detail) window.addEventListener('popstate', () => {
+    // 무료 견본 요청만 중단한다. 주문·결제 결과를 확인하는 동안에는 재시도를 허용하지 않는다.
+    if (previewRequest && !history.state?.readingReview) {
+      previewRequest.abort();
+      previewRequest = null;
+      busy = false;
+    }
+    if (busy) return;
+    if (!confirmed) {
+      if (history.state?.readingReview) history.replaceState(null, '', '#report-start');
+      return;
+    }
+    if (history.state?.readingReview) return;
+    edit();
+    form.querySelector('summary').focus({ preventScroll: true });
+    form.scrollIntoView({ block: 'start' });
   });
-  method.addEventListener('change', update);
+  $('[data-purchase-edit]').addEventListener('click', () => {
+    if (detail && history.state?.readingReview) {
+      history.back();
+      return;
+    }
+    edit(); panel('a').querySelector('summary').focus();
+    if (detail) form.scrollIntoView({ block: 'start' });
+  });
+  method.addEventListener('change', () => {
+    if (!busy) error('');
+    update();
+  });
   // 2명 이상 묶음: 대상 확인 단계 없이 선택권 주문을 만들고 바로 결제창을 연다.
   let creditRetry;
-  async function payCredits() {
-    const quote = bulk.price();
-    if (!quote) { error(form.querySelector('[data-quantity-price]').textContent); bulk.quantity.focus(); return; }
+  async function payCredits(quote) {
     if (!config.enabled || !bulk.method.value) { error('결제 준비 중입니다. 잠시 후 다시 시도해 주세요.'); return; }
     busy = true; update();
     trackCommerceStep('payment_attempt', id, bulk.method.value, quote.quantity);
@@ -241,12 +302,38 @@ async function mountProduct(root) {
     } catch (e) { if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e)); error(e.message); }
     finally { busy = false; update(); }
   }
+  function markIssue(field) {
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-errormessage', 'purchase-issue');
+    field.focus();
+  }
+  function clearIssue() {
+    const invalid = form.querySelector('[aria-errormessage="purchase-issue"]');
+    if (!invalid) return;
+    invalid.removeAttribute('aria-invalid');
+    invalid.removeAttribute('aria-errormessage');
+    if (invalid === bulk?.quantity) bulk.total.hidden = false;
+    error('');
+  }
+  form.addEventListener('input', clearIssue);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (busy || confirmed) return;
+    clearIssue();
     placeError();
     error('');
-    if (bulk?.many()) { payCredits(); return; }
+    if (bulk) {
+      const quote = bulk.price();
+      if (!quote) {
+        trackCheckoutError(id, 'input', 'invalid_input');
+        bulk.total.hidden = true;
+        bulk.total.after($('[data-purchase-error]'));
+        error(bulk.total.textContent);
+        markIssue(bulk.quantity);
+        return;
+      }
+      if (quote.quantity > 1) { payCredits(quote); return; }
+    }
     const subjects = [];
     for (const slot of slots) {
       const p = readForm(form, slot);
@@ -256,13 +343,17 @@ async function mountProduct(root) {
         error(pair ? slotName(slot) + ' · ' + issue : issue);
         trackCheckoutError(id, 'input', 'invalid_input');
         panel(slot).open = true;
-        (p.leap === null ? $('#' + slot + '-leap') : birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`)).focus();
+        const field = p.leap === null ? $('#' + slot + '-leap') : birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`);
+        markIssue(field);
         return;
       }
       subjects.push(p);
     }
     const targetYear = Number(root.dataset.readingYear) || undefined;
     confirmed = { productId: id, people: subjects, targetYear, ...(id === 'bundle' ? { tojeongYear: +$('#purchase-year').value } : {}) };
+    if (question) {
+      personalSample(root, id, subjects[0]);
+    }
     subjects.forEach((p, i) => {
       const selected = people.find(person => person.id === picker(slots[i]).value);
       const ref = selected && { ...selected.profile, profileId: selected.id };
@@ -273,16 +364,27 @@ async function mountProduct(root) {
     if (id === 'bundle') rows.push(['토정비결', confirmed.tojeongYear + '년'], ['연간 운세', targetYear + '년']);
     else if (targetYear) rows.push(['풀이 연도', targetYear + '년']);
     $('[data-purchase-details]').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
+    if (extra && !extra.hidden) {
+      for (const option of options) option.checked = false;
+      syncExtra();
+      track('edition_extra_view', { product_id: id });
+    }
     form.hidden = true; review.hidden = false;
+    if (detail && !history.state?.readingReview) {
+      history.pushState({ readingReview: true }, '', '#order-review');
+    }
     if (careerPreview) root.querySelector('[data-book-chapter][aria-expanded=true]')?.click();
     trackCommerceStep('checkout_subject_confirm', id);
     update(); review.focus(); review.scrollIntoView({ block: 'start' });
   });
   preview.addEventListener('click', async () => {
     if (!confirmed || busy) return;
+    const request = new AbortController();
+    previewRequest = request;
     busy = true; update(); error('');
     try {
-      const p = await api('/preview', { ...confirmed, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) });
+      const p = await api('/preview', { ...confirmed, productId: id, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) }, request.signal);
+      if (request.signal.aborted) return;
       summary.hidden = false; summary.textContent = p.summary;
       if (careerPreview) {
         if (p.excerpt) {
@@ -308,20 +410,35 @@ async function mountProduct(root) {
         summary.focus({ preventScroll: true });
       }
       trackCommerceStep('begin_checkout', id);
-    } catch (e) { trackCheckoutError(id, 'preview', errorCode(e)); error(e.message); }
-    finally { busy = false; update(); }
+    } catch (e) {
+      if (request.signal.aborted) return;
+      trackCheckoutError(id, 'preview', errorCode(e));
+      error(e.message);
+    } finally {
+      if (previewRequest === request) {
+        previewRequest = null;
+        busy = false;
+        update();
+      }
+    }
   });
   pay.addEventListener('click', async () => {
     if (!confirmed || pay.disabled || busy) return;
     busy = true; update(); error('');
-    trackCommerceStep('payment_attempt', id, method.value);
+    const productId = confirmed.productId;
+    const terms = isQuestionProduct(productId) ? { start: root.dataset.start, confirmedAmount: fortuneProduct(productId).price } : {};
+    trackCommerceStep('payment_attempt', productId, method.value);
     let orderCreated = false;
     try {
-      const order = await api('/orders', { ...confirmed, privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
+      const order = await api('/orders', { ...confirmed, ...terms, privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
       orderCreated = true;
-      if (order.status === 'PAID') { location.assign(`/shop/result/?orderId=${encodeURIComponent(order.id)}`); return; }
-      await payOrder(order.id, method.value, id);
-    } catch (e) { if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e)); error(e.message); }
+      if (order.status === 'PAID') {
+        const reading = bundleExtras(order.productId).includes(productId) ? '&reading=' + productId : '';
+        location.assign(`/shop/result/?orderId=${encodeURIComponent(order.id)}${reading}`);
+        return;
+      }
+      await payOrder(order.id, method.value, productId);
+    } catch (e) { if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e)); error(e.message); }
     finally { busy = false; update(); }
   });
   try { await refreshPeople(); } catch { /* 세션 입력은 저장소 없이도 사용할 수 있다. */ }
@@ -331,10 +448,24 @@ async function mountProduct(root) {
     if (recent && !check(recent)) populate(slot, recent, true);
     else syncTime(form, slot);
   }
+  // 스크립트가 끊겨도 입력값 없는 별도 GET 폼으로 같은 상품만 다시 열 수 있다.
+  if (detail) {
+    root.querySelector('[data-purchase-reload]')?.remove();
+    form.hidden = false;
+  }
   form.inert = false;
+  if (detail && location.hash === '#order-review') {
+    history.replaceState(null, '', '#report-start');
+    form.scrollIntoView({ block: 'start' });
+  }
+  if (question && !panel('a').open) putReaderFirst(root);
   if (myodEnabled() && (pair || careerPreview)) import('./edition-preview.js').then(m=>m.mountPreviews(root,form,pair)).catch(()=>{});
   try {
     config = await api('/config');
+    // 결제가 켜져도 지원되는 수단이 하나도 없으면 빈 선택창을 노출하지 않는다.
+    if (config.enabled && !NICEPAY_PAYMENT_METHODS.some(m => config.methods?.includes(m.id))) {
+      config.enabled = false;
+    }
     fillPaymentMethods(method, config);
     if (bulk) fillPaymentMethods(bulk.method, config);
     if (myodEnabled() && config.enabled) for (const select of [method,bulk?.method].filter(Boolean)) {
@@ -362,12 +493,17 @@ async function mountProduct(root) {
       }
     }
     const unavailable = careerPreview ? '지금은 결제할 수 없어요. 무료 한 쪽은 먼저 읽어볼 수 있어요.' : '결제 준비 중입니다. 미리보기는 이용할 수 있습니다.';
-    status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '나이스페이 테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
+    status.textContent = !config.enabled ? unavailable : config.mode === 'sandbox' ? '테스트 결제 환경입니다. 실제로 청구되지 않습니다.' : '';
   } catch (e) { trackCheckoutError(id, 'configuration', errorCode(e)); status.textContent = '결제 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
-  if (careerPreview && !config.enabled) {
+  if ((careerPreview || question || detail) && !config.enabled) {
     review.querySelector('.purchase-method').hidden = true;
+    if (detail) {
+      review.querySelector('.rd-receipt').hidden = true;
+      if (extra) extra.hidden = true;
+    }
     review.querySelector('.form-actions').hidden = true;
     review.querySelector(':scope > .hint').hidden = true;
+    review.querySelector('.pay-promise').hidden = true;
   }
   update(); root.dataset.ready = 'true';
 }
@@ -388,6 +524,9 @@ async function mountResult() {
   if (order.status !== 'PAID') {
     $('[data-purchase-result-status]').textContent = order.status === 'REVIEW' ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.' : '결제가 완료되지 않았습니다.';
     $('[data-purchase-result-note]').textContent = order.status === 'CANCELLED' ? '취소된 주문입니다. 상품을 다시 선택해 주세요.' : '결제 상태 확인이 필요합니다. 잠시 후 페이지를 새로고침하거나 주문번호와 함께 운영자에게 문의해 주세요.';
+    if (isQuestionProduct(order.productId) && order.status === 'PENDING' && !order.canPay) {
+      $('[data-purchase-result-note]').textContent = '이 주문은 다시 결제할 수 없어요. 먼저 구매 보관함에서 승인 상태를 확인해 주세요.';
+    }
     if (order.freeAnnual && Number.isInteger(order.targetYear)) {
       const link = document.createElement('a');
       link.href = `/year/${order.targetYear}/`;
@@ -431,6 +570,11 @@ async function mountResult() {
     $('[data-purchase-report]').before(bar);
     memberParam = '&member=' + viewing;
   }
+  const extras = bundleExtras(order.productId);
+  const combined = extras.length > 0;
+  const parts = [['book', '내 운세책'], ...extras.map(key => [key, fortuneProduct(key).name])];
+  const edition = extras.includes(search.get('reading')) ? search.get('reading') : 'book';
+  if (combined) url += '?reading=' + edition;
   const legacyReading = LEGACY_BUNDLE_READINGS.find(r => r.id === search.get('reading')) || LEGACY_BUNDLE_READINGS[0];
   if (order.productId === 'bundle') url += `?reading=${legacyReading.id}${memberParam}`;
   // 승인 확인과 본문 응답까지 성공한 후에만 구매 완료·다운로드를 표시한다.
@@ -455,6 +599,19 @@ async function mountResult() {
     }
     $('[data-purchase-report]').before(nav);
   }
+  if (combined) {
+    const nav = document.createElement('nav');
+    nav.setAttribute('aria-label', `구매한 풀이 ${parts.length}권`);
+    nav.className = 'reading-entry';
+    for (const [key, title] of parts) {
+      const link = document.createElement('a');
+      link.href = `?orderId=${encodeURIComponent(id)}&reading=${key}`;
+      link.textContent = title;
+      if (key === edition) link.setAttribute('aria-current', 'page');
+      nav.append(link);
+    }
+    $('[data-purchase-report]').before(nav);
+  }
   const frame = $('[data-purchase-report]');
   trackPurchase(order);
   frame.addEventListener('load', () => {
@@ -463,6 +620,8 @@ async function mountResult() {
     doc.body.classList.add('report-embedded');
     const main = doc.querySelector('main');
     if (!main) return;
+    if (isEdition(order.productId) || isEdition(edition)) mountWorksheet(doc);
+    if (document.body.hasAttribute('data-questions') && !order.members) nextQuestion(next, order);
     const resize = () => { frame.style.height = `${Math.ceil(main.getBoundingClientRect().height) + 8}px`; };
     const observer = new window.ResizeObserver(resize);
     observer.observe(main);
@@ -476,7 +635,7 @@ async function mountResult() {
     };
     // 저장된 책의 양력 월 카드만 탐색한다. 표지, 별도 직장운 발췌, 음력 토정비결은 제외한다.
     const now = todayKST();
-    if (book && order.productId === 'bundle' && main.querySelector('#part-3 h2')?.textContent === now.y + '년 운세') {
+    if (book && (order.productId === 'bundle' || combined) && main.querySelector('#part-3 h2')?.textContent === now.y + '년 운세') {
       const month = [...main.querySelectorAll('#year-months .book-month-card')]
         .find(card => card.querySelector('header h4')?.textContent === now.m + '월');
       if (month) {
@@ -505,19 +664,44 @@ async function mountResult() {
     window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
   }, { once: true });
   frame.srcdoc = html; frame.hidden = false;
-  // 내려받기는 PDF 하나: 여러 사람 주문은 그 사람의 PDF, 나머지는 주문 전체 PDF
+  // 여러 명 주문은 사람별로, 추가한 강화판은 책별로 PDF를 제공한다.
   const download = $('[data-purchase-download]');
   const viewingMember = memberParam && Number(memberParam.split('=')[1]);
   download.href = viewingMember ? `/api/commerce/orders/${encodeURIComponent(id)}/members/${viewingMember}/pdf` : `/api/commerce/orders/${encodeURIComponent(id)}/pdf`;
   download.textContent = viewingMember ? `${order.members.find(m => m.index === viewingMember).name} PDF 받기` : 'PDF 받기';
+  if (combined) {
+    const pdf = key => key === 'book' ? '운세책 PDF' : fortuneProduct(key).name.replace(' 강화판', '') + ' PDF';
+    const baseUrl = download.href;
+    const pdfUrl = key => key === 'book' ? baseUrl : baseUrl + '?reading=' + key;
+    $('[data-purchase-result-title]').textContent = edition === 'book' ? `${order.targetYear}년 내 운세책` : fortuneProduct(edition).name;
+    download.textContent = pdf(edition);
+    download.href = pdfUrl(edition);
+    const group = document.createElement('div');
+    group.className = 'q-download';
+    const others = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `다른 PDF ${extras.length}권`;
+    others.append(summary);
+    download.before(group);
+    group.append(download, others);
+    for (const [key] of parts) {
+      if (key === edition) continue;
+      const link = document.createElement('a');
+      link.href = pdfUrl(key);
+      link.textContent = pdf(key);
+      others.append(link);
+    }
+  }
   download.hidden = false;
   $('[data-purchase-result-status]').textContent = '구매가 완료되었습니다.';
-  $('[data-purchase-result-note]').textContent = '목차에서 읽고 싶은 이야기를 골라보세요. 이 풀이는 지금 쓰는 브라우저에서만 다시 열려요. 잃어버리지 않게 PDF를 꼭 저장해 두세요.';
+  $('[data-purchase-result-note]').textContent = (combined ? `${parts.length}권 중 읽을 책을 골라 보세요. ` : isEdition(order.productId) ? '24개월 흐름과 준비 일정을 확인해 보세요. ' : '목차에서 읽고 싶은 이야기를 골라보세요. ') + '이 풀이는 지금 쓰는 브라우저에서만 다시 열려요. 잃어버리지 않게 PDF를 꼭 저장해 두세요.';
 }
 export async function mountPurchase() {
   try {
     const product = $('[data-fortune-product]'), orders = $('[data-purchase-orders]');
-    if (product) await mountProduct(product);
+    const catalog = $('.reading-store');
+    if (catalog) mountReadingCatalog(catalog);
+    else if (product) await mountProduct(product);
     else if (orders) await mountOrders(orders);
     else if ($('[data-purchase-result]')) await mountResult();
   } catch (e) { error(e.message); }

@@ -1,0 +1,19 @@
+.timing { padding: 18px; margin: 12px 0; scroll-margin-top:90px; }
+.timing summary { cursor:pointer; font-weight:800; color:var(--accent); }
+.timing p { margin: 6px 0 12px; font-size:15px; }
+.timing .answer h3 { font-size:17px; margin:10px 0 0; }
+.timing select { font: inherit; padding: 10px 6px; border-radius: 8px; background: white; max-width: 100%; color: var(--ink); }
+.timing [data-timing-compare] { padding: 20px 0; }
+.timing label { display: grid; font-size: 14px; margin-bottom: 8px; gap: 4px; }
+.timing .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.timing .answer { padding: 14px; background: var(--accent-soft); border-radius: 12px; }
+.timing .answer strong { color: var(--accent); }
+.timing .answer p:last-child { margin-bottom: 0; }
+.timing [data-best] { font: inherit; border: 0; border-radius: 10px; background: var(--accent); color: white; cursor: pointer; margin: 4px 0 14px; padding: 10px 16px; }
+.timing .q-remaining { display: flex; align-items: center; gap: 6px; }
+.timing [hidden] { display: none; }
+.timing-bookmark { margin: 12px 0 0; }
+.timing-bookmark button { font: inherit; font-weight: 700; border: 1px solid var(--accent); background: white; color: var(--accent); border-radius: 10px; padding: 10px 15px; cursor: pointer; }
+.timing-bookmark button:disabled { opacity: .55; cursor: default; }
+.timing-bookmark p { color: var(--ink-2); font-size: 13px; }
+.timing-bookmark span { color: var(--accent); }

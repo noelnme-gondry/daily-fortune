@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
+import { questionProductsEnabled } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
 import { nicepayMethods } from '../domain/payment-methods.js';
 
@@ -22,7 +23,7 @@ export function nicepayConfig(env = process.env) {
   const methods = nicepayMethods(env.NICEPAY_METHODS);
   const liveAllowed = mode !== 'live' || ['true', '1'].includes(env.PAYMENTS_LIVE_ENABLED);
   const enabled = ['sandbox', 'live'].includes(mode) && !!clientId && !!secretKey && !!origin && storageReady && approvalModel === 'server' && provider === 'nicepay' && methods.length > 0 && liveAllowed;
-  return { enabled, mode, origin, clientId, secretKey, methods, directory: databaseConfigured ? '' : directory, databaseUrl, base: mode === 'live' ? 'https://api.nicepay.co.kr' : 'https://sandbox-api.nicepay.co.kr' };
+  return { enabled, questions: questionProductsEnabled(env), mode, origin, clientId, secretKey, methods, directory: databaseConfigured ? '' : directory, databaseUrl, base: mode === 'live' ? 'https://api.nicepay.co.kr' : 'https://sandbox-api.nicepay.co.kr' };
 }
 export function createNicepayGateway(config, fetcher = fetch) {
   async function call(operation, path, body) {

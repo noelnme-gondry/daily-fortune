@@ -152,12 +152,15 @@ export function mountPreviews(product, form, pair) {
     tojeong: ['음력으로 보면 어느 달이 좋을까요?', '음력 생일로 구한 괘에서 한 해의 주제와 달마다 조심할 점을 읽습니다.'],
   };
   let restorePanel;
-  let useOverall = false;
   let revision = 0;
   async function refresh() {
     const request = ++revision;
-    host.hidden = true;
-    host.replaceChildren();
+    // 마지막 입력의 change가 버튼을 누르는 도중 발생해도, 새 궁합을 계산하는 동안
+    // 기존 영역을 접지 않는다. 접으면 mouseup이 다른 요소에서 발생해 제출이 취소된다.
+    if (!pair) {
+      host.hidden = true;
+      host.replaceChildren();
+    }
     restorePanel?.();
     restorePanel = null;
     if (form.inert || form.hidden || form.querySelector('#purchase-quantity')?.valueAsNumber > 1) return;
@@ -165,17 +168,31 @@ export function mountPreviews(product, form, pair) {
     if (!chapter && !pair) return;
     const people = slots.map(s=>readForm(form,s));
     const missing = people.some(p=>check(p));
+    const selected = book?.querySelector('[data-book-field][aria-pressed=true]');
     const node = document.createElement('div');
     if (missing) {
-      if (pair || location.hash.startsWith('#sample-') || book.querySelector('[data-pick-field]:not([hidden])')) return;
+      if (pair) {
+        host.hidden = true;
+        host.replaceChildren();
+        return;
+      }
+      if (location.hash.startsWith('#sample-') || book.querySelector('[data-pick-field]:not([hidden])')) return;
       const [title, copy] = topics[chapter];
       node.innerHTML = `<h3>${title}</h3><p>${copy}</p><a href="#report-start">내 생일로 이 장 보기 →</a>`;
     } else if (pair) {
-      const { compat } = await import('../engine/compat.js');
-      const result = compat(...people.map(p=>buildChart(toEngine(p))),todayKST());
-      node.innerHTML = `<b>두 사람의 첫 장</b><h3>${esc(result.headline)}</h3><p>${esc(result.lines[0])}</p>`;
+      try {
+        const { compat } = await import('../engine/compat.js');
+        const result = compat(...people.map(p=>buildChart(toEngine(p))),todayKST());
+        node.innerHTML = `<b>두 사람의 첫 장</b><h3>${esc(result.headline)}</h3><p>${esc(result.lines[0])}</p>`;
+      } catch {
+        if (request === revision) {
+          host.hidden = true;
+          host.replaceChildren();
+        }
+        return;
+      }
     } else {
-      const field = !useOverall && book.querySelector('[data-book-field][aria-pressed=true]')?.dataset.bookField.replace('annual-','');
+      const field = selected?.dataset.bookField.replace('annual-','');
       await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,+form.querySelector('#purchase-year').value);
     }
     if (revision!==request) return;
@@ -183,6 +200,7 @@ export function mountPreviews(product, form, pair) {
     const label = document.createElement('strong');
     label.className = 'sample-caption';
     label.textContent = missing ? '운세책 미리보기' : people.map((p,i)=>p.name || (i?'상대':'나')).join(' × ')+(pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기');
+    if (selected && !missing) label.textContent += ' · ' + selected.textContent;
     const panel = book?.querySelector('[data-book-panel]:not([hidden])');
     if (panel) {
       const original = [...panel.childNodes];
@@ -198,11 +216,7 @@ export function mountPreviews(product, form, pair) {
   const update = () => refresh().catch(()=>{ /* Keep the public chapter and order form available. */ });
   book?.addEventListener('click',e=>{
     const target = e.target.closest('[data-book-chapter],[data-book-field]');
-    if (target) {
-      useOverall = target.dataset.bookChapter === 'year' && !target.classList.contains('book-from-today');
-      if (useOverall) book.querySelectorAll('[data-book-field]').forEach(b => b.setAttribute('aria-pressed','false'));
-      update();
-    }
+    if (target) update();
   });
   for (const event of ['change','input']) form.addEventListener(event,update);
   form.addEventListener('preview-refresh',update);

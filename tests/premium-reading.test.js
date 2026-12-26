@@ -87,6 +87,12 @@ test('GA 구매: 승인된 실결제만 금액·통화·상품으로 기록하�
   window.gtag = (...args) => events.push(args);
   localStorage.getItem = () => { throw new Error('blocked'); }; localStorage.setItem = () => { throw new Error('blocked'); };
   assert.equal(trackPurchase(next), true); assert.equal(trackPurchase(next), false);
+  const bundle = { ...order, productId: 'bundle_money_love', amount: 1990, id: 'fortune_00000000-0000-4000-8000-000000000003' };
+  assert.equal(trackPurchase(bundle), true);
+  assert.equal(trackPurchase(bundle), false);
+  assert.equal(events.at(-2)[2].value, 1990);
+  assert.deepEqual(events.at(-2)[2].items.map(i => [i.item_id, i.price]), [['bundle', 990], ['money', 500], ['love', 500]]);
+  assert.equal(events.at(-1)[1], 'purchase_bundle_editions');
   trackCommerceStep('view_item', 'tojeong'); trackCommerceStep('begin_checkout', 'compatibility');
   assert.deepEqual(events.slice(-2).map(e => e[1]), ['view_item', 'begin_checkout']);
 });

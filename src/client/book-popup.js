@@ -134,8 +134,10 @@ function mountZodiac(card) {
 }
 
 export function initBookPopup() {
-  restoreGroup();
   const node = document.querySelector('[data-book-popup]');
+  // 강화판 홈은 상단 참새와 아래 운세책 배너를 그대로 보여 준다. 포스터 검수 주소는 유지한다.
+  if (node?.dataset.bookPopup === 'home' && document.body.hasAttribute('data-questions') && !preview()) return;
+  restoreGroup();
   if (!node || !myodEnabled()) return;
   if (node.dataset.bookPopup === 'home') mountHome(node);
   else mountZodiac(node);

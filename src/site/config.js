@@ -1,3 +1,5 @@
+import { questionProductsEnabled } from '../domain/fortune-products.js';
+
 // 배포 환경 변수 (Railway Variables에서 설정)
 const env = (k, d = '') => (typeof process !== 'undefined' && process.env && process.env[k] !== undefined ? process.env[k] : d);
 
@@ -5,6 +7,7 @@ export function config() {
   const adClient = env('ADSENSE_CLIENT', 'ca-pub-3073450406371629').trim();
   const adsOn = adClient && adClient !== 'off';
   return {
+    questions: questionProductsEnabled(typeof process === 'undefined' ? {} : process.env || {}),
     paidReadings: env('FORTUNE_PAID_READINGS') !== '0',
     gaId: /^G-[A-Z0-9]+$/i.test(env('GA_MEASUREMENT_ID').trim()) ? env('GA_MEASUREMENT_ID').trim() : '',
     adsense: adsOn ? {

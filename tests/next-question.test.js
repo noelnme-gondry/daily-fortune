@@ -1,0 +1,330 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addDays, dow, isoDate, todayKST } from '../src/engine/core.js';
+import { buildChart } from '../src/engine/chart.js';
+import { day, CATS } from '../src/engine/fortune.js';
+import { editions, editionIds, otherEditions } from '../src/content/editions.js';
+import { editionPlan, worksheet, monthNotes } from '../src/domain/editions.js';
+import { yearMonths } from '../src/engine/fortune.js';
+import { careerBook } from '../src/server/career-book.js';
+import { timingDays, topDates, compareDates } from '../src/domain/timing.js';
+import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
+import { nicepayConfig, sha256 } from '../src/server/nicepay.js';
+import { bundleId, bundleExtras, fortuneProduct, forSale } from '../src/domain/fortune-products.js';
+import { bundleYear } from '../src/domain/book-edition.js';
+import { createSite } from '../src/site/render.js';
+
+test('Railway 운영의 새 상품은 명시적 중단과 기존 판매 복구 설정을 우선한다', () => {
+  const prod = { RAILWAY_ENVIRONMENT_NAME: 'production' };
+  assert.equal(nicepayConfig({}).questions, false);
+  assert.equal(nicepayConfig(prod).questions, true);
+  assert.equal(nicepayConfig(prod).enabled, false);
+  assert.equal(nicepayConfig({ ...prod, FORTUNE_QUESTION_PRODUCTS: '0' }).questions, false);
+  assert.equal(nicepayConfig({ ...prod, FORTUNE_QUESTION_PRODUCTS: '1', FORTUNE_PAID_READINGS: '0' }).questions, false);
+});
+
+const person = { name: '여름', calendar: 'solar', y: 1991, m: 4, d: 22, gender: 'M', noTime: true };
+const chart = buildChart({ ...person, time: null });
+const start = { y: 2026, m: 12, d: 26 };
+const input = (productId, confirmedAmount, today = start) => ({
+  productId,
+  confirmedAmount,
+  start: isoDate(today),
+  targetYear: bundleYear(today),
+  people: [person],
+  privacyConsent: true,
+  purchaseConsent: true,
+});
+
+test('30일 달력은 연말을 넘어도 무료 일간 점수와 같고 동점은 빠른 날짜부터 보여준다', () => {
+  const days = timingDays(chart, start);
+  assert.equal(days.length, 30);
+  assert.equal(days.at(-1).date, '2027-01-24');
+  for (const [i, row] of days.entries()) {
+    for (const cat of day(chart, addDays(start, i)).cats) {
+      assert.equal(row.areas[cat.key].score, cat.score);
+      assert.ok(row.areas[cat.key].outlook);
+    }
+  }
+  for (const key of CATS) {
+    const picks = topDates(days, key);
+    assert.equal(picks.length, 3);
+    assert.equal(picks[0].areas[key].score, Math.max(...days.map((d) => d.areas[key].score)));
+    assert.match(compareDates(days[0], days[0], key), /두 날 모두/);
+  }
+});
+
+test('직장운은 24절기 구간과 평일 12개를 순서대로 제공하고 서로 다른 판단을 구분한다', () => {
+  for (let i = 0; i < 36; i++) {
+    const today = addDays(start, i * 13);
+    const c = buildChart({
+      ...person,
+      y: 1963 + i,
+      m: (i % 12) + 1,
+      gender: i % 2 ? 'F' : 'M',
+      time: i % 3 ? null : '17:20',
+    });
+    const { r, html } = careerBook(c, { name: '<img>' }, today);
+    assert.doesNotMatch(html, /undefined|NaN|<img>/);
+    assert.match(html, /&lt;img&gt;/);
+    assert.equal(r.months.length, 24);
+    assert.equal(r.picks[0], r.main);
+    assert.ok(r.stay.every((m) => m.move < 62 && m.rise >= 58));
+    assert.ok(r.avoid.every((m) => m.move < 58 && m.rise < 58));
+    assert.ok(r.months.every((m, j) => !j || isoDate(m.start) === isoDate(addDays(r.months[j - 1].end, 1))));
+    let last = isoDate(today);
+    for (const group of Object.values(r.days)) {
+      assert.equal(group.length, 3);
+      const dates = group.map(({ d }) => isoDate(d));
+      assert.equal(new Set(dates).size, 3);
+      assert.ok(dates.every((date) => date > last));
+      assert.ok(group.every(({ d }) => dow(d) > 0 && dow(d) < 6));
+      last = dates.sort().at(-1);
+    }
+  }
+});
+
+test('새 상품은 기본 비공개이며 계정 설정을 켜면 한영 메뉴, 대표 주소와 사이트맵에 들어간다', (t) => {
+  const before = process.env.FORTUNE_QUESTION_PRODUCTS,
+    paid = process.env.FORTUNE_PAID_READINGS;
+  t.after(() => {
+    for (const [k, v] of [
+      ['FORTUNE_QUESTION_PRODUCTS', before],
+      ['FORTUNE_PAID_READINGS', paid],
+    ]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  const site = () => createSite({ site: 'https://fortune.example', assets: { js: '/script.js', css: '/styles.css' } });
+  process.env.FORTUNE_QUESTION_PRODUCTS = '0';
+  assert.ok(!site().render('/shop/timing/'));
+  process.env.FORTUNE_QUESTION_PRODUCTS = '1';
+  process.env.FORTUNE_PAID_READINGS = '1';
+  const open = site();
+  assert.ok(!open.render('/shop/timing/'));
+  assert.ok(!open.sitemap().includes('/shop/timing/'));
+  assert.match(open.render('/'), /class="m-photo"/);
+  assert.equal(open.render('/').match(/data-pick-edition=/g).length, 7);
+  for (const key of editionIds) {
+    for (const prefix of ['', '/en']) {
+      const path = prefix + '/shop/' + key + '/';
+      assert.ok(open.sitemap().includes(path));
+      assert.ok(open.render(path).includes('https://fortune.example' + path));
+      assert.ok(open.render(prefix + '/shop/').includes(path));
+    }
+  }
+  process.env.FORTUNE_PAID_READINGS = '0';
+  assert.ok(!site().render('/shop/career/'));
+});
+
+test('여섯 권의 월별 흐름·순서·일간 점수가 기존 운세 및 표시 날짜와 일치한다', () => {
+  const annual = yearMonths(chart, start.y);
+  for (const id of otherEditions) {
+    const plan = editionPlan(id, chart, start);
+    assert.equal(plan.months.length, 24);
+    assert.equal(plan.months.at(-1).through, '2028-11-30');
+    if (editions[id].axes)
+      assert.deepEqual(
+        plan.months[0].scores,
+        editions[id].axes.map((axis) => annual.at(-1).cats.find((c) => c.key === axis).score),
+      );
+    plan.peaks.forEach((p, i) => assert.equal(p.scores[i], Math.max(...plan.months.map((m) => m.scores[i]))));
+    plan.steps.forEach(({ key, picks }, i) => {
+      for (const pick of picks) {
+        const [y, m, d] = pick.date.split('-').map(Number);
+        assert.equal(pick.score, day(chart, { y, m, d }).cats.find((c) => c.key === key).score);
+        assert.ok(pick.date >= isoDate(addDays(start, i * 7 + 1)) && pick.date <= isoDate(addDays(start, i * 7 + 7)));
+      }
+    });
+  }
+});
+test('실전 노트는 빈값과 분모 0을 거부하고 비용·시간 차이와 윤년을 정확히 계산한다', () => {
+  assert.equal(worksheet('money', ['', 2, 2]), null);
+  assert.equal(worksheet('money', [200, 2, 0]), null);
+  assert.equal(worksheet('money', [100000, 10000, 3])[1], '시간당 30,000원');
+  assert.deepEqual(worksheet('move', [500000, 490000, 70, 90, 20]), [
+    '월비용이 10,000원 줄어요',
+    '월 통근 시간이 400분 늘어요',
+  ]);
+  assert.match(worksheet('study', ['2028-03-01'], '2028-01-01').at(-1), /2028-02-29/);
+  assert.equal(worksheet('study', ['2027-02-29'], '2027-01-01'), null);
+  assert.match(worksheet('health', [4, 20, 90])[0], /10분 더/);
+  for (const id of ['love', 'social']) assert.equal(worksheet(id, ['1'])[1], editions[id].cases[1][2]);
+});
+
+test('비슷한 달을 비교할 때 반복된 근거 대신 두 점수의 실제 공동 순위를 보여준다', () => {
+  const a = { reading: '12월은 정산을 확인해요. 시간도 적어 보세요.', scores: [81,75] };
+  const b = { reading: '2월은 정산을 확인해요. 시간도 적어 보세요.', scores: [81,76] };
+  const [, note] = monthNotes(editions.money,[a,b],a,b);
+  assert.doesNotMatch(note.text,/정산을 확인해요/);
+  assert.match(note.summary,/81점\(1위\)/);
+});
+
+test('운세책과 강화판 7종의 128가지 조합은 선택 순서와 무관하고 한 권에 500원이다', () => {
+  assert.equal(editionIds.length, 7);
+  for (let mask = 0; mask < (1 << editionIds.length); mask++) {
+    const chosen = editionIds.filter((_, i) => mask & (1 << i));
+    const id = bundleId(chosen.slice().reverse());
+    assert.deepEqual(bundleExtras(id), chosen);
+    assert.equal(fortuneProduct(id).price, 990 + 500 * chosen.length);
+    assert.equal(forSale(id, true), true);
+    assert.equal(forSale(id, false), !chosen.length);
+  }
+  assert.equal(bundleId(['career', 'career']), null);
+  for (const id of ['bundle_money_career', 'bundle_move_move', 'bundle_', 'bundle_x', 'bundle_timing']) {
+    assert.equal(fortuneProduct(id), null);
+    assert.equal(forSale(id, true), false);
+  }
+});
+
+test('모든 강화판과 기본 책은 한 번만 결제하고 각 권을 다시 열 수 있다', async t => {
+  const { service, owner, approve } = await fixture(t);
+  const id = bundleId(editionIds);
+  await assert.rejects(service.create(input(id, 1490), owner), { status: 409 });
+  await assert.rejects(service.create({ ...input(id, 4490), quantity: 2 }, owner), { status: 400 });
+  const order = await service.create(input(id, 4490), owner);
+  assert.equal((await service.payment(order.id, owner)).amount, 4490);
+  await approve(order);
+  const result = await service.get(order.id, owner, true);
+  assert.deepEqual(Object.keys(result.reports), ['book', ...editionIds]);
+  assert.equal(new Set(Object.values(result.reports)).size, 8);
+  for (const key of ['bundle', ...editionIds]) assert.equal((await service.create(input(key, 990), owner)).id, order.id);
+  assert.equal((await service.create(input('bundle_money_love', 1990), owner)).id, order.id);
+  assert.equal((await service.list(owner)).length, 1);
+});
+
+test('직장운 없이 고른 강화판도 중복 결제를 막고 결제 전에 주문을 재검사한다', async t => {
+  const { service, owner, approve } = await fixture(t);
+  const pending = await service.create(input('bundle_money_study', 1990), owner);
+  const paid = await service.create(input('study', 990), owner);
+  await approve(paid);
+  await assert.rejects(service.payment(pending.id, owner), /이미 학업/);
+  await assert.rejects(service.create(input('bundle_study_love', 1990), owner), /이미 학업/);
+  const clean = await service.create(input('bundle_money_love', 1990), owner);
+  assert.equal((await service.payment(clean.id, owner)).amount, 1990);
+});
+
+async function fixture(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'fortune-questions-'));
+  const store = createOrderStore(dir);
+  const config = {
+    enabled: true,
+    questions: true,
+    mode: 'sandbox',
+    origin: 'http://localhost',
+    clientId: 'sandbox',
+    secretKey: 'test-only',
+  };
+  const owner = sha256('a'.repeat(64));
+  let now = Date.parse('2026-12-26T12:00:00+09:00');
+  const payments = new Map();
+  const gateway = {
+    lookup: async (tid) => payments.get(tid),
+    approve: async (tid) => payments.get(tid),
+  };
+  const service = createCommerceService({ store, config, gateway, now: () => now });
+  async function approve(order) {
+    const tid = 'T' + payments.size,
+      amount = order.amount,
+      ediDate = 'test-date';
+    payments.set(tid, {
+      status: 'paid',
+      amount,
+      balanceAmt: amount,
+      tid,
+      ediDate,
+      currency: 'KRW',
+      orderId: order.id,
+      signature: sha256(tid + amount + ediDate + config.secretKey),
+    });
+    await service.callback(
+      {
+        orderId: order.id,
+        authToken: 'test',
+        authResultCode: '0000',
+        clientId: config.clientId,
+        tid,
+        amount,
+        signature: sha256('test' + config.clientId + amount + config.secretKey),
+      },
+      order.state,
+    );
+  }
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return {
+    config,
+    store,
+    service,
+    owner,
+    gateway,
+    approve,
+    advance(days) {
+      now += days * 86400000;
+      return todayKST(now);
+    },
+  };
+}
+
+test('가격·기준일·수량 검증, 달력 판매 차단, 같은 강화판 재열람과 다른 책 구분', async (t) => {
+  const { config, service, owner, approve, advance } = await fixture(t);
+  const request = input('money', 990);
+  await assert.rejects(service.create(input('timing', 500), owner), { status: 409 });
+  config.questions = false;
+  await assert.rejects(service.create(request, owner), { status: 409 });
+  config.questions = true;
+  await assert.rejects(service.create({ ...request, confirmedAmount: 1 }, owner), { status: 409 });
+  await assert.rejects(service.create({ ...request, quantity: 2 }, owner), { status: 400 });
+  const order = await service.create({ ...request, amount: 1 }, owner);
+  assert.equal((await service.payment(order.id, owner)).amount, 990);
+  await assert.rejects(service.get(order.id, owner, true), { status: 402 });
+  await approve(order);
+  const next = advance(1);
+  await assert.rejects(service.create(request, owner), { status: 409 });
+  const repeat = await service.create(
+    { ...input('money', 990, next), people: [{ ...person, name: '다른 이름' }] },
+    owner,
+  );
+  assert.equal(repeat.id, order.id);
+  assert.equal(repeat.status, 'PAID');
+  assert.ok(!('scope' in (await service.get(order.id, owner))));
+  const another = await service.create(input('study', 990, next), owner);
+  assert.notEqual(another.id, order.id);
+  const fresh = await service.create(input('money', 990, advance(732)), owner);
+  assert.notEqual(fresh.id, order.id);
+});
+
+test('한 번에 산 두 권은 각각 읽을 수 있고 단독 재결제와 다른 브라우저의 접근을 막는다', async (t) => {
+  const { config, service, owner, store, gateway, approve } = await fixture(t);
+  const order = await service.create(input('bundle_career', 1490), owner);
+  assert.equal((await service.payment(order.id, owner)).amount, 1490);
+  const server = createCommerceRouter({ config, store, gateway }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await new Promise((resolve) => server.once('listening', resolve));
+  const read = (reading, token = 'a') =>
+    fetch(`http://127.0.0.1:${server.address().port}/orders/${order.id}/report?reading=${reading}`, {
+      headers: { cookie: 'fortune_buyer=' + token.repeat(64) },
+    });
+  assert.equal((await read('career')).status, 402);
+  await approve(order);
+  assert.equal((await read('career', 'b')).status, 404);
+  assert.equal((await read('other')).status, 404);
+  assert.equal((await read('money')).status, 404);
+  const pdf = await fetch(`http://127.0.0.1:${server.address().port}/orders/${order.id}/pdf?reading=money`,
+    { headers: { cookie: 'fortune_buyer=' + 'a'.repeat(64) } });
+  assert.equal(pdf.status, 404);
+  assert.match(await (await read('career')).text(), /24개월 지도/);
+  assert.match(await (await read('book')).text(), /id="part-3"/);
+  assert.equal((await service.create(input('bundle', 990), owner)).id, order.id);
+  assert.equal((await service.create(input('career', 990), owner)).id, order.id);
+});
+
+test('기존 한 권 보유자는 합본 주문으로 같은 풀이를 두 번 사지 않는다', async (t) => {
+  const { service, owner, approve } = await fixture(t);
+  const single = await service.create(input('career', 990), owner);
+  await approve(single);
+  await assert.rejects(service.create(input('bundle_career', 1490), owner), /이미 직장운/);
+});

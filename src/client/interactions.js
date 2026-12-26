@@ -37,6 +37,7 @@ export function initInteractions() {
         event.preventDefault();
         openers.set(dialog, trigger);
         dialog.showModal();
+        if (dialog.matches('.fortune-menu,.print-preview')) dialog.scrollTop = 0;
         if (dialog.dataset.zodiacPeriod) {
           track('zodiac_quick_view', { tool: 'zodiac', entry_point: `zodiac_${dialog.dataset.zodiacPeriod}` });
         } else if (dialog.matches('.explanation-dialog') && trigger.closest('#result')) {
