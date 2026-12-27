@@ -94,6 +94,10 @@
 .book-head-actions { display:flex; gap:10px; }
 .book-head-actions a { display:flex; align-items:center; justify-content:center; min-height:56px; white-space:nowrap; font-size:17px; font-weight:800; text-decoration:none; }
 .book-head-actions .book-head-buy { flex:1; }
+.book-head-actions .book-head-buy[data-group-quote], .book-contents .book-buy[data-group-quote], .rd-actions a[data-group-quote] {
+  white-space:normal; word-break:keep-all; text-align:center; text-wrap:balance; line-height:1.3;
+}
+.book-head-actions .book-head-buy[data-group-quote] { min-width:0; padding:6px 10px; }
 .book-head-actions .open-edition { padding:0 16px; border-radius:13px; background:#141522; color:#fff; }
 :root[data-design=B] body .book-product-head .book-head-actions { grid-column:1 / -1; }
 :root[data-design=B] body .book-product-head .book-head-buy { background:#e0f908; color:#13141e; border:2px solid #13141e; font-size:18px; }

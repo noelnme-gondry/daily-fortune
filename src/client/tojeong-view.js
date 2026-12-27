@@ -2,6 +2,8 @@ import { monthPractices } from '../domain/premium-reading.js';
 import { esc } from '../site/util.js';
 import { TOJEONG } from '../content/tojeong.js';
 import { tr } from '../i18n/runtime.js';
+import { tojeongBookPath } from '../domain/book-edition.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 
 const date = (d) => `${d.y}.${d.m}.${d.d}`;
 function paragraphs(text) {
@@ -12,6 +14,7 @@ function paragraphs(text) {
 
 export function tojeongView(result, reading, name = '', { preview = false } = {}) {
   const r = result, v = r.values, l = r.birth.lunar;
+  const price = fortuneProduct('bundle').price;
   if (!reading?.chongun || !Array.from({ length: 12 }, (_, i) => reading.months?.[i + 1]).every(Boolean)) throw new Error(tr('토정비결 해설이 누락되었습니다.', 'The Tojeong reading is incomplete.'));
   const practices = monthPractices(reading);
   const adjustments = [
@@ -25,10 +28,16 @@ export function tojeongView(result, reading, name = '', { preview = false } = {}
     ${adjustments.length ? `<div class="note">${adjustments.map((t) => `<p>${esc(t)}</p>`).join('')}<p>${tr('이 사이트의 날짜 처리 기준이며 다른 판본과 결과가 달라질 수 있습니다.', 'These are this site’s date conventions. Other editions may give a different result.')}</p></div>` : ''}
   </header>
   <section class="card box tojeong-reading"><h2>${tr('한 해의 총운', 'Your annual outlook')}</h2><p class="hint">${esc(TOJEONG.readingNote)}</p>${reading.interpretation ? `<p data-modern-reading>${esc(reading.interpretation)}</p><h3>원문</h3>` : ''}<div class="prose">${paragraphs(reading.chongun)}</div></section>
-  <section class="card box"><div><h2>${tr('음력 열두 달의 흐름', 'The twelve lunar months')}</h2><p class="hint">${tr('달을 누르면 상세 풀이가 아래에 나타납니다. 윤달은 같은 월의 풀이를 읽습니다.', 'Select a month to read its interpretation below. A leap month uses the reading for the regular month with the same number.')}</p></div>
-    <div class="tojeong-months" role="group" aria-label="${tr('음력 월 선택', 'Select a lunar month')}">${Array.from({ length: 12 }, (_, i) => `<button type="button" id="tj-month-button-${i + 1}" data-tojeong-month="${i + 1}" aria-controls="tj-month-${i + 1}" aria-pressed="${i === 0}"${preview && i ? ` disabled title="${tr('운세책에서 볼 수 있어요', 'In the fortune book')}"` : ''}><span>${tr('음력', 'Lunar')}</span><b>${tr(`${i + 1}월`, `${i + 1}`)}</b></button>`).join('')}</div>
+  <section class="card box"><div><h2>${tr('음력 열두 달의 흐름', 'The twelve lunar months')}</h2><p class="hint">${preview ? tr('음력 1월은 무료입니다. 다른 달은 아래 운세책 링크에서 확인하세요.', 'Lunar month 1 is free. Use the book link below for the remaining months.') : tr('달을 누르면 상세 풀이가 아래에 나타납니다. 윤달은 같은 월의 풀이를 읽습니다.', 'Select a month to read its interpretation below. A leap month uses the reading for the regular month with the same number.')}</p></div>
+    <div class="tojeong-months" role="group" aria-label="${tr('음력 월 선택', 'Select a lunar month')}"${preview ? ' aria-describedby="tj-book-note"' : ''}>${Array.from({ length: 12 }, (_, i) => {
+      const state = preview && i ? 'disabled aria-describedby="tj-book-note"' : `aria-controls="tj-month-${i + 1}" aria-pressed="${i === 0}"`;
+      return `<button type="button" id="tj-month-button-${i + 1}" data-tojeong-month="${i + 1}" ${state}><span>${tr('음력', 'Lunar')}</span><b>${tr(`${i + 1}월`, `${i + 1}`)}</b></button>`;
+    }).join('')}</div>
     <div class="tojeong-month-detail">${Array.from({ length: preview ? 1 : 12 }, (_, i) => `<section id="tj-month-${i + 1}" role="region" aria-labelledby="tj-month-button-${i + 1}"${i ? ' hidden' : ''}><h3>${tr(`음력 ${i + 1}월 풀이`, `Lunar month ${i + 1}`)}</h3><div class="prose">${paragraphs(reading.months[i + 1])}</div>${practices[i] ? `<aside class="note"><b>${tr('생활에 비춰 보기', 'A question for reflection')}</b><p>“${esc(practices[i].source)}” · ${esc(practices[i].action)}</p></aside>` : ''}</section>`).join('')}</div>
-    ${preview ? `<p class="tojeong-locked">${tr('음력 2월부터 12월까지의 풀이는 990원 운세책 PDF에 담겨 있어요.', 'Months 2–12 are in the KRW 990 fortune book.')} <a href="/shop/bundle/" data-commerce-select>${tr('운세책 보기', 'View the book')}</a></p>` : ''}
+    ${preview ? `<p class="tojeong-locked" id="tj-book-note">${tr(
+      `${r.targetYear}년 음력 2~12월 풀이는 ${price}원 운세책 PDF에 담겨 있어요.`,
+      `Lunar months 2–12 for ${r.targetYear} are in the Korean PDF book (KRW ${price}).`
+    )} <a href="${tojeongBookPath(r.targetYear)}" data-commerce-select>${tr(`${r.targetYear}년 토정비결이 담긴 운세책 보기`, `View the book with ${r.targetYear} Tojeong`)}</a></p>` : ''}
   </section>
   <section class="card box"><h2>${tr('내 괘가 나온 과정', 'How your reading was calculated')}</h2><dl class="tojeong-calculation">
     <div><dt>${tr(`상괘 ${r.upper}`, `Upper ${r.upper}`)}</dt><dd>${tr(`(세는나이 ${v.age} + 태세수 ${v.taese}) ÷ 8의 나머지`, `Remainder of (counting age ${v.age} + year value ${v.taese}) ÷ 8`)}</dd><dd>${tr(`${esc(r.ganji.year)}년 · 나머지 0이면 8`, `${esc(r.ganji.year)} year · A remainder of 0 becomes 8`)}</dd></div>

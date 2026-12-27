@@ -11,6 +11,7 @@ import { memberReports } from './group-order.js';
 import { LEGACY_BUNDLE_READINGS } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
 import { dressBook } from './bundle-book.js';
+import { bookYearLabel } from '../domain/book-edition.js';
 
 const require = createRequire(import.meta.url);
 const assetOrigin = 'https://fortune-print.invalid';
@@ -195,6 +196,11 @@ async function withPrinter(res, task) {
   }
 }
 
+export function memberPdfName({ index, name, targetYear, tojeongYear }, inZip = false) {
+  const years = bookYearLabel(targetYear, tojeongYear);
+  return `${index}. ${safeName(name)}${inZip ? '' : ' 운세책'}${years ? ' · ' + years : ''}.pdf`;
+}
+
 // entries: [{ index, name }], load(index): 저장된 사람별 풀이. 사람마다 PDF 한 개를 순번 이름으로 담는다.
 export async function sendGroupZip({ id, entries, load }, res) {
   if (!entries?.length) throw new PurchaseError('먼저 운세를 볼 사람을 등록해 주세요.', 404);
@@ -210,7 +216,7 @@ export async function sendGroupZip({ id, entries, load }, res) {
         if (res.destroyed) return;
         const member = await load(entry.index);
         const pdf = await print(page => personPdf(page, member));
-        const file = new ZipPassThrough(`${entry.index}. ${safeName(entry.name)}.pdf`);
+        const file = new ZipPassThrough(memberPdfName({ ...member, index: entry.index, name: entry.name }, true));
         archive.add(file); file.push(pdf, true);
         yield* chunks.splice(0);
       }
@@ -221,11 +227,19 @@ export async function sendGroupZip({ id, entries, load }, res) {
   });
 }
 
+export function orderPdfName(order) {
+  const title = order.title.replace(/ · .*$/, '');
+  // 추가판 역시 reports.book으로 전달되므로 실제로 인쇄할 판본을 확인한다.
+  const years = order.reports?.book?.includes('data-book-version="1"')
+    ? bookYearLabel(order.targetYear, order.tojeongYear) : '';
+  return safeName(years ? `${title} · ${years}` : title) + '.pdf';
+}
+
 // 단건 주문의 PDF: 운세책, 예전 묶음(세 풀이), 궁합 같은 한 편짜리 풀이 모두 PDF로 받는다.
 export async function sendOrderPdf(order, html, res) {
   await withPrinter(res, async print => {
     const pdf = await print(page => order.reports ? reportsPdf(page, order.reports) : singlePdf(page, html));
-    const name = `${safeName(order.title.replace(/ · .*$/, ''))}.pdf`;
+    const name = orderPdfName(order);
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-book.pdf"; filename*=UTF-8''${encoded}`);
     res.type('application/pdf').send(pdf);
@@ -236,7 +250,7 @@ export async function sendMemberPdf(member, res) {
   await withPrinter(res, async print => {
     const pdf = await print(page => personPdf(page, member));
     // 한글만 든 기본 filename은 '?'로 바뀌어 Chromium이 무시한다. 영문 대체 이름과 UTF-8 이름을 함께 보낸다.
-    const name = `${member.index}. ${safeName(member.name)} 운세책.pdf`;
+    const name = memberPdfName(member);
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-person-${member.index}.pdf"; filename*=UTF-8''${encoded}`);
     res.type('application/pdf').send(pdf);

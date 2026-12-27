@@ -27,7 +27,26 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export async function drawCard(data) {
+// 토정비결은 제목 아래에 괘와 풀이 기간 두 줄이 있다. 긴 첫 문장도 그 위에 맞춘다.
+export function cardTitleLines(ctx, title, maxW, kind) {
+  const english = isEnglish();
+  let size = english ? 46 : 54;
+  const limit = english ? 5 : 4;
+  let lines;
+  do {
+    ctx.font = `700 ${size}px ${DISPLAY}`;
+    lines = wrap(ctx, title, maxW);
+    if (kind !== 'tojeong') return lines.slice(0, 3);
+    if (lines.length <= limit) return lines;
+    size -= 2;
+  } while (size >= 32);
+  const visible = lines.slice(0, limit);
+  const words = visible.pop().split(' ');
+  while (words.length && ctx.measureText(words.join(' ') + '…').width > maxW) words.pop();
+  return [...visible, words.join(' ') + '…'];
+}
+
+export async function drawCard(data, kind) {
   try { await Promise.all([document.fonts.load(`700 120px ${DISPLAY}`), document.fonts.load(`500 40px ${BODY}`), document.fonts.load('900 60px "Noto Serif KR"')]); } catch (e) { /* 기본 글꼴로 그림 */ }
   const W = 1080, H = 1350, M = 64;
   const cv = document.createElement('canvas');
@@ -50,8 +69,8 @@ export async function drawCard(data) {
   while (ctx.measureText(data.big).width > maxW && size > (isEnglish() ? 32 : 64)) { size -= 6; ctx.font = `700 ${size}px ${DISPLAY}`; }
   ctx.fillStyle = C.accent; ctx.fillText(data.big, x, y);
   y += 96;
-  ctx.fillStyle = C.ink; ctx.font = `700 ${isEnglish() ? 46 : 54}px ${DISPLAY}`;
-  for (const l of wrap(ctx, data.title, maxW).slice(0, 3)) { ctx.fillText(l, x, y); y += isEnglish() ? 62 : 74; }
+  ctx.fillStyle = C.ink;
+  for (const l of cardTitleLines(ctx, data.title, maxW, kind)) { ctx.fillText(l, x, y); y += isEnglish() ? 62 : 74; }
   if (data.subtitle) {
     ctx.font = `500 38px ${BODY}`;
     for (const line of wrap(ctx, data.subtitle, maxW)) { ctx.fillText(line, x, y); y += 52; }

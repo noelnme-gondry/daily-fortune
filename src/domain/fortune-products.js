@@ -4,6 +4,22 @@ import { READING_CHAPTERS } from './premium-reading.js';
 const BOOK_PRICE = 990;
 export const EDITION_EXTRA = 500;
 
+// 구판에 없는 응답 필드는 비교하지 않는다. 결제 준비 응답의 금액과 번호는 반드시 있어야 한다.
+export function matchesNewOrder(order, input, amount) {
+  if (typeof order?.id !== 'string' || !order.id.trim() || order.status !== 'PENDING' || order.canPay === false) return false;
+  const quantity = input.quantity ?? 1;
+  const expected = {
+    productId: input.productId, amount, quantity, credits: quantity > 1,
+    targetYear: input.targetYear ?? null, tojeongYear: input.tojeongYear ?? null,
+  };
+  return Object.entries(expected).every(([key,value]) => !Object.hasOwn(order,key) || order[key] === value);
+}
+
+export function matchesPayment(payment, orderId, amount) {
+  return typeof orderId === 'string' && !!orderId.trim() && payment?.orderId === orderId &&
+    Number.isSafeInteger(amount) && amount > 0 && payment.amount === amount;
+}
+
 // 판매 화면과 주문 API가 같은 설정을 사용한다. 기존 복구 설정은 명시적인 활성화보다 우선한다.
 export function questionProductsEnabled(env) {
   const mode = env.FORTUNE_QUESTION_PRODUCTS ?? (env.RAILWAY_ENVIRONMENT_NAME === 'production' ? '1' : '0');

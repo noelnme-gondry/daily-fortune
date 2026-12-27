@@ -242,6 +242,16 @@ const tagOf = (m) => {
 };
 const tone = (s) => (s >= 75 ? 'best' : s >= 62 ? 'good' : s >= 48 ? 'mid' : 'low');
 
+export function laterMoveSummary(years, recommendedYear) {
+  const later = years.filter(row => row.y > recommendedYear);
+  if (!later.length) return `추천한 달이 속한 ${recommendedYear}년이 표의 마지막 해입니다. 이후 연도는 이 표에서 비교할 수 없습니다.`;
+  const peak = Math.max(...later.map(row => row.move));
+  const winners = later.filter(row => row.move === peak).map(row => row.y + '년');
+  const score = winners.length > 1 ? `공동 ${peak}점` : `${peak}점`;
+  const top = `추천한 달이 속한 ${recommendedYear}년 이후, 표에서 옮기기 점수가 가장 높은 해는 ${winners.join('·')}(${score})입니다.`;
+  return peak >= 60 ? top : top + ' 다만 이 기간에는 옮기기 기운이 뚜렷한 해가 없습니다.';
+}
+
 export function careerBook(c, person, today) {
   const r = careerDeep(c, today),
     { main } = r,
@@ -295,7 +305,6 @@ export function careerBook(c, person, today) {
       : '<td class="is-empty">시간<br>모름</td>';
   const bestY = [...r.years].sort((a, b) => b.move - a.move)[0],
     bestR = [...r.years].sort((a, b) => b.rise - a.rise)[0];
-  const nextY = [...r.years].filter((y) => y.y > main.start.y).sort((a, b) => b.move - a.move)[0];
   const mainY = r.years.find((y) => y.y === main.start.y);
   const lone =
     mainY && mainY.move < 60 && !weak
@@ -391,9 +400,9 @@ ${page(
   'years',
   7,
   '이번을 놓치면',
-  '앞으로 여섯 해를 나란히 놓고 봅니다.',
+  `‘${LABEL.both.name.replace('달', '해')}’는 옮기기와 인정받기 점수가 함께 높은 해입니다.`,
   `<table class="d-years"><thead><tr><th>해</th><th>옮기기</th><th>인정받기</th><th>어떤 해인가</th></tr></thead><tbody>${r.years.map((y) => `<tr${y === bestY ? ' class="is-main"' : ''}><th>${y.y}년</th><td><b class="t-${tone(y.move)}">${y.move}</b></td><td><b class="t-${tone(y.rise)}">${y.rise}</b></td><td>${LABEL[label(y.move, y.rise)].name.replace('달', '해')}</td></tr>`).join('')}</tbody></table>
-${lone ? `<p>${lone}</p>` : ''}<p>${nextY.move >= 60 ? `이번 기회를 넘기면 다음으로 눈여겨볼 해는 <b>${nextY.y}년</b>입니다.` : `이 뒤로는 옮기는 기운이 뚜렷한 해가 바로 오지 않습니다. 이번 기회를 조금 더 무게 있게 보세요.`} ${bestR.y === bestY.y ? `${bestY.y}년은 옮기기와 인정받기가 함께 가장 높은 해입니다.` : `자리를 지키며 가장 크게 인정받을 해는 <b>${bestR.y}년</b>입니다.`}</p>
+${lone ? `<p>${lone}</p>` : ''}<p>${esc(laterMoveSummary(r.years, main.start.y))} 표 전체에서 인정받기 최고점은 <b>${bestR.y}년(${bestR.rise}점)</b>입니다.</p>
 ${d ? `<h3>지금 지나는 10년</h3><p>${d.startYear}년부터 ${d.startYear + 9}년까지는 ${pillarLabel(d)} 대운입니다. ${DAEUN_WORK[tenGod(c.dm, BR_MAIN[d.b])]}</p>` : ''}${nx && nx.startYear - r.years[0].y <= 6 ? `<h3>${nx.startYear}년에 흐름이 바뀝니다</h3><p>이때부터 ${pillarLabel(nx)} 대운이 시작됩니다. ${DAEUN_WORK[tenGod(c.dm, BR_MAIN[nx.b])]}</p>` : ''}
 <div class="d-end"><b>일정을 정하기 전에</b><p>새 직장의 역할과 조건을 서면으로 확인한 뒤 지금 자리와 비교하세요.</p></div><p class="d-note">사주는 오래된 해석 체계이며 합격이나 연봉을 보장하지 않습니다. 계약 조건과 생활비는 따로 확인하고 정하세요.</p>`,
 )}

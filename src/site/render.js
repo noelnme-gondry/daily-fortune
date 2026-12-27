@@ -1,4 +1,5 @@
 import { editionIds } from '../content/editions.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 // 사이트 렌더러: 경로 → HTML. 빌드(정적 생성), 개발 서버, 운영 서버가 모두 이 모듈을 쓴다.
 import { todayKST, isoDate, ANIMAL_SLUG, STEM_SLUG, TG_SLUG, EL_SLUG, sexagenary, iljuSlug, pillarKo, pillarH, pillarLabel, yearPillar, ANIMAL } from '../engine/index.js';
 import { SINSAL, ILJU_TAG, SIPSIN, GLOSSARY } from '../content/knowledge.js';
@@ -23,7 +24,7 @@ import { config } from './config.js';
 import { withLanguage } from '../i18n/runtime.js';
 import { languagePath } from './locale.js';
 import { CONTENT_BASE_DATE, LATEST_CONTENT_DATE, contentModified, retainedYears } from './content-revisions.js';
-import { tr, isEnglish } from '../i18n/runtime.js';
+import { tr } from '../i18n/runtime.js';
 import { READING_GUIDES } from '../content/reading-guides.js';
 import { guidesHub, readingGuide } from './pages/guides.js';
 
@@ -57,12 +58,13 @@ function routeTable(ctx) {
   for (const yr of years.filter(year => year <= y)) add(`/year/${yr}/`, (c) => tools.yearPage(yr, c), { p: 0.9, introduced: `${yr}-01-01` });
   add(`/year/${y + 1}/`, (c) => tools.nextYearPage(y + 1, c), { p: 0.8, introduced: `${y}-01-01` });
   const paidPage = (id, year = y) => c => {
+    const price = fortuneProduct(id === 'compatibility' ? id : 'bundle').price;
     const product = productPage(id === 'compatibility' ? id : 'bundle', c, year);
     const name = { tojeong: tr(`${year}년 토정비결`, `${year} Tojeong`), lifetime: tr('평생 사주', 'Lifetime saju'), compatibility: tr('사주 궁합', 'Saju compatibility') }[id];
     return {
       ...product, path: c.path,
-      title: id === 'compatibility' ? tr('두 사람의 사주 궁합 · 990원', 'Two-person saju compatibility · KRW 990') : tr(`${name} | 내 운세책 990원`, `${name} | Personal fortune book`),
-      description: tr(`${name}의 풀이 예시와 구매 방법을 확인하세요. ${id === 'compatibility' ? '두 사람의 상세 궁합은 990원입니다.' : '타고난 사주·평생의 인생 흐름·연간 운세·토정비결을 990원에 한 권으로 받습니다.'}`, `Explore ${name} and its Korean reading. ${id === 'compatibility' ? 'A two-person reading costs KRW 990.' : 'One KRW 990 fortune book covers your natal chart, life cycles, an annual reading and Tojeong.'}`),
+      title: id === 'compatibility' ? tr(`두 사람의 사주 궁합 · ${price}원`, `Two-person saju compatibility · KRW ${price}`) : tr(`${name} | 내 운세책 990원`, `${name} | Personal fortune book`),
+      description: tr(`${name}의 풀이 예시와 구매 방법을 확인하세요. ${id === 'compatibility' ? `두 사람의 상세 궁합은 ${price}원입니다.` : '타고난 사주·평생의 인생 흐름·연간 운세·토정비결을 990원에 한 권으로 받습니다.'}`, `Explore ${name} and its Korean reading. ${id === 'compatibility' ? `A two-person reading costs KRW ${price}.` : 'One KRW 990 fortune book covers your natal chart, life cycles, an annual reading and Tojeong.'}`),
       supplement: id === 'tojeong' ? yearGuide(year, c, c.path) : '',
       body: product.body + (id === 'lifetime' ? lifetimeExample(c.today, 'report-start') : id === 'compatibility' ? compatibilityExample(c.today, 'report-start') : tojeongYearReference(year)),
     };
@@ -70,15 +72,7 @@ function routeTable(ctx) {
   // 판매 모드에서도 올해·내년 토정비결은 무료 맛보기(내 괘·총운·음력 1월) 계산기를 연다.
   add('/tojeong/', tojeongPage, { p: 0.9 });
   for (const yr of years.filter(yr => yr !== y)) add(`/tojeong/${yr}/`, (c) => tojeongPage(c, yr), { p: 0.8 });
-  // 판매 모드: 평생 사주는 기질·오행·지금 대운까지 무료로 보여 주고 나머지는 운세책으로 잇는다.
-  const lifetimePreview = (c) => {
-    const page = tools.lifetime(c, { preview: true });
-    if (isEnglish()) return page;
-    return { ...page,
-      title: '평생 사주 무료 보기 — 타고난 기질과 지금의 대운',
-      description: '생년월일시로 타고난 기질, 오행의 균형, 지금 지나는 10년 대운을 무료로 봅니다. 재물·애정·건강과 평생 대운 풀이는 990원 운세책 PDF에 담겨 있습니다.' };
-  };
-  add('/lifetime/', ctx.cfg.paidReadings ? lifetimePreview : tools.lifetime, { p: 0.9 });
+  add('/lifetime/', tools.lifetime, { p: 0.9 });
   add('/compatibility/', ctx.cfg.paidReadings ? paidPage('compatibility') : tools.compatibility, { p: 0.9 });
   add('/life-story/', tools.story, { p: 0.9 });
   add('/saju-ranking/', tools.rank, { p: 0.9 });

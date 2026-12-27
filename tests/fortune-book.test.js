@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { buildChart } from '../src/engine/chart.js';
 import { day } from '../src/engine/index.js';
 import { yearBook } from '../src/engine/book.js';
-import { editYear, bestDays } from '../src/domain/book-edit.js';
+import { editYear, bestDays, dayTones } from '../src/domain/book-edit.js';
 import { bundleBook, dressBook } from '../src/server/bundle-book.js';
 import { createFortuneReport } from '../src/server/fortune-report.js';
+import { orderPdfName } from '../src/server/group-pdf.js';
 import { tojeongPlain } from '../src/domain/tojeong-plain.js';
 import { READINGS } from '../src/content/tojeong-readings.js';
 import { withLanguage } from '../src/i18n/runtime.js';
@@ -13,6 +14,27 @@ import { createSite } from '../src/site/render.js';
 
 const today = { y: 2026, m: 12, d: 2 };
 const person = { name: '책 검증', y: 1991, m: 7, d: 21, calendar: 'solar', gender: 'F', timeMode: 'exact', time: '09:15' };
+
+test('운세책 달력 · 3부의 연도와 일수, 경계 동점이 포함된 강조 날짜를 그대로 안내한다', () => {
+  const birth = { name:'가상봄', calendar:'solar', y:1993, m:6, d:7, gender:'F', timeMode:'branch', timeBranch:'n0' };
+  for (const [year, tojeongYear, total, good, low] of [[2028,2028,366,59,59],[2027,2027,365,55,58],[2028,2027,366,59,59]]) {
+    const report = createFortuneReport({productId:'bundle', targetYear:year, tojeongYear, people:[birth], privacyConsent:true}, {y:year-1,m:12,d:26});
+    const html = report.reports.book;
+    const toc = html.split('id="toc"')[1].split('</nav>')[0];
+    assert.ok(toc.includes(year+'년 '+total+'일'), toc.match(/href="#year-calendar".*?<\/a>/)?.[0]);
+    assert.ok(html.includes(year+'년 점수'));
+    assert.equal(html.split(year+'년 좋은 날').length - 1, 7);
+    assert.doesNotMatch(html, /올해 (점수|좋은 날|하루하루)/);
+    const calendar = html.split('id="year-calendar"')[1].split('</section>')[0];
+    assert.ok(calendar.includes(year+'년') && calendar.includes('약 15%') && calendar.includes('경계 점수'));
+    const days = dayTones(yearBook(buildChart(birth),year).days);
+    assert.equal(days.length,total);
+    assert.equal(days.filter(x=>x.tone==='good').length, good);
+    assert.equal(days.filter(x=>x.tone==='low').length, low);
+    const labels = [...calendar.matchAll(/aria-label="([^"]+)"/g)].map(m=>m[1]);
+    assert.deepEqual(labels, days.filter(x=>x.tone).map(x => x.m+'월 '+x.d+'일 · '+(x.tone==='good'?'힘이 실리는 날':'쉬어 갈 날')));
+  }
+});
 
 for (const [area, name] of [['career', '직장운'], ['love', '연애운'], ['study', '학업·문서운']]) test(`결제 전 ${name} 한 쪽은 운세책 3부에 실리는 카드 원문 하나만 사용한다`, () => {
   const input = { productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2027, privacyConsent: true };
@@ -26,6 +48,36 @@ for (const [area, name] of [['career', '직장운'], ['love', '연애운'], ['st
   assert.equal(third.split(passage).length - 1, 1);
   assert.equal((third.match(/<article class="book-month-card /g) || []).length, 12);
   assert.equal(paid.excerpt, undefined);
+});
+
+test('운세책 시각과 연도 · 시주 사용 범위, 표지와 파일 이름을 같은 기준으로 표시한다', () => {
+  const birth = { name:'가상봄', calendar:'solar', y:1993, m:6, d:7, gender:'F' };
+  for (const time of [{noTime:true},{timeMode:'exact',time:'14:30'},{timeMode:'branch',timeBranch:'7'}]) {
+    for (const tojeongYear of [2026,2027]) {
+      const report = createFortuneReport({productId:'bundle',targetYear:2027,tojeongYear,people:[{...birth,...time}],privacyConsent:true},today);
+      const book = report.reports.book;
+      const cover = book.split('</header>')[0];
+      const section = book.split('id="tojeong-together"')[1].split('id="tojeong-year"')[0];
+      const years = tojeongYear===2027?'2027년':'연간 2027년 · 토정비결 2026년';
+      assert.ok(cover.includes(`<title>가상봄의 운세 · ${years}</title>`));
+      assert.ok(cover.includes(`토정비결</dt><dd>${tojeongYear}년 · ${tojeongYear===2027?'662':'223'}괘`));
+      if (time.noTime) {
+        assert.match(section,/여섯 글자/);
+        assert.match(section,/시주.*제외/);
+        assert.doesNotMatch(section,/여덟 글자|태어난 시까지/);
+        if (tojeongYear===2027) assert.match(section,/사주\(60점\).*662괘/);
+      } else {
+        assert.match(section,/여덟 글자/);
+        assert.doesNotMatch(section,/시주.*제외/);
+      }
+      assert.equal(section.includes('달끼리 겹쳐 보지 않습니다'),tojeongYear!==2027);
+      const order = {...report.normalized, title:report.title,reports:report.reports};
+      assert.equal(orderPdfName(order),`가상봄의 운세책 · ${years}.pdf`);
+      assert.equal(orderPdfName({...order,tojeongYear:undefined}), '가상봄의 운세책 · 연간 2027년.pdf');
+      assert.equal(orderPdfName({...order,title:'연애운 강화판',reports:{book:'<main data-book-version="edition-1"></main>'}}),'연애운 강화판.pdf');
+      assert.equal(orderPdfName({...order,title:'예전 묶음',reports:{annual:'구판'}}),'예전 묶음.pdf');
+    }
+  }
 });
 
 test('운세책은 표지·목차와 네 파트를 담고 목차의 모든 링크가 책 안의 위치로 이어진다', () => {

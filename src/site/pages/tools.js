@@ -1,5 +1,6 @@
 import { bundleYear } from '../../domain/book-edition.js';
 import { fortuneProduct } from '../../domain/fortune-products.js';
+import { lifetimeAccess } from '../../content/lifetime-access.js';
 import { bookPromotion } from '../book-promotion.js';
 import { groupedLinks } from '../purpose-navigation.js';
 import { myodHome } from '../myod.js';
@@ -18,13 +19,13 @@ import { BR_H, ANIMAL_SLUG } from '../../engine/core.js';
 import { esc, faqBlock, faqLd, disclosure } from '../util.js';
 import { adSlot } from '../layout.js';
 import { birthTimeHint, displayNameField, personFields } from '../birth-form.js';
-import { dayExample, manseExample, yearExample, lifetimeExample, compatibilityExample, homeReadingPreview } from '../public-examples.js';
+import { dayExample, periodExample, manseExample, yearExample, lifetimeExample, compatibilityExample, homeReadingPreview } from '../public-examples.js';
 import { playExample, homeStoryPreview } from '../play-examples.js';
 import { yearGuide } from '../year-guide.js';
 import { nextTools } from '../tool-navigation.js';
 import { dayBox, weekBox, monthBox, monthCalendarLink } from '../period-boxes.js';
 import { PERIOD_SCORE_LIMITS } from '../../engine/fortune.js';
-import { guideLinks, periodExample } from './guides.js';
+import { guideLinks } from './guides.js';
 import { zodiacScoreComparison } from '../zodiac-comparison.js';
 import { dailyEvidence, newYearEvidence } from '../forecast-evidence.js';
 
@@ -73,15 +74,50 @@ const HOW = {
   rank: [siteText('여덟 글자를 오행 균형·일간 강약·용신의 힘·길신·합·충형·특수 신살 7개 항목으로 점수화합니다.'), siteText('가능한 모든 사주 518,400가지(시간 모름 43,200가지)를 같은 규칙으로 미리 계산해 두었습니다.'), siteText('내 점수보다 높은 사주 수 + 1이 내 순위이며, 항목별 점수는 전체 평균과 비교해 근거로 보여 줍니다.'), siteText('재물·명예·매력·건강·지혜 분야 점수도 같은 방식으로 백분위를 냅니다.')],
   manseryeok: [siteText('년주: 입춘 절입 시각 기준'), siteText('월주: 매달 절입 시각 기준'), siteText('일주: 60일 주기 일진'), siteText('시주: 동경 127.5° 평균태양시. 현행 한국 표준시·서머타임 미적용 기준으로 30분 보정, 밤 11시 30분부터 다음 날 자시'), siteText('시진 선택: 출생일의 표준시·서머타임에 맞춘 시계 기준 구간의 가운데 시각으로 계산')],
 };
-function howBlock(mode) {
-  return `<section class="prose how"><h2>${siteText("이렇게 계산합니다")}</h2><ol>${HOW[mode].map((t) => `<li>${esc(siteText(t))}</li>`).join('')}</ol><p><a href="/about/">${siteText("계산 규칙 전체 보기")}</a></p></section>`;
+function howBlock(mode, steps = HOW[mode]) {
+  return `<section class="prose how"><h2>${siteText("이렇게 계산합니다")}</h2><ol>${steps.map((t) => `<li>${esc(siteText(t))}</li>`).join('')}</ol><p><a href="/about/">${siteText("계산 규칙 전체 보기")}</a></p></section>`;
+}
+function lifetimeHeader(title) {
+  const { freeLabel, bookLabel, freeScope, bookScope } = lifetimeAccess();
+  return `<header class="page-hero lifetime-intro"><h1>${esc(title)}</h1>
+    <p class="lead"><span><strong>${esc(freeLabel)}</strong> · ${esc(freeScope)}.</span> <span><strong>${esc(bookLabel)}</strong> · ${esc(bookScope)}.</span></p></header>`;
+}
+
+function lifetimeTool(ctx) {
+  const base = TOOLS.lifetime;
+  const question = tr('평생 운세는 어디까지 무료인가요?', 'What can I read for free?');
+  if (!ctx.cfg.paidReadings) {
+    const intro = tr('기질과 오행, 일과 재물, 인연과 건강, 10년 단위 대운과 앞으로 15년의 흐름을 무료로 살펴보세요.',
+      'Explore your traits, elements, work, money, relationships, well-being, ten-year cycles and the next fifteen years for free.');
+    return { ...base, intro, desc: tr(base.desc, intro), lead: `${intro} ${base.lead}`, faq: [{ q: question, a: intro }, ...base.faq] };
+  }
+  const { description } = lifetimeAccess();
+  return {
+    ...base,
+    h1: tr('평생 운세 무료 맛보기', 'Free lifetime saju preview'),
+    title: tr('평생 사주 무료 보기 — 타고난 기질과 지금의 대운', 'Free lifetime saju preview — Traits, elements and your current cycle'),
+    intro: description, desc: description, lead: description,
+    faq: [{ q: question, a: description }, ...base.faq.filter(item => !item.fullOnly)],
+    how: [...HOW.lifetime.slice(0, 2), tr('첫 대운의 시작 연도부터 10년씩 나눠 올해가 속한 구간을 보여 드립니다.',
+      'We count ten-year cycles from the first cycle’s start year and show the one that includes this year.')],
+  };
 }
 function related(items) {
   return `<div class="cards">${items.map((tool) => `<a class="card link-card" href="${tool.path}"><b>${esc(tool.nav)}</b><span>${esc(tool.desc)}</span></a>`).join('')}</div>`;
 }
 function relatedFor(path, ctx) {
   const mode = path.startsWith('/year/') ? 'year' : Object.keys(TOOLS).find(key => TOOLS[key].path === path);
-  return related(nextTools(mode, ctx.today));
+  const items = nextTools(mode, ctx.today).map(tool => tool.key === 'lifetime' ? lifetimeTool(ctx) : tool);
+  const pair = items.find(tool => tool.key === 'compatibility');
+  if (!pair || !ctx.cfg.paidReadings) return related(items);
+  const { price } = fortuneProduct('compatibility');
+  pair.nav = tr('두 사람의 사주 궁합', 'Saju compatibility for two');
+  pair.desc = tr(
+    `두 사람의 성격·애정·소통·경제·가정을 비교해요. 한국어 풀이와 PDF를 두 사람 합계 ${price}원에 볼 수 있어요.`,
+    `Compare personality, affection, communication, money and family. KRW ${price} covers both people and includes the reading and PDF in Korean.`,
+  );
+  return related(items) + `<p class="related-free"><a href="/tti/compatibility/">${tr('무료 띠 궁합 보기', 'Free zodiac compatibility')}</a>
+    <a href="/compatibility/#public-example">${tr('무료 궁합 예시 보기', 'Free compatibility example')}</a></p>`;
 }
 
 function webApp(tool, ctx) {
@@ -99,7 +135,7 @@ function toolPage(key, ctx, opts = {}) {
     week: tr('월요일부터 일요일까지, 한 주의 흐름을 읽어요.', 'Explore your week, Monday through Sunday.'),
     month: tr('한 달의 흐름과 날짜별 기운을 함께 살펴봐요.', 'See the month’s rhythm and daily scores.'),
     year: tr(`${opts.year}년의 큰 흐름과 열두 달의 변화를 읽어요.`, `Explore ${opts.year} and its twelve monthly readings.`),
-    lifetime: tr('타고난 성향과 10년마다 바뀌는 흐름을 살펴봐요.', 'Explore natal traits and ten-year cycles.'),
+    lifetime: t.intro,
     compatibility: tr('두 사람의 닮은 점과 다른 점을 읽어보세요.', 'Discover your similarities and differences.'),
     story: tr('내 사주를 아홉 장면의 캐릭터로 만나보세요.', 'Meet the nine characters of your life story.'),
     rank: tr('가능한 사주 조합 속 내 위치와 그 이유를 알아봐요.', 'Find your place among chart combinations, and why.'),
@@ -109,7 +145,7 @@ function toolPage(key, ctx, opts = {}) {
     path: t.path, title: t.title, description: t.desc, crumbs: opts.crumbs || [[t.nav, t.path]], section: t.path,
     tool: true, share: false, ld: [webApp(t, ctx), faqLd(faq)],
     supplement: `${opts.example || ''}${opts.guide || ''}${guideLinks()}${adSlot(ctx, 'inline')}`,
-    body: `<div class="calculator-intro">${hero(t.h1, intro)}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode === 'year' ? 'year' : mode)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
+    body: `<div class="calculator-intro">${mode === 'lifetime' && ctx.cfg.paidReadings ? lifetimeHeader(t.h1) : hero(t.h1, intro)}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode, t.how)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
   };
 }
 
@@ -132,7 +168,9 @@ export function tomorrow(ctx) {
 }
 export const week = (ctx) => toolPage('week', ctx, { top: weekBox(ctx.today), example: periodExample('week', ctx.today) });
 export const month = (ctx) => toolPage('month', ctx, { top: monthBox(ctx.today), example: periodExample('month', ctx.today) });
-export const lifetime = (ctx, opts = {}) => toolPage('lifetime', ctx, { example: lifetimeExample(ctx.today), ...opts });
+export const lifetime = (ctx) => toolPage('lifetime', ctx, {
+  example: lifetimeExample(ctx.today), preview: ctx.cfg.paidReadings, tool: lifetimeTool(ctx),
+});
 export const compatibility = (ctx) => toolPage('compatibility', ctx, {
   example: compatibilityExample(ctx.today),
   after: `<section class="prose"><h2>${siteText("띠 궁합만 빠르게 보고 싶다면")}</h2><p>${tr('태어난 해의 지지만 비교하는', 'For a comparison of birth-year branches, see the')} <a href="/tti/compatibility/">${siteText("띠 궁합표")}</a>. ${tr('전체 사주 궁합과 비교 범위가 다르며, 어느 쪽도 관계의 성공률을 뜻하지 않습니다.', 'Its scope differs from a full-chart comparison. Neither measures relationship success rates.')}</p></section>`,
@@ -218,7 +256,7 @@ export function home(ctx) {
     [TOOLS.today.path, TOOLS.today.nav, siteText('일진이 내 사주와 만나는 오늘의 7개 분야 점수')],
     [yearTool(y).path, yearTool(y).nav, siteText('올해 총운과 1~12월 월별 운세')],
     [`/year/${y + 1}/`, tr(`${y + 1}년 무료 신년운세`, `Free ${y + 1} New Year Fortune`), tr('생년월일 없이 보는 12띠 비교', 'Compare all 12 signs without entering a birth date')],
-    [TOOLS.lifetime.path, TOOLS.lifetime.nav, siteText('타고난 기질, 대운 흐름, 결혼·재물 시기')],
+    [TOOLS.lifetime.path, TOOLS.lifetime.nav, ctx.cfg.paidReadings ? lifetimeAccess().free : siteText('타고난 기질, 대운 흐름, 결혼·재물 시기')],
     [TOOLS.compatibility.path, TOOLS.compatibility.h1, siteText('평생 궁합, 조심할 점, 결혼 길일')],
     [TOOLS.tomorrow.path, TOOLS.tomorrow.nav, siteText('내일의 일진으로 미리 보는 하루')],
     [TOOLS.week.path, TOOLS.week.nav, siteText('요일별 점수와 분야별 최고의 요일')],

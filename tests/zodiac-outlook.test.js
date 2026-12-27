@@ -7,6 +7,39 @@ import { withLanguage } from '../src/i18n/runtime.js';
 const JARGON = /천간|지지|오행|육합|삼합|원진|합충|도화|역마|홍란|천희|본명년/;
 const START = { y: 2026, m: 10, d: 20 };
 
+test('출생연도별 생활 예시 · 한영 12띠 어린이와 60년 차이의 근거를 구분한다', () => {
+  const adult = /직장|회사|거래|대출|보증|연인|계약|재테크|금전|동업|업무|수익|매출|고객|정산|수입|지출|취업|이직|\b(?:work|business|guarantees?|loans?|office|money|salary|income|contracts?|career|colleagues?|client|finances?|partners?|investments?|payments?|budget|cash|promotion|workplace|partnerships?|job|debt)\b/i;
+  for (const lang of ['ko', 'en']) withLanguage(lang, () => {
+    let count = 0, young = 0;
+    for (let sign = 0; sign < 12; sign++) {
+      const { cohorts } = ttiYear(sign, 2027);
+      const examples = new Set();
+      count += cohorts.length;
+      for (const c of cohorts) {
+        const earlier = cohorts.find(p => p.birthYear === c.birthYear - 60);
+        if (earlier) {
+          assert.equal(c.pillarText, earlier.pillarText);
+          assert.equal(c.score, earlier.score);
+          assert.notEqual(c.text, earlier.text);
+        }
+        if (c.age >= 20) continue;
+        young++;
+        assert.doesNotMatch(c.text, adult);
+        const months = ttiMonths(sign, 2027, c.birthYear);
+        assert.equal(months.length, 12);
+        for (const row of months) {
+          assert.doesNotMatch(row.text, adult);
+          assert.ok(!examples.has(row.text), `${sign}/${c.birthYear}/${row.m}`);
+          examples.add(row.text);
+        }
+      }
+      assert.equal(new Set(cohorts.map(c => c.text)).size, cohorts.length);
+    }
+    assert.equal(count, 101);
+    assert.equal(young, 20);
+  });
+});
+
 test('띠 일간·월간은 생활 속 운과 행동을 먼저 설명하고 전문용어를 나열하지 않는다', () => {
   for (let t = 0; t < 12; t++) {
     for (let d = 0; d < 60; d++) {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildChart, day, fmtDate } from '../../src/engine/index.js';
+import { createSite } from '../../src/site/render.js';
 import { editProfile } from './helpers/profile.js';
 
 const profile = { gender: 'M', calendar: 'solar', y: 1990, m: 5, d: 17, time: '14:30' };
@@ -52,6 +53,89 @@ test('KST 자정을 지난 재계산은 새 날짜의 실제 점수와 공유 �
   await expect(page.locator('#tool')).toHaveAttribute('data-date', '2026-10-21');
   await expect(page.locator('#public-example')).toHaveAttribute('data-example-date', '2026-10-21');
   await expect(page.locator('section[aria-labelledby="today-birth-time-comparison"] p').first()).toContainText(fmtDate({ y: 2026, m: 10, d: 21 }));
+});
+
+test.describe('KST 기간 전환', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const prefix of ['/', '/en/']) for (const mode of ['today', 'tomorrow', 'week', 'month']) {
+    const path = prefix + mode + '/';
+    test(`${path} 공개 예시와 입력 중인 값, 제출 결과의 기준을 분리한다`, async ({ page, baseURL }) => {
+      test.setTimeout(60000);
+      await page.setViewportSize({ width: 320, height: 844 });
+      const instant = date => new Date(date + 'T00:05:00+09:00');
+      const server = date => createSite({ site: baseURL, now: instant(date).getTime(),
+        assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } }).render(path);
+      await page.clock.setFixedTime(instant('2026-12-26'));
+      await page.route(baseURL + path, route => route.fulfill({ contentType: 'text/html', body: server('2026-12-26') }));
+      await ready(page, path);
+      const panel = page.locator('.m-public-reading');
+      const summary = panel.locator(':scope > summary');
+      const year = page.locator('#a-y');
+      const event = async (date, type) => {
+        await page.clock.setFixedTime(instant(date));
+        await page.evaluate(name => (name === 'visibilitychange' ? document : window).dispatchEvent(new window.Event(name)), type);
+      };
+      const compare = async date => {
+        await expect(page.locator('#tool')).toHaveAttribute('data-date', date);
+        // 서버에서 새로 연 같은 날짜의 본문 전체와 링크를 대조한다.
+        const mismatches = await page.evaluate(html => {
+          const fresh = new DOMParser().parseFromString(html, 'text/html');
+          const read = node => node && JSON.stringify([node.dataset.exampleDate, node.textContent.replace(/\s+/g, ' ').trim(),
+            [...node.querySelectorAll('a')].map(a => a.getAttribute('href'))]);
+          return ['main .daybox', '#public-example', '[data-daily-evidence]'].filter(selector =>
+            read(document.querySelector(selector)) !== read(fresh.querySelector(selector)));
+        }, server(date));
+        expect(mismatches).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      };
+      await expect(panel).toHaveJSProperty('open', true);
+      await event('2026-12-28', 'pageshow');
+      await compare('2026-12-28');
+      await expect(panel).toHaveJSProperty('open', true);
+      const table = page.locator('#public-example .table-wrap[tabindex]').first();
+      await table.focus();
+      await event('2026-12-31', 'focus');
+      await compare('2026-12-31');
+      await expect(table).toBeFocused();
+      await summary.press('Enter');
+      await year.fill('1993');
+      await event('2027-01-01', 'visibilitychange');
+      await compare('2027-01-01');
+      await expect(year).toBeFocused();
+      await expect(year).toHaveValue('1993');
+      await expect(panel).toHaveJSProperty('open', false);
+      await expect(page.locator('[data-period-notice], #result .report-head')).toHaveCount(0);
+      const results = () => page.evaluate(() => window.growthEvents.filter(([, name]) => name === 'calc_result').length);
+      expect(await results()).toBe(0);
+      await fill(page);
+      await page.clock.setFixedTime(instant('2027-02-01'));
+      await submit(page);
+      await expect(page.locator('#result')).toBeVisible();
+      await summary.press('Enter');
+      await compare('2027-02-01');
+      await expect(panel).toHaveJSProperty('open', true);
+      await event('2027-03-01', 'focus');
+      await compare('2027-03-01');
+      await expect(summary).toBeFocused();
+      await expect(panel).toHaveJSProperty('open', true);
+      await expect(page.locator('[data-period-notice]')).toContainText('2027-03-01');
+      expect(await results()).toBe(2);
+      if (mode === 'week' || mode === 'month') await expect(page.locator('#result [data-reading-date="2027-03-01"]')).toHaveCount(1);
+      const copy = page.locator('#result [data-share="copy"]');
+      await copy.focus();
+      await event('2027-03-03', 'focus');
+      await expect(copy).toBeFocused();
+      expect(await results()).toBe(3);
+      await editProfile(page);
+      await year.fill('1988');
+      await event('2027-04-01', 'focus');
+      await compare('2027-04-01');
+      await expect(year).toBeFocused();
+      await expect(year).toHaveValue('1988');
+      await expect(page.locator('[data-period-notice]')).toHaveCount(0);
+      expect(await results()).toBe(3);
+    });
+  }
 });
 
 test('시각 공란은 오류 없이 시간 미상으로 계산한다', async ({ page }) => {

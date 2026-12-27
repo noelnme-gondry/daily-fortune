@@ -2,3 +2,23 @@
 export function bundleYear(today) {
   return today.y === 2027 && today.m <= 6 ? today.y : today.y + 1;
 }
+
+export const knownOrderYear = value => Number.isInteger(value) && value >= 1000 && value <= 9999;
+
+// 제목과 파일명에는 주문에 기록된 연도만 쓴다.
+export function bookYearLabel(targetYear, tojeongYear) {
+  if (knownOrderYear(targetYear) && targetYear === tojeongYear) return `${targetYear}년`;
+  return [knownOrderYear(targetYear) && `연간 ${targetYear}년`,
+    knownOrderYear(tojeongYear) && `토정비결 ${tojeongYear}년`].filter(Boolean).join(' · ');
+}
+
+// 무료 토정비결에서 운세책으로 넘기는 값은 4부의 기준 연도뿐이다.
+export const tojeongBookYears = today => [today.y, today.y + 1];
+export const tojeongBookPath = year => `/shop/bundle/?tojeongYear=${year}`;
+
+export function requestedTojeongYear(search, years) {
+  const query = new URLSearchParams(search);
+  const values = query.getAll('tojeongYear');
+  if (query.has('fresh') || values.length !== 1) return;
+  return years.find(y => String(y) === values[0]);
+}

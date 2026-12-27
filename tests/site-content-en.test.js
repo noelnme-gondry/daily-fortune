@@ -7,7 +7,7 @@ import { TOOLS, ABOUT, PRIVACY, HOME, SITE, MANSE_COPY, yearTool } from '../src/
 import { TIPS } from '../src/content/tips.js';
 import { UNKNOWN_TIME } from '../src/content/calculation-notes.js';
 import { parseShare } from '../src/site/pages/share.js';
-import { buildChart, day, week, month, year, COMPAT_HEADLINES } from '../src/engine/index.js';
+import { addDays, buildChart, day, week, month, year, COMPAT_HEADLINES } from '../src/engine/index.js';
 
 const snapshot = (lang, fn) => withLanguage(lang, () => JSON.parse(JSON.stringify(fn())));
 const englishStrings = (value, path = '') => {
@@ -35,6 +35,54 @@ test('Every English non-Tojeong page renders English text and metadata without t
   assert.match(site.page('/en/today/').body, /gye-hae/);
   assert.match(site.page('/en/saju/ohaeng/wood/').body, /Water generates Wood; Wood generates Fire/);
   assert.match(site.page('/en/manseryeok/').body, /Birth-country and birth-location corrections are not included/);
+});
+
+test('주간 공유 · 공개 해설 6명 × 6주를 두 언어에서 수신하고 임의 문구는 거절한다', () => {
+  const base = { y: 2026, m: 12, d: 26 };
+  const accepted = { ko: 0, en: 0 };
+  for (const lang of ['ko', 'en']) for (let i = 0; i < 6; i++) {
+    const chart = buildChart({ gender: i % 2 ? 'M' : 'F', calendar: 'solar', y: 1993 + i, m: 6, d: 7, time: null });
+    for (let j = 0; j < 6; j++) {
+      const { score, headline } = withLanguage(lang, () => week(chart, addDays(base, j * 7), { published: true }).overall);
+      const query = new URLSearchParams({ k: 'week', s: String(score), h: headline });
+      const card = withLanguage(lang, () => parseShare(query));
+      if (!card) continue;
+      accepted[lang]++;
+      assert.equal(card.title, headline);
+      assert.equal(card.tool, '/week/');
+      assert.equal(parseInt(card.big, 10), score);
+      assert.match(card.kicker, /기간 미상|period unknown/);
+      const other = withLanguage(lang === 'ko' ? 'en' : 'ko', () => parseShare(query));
+      assert.ok(other.title && other.title !== headline);
+      assert.equal(parseInt(other.big, 10), score);
+    }
+  }
+  assert.deepEqual(accepted, { ko: 36, en: 36 });
+  assert.equal(parseShare(new URLSearchParams({ k: 'week', s: '86', h: '허용하지 않은 자유 문구' })), null);
+});
+
+test('기간 공유 · 일간 점수 누락과 0점 구분, 주간 시작일과 월간 첫날 검증', () => {
+  const chart = buildChart({ gender: 'F', calendar: 'solar', y: 1993, m: 6, d: 7, time: null });
+  const date = { y: 2026, m: 12, d: 26 };
+  for (const lang of ['ko', 'en']) withLanguage(lang, () => {
+    const q = new URLSearchParams({ k: 'today', h: day(chart, date).overall.headline });
+    assert.equal(parseShare(q), null);
+    for (const s of ['', '  ', '101', '-1']) { q.set('s', s); assert.equal(parseShare(q), null); }
+    q.set('s', '0');
+    assert.equal(parseInt(parseShare(q).big, 10), 0);
+    for (const [k, result, d] of [['week', week(chart, date), '2026-12-28'], ['month', month(chart, date.y, date.m), '2026-12-01']]) {
+      const params = new URLSearchParams({ k, s: '83', h: result.overall.headline });
+      assert.match(parseShare(params).kicker, /기간 미상|period unknown/);
+      for (const bad of ['2026-12-26', '2026-02-31', 'invalid']) {
+        params.set('d', bad);
+        assert.equal(parseShare(params), null);
+      }
+      params.set('d', d);
+      const title = parseShare(params).kicker;
+      assert.match(title, k === 'week' ? /2026-12-28.*2027-01-03/ : /2026년 12월|2026-12/);
+      if (lang === 'en') assert.match(title, /^My /);
+    }
+  });
 });
 
 test('Approved shared headlines survive switching language in both directions', () => {

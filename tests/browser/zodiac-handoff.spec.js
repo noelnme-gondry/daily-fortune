@@ -1,7 +1,276 @@
 import { test, expect } from '@playwright/test';
 import { completeProfile } from './helpers/profile.js';
-import { fmtDate, parseISO } from '../../src/engine/index.js';
+import { ANIMAL_SLUG, fmtDate, parseISO } from '../../src/engine/index.js';
 import { withLanguage } from '../../src/i18n/runtime.js';
+import { createSite } from '../../src/site/render.js';
+
+test.describe('출생연도별 연령 안내', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const prefix of ['', '/en']) test(`320px ${prefix}/tti/2027/ 월지 목록과 월별 점수, 삼재 안내`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    for (const [slug, birth, samples] of [['sheep', '1991', [[3, 63], [5, 64]]], ['rabbit', '1987', [[6, 60], [12, 63]]]]) {
+      await page.goto(prefix + '/tti/2027/');
+      const rule = page.locator('[data-month-relations]');
+      await expect(rule).toBeVisible();
+      const note = await rule.innerText();
+      expect(note).toMatch(prefix ? /monthly score rankings/i : /월별 종합 점수 순위/);
+      const link = page.locator(`.zodiac-year-link[href$="/${slug}/"]`);
+      const row = await link.locator('xpath=ancestor::tr').locator('td small').innerText();
+      await link.press('Enter');
+      const select = page.locator('[data-cohort]');
+      await expect(select).toHaveAttribute('data-ready', 'true');
+      await expect(rule).toBeVisible();
+      await expect(rule).toHaveText(note);
+      const summary = page.locator('[data-month-relations] + .facts');
+      await expect(summary).toBeVisible();
+      const original = await summary.innerText();
+      for (const [month, score] of samples) {
+        await page.locator(`.sign-months button[data-month="${month}"]`).press('Enter');
+        const value = await page.locator('[data-monthly-flow] article:visible .num').innerText();
+        expect(parseInt(value, 10)).toBe(score);
+      }
+      await select.selectOption(birth);
+      await expect(page.locator('[data-month-basis]')).toContainText(birth);
+      await expect(page.locator('.sign-difference')).toContainText(birth);
+      expect(await summary.innerText()).toBe(original);
+      await expect(rule).toHaveText(note);
+      for (const text of await summary.locator('tbody tr:nth-child(2) td, tbody tr:nth-child(3) td').allTextContents()) {
+        expect(row).toContain(text);
+      }
+      const faq = await page.evaluate(() => {
+        const graph = JSON.parse(document.querySelector('head script[type="application/ld+json"]').textContent)['@graph'];
+        return graph.find(n => n['@type'] === 'FAQPage').mainEntity;
+      });
+      const questions = faq.filter(q => /월지|month branch|Samjae|삼재/i.test(q.name));
+      expect(questions).toHaveLength(2);
+      for (const q of questions) {
+        const answer = page.locator('.faq-item').filter({ hasText: q.name }).locator('p');
+        await expect(answer).toHaveText(q.acceptedAnswer.text);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      if (process.env.FORTUNE_QA_SHOTS && slug === 'sheep') {
+        await rule.evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await page.screenshot({ path: `${process.env.FORTUNE_QA_SHOTS}/320-month-${prefix ? 'en' : 'ko'}.png` });
+      }
+    }
+  });
+
+  for (const prefix of ['', '/en']) test(`320px ${prefix}/tti/2027/ 모든 띠의 연도별 본문과 월 선택`, async ({ page, baseURL }) => {
+    test.setTimeout(100000);
+    const site = createSite({ site: baseURL, now: Date.UTC(2026, 11, 26), assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== baseURL) return route.abort();
+      if (url.pathname.endsWith('/')) return route.fulfill({ contentType: 'text/html', body: site.render(url.pathname) });
+      return route.fallback();
+    });
+    let total = 0;
+    for (const slug of ANIMAL_SLUG) {
+      await page.goto(`${prefix}/tti/2027/${slug}/`);
+      await expect(page.locator('[data-cohort]')).toHaveAttribute('data-ready', 'true');
+      const result = await page.evaluate(() => {
+        const select = document.querySelector('[data-cohort]');
+        const cycle = document.querySelector('[data-cohort-cycle]');
+        const data = JSON.parse(document.querySelector('#tti-cohort-data').textContent);
+        const summary = document.querySelector('[data-month-relations] + .facts');
+        const original = summary.textContent;
+        const seen = new Set();
+        let count = 0;
+        for (const { value } of select.options) {
+          select.value = value;
+          select.dispatchEvent(new window.Event('change', { bubbles: true }));
+          if (!summary.isConnected || summary.textContent !== original) throw Error('month relations ' + value);
+          const c = data.cohorts[value];
+          const rows = c ? c.months : data.all;
+          const peer = c && [+value - 60, +value + 60].find(year => data.cohorts[year]);
+          if (Boolean(peer) === cycle.hidden || (peer && !cycle.textContent.includes(String(peer)))) throw Error('cycle ' + value);
+          if (c) {
+            if (seen.has(c.text) || !document.querySelector('[data-cohort-text]').textContent.includes(c.text)) throw Error('cohort ' + value);
+            seen.add(c.text);
+          }
+          const controls = document.querySelectorAll('.sign-months button[data-month]');
+          for (const b of controls) {
+            b.click();
+            const row = rows[Number(b.dataset.month) - 1];
+            const visible = document.querySelectorAll('[data-monthly-flow] article:not([hidden])');
+            if (visible.length !== 1 || b.getAttribute('aria-pressed') !== 'true' ||
+                visible[0].querySelector('p').textContent !== row.text ||
+                parseInt(visible[0].querySelector('.num').textContent, 10) !== row.score) throw Error('month ' + value + '/' + b.dataset.month);
+            count++;
+          }
+        }
+        return { count, overflow: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      expect(result.overflow).toBe(0);
+      total += result.count;
+    }
+    expect(total).toBe((101 + 12) * 12);
+  });
+});
+
+test.describe('띠별 자정 복귀', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const prefix of ['', '/en']) test(`띠별 복구 초점 · ${prefix}/tti/tomorrow/rat/`, async ({ page, baseURL }) => {
+    const width = prefix ? 1440 : 320;
+    await page.setViewportSize({ width, height: prefix ? 900 : 568 });
+    const url = prefix + '/tti/tomorrow/rat/';
+    const clock = day => new Date(Date.UTC(2026, 11, day, 14, 59));
+    let day = 26, fail = true, release, hold;
+    await page.clock.setFixedTime(clock(day));
+    await page.route('**/*', async route => {
+      const { origin, pathname } = new URL(route.request().url());
+      if (origin !== baseURL) return route.abort();
+      if (!pathname.endsWith('/')) return route.fallback();
+      if (pathname === url && route.request().resourceType() === 'fetch') {
+        await hold;
+        if (fail) return route.fulfill({ status: 503, body: 'unavailable' });
+      }
+      const site = createSite({ site: baseURL, now: clock(day).getTime(), assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } });
+      return route.fulfill({ contentType: 'text/html', body: site.render(pathname) });
+    });
+    await page.goto(url);
+    await page.locator('[data-zodiac-area=money]').first().press('Enter');
+    const offer = page.locator('[data-reading-target=overview]');
+    const warning = page.locator('[data-tti-warning]');
+    const retry = warning.getByRole('button');
+    const menu = page.locator(`.tti-nav a[href="${prefix}/tti/today/"]`);
+    const shift = async () => {
+      await expect(offer).toHaveAttribute('data-zodiac-handoff', 'money');
+      await offer.focus();
+      await offer.evaluate(a => a.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.clock.setFixedTime(clock(++day));
+      await page.evaluate(() => window.dispatchEvent(new window.Event('focus')));
+      await expect(offer).not.toHaveAttribute('href', /.+/);
+    };
+    await shift();
+    await expect(retry).toBeFocused();
+    await expect(warning).toContainText('2026-12-27');
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    expect(await retry.evaluate(b => {
+      const rect = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 2));
+    })).toBe(true);
+    if (process.env.FORTUNE_QA_SHOTS) await page.screenshot({ path: process.env.FORTUNE_QA_SHOTS + '/' + width + '-retry.png' });
+    fail = false;
+    await page.keyboard.press('Enter');
+    await expect(offer).toBeFocused();
+    await expect(offer).toHaveAttribute('data-reading-date-iso', '2026-12-28');
+    await expect(offer).toHaveAttribute('data-zodiac-handoff', 'money');
+    fail = true;
+    hold = new Promise(resolve => { release = resolve; });
+    await shift();
+    await menu.focus();
+    release();
+    await expect(retry).toBeVisible();
+    await expect(menu).toBeFocused();
+    fail = false;
+    hold = new Promise(resolve => { release = resolve; });
+    await retry.press('Enter');
+    await expect(retry).toHaveCount(0);
+    await menu.press('Enter');
+    await expect(page).toHaveURL(prefix + '/tti/today/');
+    release();
+    await expect(page.locator('.tti-list')).toBeVisible();
+    await expect(page.locator('[data-tti-content] h1')).toBeFocused();
+    await expect(warning).toHaveCount(0);
+  });
+  for (const prefix of ['', '/en']) for (const period of ['today', 'tomorrow']) {
+    test(`${prefix}/tti/${period}/ 목록과 상세, 실패 후 다시 시도`, async ({ page, baseURL }) => {
+      test.setTimeout(60000);
+      await page.setViewportSize(prefix ? { width: 1440, height: 900 } : { width: 320, height: 568 });
+      const path = `${prefix}/tti/${period}/`;
+      const times = [Date.UTC(2026, 11, 26, 14, 59), Date.UTC(2026, 11, 26, 15, 1), Date.UTC(2026, 11, 27, 15, 1)];
+      const sites = times.map(now => createSite({ site: baseURL, assets: { css: '/src/styles/main.css', js: '/src/client/main.js' }, now }));
+      let current = 0, fail = '';
+      const refreshed = [];
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.addInitScript(() => {
+        window.observed = [];
+        window.gtag = (type, event, data) => {
+          if (event === 'zodiac_personal_offer_view') window.observed.push(data);
+          if (event === 'calc_result') window.resultDate = data.reading_date;
+        };
+      });
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== baseURL) return route.abort();
+        if (!url.pathname.endsWith('/')) return route.fallback();
+        if (route.request().resourceType() === 'fetch') {
+          refreshed.push(url.pathname);
+          if (fail === '503') return route.fulfill({ status: 503, body: 'unavailable' });
+        }
+        return route.fulfill({ contentType: 'text/html', body: sites[fail === 'old' ? current - 1 : current].render(url.pathname) });
+      });
+      const resume = async index => {
+        current = index;
+        await page.clock.setFixedTime(new Date(times[index]));
+        await page.evaluate(() => {
+          window.dispatchEvent(new window.Event('pageshow'));
+          document.dispatchEvent(new window.Event('visibilitychange'));
+          window.dispatchEvent(new window.Event('focus'));
+        });
+      };
+      const fresh = async url => {
+        const html = sites[current].render(url);
+        const expected = await page.evaluate(html => {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          return { title: doc.title, lead: doc.querySelector('.m-daily .lead, .daybox-d').textContent,
+            scores: [...doc.querySelectorAll('.tti-row, .tti-reading-headline')].map(el => el.textContent.trim()) };
+        }, html);
+        await expect(page).toHaveTitle(expected.title);
+        await expect(page.locator('.m-daily .lead, .daybox-d').first()).toHaveText(expected.lead);
+        await expect(page.locator('.tti-row, .tti-reading-headline')).toHaveText(expected.scores);
+      };
+      await page.clock.setFixedTime(new Date(times[0]));
+      await page.goto(path);
+      const sign = page.locator('.sign-grid a[href$="/rat/"]');
+      await sign.focus();
+      await resume(1);
+      await fresh(path);
+      await expect(sign).toBeFocused();
+      expect(refreshed).toEqual([path]);
+      await sign.press('Enter');
+      const money = page.locator('[data-zodiac-area=money]').first();
+      await money.press('Enter');
+      const area = page.locator('[data-zodiac-handoff][data-reading-target=area]');
+      await expect(area).toHaveAttribute('data-zodiac-handoff', 'money');
+      await money.focus();
+      fail = period === 'today' ? '503' : 'old';
+      const oldDay = period === 'today' ? '2026-12-27' : '2026-12-28';
+      const newDay = period === 'today' ? '2026-12-28' : '2026-12-29';
+      await resume(2);
+      await expect(page.locator('[data-tti-warning]')).toContainText(oldDay);
+      await expect(area).not.toHaveAttribute('href', /./);
+      await expect(money).toBeFocused();
+      fail = '';
+      await page.locator('[data-tti-warning] button').press('Enter');
+      await fresh(path + 'rat/');
+      await expect(page.locator('[data-tti-warning]')).toHaveCount(0);
+      await expect(money).toBeFocused();
+      for (const target of ['area', 'overview']) {
+        const link = page.locator(`[data-zodiac-handoff][data-reading-target=${target}]`);
+        await expect(link).toHaveAttribute('data-reading-date-iso', newDay);
+        await expect(link).toHaveAttribute('data-zodiac-handoff', 'money');
+        await expect(link).toHaveAttribute('href', new RegExp('zodiac_date=' + newDay + '&zodiac_area=money'));
+      }
+      await area.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await expect.poll(() => page.evaluate(day => window.observed.filter(e => e.area === 'money' &&
+        e.reading_target === 'area' && e.reading_date === day).length, newDay)).toBe(1);
+      await resume(2);
+      expect(refreshed).toEqual([path, path + 'rat/', path + 'rat/']);
+      await area.press('Enter');
+      await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+      await expect(page.locator('.reading-handoff-note')).toContainText(withLanguage(prefix ? 'en' : 'ko', () => fmtDate(parseISO(newDay))));
+      await completeProfile(page);
+      await page.locator('#tool-form [type=submit]').click();
+      await expect(page.locator('#reading-money')).toBeFocused();
+      expect(await page.evaluate(() => window.resultDate)).toBe(newDay);
+      expect(errors).toEqual([]);
+    });
+  }
+});
 
 test('입력 중 한국 자정을 넘어도 띠별에서 선택한 날짜와 분야가 열리고 새로고침해도 유지된다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-27T14:59:00Z'));
@@ -13,8 +282,14 @@ test('입력 중 한국 자정을 넘어도 띠별에서 선택한 날짜와 분
   await page.getByRole('button', { name: '11월 28일 내 금전운 보기' }).click();
   await expect(page.locator('#reading-money')).toBeFocused();
   await expect(page.locator('#reading-summary')).toContainText('11월 28일');
+  await page.clock.setFixedTime(new Date('2026-11-29T01:00:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new window.Event('focus')));
+  await expect(page.locator('#reading-money')).toBeFocused();
+  await expect(page.locator('#reading-summary')).toContainText('11월 28일');
+  await expect(page.locator('[data-period-notice]')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#reading-summary')).toContainText('11월 28일');
+  await page.clock.setFixedTime(new Date('2026-11-27T15:01:00Z'));
   await page.goto('/tomorrow/?zodiac_date=2026-02-30&zodiac_area=money');
   await expect(page.locator('.reading-handoff-note')).toHaveCount(0);
   await expect(page.locator('#reading-summary')).toContainText('11월 29일');

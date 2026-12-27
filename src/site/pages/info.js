@@ -3,6 +3,7 @@ import { siteText } from '../copy.js';
 import { ABOUT, PRIVACY, SITE } from '../../content/pages.js';
 import { esc } from '../util.js';
 import { hero } from './tools.js';
+import { purchasePrivacy } from '../purchase-privacy.js';
 import { TOJEONG } from '../../content/tojeong.js';
 import { PUBLISHER } from '../../content/publisher.js';
 import { tr } from '../../i18n/runtime.js';
@@ -19,14 +20,11 @@ export function about(ctx) {
       ${publisherLinks()}<p class="note">${esc(ABOUT.note)}</p><p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p></article>`,
   };
 }
-function purchasePrivacy() {
-  return `<section class="prose" id="fortune-purchase"><h2>${tr('운세 상품 미리보기와 구매', 'Paid report previews and purchases')}</h2><p>${tr('미리보기와 구매 운세 생성에 동의하면 표시 이름·생년월일·달력·윤달 여부를 서버에서 처리합니다. 토정비결 단품을 제외한 사주 상품은 성별과 알고 있는 출생 시각도 사용합니다. 달력 비교를 홈에 저장하면 분야·비교 날짜·비교 기간 종료일이 이 브라우저에 보관됩니다. 홈에서 지울 수 있습니다. 구매 시 주문번호·상품·금액·승인 거래번호와 운세 파일을 보관하고 다시 읽기와 다운로드에 사용합니다. 카드 정보는 나이스페이가 처리하며 사이트에는 보관하지 않습니다.', 'With your consent, report previews process your display name, birth date, calendar and leap-month choice on our server. All readings except standalone Tojeong also use gender and birth time when known. Saving a date comparison stores its category, dates and end date in this browser. You can remove it on the home page. Purchased reports, order numbers, products, amounts and payment transaction IDs are retained for access and downloads. NICEPAY handles card details; this site does not store them.')}</p><p>${tr('구매 보관함은 임의의 구매자 식별자를 담은 HttpOnly 쿠키(fortune_buyer, 최대 1년)로 구분합니다. 쿠키를 삭제하면 주문 접근이 끊어지지만 서버 주문 기록은 삭제되지 않습니다. 주문·운세 보관 및 삭제 문의는 운영자에게 주문번호와 함께 요청해 주세요. 다운로드 파일에는 출생 정보가 포함됩니다.', 'The purchase library uses a random buyer identifier in an HttpOnly cookie (fortune_buyer, up to one year). Clearing cookies removes browser access but does not delete server orders. Contact the operator with your order number for retention and deletion requests. Downloaded reports contain birth details.')}</p></section>`;
-}
 export function privacy(ctx) {
   return {
     path: '/privacy/', title: PRIVACY.title, description: tr(`${SITE.name} 개인정보처리방침. 무료 계산기의 기기 처리와 운세 상품의 서버 처리·보관, 결제·쿠키·광고·방문 통계 범위를 안내합니다.`, `${SITE.name} privacy policy: browser calculations, paid reports, payments, cookies, advertising and analytics.`),
     crumbs: [[PRIVACY.h1, '/privacy/']], section: '/privacy/',
-    body: `<article class="article">${hero(PRIVACY.h1, tr('무료 계산기는 브라우저에서 처리합니다. 운세 상품 구매 시 서버 처리·보관과 광고·방문 통계의 범위를 아래에 설명합니다.', 'Free tools process birth details in your browser. Paid report previews and purchases use server processing and storage, as explained below.'))}${PRIVACY.sections.map((s) => `<section class="prose"><h2>${esc(s.h)}</h2><p>${esc(s.text)}</p></section>`).join('')}<section class="prose"><h2>${tr('상품 안내 이용 통계', 'Product navigation')}</h2><p>${tr('어떤 안내를 보고 상점이나 상품을 열었는지 확인하려고 현재 탭에 안내 위치와 이동 시각을 임시로 기록합니다. 이 기록에는 이름과 출생 정보를 넣지 않습니다.', 'To measure visits to the shop and product pages, we temporarily store the link placement and time of navigation in this tab. This record contains no name or birth details.')}</p></section>${purchasePrivacy()}${publisherLinks()}<p class="updated">${siteText("시행일 ")}${ctx.published} · ${tr('최종 수정', 'Last revised')} ${ctx.buildDate}</p></article>`,
+    body: `<article class="article">${hero(PRIVACY.h1, tr('무료 계산기는 브라우저에서 처리합니다. 운세 상품 구매 시 서버 처리·보관과 광고·방문 통계의 범위를 아래에 설명합니다.', 'Free tools process birth details in your browser. Paid report previews and purchases use server processing and storage, as explained below.'))}${PRIVACY.sections.map((s) => `<section class="prose"><h2>${esc(s.h)}</h2>${s.text.split('\n').map(line => `<p>${esc(line)}</p>`).join('')}</section>`).join('')}<section class="prose"><h2>${tr('상품 안내 이용 통계', 'Product navigation')}</h2><p>${tr('어떤 안내를 보고 상점이나 상품을 열었는지 확인하려고 현재 탭에 안내 위치와 이동 시각을 임시로 기록합니다. 이 기록에는 이름과 출생 정보를 넣지 않습니다.', 'To measure visits to the shop and product pages, we temporarily store the link placement and time of navigation in this tab. This record contains no name or birth details.')}</p></section>${purchasePrivacy()}${publisherLinks()}<p class="updated">${siteText("시행일 ")}${ctx.published} · ${tr('최종 수정', 'Last revised')} ${ctx.buildDate}</p></article>`,
   };
 }
 
@@ -35,7 +33,30 @@ export function contact(ctx) {
   return {
     path: '/contact/', title, description: tr(`Gondry Workshop이 운영하는 ${SITE.name}의 콘텐츠 오류, 계산 문제, 개인정보 문의 방법을 안내합니다.`, `Contact Gondry Workshop about ${SITE.name} content, calculation issues or privacy enquiries.`),
     pageType: 'ContactPage', section: '/contact/', crumbs: [[title, '/contact/']],
-    body: `<article class="article">${hero(title, tr(`${SITE.name}는 Gondry Workshop이 운영합니다. 결과를 읽다가 설명이 맞지 않거나 기능이 작동하지 않으면 아래 이메일로 알려주세요.`, `${SITE.name} is operated by Gondry Workshop. Email us if an explanation appears incorrect or a feature does not work.`))}${publisherLinks('/contact/')}<section class="prose"><h2>${tr('문제를 재현하는 데 필요한 정보', 'Information that helps reproduce an issue')}</h2><ul><li>${tr('문제가 있는 페이지 주소와 발생한 날짜', 'The page URL and date the issue occurred')}</li><li>${tr('기대했던 동작과 실제로 표시된 내용', 'What you expected and what appeared instead')}</li><li>${tr('브라우저 종류와 기기, 선택한 달력·시간 입력 방식', 'Browser, device, and calendar/time input options')}</li></ul><p>${tr('실제 생년월일시나 이름을 먼저 보내지 마세요. 가상 날짜에서도 재현되는지 확인해 주시면 좋습니다. 화면을 첨부할 때는 개인 정보를 가려주세요.', 'Please avoid sending your real birth details or name initially. Check whether fictional details reproduce the issue, and redact personal information in screenshots.')}</p></section><section class="prose"><h2>${tr('콘텐츠 수정과 개인정보 문의', 'Content corrections and privacy enquiries')}</h2><p>${tr('잘못된 문장이나 출처 문제는 해당 문장과 페이지 주소를 함께 알려주세요. 확인 후 콘텐츠와 계산 기준을 구분해 수정합니다. 기기에 저장한 출생 정보는 해당 브라우저의 저장된 정보 삭제 버튼이나 사이트 데이터 삭제로 지울 수 있습니다.', 'For a correction or source concern, include the sentence and page URL. We distinguish content changes from calculation-rule changes when reviewing it. Birth details stored on your device can be removed with the saved-details deletion button or your browser’s site-data controls.')}</p><p><a href="/privacy/">${tr('개인정보처리방침', 'Privacy policy')}</a> · <a href="/editorial/">${tr('작성·수정 기준', 'Editorial policy')}</a></p></section><p class="updated">${tr('최종 업데이트', 'Last updated')} ${ctx.buildDate}</p></article>`,
+    body: `<article class="article">${hero(title, tr(`${SITE.name}는 Gondry Workshop이 운영합니다. 주문과 결제, 서비스 이용 중 생긴 문제는 아래 이메일로 알려주세요.`, `${SITE.name} is operated by Gondry Workshop. Email us for help with an order, payment or site issue.`))}
+      ${publisherLinks('/contact/')}
+      <section class="prose" id="order-help" tabindex="-1">
+        <h2>${tr('주문·결제 문의', 'Order and payment help')}</h2>
+        <ul>
+          <li><strong>${tr('주문이 보이지 않을 때', 'Missing order')}</strong> ${tr('결제한 기기와 브라우저에서 구매 보관함을 열어 보세요. 쿠키를 지웠거나 기기를 바꿨다면 주문을 찾지 못할 수 있어요.', 'Open your purchase history on the device and browser used at checkout. Orders may be missing after you clear cookies or switch devices.')}</li>
+          <li><strong>${tr('중복 결제가 걱정될 때', 'Possible duplicate charge')}</strong> ${tr('다시 결제하지 마세요. 보관함의 주문 상태와 결제 알림을 대조하고, 승인 여부가 불분명하면 문의해 주세요.', 'Do not pay again. Compare the order status with your payment notifications. Contact us if the charge is still unclear.')}</li>
+          <li><strong>${tr('보고서가 열리지 않을 때', 'Report will not open')}</strong> ${tr('주문 상태를 먼저 확인하세요. 결제 완료라면 보관함에서 같은 책을 열고 본문을 다시 불러오세요. 계속 실패하면 문의해 주세요.', 'Check the order status first. If payment is confirmed, reopen the same report in your purchase history and retry loading it. Email us if it still fails.')}</li>
+        </ul>
+        <p>${tr('어떤 문제인지와 결제 시각·금액을 적어 주세요. 주문번호를 확인할 수 있다면 끝자리만 알려주세요. 번호가 없어도 문의할 수 있지만 주문 확인이나 복구를 보장할 수는 없습니다.', 'Describe the issue and include the payment time and amount. If available, include only the last few characters of the order number. You can ask without a number, but we cannot guarantee recovery.')}</p>
+        <p><strong>${tr('전체 결과 주소, 이름, 출생 정보, 카드 정보는 보내지 마세요.', 'Do not send the full result URL, names, birth details or card details.')}</strong> ${tr('화면을 첨부할 때도 가려 주세요.', 'Redact these details in screenshots too.')}</p>
+        <p class="help-paths"><a href="/shop/orders/">${tr('구매 보관함', 'Purchased reports')}</a><a href="/privacy/#fortune-purchase">${tr('구매 정보 보관 안내', 'Purchase privacy')}</a></p>
+      </section>
+      <section class="prose" id="device-data">
+        <h2>${tr('사이트 데이터를 지우기 전에', 'Before clearing site data')}</h2>
+        <p>${tr('쿠키나 사이트 데이터를 지우면 이 브라우저에서 구매한 운세에 접근할 수 없게 됩니다. 서버 주문 기록은 남습니다. 먼저 보관함에서 필요한 PDF를 내려받아 안전하게 보관하세요.', 'Clearing cookies or site data removes access to purchased reports in this browser. Server order records remain. Download any PDFs you need first and keep them private.')}</p>
+        <p>${tr('저장한 사람만 지우려면 마이페이지에서 해당 사람의 삭제를 선택하세요. 마이페이지의 ‘저장 정보 삭제 → 모두 삭제’는 저장한 사람과 최근 입력을 지우고 구매 내역과 토정비결 정보는 남깁니다.', 'To remove just one person, select Delete for that person in My page. Clear saved details → Delete all removes saved people and recent entries while keeping purchases and Tojeong data.')}</p>
+      </section>
+      <section class="prose"><h2>${tr('계산이나 화면 오류 제보', 'Reporting calculation or display issues')}</h2>
+        <p>${tr('공개 페이지 경로와 발생일, 기대한 동작과 실제 화면, 브라우저와 기기를 알려주세요. 계산 오류라면 가상 날짜로 재현한 달력과 시간 입력 방식을 적어 주세요.', 'Include the public page path, date, expected and actual behavior, browser and device. For calculation issues, describe the calendar and time options using a fictional date.')}</p></section>
+      <section class="prose"><h2>${tr('콘텐츠 수정과 개인정보 문의', 'Content corrections and privacy enquiries')}</h2>
+        <p>${tr('잘못된 문장이나 출처 문제는 해당 문장과 공개 페이지 경로를 함께 알려주세요. 확인 후 콘텐츠와 계산 기준을 구분해 수정합니다.', 'For a correction or source concern, include the sentence and public page path. We distinguish content changes from calculation-rule changes when reviewing it.')}</p>
+        <p><a href="/privacy/">${tr('개인정보처리방침', 'Privacy policy')}</a> · <a href="/editorial/">${tr('작성·수정 기준', 'Editorial policy')}</a></p>
+      </section><p class="updated">${tr('최종 업데이트', 'Last updated')} ${ctx.buildDate}</p></article>`,
   };
 }
 

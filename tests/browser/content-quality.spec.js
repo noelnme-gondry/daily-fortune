@@ -26,6 +26,39 @@ for (const width of [320, 768, 1440]) {
   });
 }
 
+for (const [width, prefix] of [[320, ''], [320, '/en'], [1440, '/en']]) {
+  test(`용어 사전 · 용어별 키보드 이동과 복귀 ${width} ${prefix || 'ko'}`, async ({page}) => {
+    await page.setViewportSize({width, height:width===320?568:900});
+    await page.goto(prefix+'/saju/glossary/');
+    const list=page.locator('.glossary');
+    const links=list.getByRole('link');
+    const names=await links.evaluateAll(nodes=>nodes.map(a=>a.firstChild.textContent.trim()));
+    expect(new Set(names).size).toBe(11);
+    await expect(list.locator('dt')).toHaveCount(30);
+    for (const name of names) await expect(list.getByRole('link',{name,exact:true})).toHaveCount(1);
+    for (let i=0;i<names.length;i++) {
+      const link = links.nth(i);
+      if (i===0) await link.focus(); else await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
+      await expect.poll(()=>link.evaluate(a=>{
+        const {left,top,width,height}=a.getBoundingClientRect();
+        return height>=44 && a.contains(document.elementFromPoint(left+width/2,top+height/2));
+      })).toBe(true);
+      if (i===0 || i===names.length-1) {
+        const path=await link.getAttribute('href');
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(new RegExp(path+'$'));
+        await expect(page.locator('main h1').first()).toBeVisible();
+        await page.goBack();
+        await expect(link).toBeFocused();
+      }
+    }
+    await page.keyboard.press('Shift+Tab');
+    await expect(links.nth(names.length-2)).toBeFocused();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1)).toBe(true);
+  });
+}
+
 test('JavaScript 없이도 가이드의 사례·계산 근거·문의 정보를 읽는다', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, locale: 'ko-KR', viewport: { width: 320, height: 900 } });
   await context.route('https://**/*', route => route.abort());

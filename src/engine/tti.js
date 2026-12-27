@@ -1,4 +1,5 @@
 import { READING_ACTIONS } from '../content/reading-actions.js';
+import { nextStepEn, youngYearText, youngMonthText } from '../content/zodiac-age.js';
 import { monthStory, periodTip } from '../domain/zodiac-period.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { term, animalName, elementName } from '../i18n/terms.js';
@@ -129,10 +130,16 @@ function annualReading(tti, y, peers) {
     const age = y - by;
     const topic = readingAction(zodiacFocus(rel, e, es), score, { factor: tg, cycle: y, identity: String(by) });
     const adjusted = clamp(Math.round(base + COHORT_W[tg]), 25, 96);
-    const opening = age<20 ? youngFocus[tg] : cohorts.some(c=>c.tg===tg) ? nextStep[tg] : TT.cohort[tg];
-    const focus = isEnglish() ? periodPractice(topic.id, by + '|' + y)
-      : periodTip(age<20 ? 'study' : zodiacFocus(rel, e, es), adjusted,{relation:factorTheme(rel),cohort:factorTheme(tg),element:['peer','expression','wealth','duty','learning'][e]},false,examples);
-    cohorts.push({ birthYear: by, pillar: bp, pillarText: pillarLabel(bp), age, tg, score: adjusted, text: `${isEnglish() ? TT.cohort[tg] : opening} ${focus}` });
+    let text;
+    if (age < 20) {
+      text = youngYearText(age, tg, youngFocus[tg]);
+    } else {
+      const opening = cohorts.some(c => c.tg === tg) ? tr(nextStep[tg], nextStepEn[tg]) : TT.cohort[tg];
+      const focus = isEnglish() ? periodPractice(topic.id, by + '|' + y)
+        : periodTip(zodiacFocus(rel, e, es), adjusted,{relation:factorTheme(rel),cohort:factorTheme(tg),element:['peer','expression','wealth','duty','learning'][e]},false,examples);
+      text = `${opening} ${focus}`;
+    }
+    cohorts.push({ birthYear: by, pillar: bp, pillarText: pillarLabel(bp), age, tg, score: adjusted, text });
   }
   const focus = zodiacReading({ rel, e, es, score, ...context });
   const headline = focus.headline;
@@ -239,7 +246,9 @@ export function ttiMonths(tti, y, birthYear = null) {
     const {rel,e,score,focus}=monthFacts(annual,mp,adjustment);
     const context = { cycle: y * 12 + m, offset: sceneOffset(tti, mp), identity: `zodiac-month|${birthYear ?? 'all'}` };
     let text;
-    if (!isEnglish()) {
+    if (cohort?.age < 20) {
+      text = youngMonthText(m, bandOf(score), cohort.age);
+    } else if (!isEnglish()) {
       text = edition[i];
     } else if (!seenFocus.has(focus)) {
       text = zodiacReading({ rel, e, score, ...context }).text;

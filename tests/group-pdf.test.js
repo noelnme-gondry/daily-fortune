@@ -4,7 +4,25 @@ import express from 'express';
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { buildMemberReports } from '../src/server/group-order.js';
-import { sendGroupZip, sendMemberPdf } from '../src/server/group-pdf.js';
+import { memberPdfName, sendGroupZip, sendMemberPdf } from '../src/server/group-pdf.js';
+
+test('가족 파일 이름은 주문에 실제로 남은 연도만 쓰고 동명 순번과 안전한 파일명을 유지한다', () => {
+  const old = { index:1, name:'가상봄', id:'private-order-id', y:1993 };
+  const one = { ...old, targetYear:2027 };
+  const same = { ...one, tojeongYear:2027 };
+  const mixed = { ...one, tojeongYear:2026 };
+  assert.equal(memberPdfName(old), '1. 가상봄 운세책.pdf');
+  assert.equal(memberPdfName(old, true), '1. 가상봄.pdf');
+  assert.equal(memberPdfName(one), '1. 가상봄 운세책 · 연간 2027년.pdf');
+  assert.equal(memberPdfName({ ...old, tojeongYear:2026 }, true), '1. 가상봄 · 토정비결 2026년.pdf');
+  assert.equal(memberPdfName(same), '1. 가상봄 운세책 · 2027년.pdf');
+  assert.equal(memberPdfName(mixed, true), '1. 가상봄 · 연간 2027년 · 토정비결 2026년.pdf');
+  assert.equal(memberPdfName({ ...mixed, name:'a/b\\c:\n' }), '1. a_b_c__ 운세책 · 연간 2027년 · 토정비결 2026년.pdf');
+  for (const inZip of [true, false]) {
+    const files = [same, mixed].flatMap(member => [1,2].map(index => memberPdfName({...member,index}, inZip)));
+    assert.equal(new Set(files).size, 4);
+  }
+});
 
 // PDF 단언을 끝낸 뒤에만 임시 서버를 정리한다. 테스트 제한 시간이 지나면
 // 열려 있는 요청도 취소해 HTTP 연결 대기 시간이 실제 실패 지점을 가리지 않도록 한다.
@@ -46,14 +64,14 @@ test('배포용 Linux Chromium으로 등록한 사람별 운세책을 순번 PDF
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-disposition'), /fortune-bundle-une-test-1-3\.zip/);
   const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
-  assert.deepEqual(Object.keys(files), ['1. 출력 검증.pdf', '2. 출력 검증.pdf', '3. 셋째.pdf']);
+  assert.deepEqual(Object.keys(files), ['1. 출력 검증 · 2027년.pdf', '2. 출력 검증 · 2027년.pdf', '3. 셋째 · 2027년.pdf']);
   for (const bytes of Object.values(files)) assert.equal(Buffer.from(bytes.subarray(0, 5)).toString(), '%PDF-');
-  assert.notDeepEqual(files['1. 출력 검증.pdf'], files['2. 출력 검증.pdf']);
+  assert.notDeepEqual(files['1. 출력 검증 · 2027년.pdf'], files['2. 출력 검증 · 2027년.pdf']);
   const range = unzipSync(new Uint8Array(await (await download('/zip?from=2&to=3')).arrayBuffer()));
-  assert.deepEqual(Object.keys(range), ['2. 출력 검증.pdf', '3. 셋째.pdf']);
+  assert.deepEqual(Object.keys(range), ['2. 출력 검증 · 2027년.pdf', '3. 셋째 · 2027년.pdf']);
   const one = await download('/one');
   assert.equal(one.headers.get('content-type'), 'application/pdf');
-  assert.match(decodeURIComponent(one.headers.get('content-disposition')), /3\. 셋째 운세책\.pdf/);
+  assert.match(decodeURIComponent(one.headers.get('content-disposition')), /3\. 셋째 운세책 · 2027년\.pdf/);
   assert.equal(Buffer.from(await one.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
 });
 

@@ -34,4 +34,4 @@ export const TOJEONG = bilingual({
 });
 
 // 공유 카드 제목: 총운의 첫 문장(괘사의 첫 구절)
-export const tojeongHeadline = (reading) => String(reading?.chongun || '').split(/(?<=[.!?])\s+/)[0].trim().slice(0, 80);
+export const tojeongHeadline = (reading) => String(reading?.chongun || '').split(/(?<=[.!?])\s+/)[0].trim();

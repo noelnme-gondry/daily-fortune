@@ -1,5 +1,5 @@
 import { editions, editionIds, isEdition } from '../content/editions.js';
-import { fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
+import { bundleId, fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { publicSamplePassages, sampleBirths } from './product-samples.js';
 import { editionSheets, editionSampleLabel } from './questions.js';
@@ -60,14 +60,24 @@ function poster(p, year) {
 export function questionCatalog(today) {
   const year = bundleYear(today);
   const products = ['bundle', ...editionIds, 'compatibility'].map(fortuneProduct);
+  const single = fortuneProduct(editionIds[0]).price;
+  const pairPrice = fortuneProduct(bundleId([editionIds[0]])).price.toLocaleString('ko-KR');
   return `<div class="reading-store">
     <header class="question-intro">
       <h1>유료 운세</h1>
       <a href="/shop/orders/">${uiIcon('book')}구매 보관함</a>
-      <p>운세책과 함께 고르면 <b>강화판은 한 권에 ${EDITION_EXTRA}원</b>이에요.</p>
+      <div class="print-prices">
+        <p>강화판 단품 ${single}원 <span>운세책에 추가하면 <b>권당 +${EDITION_EXTRA}원</b></span></p>
+        <p>운세책 ${products[0].price}원 + 강화판 1권 <strong>총 ${pairPrice}원</strong></p>
+        <small>한 사람의 운세책에만 추가할 수 있어요. 궁합은 별도예요.</small>
+      </div>
     </header>
     <nav class="print-index" aria-label="상품 바로가기">
-      ${products.map(p => `<a href="#read-${p.id}">${p.id === 'bundle' ? '운세책' : p.name.replace(' 강화판','')}</a>`).join('')}
+      <button type="button" hidden aria-label="이전 상품 보기" aria-controls="print-topics">‹</button>
+      <div id="print-topics">
+        ${products.map(p => `<a href="#read-${p.id}">${p.id === 'bundle' ? '운세책' : p.name.replace(' 강화판','')}</a>`).join('')}
+      </div>
+      <button type="button" hidden aria-label="다음 상품 보기" aria-controls="print-topics">›</button>
     </nav>
     <div class="question-list">${products.map(p => poster(p, year)).join('')}</div>
     ${products.map(p => preview(p,today)).join('')}

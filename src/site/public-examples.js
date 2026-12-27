@@ -3,7 +3,7 @@ import { isEnglish, tr } from '../i18n/runtime.js';
 import { siteText, siteValue } from './copy.js';
 // 공개 설명에만 쓰는 가상 입력. 개인 저장소·요청 매개변수를 읽지 않는다.
 // 결과를 전사하지 않고 실제 계산기와 같은 엔진으로 HTML을 생성한다.
-import { buildChart, day, addDays, isoDate, year, yearMonths, lifetime, compat, pillarLabel, TG, TG_SLUG } from '../engine/index.js';
+import { buildChart, day, addDays, isoDate, week, month, year, yearMonths, lifetime, compat, pillarLabel, TG, TG_SLUG } from '../engine/index.js';
 import { UNKNOWN_TIME } from '../content/calculation-notes.js';
 import { publishedDay } from '../domain/published-day.js';
 import { homePick } from '../domain/myod-home.js';
@@ -29,7 +29,7 @@ export function homeReadingPreview(date) {
     pick.copy = headline + ' ' + reason;
   }
   return `<section class="home-reading" aria-labelledby="home-reading-title" data-reading-example-date="${isoDate(date)}"${pick ? ` data-pick="${pick.key}" data-pick-tag="${pick.tag}" data-pick-copy="${esc(pick.copy)}"` : ''}>
-    <header><p class="note">${tr('출생 정보에 따른 오늘의 흐름', 'A reading from fictional birth details')}</p><h2 id="home-reading-title">${tr('오늘의 풀이를 먼저 만나보세요', 'A first look at today’s reading')}</h2><p class="home-reading-input">${esc(inputText(EXAMPLE_INPUT))}</p></header>
+    <header><p class="note">${tr('가상 인물 예시', 'Fictional example')}</p><h2 id="home-reading-title">${tr('오늘의 풀이를 먼저 만나보세요', 'A first look at today’s reading')}</h2><p class="home-reading-input">${esc(inputText(EXAMPLE_INPUT))}</p></header>
     <div class="home-reading-overview"><div><p class="note">${isoDate(date)}</p><h3>${esc(reading.overall.headline)}</h3></div><p class="home-reading-score"><b data-example-score>${reading.overall.score}</b><span>${tr('종합 점수', 'Overall score')}</span></p><p data-example-outlook>${esc(reading.overall.outlook)}</p></div>
     <dl class="home-reading-areas">${reading.cats.map((cat, i) => `<div><dt>${esc(cat.name)}<span class="num" data-example-area-score="${cat.key}">${cat.score}${tr('점', ' pts')}</span></dt><dd>${esc(stories ? stories[i].headline : cat.reading.outlook)}</dd></div>`).join('')}</dl>
     <p class="note">${tr('위 출생 정보를 기준으로 계산했습니다. 점수는 성공 확률을 뜻하지 않습니다.', 'This is a fictional example, not a user’s information. Enter your birth details for your own reading. Scores are not probabilities of success.')}</p>
@@ -69,6 +69,18 @@ export function compatibilityExample(date, target) {
     ${r.lines.map(line => `<p>${esc(line)}</p>`).join('')}
     <h3>${tr('읽는 방법', 'How to read it')}</h3><p>${tr('일간, 일지·월지·년지의 관계와 필요한 오행의 보완을 함께 비교합니다. 분야별 점수를 소통과 생활 방식의 차이를 살피는 질문으로 읽어보세요. 점수는 사랑의 크기나 결혼 성공률을 측정하지 않습니다.', 'The reading compares Day Masters, day/month/year branch relationships and element balance. Use the areas as prompts for discussing communication and everyday habits. Scores do not measure love or the probability of a successful marriage.')}</p>
     ${timeComparison(a, unknown, `<tr><th scope="row">${tr('종합 궁합', 'Overall compatibility')}</th><td>${r.total}</td><td>${comparison.total}</td></tr>`)}${modelScope(date)}${end(target)}`;
+}
+
+export function exampleTable(caption, headers, rows) {
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="${esc(caption)}"><table class="grid-table"><caption>${caption}</caption><thead><tr>${headers.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr><th scope="row">${row[0]}</th>${row.slice(1).map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+export const inputNote = (p) => `<p class="note">${tr('가상 입력 · 양력', 'Fictional input · solar calendar')} ${isoDate(p)} · ${p.time || tr('시간 모름', 'Time unknown')} · ${p.gender === 'M' ? tr('남성', 'Male') : tr('여성', 'Female')}. ${tr('한국에서 출생 당시 사용한 시계 시각입니다. 이용자 정보나 실제 인물의 사례가 아닙니다.', 'The clock time used in Korea at birth. These are not user details or a real person’s case.')}</p>`;
+
+export function periodExample(mode, date) {
+  const c = buildChart({ ...EXAMPLE_INPUT });
+  const r = mode === 'week' ? week(c, date, { published:true }) : month(c, date.y, date.m, { published:true });
+  const rows = r.days.map(d => [isoDate(d.date), pillarLabel(d.pillar), d.score]);
+  return `<section class="card box public-example" id="public-example" aria-labelledby="example-title" data-example-date="${isoDate(date)}"><p class="eyebrow">${tr('실제 엔진으로 계산한 가상 사례', 'Fictional case calculated by the current engine')}</p><h2 id="example-title">${mode === 'week' ? tr('이번 주 운세 계산 예시', 'Weekly worked example') : tr('이달의 운세 계산 예시', 'Monthly worked example')}</h2>${inputNote(EXAMPLE_INPUT)}<p>${esc(r.label)} · ${tr('종합', 'Overall')} <b data-example-overall>${r.overall.score}</b>${tr('점', ' points')}</p><p>${esc(r.overall.text)}</p>${exampleTable(tr('같은 입력의 날짜별 점수', 'Daily scores for the same chart'), [tr('날짜', 'Date'), tr('일진', 'Day pillar'), tr('점수', 'Score')], rows)}<h3>${tr('읽는 방법과 한계', 'How to read this and its limits')}</h3><p>${mode === 'week' ? tr('월요일부터 일요일까지 일별 원점수를 합쳐 주간 점수를 계산합니다. 표의 최종 일별 점수를 단순 평균한 값과는 다를 수 있습니다.', 'Weekly scores aggregate raw daily values from Monday to Sunday. They can differ from the simple average of the final daily scores in this table.') : tr('그달 15일의 대표 월운 60%, 그달 일진 평균 25%, 세운 15%를 반영합니다. 표는 날짜별 일간 점수이므로 표의 평균과 월간 종합 점수는 계산 조건이 다릅니다.', 'Monthly scores use the representative month cycle on the 15th at 60%, average daily cycle values at 25% and the year cycle at 15%. The table shows daily report scores, so its average uses different conditions from the monthly overall score.')}</p><p>${tr('이 숫자는 서비스 규칙의 환산값이며 사건의 성공 확률이 아닙니다. 같은 날짜라도 출생 정보가 다르면 결과가 달라질 수 있습니다.', 'These values express this service’s rules, not the probability of success. Different birth details can produce different results for the same date.')}</p><p><a href="/guides/fortune-scores/">${tr('점수와 기간 차이를 자세히 읽기', 'Understand scores and period differences')}</a> · <a href="#tool">${tr('내 정보로 직접 이용하기', 'Try my own details')}</a></p></section>`;
 }
 
 export function dayExample(date, which) {

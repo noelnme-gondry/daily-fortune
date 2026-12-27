@@ -4,6 +4,105 @@ const KEY = { a: 'ohaeng:profile', b: 'ohaeng:partner', tojeong: 'ohaeng:tojeong
 const DB_NAME = 'ohaeng-profiles';
 const STORE = 'profiles';
 
+// 탭 간에는 무작위 버전만 알린다. 개별 삭제와 수정은 이 기기의 목록과 대조한다.
+const CLEAR_VERSION = 'ohaeng:profiles-cleared';
+const PERSON_VERSION = 'ohaeng:person-revision';
+const TOJEONG_CLEAR = 'ohaeng:tojeong-cleared';
+// 방문 기록과 현재 탭의 인물이 여전히 같은지 확인한다. 입력값이나 인물 ID는 기록에 복사하지 않는다.
+const READING_VISIT = 'ohaeng:reading-visit';
+export function readingVisit(create = false) {
+  try {
+    const existing = sessionStorage.getItem(READING_VISIT);
+    if (existing || !create) return existing;
+    const value = globalThis.crypto.randomUUID();
+    sessionStorage.setItem(READING_VISIT, value);
+    return value;
+  } catch { return null; }
+}
+const slots = ['a', 'b'];
+function version(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function forgetSession(who) {
+  try {
+    if (who === 'a') sessionStorage.removeItem(READING_VISIT);
+    sessionStorage.removeItem(KEY[who]);
+    sessionStorage.removeItem(who === 'tojeong' ? 'ohaeng:tojeong-save' : 'ohaeng:save-device');
+    if (sessionStorage.getItem('ohaeng:last-birth-slot') === who) sessionStorage.removeItem('ohaeng:last-birth-slot');
+  } catch { /* 저장 제한 */ }
+}
+function previousVersion(key) {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+function acknowledge(key, value) {
+  try { sessionStorage.setItem(key, value); } catch { /* 저장 제한 */ }
+}
+// 같은 탭의 이전 문서가 뒤로 가기로 복원될 때도 화면을 갱신하기 위해 문서별 버전도 둔다.
+let clearSeen = previousVersion(CLEAR_VERSION), personSeen = previousVersion(PERSON_VERSION);
+let tojeongSeen = previousVersion(TOJEONG_CLEAR);
+function applyTojeongClear(token) {
+  if (!token || token === tojeongSeen) return;
+  tojeongSeen = token;
+  if (previousVersion(TOJEONG_CLEAR) !== token) {
+    forgetSession('tojeong');
+    acknowledge(TOJEONG_CLEAR, token);
+  }
+  document.dispatchEvent(new globalThis.CustomEvent('tojeong-cleared'));
+}
+// storage 알림이 늦거나 이전 문서로 복귀한 경우에도 입력을 쓰기 전에 확인한다.
+export function tojeongRevision() {
+  applyTojeongClear(version(TOJEONG_CLEAR));
+  return tojeongSeen;
+}
+function publish(key) {
+  const token = globalThis.crypto.randomUUID();
+  try { localStorage.setItem(key, token); } catch { return; }
+  acknowledge(key, token);
+  if (key === CLEAR_VERSION) clearSeen = token;
+  else personSeen = token;
+}
+function syncClear() {
+  const token = version(CLEAR_VERSION);
+  if (!token || token === clearSeen) return;
+  clearSeen = token;
+  if (previousVersion(CLEAR_VERSION) !== token) {
+    for (const slot of slots) forgetSession(slot);
+    acknowledge(CLEAR_VERSION, token);
+  }
+  changed({ remote: true, cleared: true });
+}
+export function pendingProfileChanges() {
+  const token = version(PERSON_VERSION);
+  const clear = version(CLEAR_VERSION);
+  return !!((token && token !== personSeen) || (clear && clear !== clearSeen));
+}
+export async function syncProfileChanges() {
+  syncClear();
+  const token = version(PERSON_VERSION);
+  if (!token || token === personSeen) return;
+  const people = await listPeople().catch(() => null);
+  if (!people || token !== version(PERSON_VERSION) || token === personSeen) return;
+  const remaining = new Map(people.map(p => [p.id, p.profile]));
+  for (const slot of slots) {
+    const previous = peekSession(slot);
+    if (!previous?.profileId) continue;
+    const next = remaining.get(previous.profileId);
+    if (!next) forgetSession(slot);
+    else if (!sameProfile(previous, next)) sessionSave(slot, { ...next, profileId: previous.profileId });
+  }
+  personSeen = token;
+  acknowledge(PERSON_VERSION, token);
+  changed({ remote: true, remaining });
+}
+export function revisedProfile(change, profile) {
+  const next = profile?.profileId && change.remaining?.get(profile.profileId);
+  return next && !sameProfile(profile, next) ? { ...next, profileId: profile.profileId } : null;
+}
+export function removedProfile(change, profile) {
+  return change.cleared || !!(profile?.profileId && (change.deleted === profile.profileId ||
+    (change.remaining && !change.remaining.has(profile.profileId))));
+}
+
 function database() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) { reject(new Error(tr("IndexedDB를 사용할 수 없습니다.", "IndexedDB is unavailable."))); return; }
@@ -45,10 +144,12 @@ export function takeLegacy(who) {
   sessionSave(who, legacy);
   return legacy;
 }
-export async function save(who, p) {
+export async function save(who, p, expectedTojeong = tojeongSeen) {
   if (!validFor(who, p)) throw new Error(tr("올바른 생년월일을 입력해 주세요.", "Please enter a valid birth date."));
   if (who === 'a' || who === 'b') {
+    const revision = clearSeen;
     const saved = await directory((data, store) => {
+      if (revision !== version(CLEAR_VERSION)) throw new Error('Saved details were cleared');
       // 계산 화면에서 다른 사람을 입력해도 기존 인물을 덮어쓰지 않는다. 수정은 관리 화면에서 명시적으로 한다.
       let person = data.people.find(person => signature(person.profile) === signature(p));
       if (!person) { person = entry(p); data.people.push(person); }
@@ -58,14 +159,37 @@ export async function save(who, p) {
       return profile;
     });
     try { localStorage.removeItem(KEY[who]); } catch { /* 이전 저장소 접근 제한 */ }
+    if (revision !== version(CLEAR_VERSION)) throw new Error('Saved details were cleared');
     sessionSave(who, saved);
     changed();
     return saved;
   }
-  await transact('readwrite', (s) => s.put(p, who));
+  // 삭제와 같은 저장소에서 비교와 쓰기를 한 트랜잭션으로 처리한다.
+  const current = await transact('readwrite', s => {
+    const check = s.get(TOJEONG_CLEAR);
+    check.onsuccess = () => {
+      if ((check.result ?? null) === expectedTojeong) s.put(p, who);
+    };
+    return check;
+  });
+  if ((current ?? null) !== expectedTojeong) {
+    if (expectedTojeong === tojeongSeen) applyTojeongClear(current);
+    return false;
+  }
   try { localStorage.removeItem(KEY[who]); } catch { /* 이전 저장소 접근 제한 */ }
+  return true;
 }
 export async function removeSaved(who) {
+  if (who === 'tojeong') {
+    const token = globalThis.crypto.randomUUID();
+    await transact('readwrite', s => {
+      s.delete(who);
+      s.put(token, TOJEONG_CLEAR);
+    });
+    try { localStorage.setItem(TOJEONG_CLEAR, token); localStorage.removeItem(KEY[who]); } catch { /* 저장 제한 */ }
+    applyTojeongClear(token);
+    return;
+  }
   const people = who ? [who] : ['a', 'b'];
   // 사주의 나·상대 삭제는 별도 토정비결 입력을 건드리지 않는다.
   await directory((data, s) => {
@@ -76,6 +200,10 @@ export async function removeSaved(who) {
     try { localStorage.removeItem(key); } catch { /* 접근 제한 */ }
     try { sessionStorage.removeItem(key); } catch { /* 접근 제한 */ }
   }
+  if (!who) {
+    for (const slot of slots) forgetSession(slot);
+    publish(CLEAR_VERSION);
+  }
   changed();
 }
 export function peekSession(who) {
@@ -83,10 +211,18 @@ export function peekSession(who) {
   return null;
 }
 export function sessionLoad(who) {
+  if (slots.includes(who)) syncClear();
+  if (who === 'tojeong') tojeongRevision();
   return peekSession(who) || takeLegacy(who);
 }
 export function sessionSave(who, p) {
   try {
+    if (who === 'a' && readingVisit()) {
+      const previous = peekSession(who);
+      if (!sameProfile(p, previous) || (p.profileId && previous?.profileId && p.profileId !== previous.profileId)) {
+        sessionStorage.removeItem(READING_VISIT);
+      }
+    }
     sessionStorage.setItem(KEY[who], JSON.stringify(p));
     if (who === 'a' || who === 'tojeong') sessionStorage.setItem('ohaeng:last-birth-slot', who);
     return true;
@@ -118,7 +254,8 @@ const signature = p => {
   return JSON.stringify(value);
 };
 // 편집한 입력을 원래 저장본으로 오인하지 않고, 같은 사람의 임시 결과만 삭제에 연결한다.
-export const withProfileReference = (input, selected) => selected?.profileId && signature(input) === signature(selected)
+export const sameProfile = (input, selected) => !!selected && signature(input) === signature(selected);
+export const withProfileReference = (input, selected) => selected?.profileId && sameProfile(input, selected)
   ? { ...input, profileId: selected.profileId } : input;
 const entry = (profile, id = globalThis.crypto.randomUUID()) => ({ id, profile: clean(profile), updatedAt: Date.now() });
 export const profileLabel = p => p.name || `${p.y}.${p.m}.${p.d}`;
@@ -167,7 +304,8 @@ export async function savePerson(profile, id) {
     return next;
   });
   for (const slot of ['a', 'b']) if (id && sessionLoad(slot)?.profileId === id) sessionSave(slot, { ...person.profile, profileId: id });
-  changed({ edited: id });
+  if (id) publish(PERSON_VERSION);
+  changed({ edited: id, updated: person.profile });
   return person;
 }
 export async function selectPerson(id, slot = 'a') {
@@ -192,10 +330,26 @@ export async function deletePerson(id) {
   });
   for (const slot of ['a', 'b']) {
     if (sessionLoad(slot)?.profileId !== id) continue;
-    try { sessionStorage.removeItem(KEY[slot]); } catch { /* Storage may be restricted. */ }
+    forgetSession(slot);
   }
+  publish(PERSON_VERSION);
   changed({ deleted: id });
 }
 export async function consumeProfileGuide() {
   return directory(data => { const pending = data.guidePending; data.guidePending = false; return pending; });
+}
+
+if (typeof window !== 'undefined') {
+  tojeongRevision();
+  syncProfileChanges();
+  window.addEventListener('storage', event => {
+    if (event.key === TOJEONG_CLEAR) tojeongRevision();
+    if (event.key === CLEAR_VERSION || event.key === PERSON_VERSION) syncProfileChanges();
+  });
+  window.addEventListener('pageshow', syncProfileChanges);
+  window.addEventListener('pageshow', tojeongRevision);
+  window.addEventListener('focus', tojeongRevision);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tojeongRevision(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncProfileChanges(); });
+  document.addEventListener('submit', syncClear, true);
 }

@@ -20,6 +20,19 @@ async function ready(page, path) {
   // 시각 입력과 시진 선택 중 하나만 보인다(저장된 방식에 따라 다름)
   await expect(page.locator('#a-time:visible, #a-branch:visible')).toHaveCount(1);
 }
+
+test('공유 수신 · 무료 복구 모드의 토정비결은 열두 달 모두 무료로 안내한다', async ({page}) => {
+  for (const prefix of ['', '/en']) {
+    await page.goto(prefix+'/share/?k=rank&r=0');
+    const link=page.locator(`.share-cta a[href="${prefix}/tojeong/"]`);
+    await expect(link).toContainText(/1~12월|12 lunar months/);
+    await expect(link).not.toContainText('990');
+    await link.press('Enter');
+    await expect(page.locator('#tojeong-tool')).toBeVisible();
+    await expect(page.locator('#tojeong-tool')).not.toHaveAttribute('data-preview','1');
+    await expect(page.locator('[data-tojeong-offer]')).toHaveCount(0);
+  }
+});
 async function calculate(page, persist = false) {
   await editProfile(page);
   await page.locator('#a-name').fill('검증');

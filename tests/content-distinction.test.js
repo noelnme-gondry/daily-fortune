@@ -51,7 +51,7 @@ test('만세력은 월주가 바뀌는 절입에만 두 월주를 표시하고 �
     const calendar = site.page(prefix + '/manseryeok/2026/2/').body;
     assert.equal([...calendar.matchAll(/\p{Script=Han}{2} → \p{Script=Han}{2}/gu)].length, 1);
     assert.match(calendar, /己丑 → 庚寅/);
-    const pairs = site.page(prefix + '/tti/compatibility/').body.split(/<section class="prose" id="tti-[^"]+">/).slice(1);
+    const pairs = site.page(prefix + '/tti/compatibility/').body.split(/<section\b[^>]*\bid="tti-[^"]+"[^>]*>/).slice(1);
     assert.equal(pairs.length, 12);
     for (const pair of pairs) {
       const table = pair.split('</details>')[0];

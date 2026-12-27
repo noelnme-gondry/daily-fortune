@@ -3,12 +3,12 @@ import { tr } from '../i18n/runtime.js';
 import { initTips } from './tips.js';
 import { initPageShare } from './share.js';
 import { initAutoEvents } from './analytics.js';
-import { initInteractions } from './interactions.js';
+import { initInteractions, initRelatedReturn } from './interactions.js';
 import { initTtiNavigation } from './tti-navigation.js';
 import { initPartnerAd, initAdSlotTracking } from './partner-ad.js';
 import { initAdExperiment } from './ad-experiment.js';
 import { initMobileHeader } from './mobile-header.js';
-import { initLanguage } from './language.js';
+import { initLanguage, isCheckingPayment } from './language.js';
 import { initTheme } from './theme.js';
 import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
@@ -18,6 +18,33 @@ import { initBookPopup } from './book-popup.js';
 
 initTheme();
 initLanguage();
+// 결제사에서 복귀했다는 안내는 목록 조회의 성공·실패와 관계없이 먼저 표시한다.
+const paymentCheck = document.querySelector('[data-payment-check]');
+if (paymentCheck && isCheckingPayment()) {
+  paymentCheck.hidden = false;
+  const nav = document.querySelector('.fortune-shop .shop-nav');
+  if (nav) paymentCheck.closest('header').after(nav);
+  // 이 방문 기록에서는 주문 목록의 이전 스크롤보다 중복 결제 경고를 우선한다.
+  history.scrollRestoration = 'manual';
+  let interacted = false;
+  for (const type of ['pointerdown', 'touchstart', 'wheel', 'keydown']) {
+    window.addEventListener(type, () => { interacted = true; }, { capture: true, passive: true });
+  }
+  const showCheck = () => {
+    if (interacted) return;
+    paymentCheck.focus({ preventScroll: true });
+    paymentCheck.scrollIntoView({ block: 'center', behavior: 'instant' });
+  };
+  showCheck();
+  window.addEventListener('pagehide', () => { interacted = false; });
+  window.addEventListener('pageshow', () => requestAnimationFrame(showCheck));
+}
+const orderLanguage = document.querySelector('[data-order-language]');
+if (orderLanguage && !new URLSearchParams(location.search).get('orderId')?.trim()) {
+  orderLanguage.parentElement.hidden = true;
+  const missing = document.querySelector('[data-order-missing]');
+  if (missing) missing.hidden = false;
+}
 initMyod();
 initProfileNavigation();
 if (document.querySelector('.fortune-shop')) import('./purchase.js').then(m => m.mountPurchase()).catch(() => {
@@ -53,7 +80,8 @@ document.querySelectorAll('ins.adsbygoogle:not([data-adsbygoogle-status])').forE
 
 const tool = document.getElementById('tool');
 if (tool) {
-  import('./tool.js').then((m) => m.mount(tool)).catch((e) => {
+  const restoreRelated = initRelatedReturn();
+  import('./tool.js').then((m) => m.mount(tool)).then(restoreRelated).catch((e) => {
     console.error(e);
     const out = document.getElementById('result');
     if (out) out.innerHTML = `<div class="result-empty card"><p>${tr('계산기를 불러오지 못했습니다. 새로고침해 주세요.', 'Could not load the calculator. Please refresh the page.')}</p></div>`;

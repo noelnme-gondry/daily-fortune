@@ -9,18 +9,20 @@ import { ILJU_TAG } from '../../content/knowledge.js';
 import { CLASSES, ARCS } from '../../content/story.js';
 import { storyNameAttribute } from '../story-name.js';
 import { JOB_BY_ID } from '../../content/character-jobs.js';
-import { READINGS } from '../../content/tojeong-readings.js';
+import { tojeongReadings } from '../../content/tojeong-readings.js';
+import { tojeongPath } from './tojeong.js';
 import { tojeongHeadline } from '../../content/tojeong.js';
 import { TITLE, weekPrefix } from '../../content/plain-reading.js';
 import { TOJEONG_RANGE } from '../../domain/tojeong.js';
 import { TOOLS } from '../../content/pages.js';
-import { TOJEONG } from '../../content/tojeong.js';
+import { tojeongAccess } from '../../content/tojeong-access.js';
 import { compatibilityShareTitles } from '../../engine/compat.js';
 import { READING_HEADLINES } from '../../content/reading-headlines.js';
 import { READING_ACTIONS } from '../../content/reading-actions.js';
 import { readingHeadlines } from '../../domain/reading.js';
+import { publishedWeekHeadlines } from '../../domain/published-reading.js';
 import { TG, sexagenary, iljuSlug, pillarH, TIERS, parseISO } from '../../engine/index.js';
-import { SHARE_KINDS, cleanName, ADJ_FLAT } from '../share-codec.js';
+import { SHARE_KINDS, cleanName, ADJ_FLAT, periodShareTitle, shareOwner } from '../share-codec.js';
 import { esc } from '../util.js';
 
 const UNITS = { today: '날', tomorrow: '날', week: '한 주', month: '한 달', year: '한 해' };
@@ -71,6 +73,8 @@ const headlinesFor = (kind, lang) => withLanguage(lang, () => [
   ...[...Object.values(T.headTop), ...Object.values(T.headLow)].map((h) => lang === 'en' ? `${EN_UNITS[kind]}: ${h}` : `${h} ${UNITS[kind]}`),
   ...readingHeadlines(kind),
   ...plainTitles(kind, lang),
+  ...(kind === 'week' ? publishedWeekHeadlines.map(({ key, band, title }) =>
+    lang === 'en' ? `${EN_UNITS.week}: ${EN_CAT[key]} – ${EN_BAND[band]}` : title) : []),
 ]);
 // Validate both languages, then display the corresponding approved headline.
 function localizedHeadline(value, valuesFor) {
@@ -79,7 +83,7 @@ function localizedHeadline(value, valuesFor) {
   return index < 0 ? null : (isEnglish() ? en : ko)[index];
 }
 const ILJU = new Map([...Array(60).keys()].map((n) => { const p = sexagenary(n); return [iljuSlug(p), { n, p }]; }));
-const int = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
+const int = (v, lo, hi) => { const x = v?.trim() ? Number(v) : NaN; return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
 
 function storyChar(code) {
   const current = /^v2\.(\d)\.([a-z]+)$/.exec(code || '');
@@ -97,7 +101,7 @@ export function parseShare(q) {
   const kind = SHARE_KINDS[k];
   if (!kind) return null;
   const name = cleanName(q.get('n'));
-  const who = name ? `${name}${siteText("님")}` : siteText('나');
+  const owner = shareOwner(name);
   const card = { kind: k, tool: kind.tool, label: kind.label, name, lines: [] };
   if (UNITS[k]) {
     const s = int(q.get('s'), 0, 100), h = q.get('h');
@@ -106,12 +110,19 @@ export function parseShare(q) {
     const d = q.get('d') && /^\d{4}-\d{2}-\d{2}$/.test(q.get('d')) ? parseISO(q.get('d')) : null;
     const y = int(q.get('y'), 1950, 2100);
     if (k === 'year' && y) card.tool = `/year/${y}/`;
-    card.kicker = `${who}${siteText("의 ")}${k === 'year' && y ? `${y}${siteText("년 운세")}` : d && (k === 'today' || k === 'tomorrow') ? `${d.m}${siteText("월 ")}${d.d}${siteText("일 운세")}` : kind.label}`;
+    if (k === 'week' || k === 'month') {
+      card.kicker = periodShareTitle(k, name, q.get('d'));
+      if (!card.kicker) return null;
+    } else {
+      const label = k === 'year' && y ? tr(`${y}년 운세`, `${y} fortune`)
+        : d && k !== 'year' ? tr(`${d.m}월 ${d.d}일 운세`, `fortune · ${q.get('d')}`) : kind.label;
+      card.kicker = `${owner} ${label}`;
+    }
     card.big = `${s}${siteText("점")}`; card.title = headline;
   } else if (k === 'life' || k === 'manse') {
     const il = ILJU.get(q.get('i'));
     if (!il) return null;
-    card.kicker = `${who}${siteText("의 일주")}`; card.big = `${displayPillar(il.p)}${siteText("일주")}`; card.title = ILJU_TAG[il.n]; card.iljuIndex = il.n; card.hz = pillarH(il.p);
+    card.kicker = `${owner} ${tr('일주', 'Day Pillar')}`; card.big = `${displayPillar(il.p)}${siteText("일주")}`; card.title = ILJU_TAG[il.n]; card.iljuIndex = il.n; card.hz = pillarH(il.p);
     card.more = [`/saju/ilju/${iljuSlug(il.p)}/`, `${displayPillar(il.p)}${siteText("일주 풀이 보기")}`];
   } else if (k === 'compat') {
     const s = int(q.get('s'), 0, 100), h = q.get('h'), n2 = cleanName(q.get('n2'));
@@ -124,7 +135,7 @@ export function parseShare(q) {
     const chars = modern ? q.get('c').split(',').map(storyChar) : ['c1', 'c2', 'c3'].map((x) => storyChar(q.get(x)));
     if (modern && chars.length !== 9) return null;
     if (!arc || chars.some((c) => !c)) return null;
-    card.kicker = `${siteText("사주로 본 ")}${who}${siteText("의 인생은")}`; card.big = arc.name; card.title = arc.desc.split('. ')[0] + '.';
+    card.kicker = tr(`사주로 본 ${owner} 인생은`, `${owner} Saju Life Story`); card.big = arc.name; card.title = arc.desc.split('. ')[0] + '.';
     card.lines = modern ? chars.map((c, i) => [`${i * 10}~${i * 10 + 9}${siteText("세")}`, c]) : [[siteText('초반'), chars[0]], [siteText('중반'), chars[1]], [siteText('후반'), chars[2]]];
   } else if (k === 'rank') {
     const s = int(q.get('s'), 0, 100), r = int(q.get('r'), 1, 518400), w = q.get('w') === '0' ? 0 : 1;
@@ -133,30 +144,57 @@ export function parseShare(q) {
     const of = w ? 518400 : 43200;
     if (r > of) return null;
     const pct = Math.max(0.01, Math.round((r / of) * 10000) / 100);
-    card.kicker = `${who}${siteText("의 사주 랭킹")}`; card.big = `${r.toLocaleString(siteText('ko-KR'))}${siteText("위")}`; card.title = `${tier[2]}${siteText(" · 상위 ")}${pct}%`;
+    card.kicker = `${owner} ${tr('사주 랭킹', 'Saju Ranking')}`; card.big = `${r.toLocaleString(siteText('ko-KR'))}${siteText("위")}`; card.title = `${tier[2]}${siteText(" · 상위 ")}${pct}%`;
     card.lines = [[siteText('사주 점수'), `${s}${siteText("점")}`], [siteText('전체'), `${of.toLocaleString(siteText('ko-KR'))}${siteText("가지 사주 중")}`]];
   } else if (k === 'tojeong') {
     const y = int(q.get('y'), TOJEONG_RANGE.min, TOJEONG_RANGE.max), g = q.get('g');
-    if (y === null || !/^[1-8][1-6][1-3]$/.test(g || '') || !READINGS[g]) return null;
-    card.kicker = `${who}${siteText("의 ")}${y}${siteText("년 토정비결")}`; card.big = `${g}${siteText("괘")}`; card.title = tojeongHeadline(READINGS[g]);
+    if (y === null || !/^[1-8][1-6][1-3]$/.test(g || '')) return null;
+    const reading = tojeongReadings(isEnglish() ? 'en' : 'ko')[g];
+    if (!reading) return null;
+    card.targetYear = y;
+    card.kicker = `${owner} ${y}${siteText("년 토정비결")}`; card.big = `${g}${siteText("괘")}`; card.title = tojeongHeadline(reading);
     card.lines = [[siteText('상괘 · 중괘 · 하괘'), g.split('').join(' · ')]];
-    card.foot = `${BRAND.name}${siteText(" · 같은 생년월일이면 언제나 같은 괘")}`;
+    card.foot = tr(`같은 생년월일로 ${y}년을 보면 같은 괘가 나옵니다. 태어난 시각은 필요하지 않습니다.`,
+      `The same birth date gives the same reading code for ${y}. No birth time is needed.`);
   }
   return card;
 }
 
 const OG = { story: '/og-story.png', rank: '/og-rank.png', compat: '/og-compat.png' };
 
+function tojeongDestination(card, ctx) {
+  const y = card.targetYear, current = ctx.today.y;
+  const path = tojeongPath(ctx, y);
+  const registered = ctx.paths.has(path);
+  const archive = registered && ctx.cfg.paidReadings && y < current;
+  const calculatorYear = registered ? y : current;
+  const calculate = year => tr(`나의 ${year}년 토정비결 보기`, `Get my ${year} Tojeong reading`);
+  card.tool = registered ? path : tojeongPath(ctx, current);
+  card.action = calculate(calculatorYear);
+  if (!registered) {
+    card.notice = tr(`${y}년 계산기는 현재 제공하지 않습니다. 아래에서 ${current}년으로 새로 계산하면 괘가 달라질 수 있습니다.`,
+      `The ${y} calculator is unavailable. The link below calculates a new reading for ${current}, so the code may differ.`);
+  } else if (archive) {
+    card.action = tr(`${y}년 토정비결 계산 자료 보기`, `View the ${y} Tojeong reference`);
+    card.notice = tr(`${y}년은 계산 자료만 남아 있습니다. ${current}년으로 새로 계산하면 괘가 달라질 수 있습니다.`,
+      `Only the calculation reference remains for ${y}. A new reading for ${current} may give a different code.`);
+    card.more = [tojeongPath(ctx, current), calculate(current)];
+  }
+}
+
 export function sharePage(q, ctx) {
   const card = q ? parseShare(q) : null;
   if (card?.kind === 'year' && !ctx.paths.has(card.tool)) card.tool = '/year/';
+  if (card?.kind === 'tojeong') tojeongDestination(card, ctx);
   const generic = !card;
   const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
   const title = generic ? siteText('공유된 운세 결과') : `${c.kicker} — ${c.big}`;
   const desc = generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
-  const others = [['/life-story/', siteText('사주로 본 내 인생은?')], ['/saju-ranking/', siteText('내 사주 랭킹')], ['/today/', siteText('오늘의 운세')], ['/tojeong/', tr('토정비결 · 990원', 'Tojeong · KRW 990')], ['/compatibility/', siteText('사주 궁합')]].filter(([h]) => h !== c.tool).slice(0, 4);
+  const tojeong = tojeongAccess(ctx.cfg?.paidReadings);
+  const primary = card ? SHARE_KINDS[card.kind].tool : c.tool;
+  const others = [['/life-story/', siteText('사주로 본 내 인생은?')], ['/saju-ranking/', siteText('내 사주 랭킹')], ['/today/', siteText('오늘의 운세')], ['/tojeong/', tojeong.label], ['/compatibility/', siteText('사주 궁합')]].filter(([h]) => h !== primary).slice(0, 4);
   const descriptions = new Map(Object.values(TOOLS).map(t => [t.path, t.lead.split(/(?<=[.!?])\s+/)[0]]));
-  descriptions.set('/tojeong/', TOJEONG.description);
+  descriptions.set('/tojeong/', tojeong.scope);
   return {
     path: '/share/', canonicalPath: c.tool, title, ogTitle: title, description: desc, noindex: true, noAds: true, crumbs: [], share: false,
     gaTitle: `${siteText("공유 카드 — ")}${SHARE_KINDS[c.kind] ? SHARE_KINDS[c.kind].label : siteText('일반')}`, ogImage: OG[c.kind] || '/og-default.png',
@@ -170,9 +208,10 @@ export function sharePage(q, ctx) {
         <p class="sc-foot">${esc(generic ? desc : c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
       </article>
       <div class="share-cta">
-        <a class="btn" href="${c.tool}" data-ga-cta="share_landing">${generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
+        ${c.notice ? `<p id="share-year-notice">${esc(c.notice)}</p>` : ''}
+        <a class="btn" href="${c.tool}" data-ga-cta="share_landing"${c.notice ? ' aria-describedby="share-year-notice"' : ''}>${c.action ? esc(c.action) : generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
         ${c.more ? `<a class="btn ghost" href="${c.more[0]}">${esc(c.more[1])}</a>` : ''}
-        <p class="muted">${siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
+        <p class="muted">${c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
         <div class="cards">${others.map(([h, t]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${esc(descriptions.get(h))}</span></a>`).join('')}</div>
       </div>
     </section>`,

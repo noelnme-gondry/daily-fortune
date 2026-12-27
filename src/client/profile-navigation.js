@@ -12,6 +12,14 @@ export function refreshReader() {
 
 export function initProfileNavigation() {
   refreshReader();
+  document.addEventListener('profiles-changed', ({ detail }) => {
+    if (!detail.remote) return;
+    refreshReader();
+    const dialog = document.getElementById('profile-manager');
+    if (dialog?.open && !dialog.querySelector('#person-editor')) dialog.close();
+    const guide = document.querySelector('[data-profile-coach]');
+    if (guide) guide.hidden = true;
+  });
   document.addEventListener('profile-selected', e => {
     if (e.detail.slot === 'a') import('./reader-sign.js').then(m => m.showReader(e.detail.profile));
   });

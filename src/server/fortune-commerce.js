@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createFortuneReport, PurchaseError } from './fortune-report.js';
 import { presentStoredReport, REPORT_CSP } from './premium-report.js';
-import { buildOrderReport, buildMemberReports, memberReports } from './group-order.js';
+import { buildOrderReport, buildMemberReports, memberReports, withMemberYears } from './group-order.js';
 import { nicepayConfig, createNicepayGateway, sha256, matchesSignature, verifyNicepayPayment } from './nicepay.js';
 import { createPostgresOrderStore } from './postgres-orders.js';
 import { rosterTemplateCsv, rosterTemplateXlsx } from '../domain/roster-file.js';
@@ -67,7 +67,17 @@ function requireSaleProduct(input, config) {
 const retiredAnnual = (o, now) => o.productId === 'annual' && o.targetYear <= todayKST(now).y;
 const expiredBundle = (order, now) => hasBook(order.productId) && order.targetYear !== bundleYear(todayKST(now));
 const staleQuestion = (o, time) => isQuestionProduct(o.productId) && isoDate(todayKST(o.createdAt)) !== isoDate(todayKST(time));
-const publicOrder = (o, time = Date.now(), questions = false) => ({ id: o.id, productId: o.productId, targetYear: o.targetYear, ...(o.credits ? { credits: true, tojeongYear: o.tojeongYear } : {}), freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, quantity: o.quantity ?? 1, status: o.status, mode: o.mode, createdAt: o.createdAt, canPay: (!isQuestionProduct(o.productId) || (questions && !staleQuestion(o, time))) && !retiredAnnual(o, time) && !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000 });
+const publicOrder = (o, time = Date.now(), questions = false) => ({
+  id: o.id, productId: o.productId, targetYear: o.targetYear,
+  ...((hasBook(o.productId) || o.credits) && Number.isInteger(o.tojeongYear) ? { tojeongYear: o.tojeongYear } : {}),
+  ...(o.productId === 'bundle' && o.reports && !o.reports.book &&
+    LEGACY_BUNDLE_READINGS.every(part => o.reports[part.id]) ? { legacyBundle: true } : {}),
+  ...(o.credits ? { credits: true } : {}),
+  freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, quantity: o.quantity ?? 1,
+  status: o.status, mode: o.mode, createdAt: o.createdAt,
+  canPay: (!isQuestionProduct(o.productId) || (questions && !staleQuestion(o, time))) && !retiredAnnual(o, time) &&
+    !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000,
+});
 // 결제 전 명단을 받던 이전 단체 주문(members 내장)과 선택권 주문(별도 저장)을 같은 목록으로 읽는다.
 const legacyMembers = o => o.members.map((m, i) => ({ index: i + 1, name: m.name }));
 async function memberList(o, db) { return o.members ? legacyMembers(o) : o.credits ? db.members(o.id) : []; }
@@ -151,7 +161,14 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         const existing = orders.find(o => o.fingerprint === fingerprint && o.mode === config.mode && o.clientId === config.clientId && (credits ? fresh(o) && !o.tid : o.status === 'PAID' || fresh(o)));
         if (existing) return existing;
         const state = randomBytes(32).toString('hex');
-        const order = { id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear, amount: price.total, title: report.title, ...(scope ? { scope } : {}), ...(credits ? { credits: true, quantity: price.quantity, tojeongYear: report.normalized.tojeongYear } : report.reports ? { reports: report.reports } : { html: report.html }), fingerprint, state, status: 'PENDING', createdAt: now(), mode: config.mode, clientId: config.clientId, consentVersion: ['2026-12-01', '2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16' };
+        const order = {
+          id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear,
+          ...(hasBook(report.product.id) ? { tojeongYear: report.normalized.tojeongYear } : {}),
+          amount: price.total, title: report.title, ...(scope ? { scope } : {}),
+          ...(credits ? { credits: true, quantity: price.quantity } : report.reports ? { reports: report.reports } : { html: report.html }),
+          fingerprint, state, status: 'PENDING', createdAt: now(), mode: config.mode, clientId: config.clientId,
+          consentVersion: ['2026-12-01', '2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16',
+        };
         await db.put(order);
         return order;
       });
@@ -233,6 +250,10 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         const current = await db.members(o.id);
         const remaining = o.quantity - current.length;
         if (remaining <= 0) throw new PurchaseError('남은 선택권이 없습니다.', 409);
+        // 등록 순번은 주문 안에서 재사용하지 않는다. 응답 유실·동시 탭의 같은 시작 순번은 한 번만 쓴다.
+        if (body.firstIndex !== current.length + 1) {
+          throw new PurchaseError('이미 등록한 사람이 있거나 명단이 바뀌었습니다. 최신 명단과 남은 선택권을 확인해 주세요.', 409);
+        }
         if (people.length > remaining) throw new PurchaseError(`남은 선택권은 ${remaining}개입니다. 명단을 ${remaining}명 이하로 줄여 주세요.`, 409);
         const built = await buildMemberReports(o, people, todayKST(now()));
         await db.addMembers(o.id, current.length, built, now());
@@ -242,9 +263,13 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     // 결제 확인을 마친 주문(get full)의 사람별 풀이를 읽는다.
     async members(order) { return memberList(order, store); },
     async member(order, index) {
-      if (order.members) { const m = order.members[index - 1]; if (!m) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404); return { index, ...m }; }
+      if (order.members) {
+        const m = order.members[index - 1];
+        if (!m) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
+        return withMemberYears({ index, ...m }, order);
+      }
       if (!order.credits) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
-      return store.member(order.id, index);
+      return withMemberYears(await store.member(order.id, index), order);
     },
     async payment(id, owner, method = 'card') {
       ready();

@@ -131,7 +131,7 @@ export function personalizeOffer(offer, chart, year) {
 }
 
 // 오늘의 운세만 마지막 풀이 뒤에 한 달을 펼쳐 둔다. 분야를 바꿔도 같은 연도의 계산을 재사용한다.
-export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid) {
+export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid, restoredMonth) {
   const highest = cats.reduce((a, b) => a.score >= b.score ? a : b);
   const months = yearMonths(chart, year, { areaReadings: true });
   const link = offer.querySelector('[data-commerce-select]');
@@ -170,7 +170,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid)
     jump.scrollIntoView({ block: 'center', behavior: 'instant' });
     back.hidden = true;
   });
-  function update(key) {
+  function update(key, month) {
     const area = cats.find(cat => cat.key === key) || highest;
     if (area.key === selected) return false;
     const peak = bookPreview(months, area.key);
@@ -205,14 +205,16 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid)
       panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(month === peak.m ? row.text : lockedLine(row.text))}</p>${month === peak.m ? '' : monthLock(month)}</section>` +
         near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(lockedLine(v.text))}</p></section>`).join('');
     };
-    const strip = monthStrip(values,peak.m,read,peak.name+' 월별 점수');
+    const initial = month ?? peak.m;
+    const strip = monthStrip(values,initial,read,peak.name+' 월별 점수');
+    if (initial !== peak.m) read(initial);
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');
     link.textContent = peak.name + ' · 운세책 두 달 비교 보기 →';
     offer.append(link, contents, back);
     return true;
   }
-  if (!update(preferred)) return null;
+  if (!update(preferred, restoredMonth)) return null;
   readingGrid?.append(jump);
   return update;
 }

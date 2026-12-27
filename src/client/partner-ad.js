@@ -19,7 +19,7 @@ let resultReady = false;
 let partnerSdk;
 
 // 재계산으로 결과 HTML을 교체해도 기존 광고 지면을 한 개만 유지한다.
-export function clearResultWithPartnerAd(out) {
+export function clearResultWithPartnerAd(out, { keepPosition = false } = {}) {
   stopSectionTracking.forEach(stop => stop?.());
   stopSectionTracking = [];
   stopResultTracking?.();
@@ -27,7 +27,9 @@ export function clearResultWithPartnerAd(out) {
   stopLuckyTracking?.();
   resultReady = false;
   const ad = document.querySelector('.partner-ad');
-  if (ad) document.querySelector('main').after(ad);
+  // 재계산 중에는 이전 풀이와 계측만 비운다. DOM에서 옮기면 실행 중인 iframe이 다시 로드된다.
+  const main = document.querySelector('main');
+  if (!keepPosition && ad && main.nextElementSibling !== ad) main.after(ad);
   ad?.removeAttribute('data-ad-context');
   out.replaceChildren();
   initCommerceLists();
@@ -44,7 +46,7 @@ export function renderResultWithPartnerAd(out, html, resultParams = {}, offerAre
   const next = out.cloneNode(false);
   next.innerHTML = html;
   const summary = next.querySelector(':scope > [data-result-summary], :scope > .report-head, :scope > .tojeong-summary, :scope > .chart-card, :scope > .life > .wide') || next.firstElementChild;
-  const share = next.querySelector('.result-share + .hint');
+  const share = next.querySelector('.result-share');
   out.replaceChildren(...next.childNodes);
   const premium = document.querySelector('template[data-premium-result]');
   if (premium?.hasAttribute('data-daily-premium')) {

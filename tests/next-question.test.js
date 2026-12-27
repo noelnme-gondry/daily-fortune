@@ -9,11 +9,12 @@ import { day, CATS } from '../src/engine/fortune.js';
 import { editions, editionIds, otherEditions } from '../src/content/editions.js';
 import { editionPlan, worksheet, monthNotes } from '../src/domain/editions.js';
 import { yearMonths } from '../src/engine/fortune.js';
-import { careerBook } from '../src/server/career-book.js';
+import { careerBook, laterMoveSummary } from '../src/server/career-book.js';
 import { timingDays, topDates, compareDates } from '../src/domain/timing.js';
+import { comparisonThrough } from '../src/domain/timing-window.js';
 import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
 import { nicepayConfig, sha256 } from '../src/server/nicepay.js';
-import { bundleId, bundleExtras, fortuneProduct, forSale } from '../src/domain/fortune-products.js';
+import { bundleId, bundleExtras, fortuneProduct, forSale, matchesNewOrder, matchesPayment } from '../src/domain/fortune-products.js';
 import { bundleYear } from '../src/domain/book-edition.js';
 import { createSite } from '../src/site/render.js';
 
@@ -37,6 +38,37 @@ const input = (productId, confirmedAmount, today = start) => ({
   people: [person],
   privacyConsent: true,
   purchaseConsent: true,
+});
+
+test('동의한 주문 조건은 제공된 항목을 대조하고 결제 준비 번호와 금액은 모두 필수다', () => {
+  const input = {productId:'bundle',quantity:20,targetYear:2027,tojeongYear:2026};
+  const order = {id:'mock',status:'PENDING',credits:true,...input,amount:15840};
+  assert.ok(matchesNewOrder(order,input,15840));
+  assert.ok(matchesNewOrder({id:'old',status:'PENDING'},input,15840));
+  for(const patch of [{id:''},{quantity:16},{credits:false},{productId:'career'},{amount:990},{targetYear:2026},
+    {tojeongYear:2027},{canPay:false},{status:'REVIEW'},{status:'CANCELLED'},{status:'PAID'}]){
+    assert.equal(matchesNewOrder({...order,...patch},input,15840),false);
+  }
+  const payment = {orderId:order.id,amount:order.amount};
+  assert.ok(matchesPayment(payment,order.id,order.amount));
+  for (const patch of [{orderId:'other'},{orderId:null},{amount:undefined},{amount:0},{amount:'15840'},{amount:16830}]) {
+    assert.equal(matchesPayment({...payment,...patch},order.id,order.amount),false);
+  }
+});
+
+test('두 날은 저장일과 이른 날짜를 모두 포함해 30일 이내에만 다시 비교한다', () => {
+  const first = '2026-12-26', second = '2026-12-27';
+  for (const today of [first, '2027-01-23', '2027-01-24']) {
+    assert.equal(comparisonThrough(today, first, second), '2027-01-24');
+    assert.equal(comparisonThrough(today, second, first), '2027-01-24');
+  }
+  assert.equal(comparisonThrough('2027-01-25', first, second), null);
+  assert.equal(comparisonThrough('2028-02-29','2028-01-31','2028-02-01'), '2028-02-29');
+  assert.equal(comparisonThrough('2028-03-01','2028-01-31','2028-02-01'), null);
+  assert.equal(comparisonThrough('2027-01-31','2027-02-01','2027-03-01'), '2027-03-01');
+  for (const d of ['2027-03-02','2027-02-29','2027-02-01','']) {
+    assert.equal(comparisonThrough('2027-01-31','2027-02-01',d), null);
+  }
 });
 
 test('30일 달력은 연말을 넘어도 무료 일간 점수와 같고 동점은 빠른 날짜부터 보여준다', () => {
@@ -87,6 +119,32 @@ test('직장운은 24절기 구간과 평일 12개를 순서대로 제공하고 
   }
 });
 
+test('직장운 마지막 장은 추천한 해 이후 옮기기 최고점과 두 축의 분류를 구분한다', () => {
+  const input = { ...person, y: 1993, m: 6, d: 7, gender: 'F', time: null };
+  const { r, html } = careerBook(buildChart(input), input, start);
+  assert.equal(r.main.start.y, 2027);
+  assert.deepEqual(r.years.map(({ y, move, rise }) => [y, move, rise]), [
+    [2027, 57, 67], [2028, 69, 65], [2029, 69, 76], [2030, 63, 55], [2031, 86, 85], [2032, 88, 80],
+  ]);
+  const last = html.slice(html.indexOf('id="years"')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(last, /2029년 69 76 옮겨서 크는 해/);
+  assert.match(last, /옮겨서 크는 해.*옮기기와 인정받기.*함께 높/);
+  assert.match(last, /2027년 이후.*표에서 옮기기 점수가 가장 높은 해는 2032년\(88점\)/);
+  assert.doesNotMatch(last, /다음으로 눈여겨볼/);
+});
+
+test('추천 연도는 비교에서 빼고 공동 최고점, 60점 경계와 마지막 해를 구별한다', () => {
+  const years = [{ y: 2027, move: 97 }, { y: 2028, move: 60 }, { y: 2029, move: 59 }, { y: 2030, move: 60 }];
+  const tied = laterMoveSummary(years, 2027);
+  assert.match(tied, /2028년·2030년\(공동 60점\)/);
+  assert.doesNotMatch(tied, /97점|없습니다/);
+  const low = laterMoveSummary(years.slice(0, 3), 2028);
+  assert.match(low, /2029년\(59점\).*뚜렷한 해가 없습니다/);
+  const last = laterMoveSummary(years, 2030);
+  assert.match(last, /표의 마지막 해/);
+  assert.doesNotMatch(last, /최고점|가장 높은|undefined|NaN/);
+});
+
 test('새 상품은 기본 비공개이며 계정 설정을 켜면 한영 메뉴, 대표 주소와 사이트맵에 들어간다', (t) => {
   const before = process.env.FORTUNE_QUESTION_PRODUCTS,
     paid = process.env.FORTUNE_PAID_READINGS;
@@ -110,6 +168,9 @@ test('새 상품은 기본 비공개이며 계정 설정을 켜면 한영 메뉴
   assert.match(open.render('/'), /class="m-photo"/);
   assert.equal(open.render('/').match(/data-pick-edition=/g).length, 7);
   for (const key of editionIds) {
+    const detail = open.render('/shop/' + key + '/');
+    assert.ok(detail.includes(`href="/shop/bundle/?extra=${key}#report-start"`));
+    assert.ok(detail.includes(`두 권 합계 ${fortuneProduct(bundleId([key])).price.toLocaleString('ko-KR')}원`));
     for (const prefix of ['', '/en']) {
       const path = prefix + '/shop/' + key + '/';
       assert.ok(open.sitemap().includes(path));
@@ -206,6 +267,46 @@ test('직장운 없이 고른 강화판도 중복 결제를 막고 결제 전에
   await assert.rejects(service.create(input('bundle_study_love', 1990), owner), /이미 학업/);
   const clean = await service.create(input('bundle_money_love', 1990), owner);
   assert.equal((await service.payment(clean.id, owner)).amount, 1990);
+});
+
+test('운세책 연도 보관 · 단권과 추가판의 토정비결 연도는 주문별로 보존하고 구판은 추측하지 않는다', async t => {
+  const {service,store,owner} = await fixture(t);
+  const ids = new Set();
+  for (const productId of ['bundle',bundleId(['love','study'])]) {
+    const {price} = fortuneProduct(productId);
+    for (const tojeongYear of [2026,2027]) {
+      const request = {...input(productId,price), tojeongYear};
+      const order = await service.create(request,owner);
+      const stored = await store.get(order.id);
+      ids.add(order.id);
+      assert.equal(stored.targetYear,2027);
+      assert.equal(stored.tojeongYear,tojeongYear);
+      assert.equal(order.amount,price);
+      assert.equal((await service.create(request,owner)).id,order.id);
+      const listed = (await service.list(owner)).find(o=>o.id === order.id);
+      for (const visible of [listed,await service.get(order.id,owner)]) {
+        assert.equal(visible.targetYear,2027);
+        assert.equal(visible.tojeongYear,tojeongYear);
+        assert.equal(visible.productId,productId);
+        for (const key of ['people','owner','reports','scope','fingerprint']) assert.ok(!(key in visible));
+      }
+    }
+  }
+  assert.equal(ids.size,4);
+  const legacy = await store.get([...ids][0]);
+  delete legacy.tojeongYear;
+  await store.put(legacy);
+  assert.equal((await service.get(legacy.id,owner)).tojeongYear,undefined);
+  assert.equal((await service.get(legacy.id,owner)).legacyBundle,undefined);
+  legacy.reports = {annual:'구판 신년운세',tojeong:'구판 토정비결',lifetime:'구판 평생 사주'};
+  await store.put(legacy);
+  const old = (await service.list(owner)).find(o=>o.id===legacy.id);
+  assert.equal(old.legacyBundle,true);
+  assert.equal((await service.get(legacy.id,owner)).legacyBundle,true);
+  assert.equal(old.reports,undefined);
+  assert.equal(old.tojeongYear,undefined);
+  const single = await service.create(input('love',990),owner);
+  assert.ok(!('tojeongYear' in await service.get(single.id,owner)));
 });
 
 async function fixture(t) {

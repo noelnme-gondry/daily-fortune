@@ -27,20 +27,32 @@ function parsePerson(fields, chooseMonth) {
   const error = birthDateError(p);
   if (error) throw Error(error);
   if (!p.gender) throw Error('성별은 남 또는 여로 입력해 주세요.');
-  if (!time || ['모름','미상','시간 모름'].includes(time)) return { ...p, noTime:true };
+  if (!time || ['모름','미상','시간 모름'].includes(time)) return { person:{ ...p, noTime:true }, timeLabel:'시간 모름' };
   const clock = /^((?:[01]?\d|2[0-3]):[0-5]\d)(?::[0-5]\d)?$/.exec(time);
-  if (clock) return { ...p, timeMode:'exact', time:clock[1].padStart(5,'0') };
-  const options = birthTimeOptions(birthTimesFor(p).off);
-  const matches = options.filter(opt => opt.label.split(' · ')[0] === time);
-  if (matches.length === 1) return { ...p, timeMode:'branch', timeBranch:matches[0].value };
-  const named = { '이른 자시':'0', '늦은 자시':'n0' }[time];
-  if (named && options.some(o => o.value === named)) return { ...p, timeMode:'branch', timeBranch:named };
-  throw Error(matches.length > 1 ? '자시는 이른 자시 또는 늦은 자시로 구분해 주세요.' : '출생 시각은 모름, HH:MM 또는 묘시 같은 시진으로 입력해 주세요.');
+  if (clock) {
+    const hhmm = clock[1].padStart(5,'0');
+    return { person:{ ...p, timeMode:'exact', time:hhmm }, timeLabel:hhmm };
+  }
+  // 시계 날짜 양끝에 나뉘는 시진은 당시 표준시와 서머타임에 따라 다르다.
+  const branchName = time.replace(/^(이른|늦은)\s+/, '');
+  const matches = birthTimeOptions(birthTimesFor(p).off).filter(opt => opt.label.startsWith(branchName + ' · '));
+  if (!matches.length) throw Error('출생 시각은 모름, HH:MM 또는 묘시 같은 시진으로 입력해 주세요.');
+  const choices = matches.map((opt,i) => {
+    const prefix = matches.length === 1 ? '' : i === 0 ? '이른 ' : '늦은 ';
+    return { input:prefix + branchName, label:prefix + opt.label, value:opt.value };
+  });
+  const selected = choices.find(choice => choice.input === time);
+  if (!selected) {
+    const guide = choices.map(({input,label}) => `‘${input}’ · ${label.split(' · ')[1]}`).join(' / ');
+    throw Error(`이 생일의 ${branchName} 구간은 ${guide}입니다. 출생 시각 칸에 해당 구간의 따옴표 안 이름만 적어 주세요. 구간을 모르면 ‘모름’으로 적어 주세요.`);
+  }
+  return { person:{ ...p, timeMode:'branch', timeBranch:selected.value }, timeLabel:selected.label };
 }
 
 // rows: [{ line, fields, error? }]. 머리글과 예시 줄은 건너뛰고 원본 행 번호로 오류를 알려 준다.
 export function parseRosterRows(rows, choices = new Map()) {
-  const people = [], errors = [], ambiguous = [];
+  const people = [], sourceLines = [], timeLabels = [], errors = [], ambiguous = [];
+  const linesByPerson = new Map();
   let count = 0, examples = 0, first = true, headerWidth;
   for (const { line, fields: raw, error } of rows) {
     const fields = raw.map(v => String(v ?? '').trim());
@@ -60,14 +72,25 @@ export function parseRosterRows(rows, choices = new Map()) {
       while (fields.length > width && !fields.at(-1)) fields.pop();
       if (fields.length === width - 1) fields.push('');
       if (fields.length !== width) throw Error('열 개수를 확인해 주세요. 한 줄에 한 사람씩 입력하세요.');
-      const person = parsePerson(fields, (name, options) => {
+      const parsed = parsePerson(fields, (name, options) => {
         ambiguous.push({ line, name, options });
         return choices.get(line);
       });
-      if (person) people.push(person);
+      if (parsed) {
+        const { person, timeLabel } = parsed;
+        people.push(person);
+        sourceLines.push(line);
+        timeLabels.push(timeLabel);
+        // 비교 키는 이 파일을 읽을 때만 사용한다. 등록 자료에는 행 번호나 비교 정보를 넣지 않는다.
+        const { name, y, m, d, calendar, leap, gender, timeMode, time, timeBranch } = person;
+        const key = JSON.stringify([name.normalize('NFC'), calendar, y, m, d, leap, gender, timeMode, time, timeBranch]);
+        if (!linesByPerson.has(key)) linesByPerson.set(key, []);
+        linesByPerson.get(key).push(line);
+      }
     } catch (e) { errors.push(`${line}행 · ${e.message}`); }
   }
-  return { count, people, errors, examples, ambiguous };
+  const duplicates = [...linesByPerson.values()].filter(lines => lines.length > 1);
+  return { count, people, sourceLines, timeLabels, errors, examples, ambiguous, duplicates };
 }
 
 export function rosterTextRows(source) {

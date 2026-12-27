@@ -3,8 +3,9 @@ import { monthStrip } from './month-strip.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { tr } from '../i18n/runtime.js';
 import { ttiMonthCards } from '../site/tti-months.js';
-import { peekSession, load } from './profile.js';
+import { peekSession, load, readingVisit } from './profile.js';
 import { birthYearOf } from './reader-sign.js';
+import { focusMonthLink, rememberMonth, returnMonth } from './month-visit.js';
 
 export async function mountTti() {
   const select = document.querySelector('[data-cohort]');
@@ -12,11 +13,26 @@ export async function mountTti() {
   if (!select || !source) return;
   const data = JSON.parse(source.textContent);
   const text = document.querySelector('[data-cohort-text]');
+  const cycle = document.createElement('p');
+  cycle.className = 'hint';
+  cycle.hidden = true;
+  cycle.dataset.cohortCycle = '';
+  text.after(cycle);
   let touched = false;
   let active = 1;
   const flow = document.querySelector('[data-monthly-flow]');
   const controls = document.createElement('div');
+  const article = select.closest('article');
+  const links = '.cta a';
   if (myodEnabled()) {
+    // 브라우저의 양식 자동 복원과 별개로 이 방문에서 보던 출생 연도와 월을 함께 복원한다.
+    select.autocomplete = 'off';
+    article.addEventListener('click', event => {
+      if (!event.target.closest(links)) return;
+      rememberMonth(event, article, links, {
+        kind: 'zodiac', option: select.selectedIndex, visit: peekSession('a') ? readingVisit(true) : null,
+      });
+    });
     controls.className = 'sign-months';
     const label = select.closest('label');
     flow.parentElement.prepend(label,controls);
@@ -26,6 +42,12 @@ export async function mountTti() {
   }
   function update() {
     const cohort = data.cohorts[select.value];
+    const peer = cohort && [Number(select.value) - 60, Number(select.value) + 60].find(year => data.cohorts[year]);
+    cycle.hidden = !peer;
+    cycle.textContent = peer ? tr(
+      `${peer}년생과 60년 차이로 출생 연도의 간지가 같아요. 같은 간지를 쓰므로 연간 점수와 월별 점수는 같고, 생활 예시는 연령에 맞춰 달라져요.`,
+      `The same year pillar repeats every 60 years. People born in ${peer} share this pillar, so both groups get the same annual and monthly scores. The examples reflect different stages of life.`,
+    ) : '';
     const rows = cohort ? cohort.months : data.all;
     flow.innerHTML = ttiMonthCards(rows);
     if (myodEnabled()) {
@@ -62,13 +84,29 @@ export async function mountTti() {
   }
   select.addEventListener('reader-changed', e => {
     touched = true;
+    active = 1;
     select.value = data.cohorts[e.detail] ? String(e.detail) : '';
     update();
   });
   select.addEventListener('change', () => { touched = true; update(); });
+  function restore() {
+    const state = myodEnabled() && returnMonth('zodiac');
+    if (!state || !select.options[state.option]) return;
+    const now = birthYearOf(peekSession('a'));
+    const sameReader = state.visit ? state.visit === readingVisit()
+      : !now || !state.option || Number(select.options[state.option].value) === now;
+    touched = true;
+    if (sameReader) select.selectedIndex = state.option;
+    else select.value = data.cohorts[now] ? String(now) : '';
+    active = sameReader ? state.month : 1;
+    update();
+    if (sameReader) focusMonthLink(article, links, state);
+  }
+  select.addEventListener('restore-zodiac-month', restore);
+  restore();
   // 모듈을 불러오는 동안 이미 선택한 값도 반영한다.
-  if (select.value) { touched = true; update(); }
-  if (myodEnabled() && !select.value) update();
+  if (!touched && select.value) { touched = true; update(); }
+  if (!touched && myodEnabled()) update();
   select.dataset.ready = 'true';
   try {
     const birth = birthYearOf(peekSession('a') || await load('a'));
