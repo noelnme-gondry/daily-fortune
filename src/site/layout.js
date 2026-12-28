@@ -117,7 +117,7 @@ function shareBar(page, url) {
   <button class="sbtn kakao" type="button" data-share="kakao" hidden>${uiIcon('kakao')}${tr("카카오톡", "KakaoTalk")}</button>
   <button class="sbtn" type="button" data-share="native" hidden>${uiIcon('native')}${tr("공유하기", "Share")}</button>
   <button class="sbtn" type="button" data-share="copy">${uiIcon('copy')}${tr("링크 복사", "Copy link")}</button>
-  <a class="sbtn" data-share="x" aria-label="${tr("X에 공유", "Share on X")}" href="https://twitter.com/intent/tweet?text=${t}&amp;url=${u}" target="_blank" rel="noopener">${uiIcon('x')}</a>
+  <a class="sbtn" data-share="x" aria-label="${tr("X에 공유", "Share on X")}" href="https://twitter.com/intent/tweet?text=${t}&amp;url=${u}" target="_blank" rel="noopener">${uiIcon('x')}<span>X</span></a>
   <a class="sbtn" data-share="facebook" href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">${uiIcon('facebook')}${tr("페이스북", "Facebook")}</a>
   <a class="sbtn" data-share="band" href="https://band.us/plugin/share?body=${t}%0A${u}&amp;route=${encodeURIComponent(url.split('/').slice(0, 3).join('/'))}" target="_blank" rel="noopener">${uiIcon('band')}${tr("밴드", "BAND")}</a>
   <span class="toast" role="status" aria-live="polite"></span>
@@ -182,7 +182,7 @@ ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-
 <header class="site-head">
   <div class="wrap head-row">
     <a class="brand" href="/"><img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48"><span class="brand-name"><b>${BRAND.name}</b><small>${BRAND.descriptor}</small></span><span class="myod-only myod-logo">M.Y.O.D</span></a>
-    ${myodMenu(ctx.today, false, cfg.questions)}
+    ${myodMenu(ctx.today, false, cfg.questions, page)}
     <button type="button" hidden class="current-reader" data-active-reader data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager"></button>
     <button type="button" class="profiles-tab link-btn" data-manage-profiles aria-haspopup="dialog" aria-controls="profile-manager">${tr('저장한 사람', 'Saved people')}</button>
     <nav class="language-switch" aria-label="${tr('언어 선택', 'Language')}"><a data-set-language="ko" href="${attr(languagePath(page.path, 'ko'))}" hreflang="ko" lang="ko"${ctx.lang !== 'en' ? ' aria-current="true"' : ''}>한국어</a><a data-set-language="en" href="${attr(languagePath(page.path, 'en'))}" hreflang="en" lang="en"${ctx.lang === 'en' ? ' aria-current="true"' : ''}>English</a></nav>
@@ -199,14 +199,14 @@ ${cfg.questions && ctx.lang !== 'en' ? fortuneMenu(groups, ctx.today, page.path,
 <main id="main" class="wrap">
 ${rankTabs(page.path)}
 ${crumbsHtml(page.crumbs)}
-${page.section === '/tti/' ? `${ttiNav(ctx, page.path)}<div class="tti-content" data-tti-content>${page.body}${premiumEntry(page, ctx)}</div>` : `${page.body}${premiumEntry(page, ctx)}`}
+${page.section === '/tti/' ? `${ttiNav(ctx, page.path)}<div class="tti-content" data-tti-content${page.ttiDate ? ` data-tti-date="${page.ttiDate}"` : ''}>${page.body}${premiumEntry(page, ctx)}</div>` : `${page.body}${premiumEntry(page, ctx)}`}
 ${page.supplement ? `<section class="search-supplement" aria-label="${tr('계산 예시와 이용 안내', 'Calculation examples and guidance')}">${page.supplement}</section>` : ''}
 ${ads ? adSlot(ctx, 'bottom') : ''}
 ${page.share === false ? '' : shareBar(page, url)}
 </main>
 ${partnerAdSlot(page)}
 <footer class="site-foot">
-${myodMenu(ctx.today, true, cfg.questions)}
+${myodMenu(ctx.today, true, cfg.questions, page)}
   <div class="wrap">
     <div class="foot-groups">${foot}</div>
     <div class="foot-note">

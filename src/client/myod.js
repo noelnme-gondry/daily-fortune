@@ -33,8 +33,20 @@ function initMatch(root) {
     if (copy) match.append(copy.content.cloneNode(true));
     else match.insertAdjacentHTML('beforeend', `<p>${relation}${esc(reading.textContent)}</p>`);
   }
-  root.addEventListener('change', show);
-  show();
+  function restore() {
+    const pair = history.state?.zodiacPair;
+    if (Array.isArray(pair) && pair.length === 2 && pair.every(sign => ANIMAL_SLUG.includes(sign))) {
+      [a.value, b.value] = pair;
+    }
+    show();
+  }
+  root.addEventListener('change', () => {
+    show();
+    try { history.replaceState({ ...history.state, zodiacPair: [a.value, b.value] }, ''); }
+    catch { /* 브라우저가 기록 갱신을 막아도 현재 조합을 표시한다. */ }
+  });
+  root.addEventListener('restore-zodiac-pair', restore);
+  restore();
 }
 
 function mountCatalog() {

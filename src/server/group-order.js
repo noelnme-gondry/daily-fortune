@@ -21,6 +21,11 @@ export async function buildOrderReport(input, today) {
 // 구매 당시 판매한 연도의 풀이를 유지한다. 해가 바뀐 뒤 등록해도 같은 신년운세 연도로 만든다.
 const redemptionDay = (order, today) => bundleYear(today) === order.targetYear && order.tojeongYear >= today.y ? today : todayKST(order.createdAt);
 
+// 연도는 주문에서만 보관한다. 출력 때도 회원별 원문을 바꾸거나 현재 연도로 채우지 않는다.
+export function withMemberYears(member, order) {
+  return { ...member, targetYear: order.targetYear, tojeongYear: order.tojeongYear };
+}
+
 export async function buildMemberReports(order, people, today) {
   if (!Array.isArray(people) || people.length < 1) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');
   const day = redemptionDay(order, today);
@@ -34,7 +39,7 @@ export async function buildMemberReports(order, people, today) {
       if (error instanceof PurchaseError) throw new PurchaseError(people.length > 1 ? `${index + 1}번째 사람 · ${error.message}` : error.message, error.status);
       throw error;
     }
-    members.push({ name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64') });
+    members.push(withMemberYears({ name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64') }, order));
     await yieldToServer();
   }
   return members;

@@ -162,7 +162,11 @@ for (const stage of ['order_create', 'payment_prepare']) test(`${stage}: HTTP �
 test('PG 반환 후 확인이 필요한 주문은 결제 완료가 아닌 진단으로 기록한다', async ({ page }) => {
   await page.route('**/api/commerce/orders', route => route.fulfill({ json: [] }));
   await page.goto('/shop/orders/?payment=check');
-  await expect(page.locator('[data-purchase-error]')).toBeVisible();
+  await expect(page.locator('[data-payment-check]')).toBeVisible();
+  await expect(page.locator('[data-payment-check]')).toContainText('결제를 반복하지 마세요');
+  // 안내는 구매 모듈이 로드되기 전부터 보인다. 목록 응답까지 도착한 시점에 계측 건수를 확인한다.
+  await expect(page.locator('[data-purchase-orders]')).toContainText('아직 구매한 운세가 없습니다');
+  await expect(page.locator('[data-purchase-error]')).toBeHidden();
   expect(await events(page, 'purchase_error')).toMatchObject([{ checkout_stage: 'payment_return', error_code: 'provider_check_required' }]);
   expect(await events(page, 'purchase_error')).toHaveLength(1);
   expect(await events(page, 'purchase')).toHaveLength(0);

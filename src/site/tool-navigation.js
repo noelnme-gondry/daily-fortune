@@ -13,7 +13,11 @@ export function toolNavigation(today) {
 export function readingNavigation(mode, today, compact = false) {
   const tools = toolNavigation(today);
   const labels = compact && !isEnglish() ? ['오늘', '내일', '이번 주', '이달', today.y + '년'] : [];
-  return `<section class="reading-navigation" aria-label="${tr('기간 선택', 'Choose a period')}"><nav class="period-switch" aria-label="${tr('날짜별 운세', 'Fortunes by date')}"><b>${tr('날짜별 운세', 'By date')}</b><div>${tools.filter(t => t.group === 'period').map((t, i) => `<a href="${t.path}#reading-summary" data-period-link${t.key === mode ? ' aria-current="page"' : ''}>${esc(labels[i] || t.nav)}</a>`).join('')}</div></nav></section>`;
+  const basis = mode === 'month' || mode.startsWith('year') ? `<p class="hint" data-period-basis>${tr(
+    '연간 비교는 월운 65%와 세운 35%를 반영해요. 이달 상세는 월운 60%, 일진 평균 25%, 세운 15%를 반영해 같은 달도 점수가 달라질 수 있어요.',
+    'The annual comparison uses 65% month and 35% year. The monthly reading uses 60% month, 25% daily average and 15% year, so scores for the same month can differ.',
+  )} <a href="/guides/fortune-scores/#periods">${tr('기간별 계산 방법', 'How period scores work')}</a></p>` : '';
+  return `<section class="reading-navigation" aria-label="${tr('기간 선택', 'Choose a period')}"><nav class="period-switch" aria-label="${tr('날짜별 운세', 'Fortunes by date')}"><b>${tr('날짜별 운세', 'By date')}</b><div>${tools.filter(t => t.group === 'period').map((t, i) => `<a href="${t.path}#reading-summary" data-period-link${t.key === mode ? ' aria-current="page"' : ''}>${esc(labels[i] || t.nav)}</a>`).join('')}</div></nav>${basis}</section>`;
 }
 export function nextTools(mode, today) {
   const order = {

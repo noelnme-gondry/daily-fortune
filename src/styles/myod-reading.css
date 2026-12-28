@@ -160,8 +160,6 @@
 }
 .m-bulk-note, :root[data-design="B"] #purchase-form [data-quantity-price] { grid-column:1/-1; }
 :root[data-design="B"] #purchase-form [data-quantity-price] { color:var(--accent); font-size:16px; }
-:root[data-design="B"] #purchase-form .purchase-quantity .input { width:49px; padding:4px; }
-:root[data-design="B"] #purchase-form .purchase-quantity .sbtn { width:40px; min-height:40px; padding:4px; }
 :root[data-design="B"] #purchase-form [data-purchase-person] > summary { cursor:pointer; list-style:none; padding:10px 14px; background:var(--sunk); border-radius:10px; font-size:15px; }
 :root[data-design="B"] #purchase-form [data-person-caption]:not(:empty) { display:block; margin-top:3px; font-size:14px; color:var(--ink-2); }
 :root[data-design="B"] #purchase-form [data-purchase-person] > summary::before { content:"+"; float:right; color:var(--accent); font-weight:800; }
@@ -183,7 +181,6 @@
 
 .m-payment .form-actions .btn { width:100%; }
 :root[data-design="B"] .shop-purchase-grid:has(.m-payment) > section { min-width:0; }
-:root[data-design="B"] .shop-purchase-grid:has(.m-payment) #purchase-form .purchase-quantity { background:var(--sunk); border-radius:12px; padding:4px; }
 @media(min-width:560px) {
   :root[data-design="B"] .shop-purchase-grid:has(.m-payment) .field-birth { grid-template-columns:1fr 2fr; }
 }

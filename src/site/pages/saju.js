@@ -430,8 +430,12 @@ export function glossary(ctx) {
       path: '/saju/glossary/', h1: siteText('사주 용어 사전'), eyebrow: siteText('사주 백과'), title: siteText('사주 용어 사전 — 만세력·용신·대운 등 30개 핵심 용어'),
       description: siteText('사주팔자, 만세력, 일간, 십신, 지장간, 용신, 대운, 세운, 절기, 야자시, 합충형, 삼재 등 사주를 볼 때 꼭 알아야 할 용어 30개를 쉽게 풀었습니다.'),
       crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('용어 사전'), '/saju/glossary/']],
-      lead: siteText('사주 해석에 자주 나오는 용어를 한 문장 정의로 정리했습니다. 각 용어를 누르면 더 자세한 설명 페이지로 이동합니다.'),
-      content: `<dl class="glossary">${GLOSSARY.map((g) => `<div id="${id(g)}"><dt>${g.term} <span class="muted">${g.hanja}</span></dt><dd>${g.def}${g.link ? ` <a href="${g.link}">${siteText("자세히")}</a>` : ''}</dd></div>`).join('')}</dl>`,
+      lead: siteText('사주 풀이에 자주 쓰는 용어를 짧게 정리했습니다. 밑줄과 화살표가 있는 용어를 누르면 관련 설명이나 풀이를 볼 수 있습니다.'),
+      content: `<dl class="glossary">${GLOSSARY.map(g => {
+        const term = esc(g.term);
+        const label = g.link ? `<a href="${esc(g.link)}">${term} <span aria-hidden="true">→</span></a>` : term;
+        return `<div id="${id(g)}"><dt>${label} <span class="muted">${esc(g.hanja)}</span></dt><dd>${esc(g.def)}</dd></div>`;
+      }).join('')}</dl>`,
       ld: [{ '@type': 'DefinedTermSet', '@id': `${ctx.site}/saju/glossary/#terms`, name: siteText('사주 용어 사전'), inLanguage: siteText('ko-KR'), hasDefinedTerm: GLOSSARY.map((g) => ({ '@type': 'DefinedTerm', name: g.term, alternateName: g.hanja, description: g.def, url: `${ctx.site}/saju/glossary/#${id(g)}`, inDefinedTermSet: `${ctx.site}/saju/glossary/#terms` })) }],
     }),
   };

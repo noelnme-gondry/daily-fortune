@@ -1,5 +1,5 @@
 import { isEdition } from '../content/editions.js';
-import { bundleYear } from '../domain/book-edition.js';
+import { bookYearLabel, bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { CATS, buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
 import { calculateTojeong } from '../domain/tojeong.js';
@@ -95,7 +95,7 @@ export function createFortuneReport(input, today = todayKST()) {
       const book = bundleBook({ previewArea, chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
       const peak = previewArea && book.peak;
       const areaPreview = peak && `${targetYear}년 ${peak.name}이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;
-      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${targetYear}년`, summary: book.summary,
+      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${bookYearLabel(targetYear,tojeongYear)}`, summary: book.summary,
         ...(peak ? { areaPreview, excerpt: bookExcerpt(book.excerpt) } : {}), reports: { book: book.html } };
     }
     let targetYear = null, title, summary, body, passages;

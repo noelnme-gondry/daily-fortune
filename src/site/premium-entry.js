@@ -39,7 +39,7 @@ export function premiumEntry(page, ctx) {
   if (!isEnglish() && ['/today/', '/tomorrow/'].includes(page.path)) return dailyPremiumEntry(p, ctx);
   const chapters = id === 'bundle' ? p.chapters : [p.chapters[0], p.chapters[1], p.chapters.find(c => c.id === 'closing')].filter(Boolean);
   const card = `<section class="premium-entry" aria-labelledby="premium-entry-title" data-commerce-list="reading_footer" data-commerce-item="${id}">
-    <div><p class="eyebrow">${tr('프리미엄 운세', 'Premium report in Korean')}</p><h2 id="premium-entry-title">${tr('내 이야기로 더 깊이 읽어보세요', 'Continue with your own birth chart')}</h2><p>${tr(p.description, 'Explore a detailed Korean reading based on your birth details, with practical guidance and an offline copy.')}</p></div>
+    <div class="premium-copy"><p class="eyebrow">${tr('프리미엄 운세', 'Premium report in Korean')}</p><h2 id="premium-entry-title">${tr('내 이야기로 더 깊이 읽어보세요', 'Continue with your own birth chart')}</h2><p>${tr(p.description, 'Explore a detailed Korean reading based on your birth details, with practical guidance and an offline copy.')}</p></div>
     <div class="premium-entry-contents"><h3>${esc(tr(p.name, p.nameEn))}</h3><ul>${chapters.map(c => `<li>${esc(tr(c.title, c.titleEn))}</li>`).join('')}</ul></div>
     <div class="premium-entry-action"><p><strong>${p.price}${tr('원', ' KRW')}</strong><span>${tr('한 번 결제 · PDF로 받기', 'One-time purchase · PDF')}</span></p><a class="btn" data-commerce-select href="${productPath(id, ctx.cfg.paidReadings, bundleYear(ctx.today))}">${tr('제공 내용·미리보기 확인', 'View contents & preview')}</a></div>
   </section>`;

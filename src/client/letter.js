@@ -1,6 +1,7 @@
 import { tr } from '../i18n/runtime.js';
 import { esc } from '../site/util.js';
 import { applyReadingPreferences } from './reading-preferences.js';
+import { focusAnnualReturn } from './month-visit.js';
 
 function fold(parent, title, ...nodes) {
   const details = document.createElement('details');
@@ -11,7 +12,7 @@ function fold(parent, title, ...nodes) {
   parent.append(details);
 }
 
-export function arrangeLetter(out, mode, chart, report) {
+export function arrangeLetter(out, mode, chart, report, monthReturn) {
   out.classList.add('letter-result');
   const find = selector => out.querySelector(selector);
   const profile = find('.applied-profile');
@@ -32,7 +33,14 @@ export function arrangeLetter(out, mode, chart, report) {
     const marker = document.createElement('section');
     marker.className = 'personal-edition';
     summary.after(marker);
-    import('./edition-preview.js').then(m => marker.append(m.monthReader(chart,report.year))).catch(()=>marker.remove());
+    marker.innerHTML = `<p class="hint">${tr('열두 달 비교용 점수예요. 위의 ‘이달’은 현재 달의 일진까지 반영해요.', 'Compare the twelve months here. The monthly link above opens the current month and includes its daily cycles.')}</p>`;
+    import('./edition-preview.js').then(m => {
+      if (!marker.isConnected) return;
+      const reader = m.monthReader(chart, report.year, null, monthReturn?.month);
+      marker.append(reader);
+      if (monthReturn?.expanded) reader.querySelector('details').open = true;
+      if (monthReturn) focusAnnualReturn(out, monthReturn);
+    }).catch(()=>marker.remove());
   }
   out.classList.add('letter-period');
   const text = summary.querySelector('.report-text');

@@ -1,0 +1,106 @@
+/* 구매 보관함의 화면용 탐색. 원본 책과 PDF 출력에는 포함하지 않는다. */
+.book-month-return, .book-cell-label { display: none; }
+.book-together tbody th { font: inherit; color: inherit; vertical-align: top; }
+.book-together tr.is-sure-good th { background: var(--best-soft); }
+.book-together tr.is-sure-low th { background: var(--low-soft); }
+
+@media screen {
+  .report-embedded .book-jump { position: static; }
+  .book-month-return {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .book-month-card > .book-month-return { order: -1; margin-top: 0; }
+  .book-month-return a {
+    display: inline-flex;
+    flex: 1 0 auto;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 10px;
+    color: var(--ink);
+    background: var(--paper);
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .book-month-return a:first-child { color: var(--deep); background: var(--accent-soft); border-color: transparent; }
+  .book-month-return a:is(:hover,:focus-visible) { color: white; background: var(--accent); }
+  .book-month-return a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+}
+
+@media screen and (max-width: 600px) {
+  .book-together { display: block; }
+  .book-together thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .book-together tbody { display: grid; gap: 14px; }
+  .book-together tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+  }
+  .book-together td { padding: 9px 10px; font-size: 14px; line-height: 1.55; }
+  .book-together tbody th:first-child, .book-together td:last-child { grid-column: 1 / -1; }
+  .book-together tbody th:first-child {
+    width: auto;
+    padding: 9px 10px;
+    border-radius: 13px 13px 0 0;
+    font-size: 17px;
+    font-weight: 800;
+    background: var(--accent-soft);
+    color: var(--deep);
+  }
+  .book-together td:nth-child(3) { border-left: 1px solid var(--line); }
+  .book-together td:last-child { padding-block: 12px; border: 0; border-radius: 0 0 13px 13px; }
+  .book-together td:last-child b { font-size: 16px; margin: 3px 0; }
+  .book-together td:last-child span { font-size: 14px; color: var(--ink); line-height: 1.7; }
+  .book-cell-label { display: block; color: var(--ink-2); font: inherit; font-size: 13px; }
+  .book-cell-label::before { content: attr(data-column); }
+  .book-together th:first-child .book-cell-label { display: inline; margin-right: .32em; color: inherit; font: inherit; }
+}
+
+/* 기구매 문서에도 적용되는 화면 전용 본문 간격 */
+@media screen {
+  .book-month-card > .book-month-return { margin-bottom: 16px; }
+  .book-month-card > .book-month-bars { margin: 0 0 16px; gap: 8px; }
+  .book-month-card > .book-month-bars span { line-height: 1.5; font-size: 14px; padding: 4px 9px; }
+  .book-month-card > .book-lead { margin: 0 0 10px; font-size: 17px; line-height: 1.55; text-wrap: pretty; }
+  .book-month-card > p:not(.book-lead) { margin: 0; line-height: 1.75; }
+  .book-month-card > .book-month-areas { margin: 18px 0 0; }
+  .d-book .d-page > p, .d-book .d-head p {
+    max-width: 38em; margin: 0 0 16px; font-size: 17px; line-height: 1.8;
+    word-break: keep-all; text-wrap: pretty; overflow-wrap: anywhere;
+  }
+  .d-book .d-page > .d-note, .d-book .d-head p { font-size: 15px; }
+  .d-book .d-page h3 { font-size: 21px; margin: 28px 0 10px; line-height: 1.4; }
+  .d-book .d-years { width: 100%; font-size: 14px; line-height: 1.45; margin-bottom: 20px; border-spacing: 0; }
+  .d-book .d-years :is(th,td) { padding: 10px 3px; border-bottom: 1px solid var(--line); }
+  .d-book .d-years th:first-child { white-space: nowrap; }
+  .d-book .d-years thead th { background: var(--sunk, #f1f3fa); }
+  .d-book #years > p:has(> b) {
+    color: var(--ink); background: var(--accent-soft, #eef1ff); border-left: 3px solid var(--accent, #2447db);
+    padding: 14px 16px; font-size: 16px; line-height: 1.75;
+  }
+  .d-book #years > p b { color: var(--deep); white-space: nowrap; }
+}
+
+
+@media screen and (max-width: 360px) {
+  .book-month-card header { gap: 6px; }
+  .book-month-card header small { display: block; line-height: 1.5; font-size: 12px; }
+  .book-month-card .book-month-score { white-space: nowrap; gap: 4px; align-items: flex-end; flex-direction: column-reverse; }
+  .book-month-card > .book-month-bars { gap: 6px; }
+  .book-month-card > .book-month-bars span { font-size: 13px; padding-inline: 7px; gap: 4px; }
+}

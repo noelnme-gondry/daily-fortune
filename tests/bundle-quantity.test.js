@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { strToU8, zipSync } from 'fflate';
+import { timedRoster } from './roster-times.js';
 import { parseRoster, parseRosterRows } from '../src/domain/bundle-roster.js';
 import { readRosterFile, rosterTemplateCsv, rosterTemplateXlsx, ROSTER_EXAMPLES } from '../src/domain/roster-file.js';
 import { purchasePrice, fortuneProduct, BUNDLE_MAX_QUANTITY } from '../src/domain/fortune-products.js';
@@ -18,6 +19,34 @@ test('수량별 가격은 묶음 전체에 20명부터 할인을 적용하고 �
   for (const [q, total] of [[1, 990], [2, 1980], [19, 18810], [20, 15840], [21, 16632], [30, 23760], [31, 24552], [BUNDLE_MAX_QUANTITY, 79200]]) assert.equal(purchasePrice(bundle, q).total, total);
   for (const q of [0, -1, 2.5, '20', null, Infinity, BUNDLE_MAX_QUANTITY + 1]) assert.equal(purchasePrice(bundle, q), null);
   assert.equal(purchasePrice(fortuneProduct('compatibility'), 2), null);
+});
+
+test('명단 중복은 같은 이름과 정규화한 출생 정보가 모두 같은 원본 행끼리만 묶는다', () => {
+  const parsed = parseRoster([
+    '이름,생년월일,양력/음력,윤달,성별,태어난 시각',
+    '가상하늘,1993-06-07,양력,,여,모름',
+    ' 가상하늘 ,1993.6.7,양력,X,F,미상',
+    '', '예시) 김하늘,1993-06-07,양력,,여,모름',
+    '가상하늘,19930607,양력,,여자,9:03',
+    '가상하늘,1993년 6월 7일,양력,,여,09:03:00',
+    '가상하늘,1993-06-07,양력,,남,모름',
+    '가상구름,1993-06-07,양력,,여,모름',
+    '가상하늘,1993-06-08,양력,,여,모름',
+    '가상하늘,1993-06-07,음력,평달,여,모름',
+    '가상하늘,1993-06-07,양력,,여,묘시',
+    '가상하늘,1993-06-07,양력,,여,진시',
+    '가상하늘,1993-06-07,양력,,여,묘시',
+    '가상하늘,1993-06-07,양력,,여,',
+    '가상하늘,1993-02-29,양력,,여,모름',
+  ].join('\n'));
+  assert.deepEqual(parsed.duplicates, [[2, 3, 15], [6, 7], [12, 14]]);
+  assert.equal(parsed.people.length, 12);
+  assert.equal(parsed.examples, 1);
+  assert.equal(parsed.errors.length, 1);
+  assert.match(parsed.errors[0], /^16행/);
+  const rows = [2, 5].map(line => ({ line, fields: ['가상하늘', '2023-02-01', '음력', '', '여', '모름'] }));
+  assert.deepEqual(parseRosterRows(rows, new Map([[2, false], [5, true]])).duplicates, []);
+  assert.deepEqual(parseRosterRows(rows, new Map([[2, true], [5, true]])).duplicates, [[2, 5]]);
 });
 
 test('명단 원본 행 번호, 시각 세 형식, 평달·윤달과 동명이인 순서를 보존한다', () => {
@@ -87,6 +116,74 @@ test('같은 이름의 평달·윤달을 행별로 확정해 각 운세책의 �
   await assert.rejects(buildMemberReports(order, [person], today), /평달 또는 윤달/);
   const [automatic] = await buildMemberReports(order, [{ ...person, y: 1955, m: 3, d: 30 }], today);
   assert.match(memberReports(automatic).book, /양력 1955\.5\.21/);
+});
+
+test('명단 시진은 출생일의 구간으로 나누고 전날과 다음 날 일주를 구별한다', async () => {
+  for (const [date,name,values,labels] of [
+    ['1988-07-01','해시',['p11','11'],['이른 해시 · 00:00~00:30 (전날 일주)','늦은 해시 · 22:30~24:00']],
+    ['1993-06-07','자시',['0','n0'],['이른 자시 · 00:00~01:30','늦은 자시 · 23:30~24:00 (다음 날 일주)']],
+  ]) {
+    const error = parseRoster(timedRoster([name],5,date).csv);
+    assert.equal(error.people.length,0);
+    assert.match(error.errors[0],/^2행 /);
+    for (const label of labels) {
+      const [input,range] = label.split(' · ');
+      assert.ok(error.errors[0].includes(input) && error.errors[0].includes(range),error.errors[0]);
+    }
+    if (name === '해시') assert.doesNotMatch(error.errors[0],/자시/);
+    const {csv,xlsx} = timedRoster(['이른 '+name,'늦은 '+name,'모름','이른 '+name],6,date);
+    const result = parseRoster(csv);
+    assert.deepEqual(parseRosterRows(readRosterFile(xlsx).rows),result);
+    assert.deepEqual(result.errors,[]);
+    assert.deepEqual(result.people.slice(0,2).map(p => p.timeBranch),values);
+    assert.deepEqual(result.timeLabels,[...labels,'시간 모름',labels[0]]);
+    assert.equal(result.people[2].noTime,true);
+    assert.deepEqual(result.duplicates,[[2,5]]);
+    for (const p of result.people) assert.ok(!('timeLabel' in p) && !('time' in p));
+    const books = await buildMemberReports({targetYear:2027,tojeongYear:2026},result.people.slice(0,2),{y:2026,m:12,d:26});
+    assert.notEqual(memberReports(books[0]).book,memberReports(books[1]).book);
+  }
+  const summer = parseRoster(timedRoster(['자시','이른 자시','이른 묘시','묘시','진시'],5,'1988-07-01').csv);
+  assert.deepEqual(summer.sourceLines,[2,5,6]);
+  assert.deepEqual(summer.timeLabels,['자시 · 00:30~02:30','묘시 · 06:30~08:30','진시 · 08:30~10:30']);
+  assert.equal(summer.errors.length,2);
+});
+
+test('명단 숫자 시각은 하루의 모든 정분을 보존하고 다음 분으로 반올림하지 않는다', () => {
+  const minutes = Array.from({ length:1440 }, (_, i) => i);
+  const times = minutes.flatMap(i => [Number((i/1440).toPrecision(15)), (i*60+59)/86400]);
+  const { rows } = readRosterFile(timedRoster(times).xlsx);
+  const pad = v => String(v).padStart(2,'0');
+  assert.equal(rows.length, times.length + 1);
+  for (const i of minutes) {
+    const expected = pad(Math.floor(i/60))+':'+pad(i%60);
+    assert.equal(rows[1+i*2].fields.at(-1), expected, expected+' 정분');
+    assert.equal(rows[2+i*2].fields.at(-1), expected, expected+' 59초');
+  }
+});
+
+test('명단 숫자 시각과 텍스트는 같은 분·중복 행·가족 운세책을 만든다', async () => {
+  const texts = ['00:00:00','00:59:59','01:29:45','01:30:00','14:30:32','23:59:59'];
+  const serials = texts.map(text => text.split(':').reduce((n,v) => n*60+Number(v),0)/86400);
+  for (const width of [5,6]) {
+    const read = times => parseRosterRows(readRosterFile(timedRoster(times,width).xlsx).rows);
+    const csv = parseRoster(timedRoster(texts,width).csv);
+    const numeric = read(serials);
+    assert.deepEqual(csv.people.map(p => p.time),texts.map(t => t.slice(0,5)));
+    assert.deepEqual(numeric, csv);
+    assert.deepEqual(read(texts), csv);
+    assert.deepEqual(read(['23:59:59',serials.at(-1),0]).duplicates, [[2,3]]);
+    assert.equal(read([1-Number.EPSILON]).people[0].time,'23:59');
+    const bad = read([-0.1,1,'24:00','23:59:60']);
+    assert.equal(bad.people.length,0);
+    assert.equal(bad.errors.length,4);
+    bad.errors.forEach((error,i) => assert.match(error, new RegExp(`^${i+2}행 .*HH:MM`)));
+    const books = await buildMemberReports({targetYear:2027,tojeongYear:2026},
+      [csv.people.at(-1),numeric.people.at(-1)],{y:2026,m:12,d:26});
+    const book = memberReports(books[0]).book;
+    assert.match(book,/23:59/);
+    assert.equal(memberReports(books[1]).book,book);
+  }
 });
 
 test('한국어 엑셀이 저장한 EUC-KR CSV도 읽는다', () => {
@@ -167,11 +264,11 @@ test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 
   await pay(order, 'CREDIT_TID_1');
   await assert.rejects(service.addMembers(order.id, 'other', { people: people.slice(0, 1), privacyConsent: true }), e => e.status === 404);
   await assert.rejects(service.addMembers(order.id, 'buyer', { people: people.slice(0, 1) }), /동의/);
-  const first = await service.addMembers(order.id, 'buyer', { people: people.slice(0, 1), privacyConsent: true });
+  const first = await service.addMembers(order.id, 'buyer', { people: people.slice(0, 1), privacyConsent: true, firstIndex: 1 });
   assert.deepEqual(first, { added: [{ index: 1, name: '하나' }], quantity: 3, remaining: 2 });
-  await assert.rejects(service.addMembers(order.id, 'buyer', { people: [...people, people[0]].slice(0, 3), privacyConsent: true }), e => e.status === 409 && /남은 선택권은 2개/.test(e.message));
-  await assert.rejects(service.addMembers(order.id, 'buyer', { people: [{ ...people[1], d: 31, m: 2 }], privacyConsent: true }), /31일/);
-  const rest = await service.addMembers(order.id, 'buyer', { people: people.slice(1), privacyConsent: true });
+  await assert.rejects(service.addMembers(order.id, 'buyer', { people: [...people, people[0]].slice(0, 3), privacyConsent: true, firstIndex: 2 }), e => e.status === 409 && /남은 선택권은 2개/.test(e.message));
+  await assert.rejects(service.addMembers(order.id, 'buyer', { people: [{ ...people[1], d: 31, m: 2 }], privacyConsent: true, firstIndex: 2 }), /31일/);
+  const rest = await service.addMembers(order.id, 'buyer', { people: people.slice(1), privacyConsent: true, firstIndex: 2 });
   assert.deepEqual(rest.added.map(m => m.index), [2, 3]);
   assert.equal(rest.remaining, 0);
   await assert.rejects(service.addMembers(order.id, 'buyer', { people: people.slice(0, 1), privacyConsent: true }), /남은 선택권이 없습니다/);
@@ -180,7 +277,12 @@ test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 
   const [listed] = await service.list('buyer');
   assert.deepEqual([listed.used, listed.remaining], [3, 0]);
   const full = await service.get(order.id, 'buyer', true);
-  assert.match(memberReports(await service.member(full, 2)).book, /<h1>둘의 운세<\/h1>/);
+  const second = await service.member(full, 2);
+  assert.match(memberReports(second).book, /<h1>둘의 운세<\/h1>/);
+  assert.deepEqual([second.targetYear, second.tojeongYear], [buy.targetYear, buy.tojeongYear]);
+  const old = await service.member({ members:[{ name:second.name, content:second.content }] }, 1);
+  assert.equal(old.content, second.content);
+  assert.deepEqual([old.targetYear, old.tojeongYear], [undefined, undefined]);
   await assert.rejects(service.member(full, 4), e => e.status === 404);
   const next = await service.create(buy, 'buyer');
   assert.notEqual(next.id, order.id, '이미 결제한 선택권 주문을 새 구매로 재사용하지 않는다');
@@ -191,9 +293,29 @@ test('동시에 올린 두 명단은 남은 선택권을 넘겨 저장되지 않
   const order = await service.create({ productId: 'bundle', quantity: 2, targetYear: bundleYear(todayKST()), purchaseConsent: true }, 'buyer');
   await pay(order, 'CREDIT_TID_2');
   const person = parseRoster('동시,1990-05-17,양력,여,모름').people[0];
-  const results = await Promise.allSettled([1, 2, 3].map(i => service.addMembers(order.id, 'buyer', { people: [{ ...person, name: '동시' + i }], privacyConsent: true })));
+  const results = await Promise.allSettled([1, 2, 3].map(i => service.addMembers(order.id, 'buyer', { people: [{ ...person, name: '동시' + i }], privacyConsent: true, firstIndex: i })));
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 2);
   assert.deepEqual((await service.get(order.id, 'buyer')).members.map(m => m.index), [1, 2]);
+});
+
+test('같은 주문의 등록 시작 순번은 한 번만 소비하고 새로 확인한 동명이인은 허용한다', async t => {
+  const { service, pay } = await creditFixture(t);
+  const order = await service.create({ productId: 'bundle', quantity: 5, targetYear: bundleYear(todayKST()), purchaseConsent: true }, 'buyer');
+  await pay(order, 'CREDIT_TID_REPLAY');
+  const p = parseRoster('가상별,1993-06-07,양력,여,모름').people[0];
+  const add = request => service.addMembers(order.id, 'buyer', request);
+  const first = { people: [p], privacyConsent: true, firstIndex: 1 };
+  await assert.rejects(add({ ...first, firstIndex: undefined }), e => e.status === 409);
+  const attempts = await Promise.allSettled([add(first), add(first), add({ ...first, people: [{ ...p, name: '다른 탭' }] })]);
+  assert.equal(attempts.filter(a => a.status === 'fulfilled').length, 1);
+  assert.equal(attempts.filter(a => a.reason?.status === 409).length, 2);
+  await assert.rejects(add(first), e => e.status === 409);
+  assert.equal((await service.get(order.id, 'buyer')).remaining, 4);
+  const batch = { ...first, people: [p, { ...p, y: 1992 }], firstIndex: 2 };
+  await add(batch);
+  await assert.rejects(add(batch), e => e.status === 409);
+  assert.equal((await service.get(order.id, 'buyer')).remaining, 2);
+  assert.equal((await add({ ...first, firstIndex: 4 })).remaining, 1);
 });
 
 test('명단 등록 API는 최대 인원 명단을 한 번에 받고, 템플릿은 쿠키 없이 내려받는다', async t => {
@@ -213,7 +335,7 @@ test('명단 등록 API는 최대 인원 명단을 한 번에 받고, 템플릿�
   await pay(order, 'CREDIT_TID_3');
   const people = Array.from({ length: 100 }, (_, i) => ({ name: `참가자${i + 1}`, calendar: 'solar', leap: false, y: 1990, m: 5, d: 1 + (i % 28), gender: i % 2 ? 'M' : 'F', timeMode: 'exact', time: '14:30', noTime: false }));
   const headers = { 'content-type': 'application/json', origin: config.origin, cookie: `fortune_buyer=${token}` };
-  const body = JSON.stringify({ people, privacyConsent: true });
+  const body = JSON.stringify({ people, privacyConsent: true, firstIndex: 1 });
   const response = await fetch(`${url}/orders/${order.id}/members`, { method: 'POST', headers, body });
   assert.equal(response.status, 201);
   assert.equal((await response.json()).remaining, 0);

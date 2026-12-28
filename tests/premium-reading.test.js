@@ -63,6 +63,26 @@ for (const id of ['tojeong', 'lifetime', 'compatibility']) test(`${id}: 기존 �
   if (id === 'tojeong') assert.match(result, /생활 속 여섯 가지 이야기/);
   assert.equal(presentStoredReport({ ...order, html: result }), result);
 });
+test('구판 신년운세와 세 풀이를 다시 표시해도 구매 당시 본문과 목차 연결을 유지한다', () => {
+  for (const {id} of READING_CHAPTERS.bundleLegacy) {
+    const original = `<article><h2>${id} 원문</h2><p>합성 기준값 72점</p></article>`;
+    const html = `<main class="download-report"><header>풀이 기준일 2026-11-16</header>${original}</main>`;
+    for (const title of ['구판 단품',undefined]) {
+      const order = Object.freeze({productId:id, html, title});
+      const result = presentStoredReport(order);
+      assert.equal(order.html,html);
+      assert.ok(result.includes(original));
+      assert.match(result,/풀이 기준일 2026-11-16/);
+      assert.doesNotMatch(result,/<(?:title|h1)>undefined</);
+      const toc = result.match(/<nav class="reading-toc"[^>]*>(.*?)<\/nav>/s)[1];
+      const anchors = [...toc.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]);
+      assert.deepEqual(anchors,['reading-original','reading-closing']);
+      for (const anchor of anchors) assert.equal(result.split(`id="${anchor}"`).length,2);
+      assert.equal(presentStoredReport({...order,html:result}),result);
+    }
+  }
+});
+
 test('구매 제목·이름은 해설과 문서에서 HTML로 실행되지 않는다', () => {
   const r = createFortuneReport({ ...input('compatibility'), people: [{ ...person, name: '<img src=x>' }, { ...partner, name: '<script>x' }] }, today);
   assert.doesNotMatch(r.html, /<img src=x>|<script>x/);

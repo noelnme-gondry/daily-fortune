@@ -92,6 +92,9 @@
 .rd-check .q-extra-row:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .rd-check .q-extra img { border-radius: 50%; object-fit: cover; }
 .rd-check .q-extra-note { background: var(--accent-soft); border-radius: 12px; padding: 12px; color: var(--ink); }
+.rd-check [data-extra-jump] { display:inline-block; color:var(--accent); font-weight:700; padding:12px 0; text-decoration:underline; text-underline-offset:3px; }
+.rd-check .q-extra:disabled [data-extra-jump] { display:none; }
+.rd-check .q-extra-row:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
 .rd-check .q-extra output { text-align: center; font-size: 14px; padding: 10px; }
 .rd-receipt {
   display: flex; align-items: center; gap: 12px; border-top: 2px dashed var(--line);

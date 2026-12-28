@@ -1,5 +1,8 @@
 .timing { padding: 18px; margin: 12px 0; scroll-margin-top:90px; }
 .timing summary { cursor:pointer; font-weight:800; color:var(--accent); }
+#compare-intro, #compare > summary { scroll-margin-top:90px; }
+#compare-intro { grid-column:1/-1; margin:0; }
+#compare-intro:focus-visible, #compare > summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 .timing p { margin: 6px 0 12px; font-size:15px; }
 .timing .answer h3 { font-size:17px; margin:10px 0 0; }
 .timing select { font: inherit; padding: 10px 6px; border-radius: 8px; background: white; max-width: 100%; color: var(--ink); }

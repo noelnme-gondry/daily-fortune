@@ -1,6 +1,7 @@
 import { bookPromotion } from '../../src/site/book-promotion.js';
 import { test, expect } from '@playwright/test';
 import { todayKST } from '../../src/engine/index.js';
+import { calculateTojeong } from '../../src/domain/tojeong.js';
 
 const first = { name: '첫 예시', gender: 'F', calendar: 'solar', y: 1990, m: 5, d: 17, timeMode: 'exact', time: '12:00', noTime: false };
 const second = { ...first, name: '다음 예시', y: 1985, m: 12, d: 31 };
@@ -78,9 +79,10 @@ test('목록 관리에서 사람을 선택해도 기존 결과는 제출할 때�
   await page.locator('#tool-form [type=submit]').click();
   await expect(page.locator('.applied-profile')).toContainText(second.name);
 });
-test('날짜 입력의 연·월·일은 좁은 화면에서도 글자와 화살표가 겹치지 않는다', async ({ page }) => {
-  for (const width of [320, 390, 768, 1440]) for (const path of ['/year/2026/', '/shop/lifetime/', '/shop/compatibility/']) {
-    await page.setViewportSize({ width, height: 900 }); await page.goto(path);
+for (const width of [320, 390, 768, 1440]) test(`날짜 입력의 연·월·일은 글자와 화살표가 겹치지 않는다 · ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  for (const path of ['/year/2026/', '/shop/lifetime/', '/shop/compatibility/']) {
+    await page.goto(path);
     await page.locator('#a-y').fill('1990');
     await page.locator('#a-m').selectOption('12'); await page.locator('#a-d').selectOption('31');
     const fields = await page.locator('#a-m,#a-d').evaluateAll(inputs => inputs.map(el => {
@@ -134,6 +136,129 @@ test('영문 상단 프리미엄 메뉴도 상품 목록 안내를 거쳐 한국
   await expect(page).toHaveURL(/\/shop\/$/);
   await expect(page.locator('.fortune-products .fortune-product')).toHaveCount(2);
 });
+for (const [width, prefix, mode] of [[320, '', 'other'], [1440, '/en', 'delayed'], [320, '', 'same'], [1440, '/en', 'failure']]) {
+  test(`토정비결 삭제 우선 · ${mode} · ${width}`, async ({ page, context }) => {
+    const path = prefix + '/tojeong/';
+    const open = async tab => {
+      await tab.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+      await tab.goto(path);
+      await expect(tab.locator('#tojeong-tool')).toHaveAttribute('data-ready', 'true');
+    };
+    const blank = async tab => {
+      await expect(tab.locator('#tj-y')).toHaveValue('');
+      await expect(tab.locator('#tj-save')).not.toBeChecked();
+      await expect(tab.locator('#tojeong-result')).not.toHaveAttribute('aria-busy', 'true');
+      await expect(tab.locator('.tojeong-summary')).toHaveCount(0);
+      await expect(tab.locator('#tj-error')).toBeHidden();
+      expect(await tab.evaluate(() => ['ohaeng:tojeong','ohaeng:tojeong-save'].map(key => sessionStorage.getItem(key)))).toEqual([null,null]);
+    };
+    const submit = () => page.locator('#tojeong-form [type=submit]').press('Enter');
+    const save = async () => {
+      for (const [k, v] of [['y','1990'],['m','9'],['d','19']]) await page.locator('#tj-'+k).selectOption(v);
+      await page.locator('#tj-save').check();
+      await submit();
+      await expect(page.locator('#tj-storage-status')).toContainText(/이 기기에 저장했습니다|has been saved/);
+    };
+    await open(page);
+    await save();
+    const other = await context.newPage();
+    await open(other);
+    await expect(other.locator('.tojeong-summary')).toBeVisible();
+    await expect(other.locator('#tj-save')).toBeChecked();
+    if (mode === 'delayed') await page.addInitScript(() => {
+      window.addEventListener('storage', e => e.stopImmediatePropagation(), true);
+    });
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const request = page.waitForRequest(/\/data\/tojeong\/.*\.json/);
+    await page.route('**/data/tojeong/**/*.json', async route => {
+      await gate;
+      if (mode === 'failure') await route.fulfill({ status: 503, body: '' });
+      else await route.continue();
+    }, { times: 1 });
+    await page.reload();
+    await request;
+    await submit();
+    const source = mode === 'same' ? page : other;
+    try {
+      await source.locator('[data-tojeong-delete]').press('Enter');
+      await expect(source.locator('#tj-storage-status')).toContainText(/삭제했습니다|has been deleted/);
+      await blank(source);
+    } finally { release(); }
+    await expect(page.locator('#tj-storage-status')).toContainText(/삭제|deleted/);
+    await blank(page);
+    const fresh = await context.newPage();
+    await open(fresh);
+    await blank(fresh);
+    await open(page);
+    await blank(page);
+    await save();
+    await open(fresh);
+    await expect(fresh.locator('#tj-y')).toHaveValue('1990');
+    await expect(fresh.locator('#tj-save')).toBeChecked();
+    await expect(fresh.locator('.tojeong-summary')).toBeVisible();
+  });
+}
+
+for (const [width,prefix] of [[320,''],[1440,'/en']]) for (const offset of [0,1]) {
+  test(`토정비결 공유 연도 · 새 브라우저와 언어 전환, 운세책까지 ${width} · ${offset?'내년':'올해'}`, async ({page,browser,baseURL}) => {
+    const viewport={width,height:width===320?568:900};
+    await page.setViewportSize(viewport);
+    const local = route => {
+      const req=route.request();
+      return req.method()==='GET' && new URL(req.url()).origin===baseURL ? route.continue() : route.abort();
+    };
+    await page.route('**/*',local);
+    await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedLink=text;}}}));
+    const current=todayKST().y, target=current+offset;
+    const expected=calculateTojeong({calendar:'solar',y:1993,m:6,d:7},target).code;
+    const path='/tojeong/'+(target===current?'':target+'/');
+    const calculate=async tab=>{
+      const form=tab.locator('#tojeong-tool');
+      await expect(form).toHaveAttribute('data-year',String(target));
+      await expect(form).toHaveAttribute('data-ready','true');
+      for (const [field,value] of [['y','1993'],['m','6'],['d','7']]) await tab.locator('#tj-'+field).selectOption(value);
+      await tab.locator('#tj-save').uncheck();
+      await tab.locator('#tojeong-form [type=submit]').press('Enter');
+      await expect(tab.locator('.tojeong-code')).toHaveText(expected);
+      await expect(tab.locator('.tojeong-locked a')).toHaveAttribute('href',new RegExp(`/shop/bundle/\\?tojeongYear=${target}`));
+    };
+    await page.goto(prefix+path);
+    await calculate(page);
+    await page.locator('#tojeong-result [data-share=copy]').press('Enter');
+    await expect.poll(()=>page.evaluate(()=>window.copiedLink)).toBeTruthy();
+    const link=new URL(await page.evaluate(()=>window.copiedLink));
+    expect(link.searchParams.get('y')).toBe(String(target));
+    expect(link.searchParams.get('g')).toBe(expected);
+    expect(link.search).not.toContain('1993');
+    const receiver=await browser.newPage({viewport,baseURL,locale:prefix?'en-US':'ko-KR'});
+    try {
+      await receiver.route('**/*',local);
+      await receiver.goto(link.pathname+link.search);
+      const cta=receiver.locator('[data-ga-cta=share_landing]');
+      const checkCard=async lang=>{
+        await expect(cta).toHaveAttribute('href',lang+path);
+        await expect(receiver.locator('link[rel=canonical]')).toHaveAttribute('href',new RegExp(lang+path+'$'));
+        await expect(receiver.locator('.sc-kicker')).toContainText(String(target));
+        await expect(receiver.locator('.sc-big')).toContainText(expected);
+        await expect(receiver.locator('.share-cta .link-card[href*="/tojeong/"]')).toHaveCount(0);
+        const headline=await receiver.locator('h1.sc-title').innerText();
+        expect((await receiver.locator('meta[property="og:description"]').getAttribute('content')).startsWith(headline)).toBe(true);
+        if (lang) expect(headline).not.toMatch(/[가-힣]/);
+      };
+      await checkCard(prefix);
+      await cta.press('Enter');
+      await calculate(receiver);
+      await receiver.goBack();
+      await checkCard(prefix);
+      await receiver.locator('a[data-set-language]:visible').filter({hasText:prefix?'한국어':'English'}).first().press('Enter');
+      await checkCard(prefix?'':'/en');
+      await cta.press('Enter');
+      await expect(receiver.locator('#tojeong-tool')).toHaveAttribute('data-year',String(target));
+    } finally { await receiver.close(); }
+  });
+}
+
 test('/tojeong/: 내 괘·총운·음력 1월은 무료로 보고 나머지 달은 운세책으로 잇는다', async ({ page }) => {
   await page.goto('/tojeong/');
   await page.locator('#tj-y').selectOption('1990'); await page.locator('#tj-m').selectOption('5'); await page.locator('#tj-d').selectOption('17');
@@ -142,7 +267,9 @@ test('/tojeong/: 내 괘·총운·음력 1월은 무료로 보고 나머지 달�
   await expect(page.locator('#tj-month-1')).toBeVisible();
   await expect(page.locator('#tj-month-2')).toHaveCount(0);
   await expect(page.locator('[data-tojeong-month="2"]')).toBeDisabled();
-  await expect(page.locator('.tojeong-locked a[href="/shop/bundle/"]')).toBeVisible();
+  const link = page.locator('.tojeong-locked a');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', `/shop/bundle/?tojeongYear=${await page.locator('#tojeong-tool').getAttribute('data-year')}`);
 });
 test('/lifetime/: 기질·오행·지금 대운은 무료로 보고 나머지는 운세책 안내로 잇는다', async ({ page }) => {
   await page.goto('/lifetime/');

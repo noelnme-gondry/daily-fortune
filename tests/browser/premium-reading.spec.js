@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { completeProfile } from './helpers/profile.js';
+import { DESIGN_KEY } from './helpers/design.js';
 import { createFortuneReport } from '../../src/server/fortune-report.js';
 import { READING_CHAPTERS } from '../../src/domain/premium-reading.js';
 import { presentStoredReport } from '../../src/server/premium-report.js';
@@ -120,6 +122,75 @@ test('기존 사주 구매: 숨겨졌던 연도별 근거가 실제 읽기 화�
   await expect(frame.locator('#reading-closing')).toContainText('신강·신약');
 });
 
+for (const [width, prefix] of [[320,''],[1440,'/en']]) test(`랭킹 공유 수신 · 익명 언어 전환과 토정비결 무료 맛보기 ${width}`, async ({page,baseURL}) => {
+  await page.setViewportSize({width,height:width===320?568:900});
+  await page.addInitScript(key => {
+    localStorage.removeItem(key);
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.sharedRank=text;}}});
+  },DESIGN_KEY);
+  await page.route('**/*',route => {
+    const req=route.request();
+    return req.method()==='GET' && new URL(req.url()).origin===baseURL ? route.continue() : route.abort();
+  });
+  await page.goto(prefix+'/saju-ranking/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
+  await page.locator('#a-y').fill('1993');
+  await page.locator('#a-m').selectOption('1');
+  await page.locator('#a-d').selectOption('28');
+  if (width===320) {
+    await page.locator('input[name=a-tmode][value=exact]').check();
+    await page.locator('#a-time').fill('03:40');
+  } else await page.locator('#a-notime').check();
+  await completeProfile(page);
+  await page.locator('#tool-form button[type=submit]').first().press('Enter');
+  await page.locator('[data-rank-reveal]').first().press('Enter');
+  await page.locator('#rank-share [data-share=copy]').press('Enter');
+  await expect.poll(()=>page.evaluate(()=>window.sharedRank)).toBeTruthy();
+  const url=new URL(await page.evaluate(()=>window.sharedRank));
+  expect(url.searchParams.get('k')).toBe('rank');
+  expect(url.searchParams.has('n')).toBe(false);
+  expect(url.searchParams.get('w')).toBe(width===320?'1':'0');
+  const rank=Number(url.searchParams.get('r')).toLocaleString('en-US');
+  const pool=width===320?'518,400':'43,200';
+  await page.goto(url.pathname+url.search);
+  for (const lang of [prefix,prefix?'':'/en']) {
+    if (lang!==prefix) {
+      await page.locator('a[data-set-language]:visible').filter({hasText:lang?'English':'한국어'}).first().press('Enter');
+      await expect(page.locator('html')).toHaveAttribute('lang',lang?'en':'ko');
+    }
+    const label=lang?'My Saju Ranking':'나의 사주 랭킹';
+    await expect(page.locator('.sc-kicker')).toHaveText(label);
+    await expect(page.locator('.sc-big')).toContainText(rank);
+    await expect(page.locator('.sc-lines')).toContainText(pool);
+    await expect(page.locator('.sc-lines')).toContainText(url.searchParams.get('s'));
+    await expect(page).toHaveTitle(new RegExp(label));
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',new RegExp(label));
+    const link=page.locator(`.share-cta a[href="${lang}/tojeong/"]`);
+    await expect(link.locator('b')).toHaveText(/무료|Free/);
+    await expect(link.locator('span')).toHaveText(/990/);
+    if (lang!==prefix) {
+      await link.press('Enter');
+      await expect(page.locator('#tojeong-tool')).toHaveAttribute('data-preview','1');
+      await expect(page.locator('[data-tojeong-offer]')).toContainText('990');
+    }
+  }
+});
+
+test('운세책 공개 PDF 견본 · 표지와 실제 요약·달력 이미지의 연도를 확인한다', async ({ page }) => {
+  await page.goto('/shop/bundle/');
+  const preview = page.locator('.book-pages');
+  await expect(preview.locator('figcaption')).toContainText('2027년판');
+  const sheets = preview.locator('img');
+  await expect(sheets).toHaveCount(3);
+  for (const sheet of await sheets.all()) {
+    await sheet.scrollIntoViewIfNeeded();
+    await expect(sheet).toHaveAttribute('alt', /2027년판/);
+    await expect.poll(() => sheet.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([480, 679]);
+  }
+  await expect(sheets.nth(1)).toHaveAttribute('src', /summary-2027\.webp$/);
+  await expect(sheets.nth(2)).toHaveAttribute('src', /calendar-2027\.webp$/);
+});
+
 test('운세책 한 권을 탭 없이 열고 PDF로 받으며 구매 매출은 한 번만 기록한다', async ({ page }) => {
   const id = 'fortune_00000000-0000-4000-8000-000000000066';
   const result = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, privacyConsent: true }, today);
@@ -163,5 +234,79 @@ test('구매한 2027년판 재열람 · 한국 날짜가 맞을 때만 양력 �
     await button.press('Enter');
     await expect(book.locator('#year-months .book-month-card:focus h4')).toHaveText(month + '월');
     expect(await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'purchase'))).toEqual([]);
+    if (month === 12) {
+      await button.focus();
+      await page.clock.setFixedTime(new Date('2027-12-31T15:00:00Z'));
+      await page.evaluate(() => window.dispatchEvent(new window.Event('focus')));
+      await expect(button).toHaveCount(0);
+      await expect(page.locator('[data-purchase-result-note]')).toBeFocused();
+      expect(await page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'book_month_jump').length)).toBe(1);
+    }
   }
+});
+
+for (const width of [320, 1440]) test(`열린 운세책 · 한국 월말과 연말에 같은 문서에서 이번 달로 이동 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+  const id = 'fortune_00000000-0000-4000-8000-000000000068';
+  const { reports, title } = createFortuneReport({ productId: 'bundle', people: [person], targetYear: 2027, tojeongYear: 2026, privacyConsent: true }, today);
+  const order = { id, productId: 'bundle', title, targetYear: 2027, tojeongYear: 2026, amount: 1980, status: 'PAID', mode: 'sandbox',
+    credits: true, quantity: 2, remaining: 0, members: [1, 2].map(index => ({ index, name: person.name })) };
+  const requests = [];
+  await page.route('**/api/commerce/**', route => {
+    const req = route.request(), url = new URL(req.url());
+    requests.push([req.method(), url.pathname.split('/').pop(), url.searchParams.get('member')]);
+    if (req.method() === 'GET' && url.pathname.endsWith('/' + id)) return route.fulfill({ json: order });
+    if (req.method() === 'GET' && url.pathname.endsWith('/report')) return route.fulfill({ contentType: 'text/html', body: reports.book });
+    return route.abort();
+  });
+  const clock = iso => page.clock.setFixedTime(new Date(iso + '+09:00'));
+  const button = page.getByRole('button', { name: /이번 달 바로 읽기/ });
+  const back = page.locator('.credit-member-bar a');
+  const frame = page.locator('[data-purchase-report]');
+  const card = page.frameLocator('[data-purchase-report]').locator('#year-months .book-month-card:focus h4');
+  const jumps = () => page.evaluate(() => window.commerceEvents.filter(e => e[1] === 'book_month_jump').map(e => e[2].product_id));
+  await clock('2026-12-31T23:59:59');
+  await page.goto('/shop/result/?orderId=' + id + '&member=2');
+  await expect(page.frameLocator('[data-purchase-report]').locator('body')).toHaveClass('report-embedded');
+  await expect(button).toHaveCount(0);
+  await back.focus();
+  await clock('2027-01-01T00:00:03');
+  await page.evaluate(() => window.dispatchEvent(new window.Event('pageshow')));
+  await expect(button).toHaveText('이번 달 바로 읽기 · 양력 1월');
+  await expect(back).toBeFocused();
+  await clock('2027-01-31T23:59:59');
+  await page.evaluate(() => window.dispatchEvent(new window.Event('focus')));
+  await button.focus();
+  await clock('2027-02-01T00:00:03');
+  // 320은 이벤트 없는 자정, 1440은 탭 복귀로 갱신한다.
+  if (width === 1440) await page.evaluate(() => document.dispatchEvent(new window.Event('visibilitychange')));
+  await expect(button).toHaveText('이번 달 바로 읽기 · 양력 2월');
+  await expect(button).toBeFocused();
+  expect(await jumps()).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveText('2월');
+  await button.focus();
+  await clock('2027-03-01T00:00:00');
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveText('3월');
+  await expect(button).toHaveText('이번 달 바로 읽기 · 양력 3월');
+  await clock('2027-12-31T23:59:59');
+  await page.evaluate(() => window.dispatchEvent(new window.Event('focus')));
+  await expect(button).toHaveText('이번 달 바로 읽기 · 양력 12월');
+  await button.focus();
+  await clock('2028-01-01T00:00:03');
+  if (width === 320) await page.keyboard.press('Enter');
+  else await page.evaluate(() => window.dispatchEvent(new window.Event('pageshow')));
+  await expect(button).toHaveCount(0);
+  await expect(back).toBeFocused();
+  await expect(back).toBeInViewport({ ratio: 1 });
+  expect(await back.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  })).toBe(true);
+  expect(await jumps()).toEqual(['bundle', 'bundle']);
+  expect(await frame.getAttribute('srcdoc')).toBe(reports.book);
+  expect(requests).toEqual([['GET', id, null], ['GET', 'report', '2']]);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: '풀이 보기 · 2번 ' + person.name })).toBeFocused();
 });

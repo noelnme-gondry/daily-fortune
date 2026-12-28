@@ -22,7 +22,8 @@ const GUIDE = [
   ['생년월일', '1990-05-17 형식. 1990.5.17도 됩니다.'],
   ['양력/음력', '양력 또는 음력. 평달과 윤달에 같은 날짜가 있으면 업로드 후 해당 사람의 생일을 선택합니다.'],
   ['성별', '남 또는 여'],
-  ['태어난 시각', '14:30처럼 시각, 묘시처럼 시진, 또는 모름'],
+  ['태어난 시각', '14:30처럼 시각, 묘시처럼 시진, 또는 모름. 초는 버리고 분까지만 읽습니다.'],
+  ['두 구간으로 나뉜 시진', '생일에 따라 같은 시진이 두 번 나오면 업로드 안내에 맞춰 이른 해시, 늦은 해시처럼 구분해 적습니다.'],
   ['예시 줄', `이름이 ${EXAMPLE_PREFIX}로 시작하는 줄은 등록하지 않습니다. 지우지 않아도 됩니다.`],
   ['인원', '한 줄에 한 사람. 남은 선택권 수만큼만 등록할 수 있습니다.'],
 ];
@@ -72,7 +73,9 @@ function excelNumber(value, col, timeCol, date1904) {
     return `${date.getUTCFullYear()}-${two(date.getUTCMonth() + 1)}-${two(date.getUTCDate())}`;
   }
   if (col === timeCol && n >= 0 && n < 1) {
-    const minutes = Math.round(n * 1440) % 1440;
+    // 문자열 시각처럼 초를 버린다. 정분의 직렬화 오차만 보정하고 날짜 경계를 넘기지 않는다.
+    const perDay = 24 * 60;
+    const minutes = Math.min(perDay - 1, Math.floor(n * perDay + 1e-9));
     return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
   }
   return value;

@@ -1,6 +1,7 @@
 import T from '../content/text.js';
 import { takeBookArea } from './book-approach.js';
 import { track } from './analytics.js';
+import { updateLanguageLinks } from './language.js';
 
 function wireBookContents(product, book) {
   const chapters = [...book.querySelectorAll('[data-book-chapter]')];
@@ -51,7 +52,7 @@ function wireBookContents(product, book) {
     fields.hidden = chapter !== 'year';
     // 총운과 직장운이 같은 패널을 사용해도 조회는 실제 선택한 풀이로 구분한다.
     const reading = overall && next ? 'annual-overall' : key;
-    if (next && reading !== activeReading && key !== 'nature-overview') {
+    if (next && reading !== activeReading && key !== 'nature-overview' && sampleOpen !== 'restore') {
       track('product_sample_view', { product_id: product.dataset.fortuneProduct, sample_reading: reading, sample_open: sampleOpen });
     }
     activeReading = reading;
@@ -74,7 +75,12 @@ function wireBookContents(product, book) {
     show(button.dataset.bookField);
     focusSample();
   });
+  book.addEventListener('restore-book-month', event => {
+    const { key, overall } = event.detail;
+    show(key, 'restore', overall);
+  });
   const followLink = () => {
+    if (history.state?.bookMonth && book.querySelector('[data-book-chapter][aria-expanded=true]')) return;
     if (location.hash.startsWith('#sample-')) {
       const key = location.hash.slice('#sample-'.length);
       const panel = show(key, 'link');
@@ -85,9 +91,6 @@ function wireBookContents(product, book) {
       }));
     } else if (location.hash === '#book-contents' || !location.hash) show('');
   };
-  book.querySelector('[data-start-purchase]').addEventListener('click', () => {
-    product.querySelector('#report-start').focus({ preventScroll: true });
-  });
   window.addEventListener('hashchange', followLink);
   book.querySelector('[data-book-chapters]').inert = false;
   if (compare && year?.classList.contains('book-from-today')) {
@@ -113,25 +116,65 @@ export function wireProductSamples(product) {
     for (const page of pages) page.hidden = page.dataset.samplePassage !== select.value;
   };
   const log = () => track('product_sample_view', { product_id: product.dataset.fortuneProduct, sample_reading: select.value });
+  const isSample = key => pages.some(page => page.dataset.samplePassage === key);
+  const linkedSample = () => location.hash.startsWith('#sample-') && isSample(location.hash.slice(8));
+  function rememberSample() {
+    if (!isSample(select.value)) return;
+    const state = { ...history.state, pairSample: select.value };
+    delete state.pairCheckout;
+    // 직접 연 견본 주소는 현재 항목으로 맞추고, 일반 주소는 그대로 둔다.
+    history.replaceState(state, '', linkedSample() ? '#sample-' + select.value : location.href);
+  }
   const followLink = () => {
-    const key = location.hash.replace(/^#sample-/, '');
-    if (!location.hash.startsWith('#sample-') || !pages.some(p => p.dataset.samplePassage === key)) return;
+    const returning = history.state?.pairSample;
+    const key = returning || location.hash.replace(/^#sample-/, '');
+    if (!isSample(key)) return;
     select.value = key;
     choose();
     box.open = true;
+    if (returning) {
+      select.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        if (select === document.activeElement && box.open) select.scrollIntoView({ block:'center', behavior:'instant' });
+      });
+      return;
+    }
     box.querySelector('summary').focus({ preventScroll: true });
     box.scrollIntoView({ block: 'start' });
   };
-  select.addEventListener('change', () => { choose(); log(); });
+  select.addEventListener('change', () => {
+    choose();
+    if (linkedSample() || isSample(history.state?.pairSample)) {
+      rememberSample();
+      updateLanguageLinks();
+    }
+    log();
+  });
   box.addEventListener('toggle', () => { if (box.open) log(); });
   box.querySelector('[data-close-sample]').addEventListener('click', () => {
     box.open = false;
     box.querySelector('summary').focus();
   });
-  product.querySelector('[data-start-purchase]').addEventListener('click', () => {
+  product.querySelector('[data-start-purchase]').addEventListener('click', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const checkout = product.querySelector('#report-start');
+    if (box.open) {
+      // 공개 견본의 종류만 기억한다. 주소로 직접 연 뒤 선택을 바꾼 경우에도 마지막 선택을 우선한다.
+      event.preventDefault();
+      rememberSample();
+      history.pushState({ pairCheckout: true }, '', '#report-start');
+      updateLanguageLinks();
+    }
     box.open = false;
-    product.querySelector('#report-start').focus({ preventScroll: true });
+    checkout.focus({ preventScroll: true });
+    if (history.state?.pairCheckout) checkout.scrollIntoView({block:'start',behavior:'instant'});
   });
-  window.addEventListener('hashchange', followLink);
+  window.addEventListener('popstate', () => {
+    if (history.state?.pairCheckout) box.open = false;
+    if (history.state?.pairSample) followLink();
+  });
+  window.addEventListener('hashchange', () => {
+    if (!history.state?.pairSample) followLink();
+  });
   followLink();
 }

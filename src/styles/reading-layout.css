@@ -1,0 +1,400 @@
+/* 글과 도구의 도입부. 큰 제목은 참새와 같은 줄, 설명은 그 아래 전체 너비에 둔다. */
+#main .article, #main .article > *, #main .prose { min-width: 0; }
+#main .article :is(p,li,dd,td,th,a) { overflow-wrap: anywhere; }
+:root[data-design=B] {
+  --reading-width: 44rem;
+  --reading-gap: clamp(20px, 3vw, 32px);
+}
+:root[data-design=B] :is([data-page*="/guides/"],[data-page$="/saju/guide/"]) { --hat: url('/myod/cast/teacher.webp'); }
+:root[data-design=B] [data-page$="/saju/glossary/"] { --hat: url('/myod/cast/librarian.webp'); }
+:root[data-design=B] [data-page$="/privacy/"] { --hat: url('/myod/cast/guard.webp'); }
+:root[data-design=B] [data-page$="/contact/"] { --hat: url('/myod/cast/courier.webp'); }
+:root[data-design=B] [data-page$="/editorial/"] { --hat: url('/myod/cast/scribe.webp'); }
+:root[data-design=B] #main :is(.article,.calculator-intro) > .page-hero:not(.lifetime-intro) {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+  min-height: 0; gap: 6px 15px; margin: 0; text-align: left;
+}
+:root[data-design=B] #main :is(.article,.calculator-intro) > .page-hero:not(.lifetime-intro)::before {
+  float: none; grid-column: 1; grid-row: 1; width: clamp(60px, 16vw, 82px); margin: 0; align-self: center;
+}
+:root[data-design=B] #main .article > .page-hero:has(.eyebrow)::before { grid-row: 1 / 3; }
+:root[data-design=B] #main :is(.article,.calculator-intro) > .page-hero::after { display: none; }
+:root[data-design=B] #main :is(.article,.calculator-intro) > .page-hero:not(.lifetime-intro) h1 {
+  grid-column: 2; margin: 0; line-height: 1.23; text-wrap: balance; overflow-wrap: anywhere;
+}
+:root[data-design=B] #main .article > .page-hero > .eyebrow { grid-column: 2; align-self: end; margin: 0; font-size: 15px; }
+:root[data-design=B] #main .article > .page-hero .eyebrow + h1 { align-self: start; }
+:root[data-design=B] #main .page-hero .lead {
+  max-width: var(--reading-width); margin: 8px 0 0; line-height: 1.65; text-wrap: pretty;
+}
+:root[data-design=B] #main :is(.article,.calculator-intro) > .page-hero > :not(h1,.eyebrow) { grid-column: 1/-1; }
+:root[data-design=B] #main .calculator-intro > .page-hero:not(.lifetime-intro) { margin-bottom: 18px; }
+:root[data-design=B] #main .calculator-intro > .page-hero:not(.lifetime-intro) .lead { font-size: 16px; }
+:root[data-design=B] #main :is(.pform > p.hint,.prose > p.note,.home-intro > p,.purpose-groups > section > p) {
+  font-size: 15px; line-height: 1.62; text-wrap: pretty;
+}
+:root[data-design=B] #main :is(.home-reading-areas dd,.article > p) { max-width: var(--reading-width); }
+:root[data-design=B] #main :is(.book-full-example,.sample-disclosure,.prose[aria-labelledby="today-birth-time-comparison"] details)[open] > summary {
+  margin-bottom: 12px;
+}
+:root[data-design=B] #main > .article:not([data-myod-ilju]) { width: 100%; max-width: 52rem; justify-self: center; gap: var(--reading-gap); }
+:root[data-design=B] #main > .article :is(.prose,.faq,.steps,.glossary,.page-hero,.guide-toc,.note,.updated) {
+  width: 100%; max-width: var(--reading-width); justify-self: center;
+}
+:root[data-design=B] #main :is(.article,.box-sec) .prose { gap: 12px; align-content: start; }
+:root[data-design=B] #main .article :is(.prose,.steps,.faq-item,.glossary) :is(p,li,dd) {
+  font-size: 16px; line-height: 1.75; text-wrap: pretty;
+}
+:root[data-design=B] #main .article .prose h2 { margin: 0; font-size: clamp(20px, 3vw, 24px); line-height: 1.36; text-wrap: balance; }
+:root[data-design=B] #main .article .prose h3 { margin-top: 8px; line-height: 1.45; }
+:root[data-design=B] #main .article .prose :is(ul,ol) { gap: 12px; }
+:root[data-design=B] #main .article .prose li::marker { color: var(--accent); }
+:root[data-design=B] #main .article > .updated { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+:root[data-design=B] #main .article > .note { font-size: 15px; line-height: 1.62; margin: 0; }
+:root[data-design=B] #main .article > :is(.editorial-note,.updated + .note) {
+  border: 0; border-left: 3px solid var(--line); padding: 2px 0 2px 13px; color: var(--ink-2);
+}
+:root[data-design=B] #main .reading-guide > .page-hero + .updated,
+:root[data-design=B] #main .reading-guide > .updated + .note { margin-top: calc(12px - var(--reading-gap)); }
+:root[data-design=B] #main .article .faq-item { padding: 17px 0; border-radius: 0; }
+:root[data-design=B] #main .article .faq-item h3 { display: flex; gap: 12px; font-size: 18px; line-height: 1.42; margin: 0 0 10px; }
+:root[data-design=B] #main .article .faq-item h3::before { content: "Q" / ""; font-weight: 800; color: var(--accent); }
+:root[data-design=B] #main .article .faq-item p { margin: 0; color: var(--ink-2); padding: 0; }
+:root[data-design=B] #main .box-sec:has(> .cards) > :is(h2,.sec-head) { margin: 0; padding-bottom: 12px; }
+:root[data-design=B] #main .steps { gap: 0; }
+:root[data-design=B] #main .steps li { padding: 0 0 28px 50px; gap: 8px; }
+:root[data-design=B] #main .steps li:last-child { padding-bottom: 0; }
+:root[data-design=B] #main .steps li::before { background: var(--accent); color: var(--on-accent); font-weight: 800; }
+:root[data-design=B] #main .steps li:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 40px; bottom: 5px; border-left: 2px dotted var(--line); }
+:root[data-design=B] #main .steps h2 { font-size: 19px; line-height: 1.42; margin-top: 4px; }
+:root[data-design=B] #main .glossary > div { padding: 16px 18px; display: grid; gap: 7px 20px; }
+:root[data-design=B] #main .glossary dt { font-size: 19px; line-height: 1.4; }
+:root[data-design=B] #main .glossary dt:has(a) { margin-top: -7px; }
+:root[data-design=B] #main .glossary dd { margin: 0; }
+@media (min-width: 760px) {
+  :root[data-design=B] #main .glossary > div { grid-template-columns: 11rem minmax(0,1fr); align-items: start; padding: 20px 22px; }
+  :root[data-design=B] #main .article :is(.prose,.steps,.faq-item,.glossary) :is(p,li,dd) { font-size: 17px; }
+}
+
+
+/* 가이드와 사주 백과. 목차와 실제 이동 링크는 한 행 전체를 누른다. */
+:root[data-design=B] .guide-tool-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+:root[data-design=B] .guide-tool-nav a, :root[data-design=B] .help-paths a {
+  display: inline-flex; gap: 10px; align-items: center; min-height: 44px; padding: 6px 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
+  font-size: 15px; font-weight: 700; text-decoration: none;
+}
+:root[data-design=B] .guide-tool-nav a::after, :root[data-design=B] .help-paths a::after { content: '→' / ''; color: var(--accent); }
+:root[data-design=B] #main :is(.guide-category-nav,.guide-toc) {
+  padding: 0; display: grid; gap: 0; min-width: 0; border: 0; background: none; border-radius: 0;
+}
+:root[data-design=B] :is(.guide-toc,.guide-category-nav) > b { font-size: 19px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+:root[data-design=B] #main :is(.guide-toc ol,.guide-category-nav ul) { margin: 0; display: grid; padding: 0; gap: 0 24px; }
+:root[data-design=B] .guide-toc ol { list-style: decimal-leading-zero; list-style-position: outside; }
+:root[data-design=B] .guide-toc li { margin-left: 2.2rem; }
+:root[data-design=B] .guide-toc li::marker { font-size: 15px; color: var(--accent); font-weight: 800; }
+:root[data-design=B] .guide-category-nav li { list-style: none; }
+:root[data-design=B] :is(.guide-toc,.guide-category-nav) li a {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 51px; padding: 12px 0;
+  color: var(--ink); text-decoration: none; font-size: 16px; line-height: 1.45; font-weight: 600; border-bottom: 1px solid var(--line);
+}
+:root[data-design=B] .guide-count { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 15px; color: var(--accent); margin-left: auto; }
+:root[data-design=B] :is(.guide-category-nav,.guide-toc) li a::after { content: '↓' / ''; color: var(--accent); }
+:root[data-design=B] #main :where(.reading-guide-cards, .tti-content > .article > .cards, main > .cards) {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 0 26px;
+}
+:root[data-design=B] #main :where(.reading-guide-cards,.tti-content > .article > .cards, main > .cards) > a.link-card {
+  display: grid; align-content: center; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  border: 0; border-radius: 0; box-shadow: none; background: none; border-bottom: 1px solid var(--line);
+  gap: 6px 14px; padding: 17px 0; text-decoration: none; text-align: left;
+}
+:root[data-design=B] #main :where(.reading-guide-cards,.tti-content > .article > .cards, main > .cards) > .link-card > b {
+  color: var(--ink); line-height: 1.38; font-size: 18px; font-weight: 800;
+}
+:root[data-design=B] #main :where(.reading-guide-cards,.tti-content > .article > .cards, main > .cards) > .link-card > span {
+  font-size: 15px; line-height: 1.58; color: var(--ink-2); grid-column: 1; text-wrap: pretty;
+}
+:root[data-design=B] #main :where(.reading-guide-cards,.tti-content > .article > .cards, main > .cards) > .link-card::after {
+  content: '↗' / ''; font-size: 20px; color: var(--accent); grid-column: 2; grid-row: 1;
+}
+:root[data-design=B] #main .reading-guide-cards .link-card > .note { color: var(--accent); font-size: 14px; }
+:root[data-design=B] #main :is(.guide-category-nav,.guide-toc) a:is(:hover,:focus-visible),
+:root[data-design=B] #main .cards > .link-card:is(:hover,:focus-visible) b { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+:root[data-design=B] .reading-guide [id^="section-"], :root[data-design=B] .reading-guide #checklist {
+  scroll-margin-top: 76px; padding-top: 20px; border-top: 1px solid var(--line);
+}
+:root[data-design=B] .reading-guide [id^="section-"] { counter-increment: section; }
+:root[data-design=B] .reading-guide [id^="section-"] h2::before { content: counter(section, decimal-leading-zero) / ''; color: var(--accent); margin-inline-end: 12px; }
+:root[data-design=B] #main .reading-guide #checklist {
+  padding: clamp(16px,3vw,24px); background: var(--accent-soft); border: 0; border-radius: 16px; color: var(--ink);
+}
+:root[data-design=B] #main .reading-guide #checklist ul { list-style: none; padding: 0; margin: 0; }
+:root[data-design=B] #checklist li { padding-left: 26px; position: relative; }
+:root[data-design=B] #checklist li::before { content: '✓' / ''; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+@media (min-width: 760px) {
+  :root[data-design=B] #main :is(.guide-category-nav ul, .reading-guide-cards, .tti-content > .article > .cards, main > .cards) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+
+/* 띠별 목록과 월·일 풀이. 점수 옆의 판단 근거는 제목 아래에 붙여 읽는다. */
+:root[data-design=B] #main .tti-content:has(> .sign-grid) { row-gap: 18px; }
+:root[data-design=B] #main .tti-content:has(> .sign-grid) > .page-hero { margin: 0; }
+:root[data-design=B] #main .tti-content .sign-grid { margin: 2px 0 4px; }
+:root[data-design=B] #main .tti-content .article { gap: 22px; }
+:root[data-design=B] #main .zodiac-hero .eyebrow { font-size: 15px; line-height: 1.5; }
+:root[data-design=B] #main .zodiac-hero > .page-hero { margin: 0; }
+@media (max-width: 760px) {
+  :root[data-design=B] #main .zodiac-hero { display: grid; grid-template-columns: minmax(0,1fr); }
+  :root[data-design=B] #main .zodiac-hero > * { grid-area: 1 / 1; }
+  :root[data-design=B] #main .zodiac-hero > .page-hero { display: grid; gap: 6px; }
+  :root[data-design=B] #main .zodiac-hero :is(.eyebrow,h1) { margin-left: 78px; }
+  :root[data-design=B] #main .zodiac-hero h1 { min-height: 40px; }
+}
+:root[data-design=B] #main .tti-content .article > :is(.page-hero,.prose,.faq) { max-width: var(--reading-width); }
+:root[data-design=B] #main .tti-content .article > :is(.page-hero,.prose,.faq,.note) { justify-self: start; }
+:root[data-design=B] #main .tti-content :is([data-month-relations],.cohort-picker p.hint,.box-sec > .hint,.annual-sign > .hint,.tti-reading-basis .hint) {
+  color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: var(--reading-width); text-wrap: pretty;
+}
+:root[data-design=B] #main #tti-cohort { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: 0; }
+:root[data-design=B] #main #tti-cohort .chip { min-height: 44px; }
+:root[data-design=B] #main .tti-content .monthly-flow article { align-content: start; gap: 12px; }
+:root[data-design=B] #main .tti-content .monthly-flow article > p { font-size: 16px; line-height: 1.69; text-wrap: pretty; }
+:root[data-design=B] #main section.tti-reading-basis { display: grid; margin: 0; gap: 8px; padding-top: 16px; }
+:root[data-design=B] #main .tti-content .monthly-flow h3 { line-height: 1.4; font-size: 17px; }
+:root[data-design=B] #main .tti-content .monthly-flow header :is(h3,.num) { font-size: 20px; font-weight: 800; }
+:root[data-design=B] #main .tti-day-context { margin: 0 0 18px; }
+:root[data-design=B] #main .tti-daily-fields { margin: 0 0 22px; }
+:root[data-design=B] #main .tti-daily-fields > nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 18px; }
+:root[data-design=B] #main .tti-daily-fields .chip { display: flex; align-items: center; min-height: 44px; justify-content: center; font-size: 15px; }
+:root[data-design=B] #main .tti-daily-field { padding-block: 18px; }
+:root[data-design=B] #main .tti-daily-field h4 { font-size: 18px; line-height: 1.43; margin: 0 0 8px; }
+:root[data-design=B] #main .tti-daily-field:target h4 { color: var(--accent); }
+:root[data-design=B] #main .tti-daily-field p { font-size: 16px; line-height: 1.72; text-wrap: pretty; }
+:root[data-design=B] #main .tti-factors h3 { margin: 0 0 9px; line-height: 1.35; }
+:root[data-design=B] #main details.tti-reading-basis { padding: 0; border: 0; margin: 16px 0 0; }
+:root[data-design=B] #main :is(.tti-content,.letter-notes,.sample-disclosure,.order-group,.prose[aria-labelledby="today-birth-time-comparison"] details) > summary,
+:root[data-design=B] #main .tti-content details:not(.sign-pairs,.sign-examples) > summary {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 48px;
+  padding: 11px 14px; border-radius: 10px; background: var(--sunk); list-style: none;
+  font-size: 15px; line-height: 1.45; color: var(--ink); font-weight: 700; cursor: pointer;
+}
+:root[data-design=B] #main :is(.letter-notes,.sample-disclosure,.order-group,.prose[aria-labelledby="today-birth-time-comparison"] details,.tti-content details:not(.sign-pairs,.sign-examples)) > summary::-webkit-details-marker { display: none; }
+:root[data-design=B] #main :is(.letter-notes,.sample-disclosure,.order-group,.prose[aria-labelledby="today-birth-time-comparison"] details,.tti-content details:not(.sign-pairs,.sign-examples)) > summary::after {
+  content: ""; width: 9px; height: 9px; flex: none; border: solid currentColor; border-width: 0 2px 2px 0;
+  margin: -4px 3px 0 0; transform: rotate(45deg);
+}
+:root[data-design=B] #main :is(.letter-notes,.sample-disclosure,.order-group,.prose[aria-labelledby="today-birth-time-comparison"] details,.tti-content details:not(.sign-pairs,.sign-examples))[open] > summary { color: var(--accent); background: var(--accent-soft); margin-bottom: 14px; }
+:root[data-design=B] #main :is(.letter-notes,.sample-disclosure,.order-group,.prose[aria-labelledby="today-birth-time-comparison"] details,.tti-content details:not(.sign-pairs,.sign-examples))[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+:root[data-design=B] #main .letter-notes { margin-top: 16px; }
+:root[data-design=B] #main #purchase-form .order-group > summary { justify-content: flex-start; gap: 5px; }
+:root[data-design=B] #main #purchase-form .order-group > summary::after { margin-left: auto; }
+:root[data-design=B] #main #purchase-form .order-group > summary [data-year-label] { color: var(--accent); white-space: nowrap; }
+:root[data-design=B] #main .order-group[open] > summary { margin-bottom: 12px; }
+:root[data-design=B] #main [data-year-options] .field + .hint { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
+:root[data-design=B] #main :is(.book-product-format,.shop-hero .lead,.pair-form .field-time > p.hint) {
+  font-size: 15px; line-height: 1.62; text-wrap: pretty;
+}
+:root[data-design=B] #main .pair-intro #pair-scope { font-size: 15px; }
+@media (max-width: 760px) {
+  :root[data-design=B] #main .zodiac-year-wrap { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  #main .zodiac-year-table, #main .zodiac-year-table tbody { display: block; width: 100%; min-width: 0; }
+  #main .zodiac-year-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #main .zodiac-year-table tbody tr {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+    gap: 10px 12px; padding: 18px 0; border-top: 1px solid var(--line);
+  }
+  #main .zodiac-year-table tbody :is(td,th) {
+    padding: 0; width: auto; text-align: left; background: transparent; border: 0;
+    line-height: 1.55; font-size: 16px; white-space: normal;
+  }
+  #main .zodiac-year-table tbody td:nth-child(n+3) { grid-column: 1 / -1; }
+  #main .zodiac-year-link { min-height: 50px; gap: 10px; }
+  #main .zodiac-year-link .ui-icon { margin: 0; }
+  #main .zodiac-year-link :is(b,small) { white-space: normal; }
+  #main .zodiac-year-link b { font-size: 18px; line-height: 1.25; }
+  #main .zodiac-year-table td small { display: inline-block; margin-top: 6px; color: var(--ink-2); font-size: 15px; }
+  #main .zodiac-year-table tbody td.zodiac-birth-years { font-size: 14px; color: var(--ink-2); }
+  #main .zodiac-birth-years span { display: inline-block; margin-right: 6px; }
+}
+
+
+/* 페이지 공유와 개인 결과 공유를 구별한다. 표시되는 채널만 같은 간격으로 나열한다. */
+:root[data-design=B] #main [data-share-page] {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: stretch; gap: 10px 4px;
+  padding: 18px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  background: none; width: 100%; max-width: 36rem; justify-self: center;
+}
+:root[data-design=B] [data-share-page] :is(.share-k,.toast) { grid-column: 1/-1; font-size: 16px; line-height: 1.55; margin: 0; }
+:root[data-design=B] [data-share-page] .share-k { font-weight: 800; font-size: 18px; }
+:root[data-design=B] [data-share-page] .sbtn {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 9px 1px;
+  width: 100%; max-width: none; font-size: 14px; line-height: 1.35; text-align: center;
+  height: auto; min-height: 60px; white-space: normal; border: 0; background: transparent;
+}
+:root[data-design=B] [data-share-page] .sbtn .ui-icon { width: 22px; height: 22px; flex: none; }
+:root[data-design=B] [data-share-page] .sbtn:is(:hover,:focus-visible) { background: var(--sunk); }
+:root[data-design=B] [data-share-page] [data-share="copy"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+@media (max-width: 649px) {
+  :root[data-design=B] #main [data-share-page] :is([data-share="native"],[data-share="kakao"]):not([hidden]) {
+    grid-column: 1/-1; flex-direction: row; min-height: 44px; background: var(--sunk);
+  }
+}
+@media (min-width: 650px) {
+  :root[data-design=B] #main [data-share-page] { display: flex; align-items: center; gap: 8px; max-width: 52rem; flex-wrap: wrap; }
+  :root[data-design=B] [data-share-page] .share-k { margin-right: auto; }
+  :root[data-design=B] [data-share-page] .sbtn { flex-direction: row; width: auto; min-height: 46px; padding: 8px 12px; font-size: 15px; }
+  :root[data-design=B] [data-share-page] .toast { flex-basis: 100%; }
+}
+:root[data-design=B] .site-foot .foot-groups { gap: 24px; }
+:root[data-design=B] .foot-groups h2 { font-size: 16px; margin: 0 0 8px; }
+:root[data-design=B] .foot-groups a { display: inline-flex; align-items: center; min-height: 36px; line-height: 1.46; padding: 5px 0; font-size: 15px; }
+:root[data-design=B] .site-foot :is(.foot-note,.foot-meta) { font-size: 14px; line-height: 1.65; }
+:root[data-design=B] .site-foot .foot-note { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
+:root[data-design=B] .foot-meta { gap: 5px 16px; }
+@media (max-width: 760px) {
+  :root[data-design=B] .site-foot .foot-groups { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 16px; }
+  :root[data-design=B] .foot-groups ul { gap: 0; }
+  :root[data-design=B] .foot-groups a { min-height: 44px; overflow-wrap: anywhere; }
+  :root[data-design=B] .foot-note p, :root[data-design=B] .foot-note span { text-wrap: pretty; }
+}
+
+/* 소개·구매 도움말 */
+:root[data-design=B] #main [id="order-help"] { scroll-margin-top: 74px; }
+:root[data-design=B] #main #order-help > ul { padding: 0; gap: 0; list-style: none; }
+:root[data-design=B] #main #order-help li { border-top: 1px solid var(--line); padding: 14px 0; }
+:root[data-design=B] #order-help li strong { display: block; margin-bottom: 4px; color: var(--accent); font-size: 17px; }
+:root[data-design=B] #order-help > p:has(> strong) { background: var(--sunk); border-radius: 12px; padding: 14px 16px; }
+:root[data-design=B] #order-help .help-paths { display: flex; flex-wrap: wrap; gap: 8px; }
+:root[data-design=B] #main .article > :is(#device-data,#fortune-purchase) { border-top: 2px solid var(--ink); padding-top: 20px; }
+:root[data-design=B] :is([data-page$="/privacy/"],[data-page$="/about/"],[data-page$="/editorial/"],[data-page$="/contact/"]) .prose + .prose {
+  border-top: 1px solid var(--line); padding-block-start: 22px;
+}
+:root[data-design=B] #main .shop-guide { max-width: var(--reading-width); margin: 8px auto 0; line-height: 1.64; }
+:root[data-design=B] #main .shop-guide h1 { line-height: 1.2; text-wrap: balance; margin: 0 0 16px; }
+:root[data-design=B] #main .shop-guide .btn { min-height: 48px; margin-top: 6px; }
+:root[data-design=B] #main .shop-guide > aside.card h2 { font-size: 20px; line-height: 1.38; margin: 0; }
+:root[data-design=B] #main .shop-guide > aside.card { display: grid; padding: 18px; gap: 10px; }
+:root[data-design=B] .shop-guide [data-order-missing]:not([hidden]) { padding: 16px; background: var(--accent-soft); border-left: 3px solid var(--accent); }
+:root[data-design=B] #main .archive-empty { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 20px; }
+:root[data-design=B] .archive-empty h2 { margin: 0; font-size: 21px; line-height: 1.32; }
+:root[data-design=B] .archive-empty::before { content: ''; width: 62px; height: 62px; border-radius: 50%; background: url('/myod/cast/librarian.webp') center/cover; }
+:root[data-design=B] #main .archive-empty p { grid-column: 1/-1; font-size: 16px; line-height: 1.66; margin: 0; }
+:root[data-design=B] .archive-empty p:last-child > a { display: inline-flex; align-items: center; min-height: 46px; background: var(--lime); color: var(--night); padding: 8px 16px; border-radius: 10px; text-decoration: none; font-weight: 800; }
+:root[data-design=B] #main .bundle-credits .hint { font-size: 15px; line-height: 1.62; text-wrap: pretty; }
+:root[data-design=B] #main .bundle-credits .credit-summary { gap: 10px; padding: 20px; }
+:root[data-design=B] #main .bundle-credits .credit-count { line-height: 1.2; align-items: baseline; }
+
+
+/* 도구의 무료 예시, 사전 목록과 읽기 화면 하단의 상품 안내 */
+:root[data-design=B] #main .public-example { gap: 10px; max-width: var(--reading-width); justify-self: center; width: 100%; min-width: 0; }
+:root[data-design=B] #main .public-example > h3 {
+  font-size: 18px; line-height: 1.45; margin: 12px 0 0; border-top: 1px solid var(--line); padding-top: 18px; color: var(--accent);
+}
+:root[data-design=B] #main .public-example > :is(p,ul) { margin: 0; line-height: 1.7; text-wrap: pretty; font-size: 16px; }
+:root[data-design=B] #main .public-example > p.note { font-size: 15px; line-height: 1.6; }
+:root[data-design=B] #main > .page-hero { display: grid; gap: 6px 14px; margin-bottom: 0; }
+:root[data-design=B] :is([data-page$="/guides/"],[data-page$="/saju/"]) #main > .page-hero {
+  grid-template-columns: auto 1fr; align-items: center;
+}
+:root[data-design=B] :is([data-page$="/guides/"],[data-page$="/saju/"]) #main > .page-hero::before {
+  content: ''; width: clamp(64px,15vw,96px); aspect-ratio: 1; background: var(--hat, url('/myod/cast/librarian.webp')) center/cover; border-radius: 20%;
+}
+:root[data-design=B] #main > .page-hero > .lead { grid-column: 1/-1; }
+:root[data-design=B] [data-page$="/saju/"] #main > .cards a.link-card {
+  grid-template-columns: 58px minmax(0,1fr) auto; gap: 4px 14px;
+}
+:root[data-design=B] [data-page$="/saju/"] #main > .cards a.link-card::before {
+  content: ''; grid-row: 1/3; width: 58px; aspect-ratio: 1; background: var(--cover, url('/myod/cast/book.webp')) center/cover; border-radius: 12px;
+}
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/ilju/"] { --cover: url('/myod/daily.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/ilgan/"] { --cover: url('/myod/cast/compass.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/ohaeng/"] { --cover: url('/myod/cast/flask.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/sipsin/"] { --cover: url('/myod/cast/diplomat.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/sinsal/"] { --cover: url('/myod/cast/stargazer.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/guide/"] { --cover: url('/myod/cast/teacher.webp'); }
+:root[data-design=B] [data-page$="/saju/"] .link-card[href$="/glossary/"] { --cover: url('/myod/cast/scribe.webp'); }
+:root[data-design=B] [data-page$="/saju/"] #main > .cards a.link-card > span { grid-column: 2; }
+:root[data-design=B] [data-page$="/saju/"] #main > .cards a.link-card::after { grid-column: 3; }
+:root[data-design=B] #main .premium-entry {
+  align-items: center; margin-block: 12px; padding: clamp(18px,4vw,32px); border: 0; gap: 20px 40px;
+}
+:root[data-design=B] #main .premium-copy { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; }
+:root[data-design=B] #main .premium-copy::before {
+  content: ''; width: clamp(68px,18vw,96px); aspect-ratio: 1; border-radius: 20%;
+  grid-area: 1 / 2 / 3 / 3; align-self: center; background: url('/myod/cast/book.webp') center/cover;
+}
+:root[data-design=B] #main [data-commerce-item="compatibility"] .premium-copy::before { background-image: url('/myod/pair.webp'); }
+:root[data-design=B] #main .premium-copy .eyebrow { font-size: 14px; line-height: 1.35; margin: 0; align-self: end; }
+:root[data-design=B] #main .premium-copy h2 { margin: 0; font-size: clamp(21px,3.4vw,26px); line-height: 1.24; text-wrap: balance; }
+:root[data-design=B] #main .premium-copy > p:last-child { grid-column: 1/-1; font-size: 16px; line-height: 1.6; margin: 6px 0 0; text-wrap: pretty; }
+:root[data-design=B] #main .premium-entry-contents h3 { font-size: 18px; line-height: 1.4; margin: 0 0 10px; }
+:root[data-design=B] #main .premium-entry-contents ul { margin: 0; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+:root[data-design=B] #main .premium-entry-contents li {
+  font-size: 15px; line-height: 1.42; border-radius: 0; border-top: 1px solid #ffffff60; padding: 9px 0 0; background: none;
+}
+:root[data-design=B] #main .premium-entry-action { border-color: #ffffff60; padding-top: 16px; gap: 12px; }
+:root[data-design=B] #main .premium-entry-action p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; line-height: 1.3; margin: 0; }
+:root[data-design=B] #main .premium-entry-action .btn { background: var(--lime); color: var(--night); min-height: 48px; }
+
+
+/* 점수의 근거와 비교 가격을 다음 항목에서 떼어 놓는다. */
+:root[data-design=B] #main .daybox-grid > div { display: grid; align-content: start; gap: 5px; }
+:root[data-design=B] #main .daybox-grid dt { font-size: 14px; }
+:root[data-design=B] #main [data-day-reading] { display: grid; gap: 8px; padding-block: 16px; border-bottom: 1px solid var(--line); }
+:root[data-design=B] #main [data-day-reading] h4 { color: var(--accent); font-size: 18px; line-height: 1.4; }
+:root[data-design=B] #main [data-day-reading] p { font-size: 16px; margin: 0; line-height: 1.7; text-wrap: pretty; }
+:root[data-design=B] #main :is(.tojeong-year-table,.tojeong-offer,.tojeong-empty,.storage-options,.tti-week,.shop-purchase-grid,.rd-sample) :is(p.hint,p.q-fine),
+:root[data-design=B] #main :is(.tti-content,.box-sec,.calculator-intro,.home-services,.home-reading) > p.note,
+:root[data-design=B] #main > p.note {
+  font-size: 15px; line-height: 1.62; max-width: var(--reading-width); text-wrap: pretty;
+}
+:root[data-design=B] #main :is(.prose,.tti-reading-basis,.tojeong-offer,.tojeong-year-table,.box-sec,.home-reading,.home-intro,.pair-offer) > p,
+:root[data-design=B] #main :is(.plain li,.daybox-grid dd,.tj-uppers,.home-reading-overview p), :root[data-design=B] #main > p {
+  max-width: var(--reading-width);
+}
+:root[data-design=B] #main .tj-uppers { gap: 12px; }
+:root[data-design=B] #main .tj-uppers li { font-size: 15px; padding-bottom: 12px; gap: 14px; line-height: 1.6; }
+:root[data-design=B] #main .tti-row { gap: 10px; padding-block: 18px; }
+:root[data-design=B] #main .tti-row p { font-size: 16px; line-height: 1.66; max-width: var(--reading-width); }
+:root[data-design=B] #main .tti-row .tti-reading-headline { font-size: 17px; line-height: 1.42; }
+:root[data-design=B] #main .tti-row .tti-reading-headline ~ span { display: block; margin-top: 7px; }
+:root[data-design=B] #main .tti-row .tti-reading-headline + br { display: none; }
+:root[data-design=B] #main .print-prices {
+  display: grid; gap: 8px; font-size: 15px; line-height: 1.5; padding: 12px 0; border-top: 1px solid var(--line);
+}
+:root[data-design=B] #main .print-prices p { justify-content: space-between; gap: 4px 10px; align-items: baseline; }
+:root[data-design=B] #main .print-prices :is(b,strong) { white-space: nowrap; }
+:root[data-design=B] #main .print-prices strong { font-size: 18px; line-height: 1.28; }
+:root[data-design=B] #main .print-prices small { font-size: 14px; }
+@media (min-width: 760px) {
+  :root[data-design=B] #main .print-prices { grid-template-columns: 1fr 1fr; gap: 12px 30px; }
+  :root[data-design=B] #main .print-prices small { grid-column: 1/-1; }
+  :root[data-design=B] #main .print-prices p + p { padding-left: 24px; border-left: 1px solid var(--line); }
+}
+
+
+/* 영문 판매 화면에서도 상품별 가격, 제공 언어와 구매 조건을 분리한다. */
+:root[data-design=B] #main .report-directory { max-width: 60rem; width: 100%; margin-inline: auto; }
+:root[data-design=B] #main .report-directory ul { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 0 36px; }
+:root[data-design=B] #main .report-directory a,
+:root[data-design=B] #main .report-topic {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; text-decoration: none; color: var(--ink);
+}
+:root[data-design=B] #main .report-directory a {
+  border-top: 1px solid var(--line); padding-block: 16px; font-size: 18px; font-weight: 800; line-height: 1.32;
+}
+:root[data-design=B] #main .report-directory a:is(:focus-visible,:hover) { color: var(--accent); }
+:root[data-design=B] #main .report-directory b { display: block; color: var(--accent); margin-top: 5px; font-size: 15px; }
+:root[data-design=B] #main :is(.report-directory,.report-topic) img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; }
+:root[data-design=B] #main .report-options { margin: 18px 0; }
+:root[data-design=B] #main .report-options > div { padding: 14px 0; border-top: 1px solid var(--line); }
+:root[data-design=B] #main .report-options dt { font-size: 18px; font-weight: 800; line-height: 1.36; color: var(--accent); }
+:root[data-design=B] #main .report-options dd { margin: 6px 0 0; }
+@media (min-width: 760px) {
+  :root[data-design=B] #main .report-directory ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :root[data-design=B] #main .report-directory a { height: 100%; }
+}
+:root[data-design=B] .purchase-notes { display: grid; gap: 20px; min-width: 0; }
+:root[data-design=B] #main .purchase-notes h3 { margin: 0 0 6px; color: var(--accent); font-size: 17px; line-height: 1.45; }
+:root[data-design=B] #main .purchase-notes p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+:root[data-design=B] #main .purchase-notes p + p { margin-top: 10px; }

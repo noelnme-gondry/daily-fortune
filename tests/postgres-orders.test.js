@@ -75,7 +75,8 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     await assert.rejects(groups.get(group.id,'other-owner',true),e=>e.status===404);
     await migrated.put({ ...group, status:'PAID', tid:'PG_GROUP_TID' });
     const people = [1, 2].map(i => ({ ...input.people[0], name:'참여자'+i }));
-    assert.deepEqual((await groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true })).remaining, 18);
+    assert.deepEqual((await groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 })).remaining, 18);
+    await assert.rejects(groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 }), e => e.status === 409);
     assert.deepEqual((await second.members(group.id)).map(m => [m.index, m.name]), [[1,'참여자1'],[2,'참여자2']]);
     assert.match((await second.member(group.id, 2)).content, /^[A-Za-z0-9+/]+=*$/);
     // 같은 순번을 다시 쓰면 한 행도 저장하지 않는다.

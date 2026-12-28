@@ -3,9 +3,51 @@ import assert from 'node:assert/strict';
 import { createSite } from '../src/site/render.js';
 import { buildChart, week, month, isoDate } from '../src/engine/index.js';
 import { EXAMPLE_INPUT } from '../src/site/public-examples.js';
+import { calculateTojeong } from '../src/domain/tojeong.js';
+import { GLOSSARY } from '../src/content/knowledge.js';
+import { withLanguage } from '../src/i18n/runtime.js';
+import { esc } from '../src/site/util.js';
 
 const origin = 'https://fortune.example';
 const site = createSite({ site: origin, assets: {}, now: Date.parse('2026-10-24T12:00:00+09:00') });
+
+test('토정비결 가이드의 표와 두 링크는 같은 예시 연도로 연결한다', () => {
+  for (const [date, year] of [['2026-12-26',2027],['2027-01-03',2027],['2027-06-30',2027],['2027-07-01',2028]]) {
+    const app = createSite({site:origin,assets:{},now:Date.parse(date+'T12:00:00+09:00')});
+    for (const prefix of ['', '/en']) {
+      const body = app.render(prefix+'/guides/tojeong/').split('class="article reading-guide"')[1].split('</article>')[0];
+      const path = prefix+'/tojeong/'+(date.startsWith(String(year))?'':year+'/');
+      assert.ok(body.includes((prefix?'Code ':'괘 ')+calculateTojeong(EXAMPLE_INPUT,year).code));
+      const link = body.match(/<a [^>]*href="([^"]*\/tojeong\/(?:\d{4}\/)?)"[^>]*>([^<]+)<\/a>/);
+      assert.equal(link[1],path);
+      assert.ok(link[2].includes(String(year)));
+      assert.ok(app.render(path).includes(`id="tojeong-tool" data-year="${year}"`));
+      assert.ok(body.includes(`href="${prefix}/shop/bundle/?tojeongYear=${year}"`));
+    }
+  }
+});
+
+test('용어 사전은 실제 상세 페이지가 있는 용어만 고유한 이름으로 연결한다', () => {
+  for (const lang of ['ko','en']) withLanguage(lang, () => {
+    const prefix = lang==='ko'?'':'/en';
+    const html = site.render(prefix+'/saju/glossary/');
+    assert.doesNotMatch(html,/각 용어를 누르면/);
+    const entries = html.split('<dl class="glossary">')[1].split('</dl>')[0].split('<div id=').slice(1);
+    assert.equal(entries.length, GLOSSARY.length);
+    const names = new Set();
+    GLOSSARY.forEach((term,i) => {
+      const row = entries[i];
+      if (!term.link) return assert.doesNotMatch(row,/<a /);
+      const href = prefix+term.link;
+      const match = row.match(/<dt><a href="([^"]+)">([^<]+)/);
+      assert.equal(match?.[1],href,term.term);
+      assert.equal(match[2].trim(),esc(term.term));
+      assert.ok(site.has(href),href);
+      names.add(match[2]);
+    });
+    assert.equal(names.size,GLOSSARY.filter(g=>g.link).length);
+  });
+});
 
 test('공개 계산 예시는 main 안에서 코드가 배치한 광고보다 먼저 읽힌다', () => {
   for (const prefix of ['', '/en']) for (const path of ['/today/', '/tomorrow/', '/week/', '/month/', '/lifetime/', '/compatibility/', '/life-story/', '/saju-ranking/', '/manseryeok/', '/year/2026/']) {

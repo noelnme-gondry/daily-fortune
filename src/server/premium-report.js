@@ -11,6 +11,7 @@ import T from '../content/text.js';
 import { esc } from '../site/util.js';
 import { TOJEONG } from '../content/tojeong.js';
 import { dressBook } from './bundle-book.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 
 const stylesheet = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
 const reportStyle = readFileSync(new URL('../styles/premium-report.css', import.meta.url), 'utf8');
@@ -41,6 +42,7 @@ function topicsView(reading) {
 
 export function closingView(productId, points = []) {
   const prompts = {
+    annual: ['한 해의 총운과 월별 흐름을 나란히 읽어 보세요. 같은 해에도 일과 관계처럼 분야에 따라 힘을 쓰기 좋은 달이 다를 수 있습니다.', '구매할 때 세운 계획을 떠올려 보세요. 그때와 달라진 여건을 적어 두면 다음 일정을 정할 때 무엇을 조정할지 고르기 쉽습니다.'],
     tojeong: ['한 해의 총운은 큰 주제, 월별 풀이는 그 주제를 다시 살펴보는 단위로 읽어 보세요. 서로 다른 표현이 있으면 한쪽을 정답으로 고르기보다 실제 상황과 대조해 보세요.', '월별 풀이는 음력입니다. 양력 달과 바로 대응하지 않으며 윤달은 같은 월의 풀이를 읽습니다. 다른 판본은 날짜 처리와 해설이 다를 수 있습니다.'],
     lifetime: ['원국은 타고난 성향의 해석, 대운은 10년 단위의 흐름, 세운은 한 해의 해석입니다. 한 대운이 좋다고 모든 해·모든 분야가 좋다는 뜻은 아닙니다.', '부족한 오행은 성격의 결함이 아니고, 신강·신약도 사람의 강함·약함이나 건강을 평가한 말이 아닙니다. 용신은 이 모델이 고른 균형 보완 오행으로 읽어 주세요.'],
     compatibility: ['종합 점수 하나보다 분야별 차이와 근거를 함께 읽어 보세요. 높은 점수는 노력을 대신하지 않고, 낮은 점수는 관계의 실패를 정하지 않습니다.', '두 사람의 점수는 관계를 비교하는 전통 해석입니다. 상대의 행동을 단정하거나 책임을 돌리는 말로 쓰기보다, 각자가 느끼는 차이를 확인하는 대화의 출발점으로 사용해 보세요.'],
@@ -230,5 +232,9 @@ export function presentStoredReport(order) {
   const code = body.match(/class="tojeong-code"[^>]*>([1-8][1-6][1-3])</)?.[1];
   const extra = order.productId === 'tojeong' && readings[code] ? `<section class="reading-chapter"><h2>생활 속 여섯 가지 이야기</h2>${topicsView(readings[code])}</section>` : '';
   // 이전 주문에는 입력 원본이 없으므로 사주·점수를 다시 계산하지 않는다.
-  return reportDocument(order.title, `<div class="reading-legacy">${body}</div>${extra}${closingView(order.productId, order.productId === 'tojeong' && readings[code] ? tojeongCautions(readings[code]) : [])}`, date, order.productId).replace(reportToc(order.productId), '<nav class="reading-toc" aria-label="운세 목차"><a href="#reading-original">구매 당시 풀이</a><a href="#reading-closing">풀이를 읽고 난 뒤</a></nav>').replace('class="reading-legacy"', 'class="reading-legacy" id="reading-original"');
+  const title = order.title || fortuneProduct(order.productId)?.name || '구매 당시 풀이';
+  const closing = closingView(order.productId, order.productId === 'tojeong' && readings[code] ? tojeongCautions(readings[code]) : []);
+  const content = `<div class="reading-legacy" id="reading-original">${body}</div>${extra}${closing}`;
+  return reportDocument(title, content, date, order.productId).replace(reportToc(order.productId),
+    '<nav class="reading-toc" aria-label="운세 목차"><a href="#reading-original">구매 당시 풀이</a><a href="#reading-closing">풀이를 읽고 난 뒤</a></nav>');
 }

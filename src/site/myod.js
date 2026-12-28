@@ -9,6 +9,7 @@ import { animalName } from '../i18n/terms.js';
 import { ttiDay } from '../engine/tti.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { uiIcon } from './icons.js';
+import { languagePath } from './locale.js';
 
 const ranks = () => [['/saju-ranking/', tr('내 사주 랭킹', 'My ranking')], ['/saju/ilju-ranking/', tr('60일주 랭킹', '60 day pillars')]];
 export function rankTabs(path) {
@@ -16,14 +17,23 @@ export function rankTabs(path) {
   return `<nav class="myod-only m-tabs" aria-label="${tr('랭킹 종류','Rankings')}">${ranks().map(([url, title]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ''}>${title}</a>`).join('')}</nav>`;
 }
 
-export function myodMenu(day, mobile = false, questions = false) {
+export function myodMenu(day, mobile, questions, page) {
   const today = [TOOLS.today.path, tr('개인 운세', 'Personal'), 'sun'];
   const signs = ['/tti/today/', mobile ? tr('띠별','Zodiac') : tr('띠별 운세','Zodiac'), 'compass'];
   const shop = questions ? ['/shop/', tr('유료 운세', mobile ? 'Paid' : 'Readings'), 'book'] : [mobile || isEnglish() ? '/shop/' : '/shop/bundle/', tr(mobile ? '운세책' : bookPromotion(day).menu,'Books'), 'book'];
   const entries = mobile ? [['/',tr('홈','Home'),'rise'], signs, today, shop, ['#site-menu',tr('전체','More'),'plus']]
     : [today, signs, [TOOLS.manseryeok.path,tr('만세력','Chart')], ['/tti/compatibility/',tr('궁합','Match')], [ranks()[0][0],tr('랭킹','Rank')], shop];
+  const path = languagePath(page.path, 'ko');
+  const section = page.section || path;
+  let current = entries.find(([url]) => url === path)?.[0];
+  if (!current) {
+    if (section === '/shop/') current = shop[0];
+    else if (section === '/tti/') current = signs[0];
+    else if (['/year/', '/tojeong/', TOOLS.tomorrow.path, TOOLS.week.path, TOOLS.month.path,
+      TOOLS.lifetime.path, TOOLS.compatibility.path].includes(section)) current = today[0];
+  }
   return `<nav class="myod-only ${mobile ? 'm-bottom' : 'm-top'}" aria-label="${tr('빠른 메뉴','Quick links')}">${entries.map(([url,title,icon]) =>
-    `<a href="${url}"${url === '#site-menu' ? ' data-dialog="site-menu"' : ''}${url === shop[0] ? ' data-premium-menu' : ''}>${mobile ? uiIcon(icon) : ''}${esc(title)}</a>`).join('')}</nav>`;
+    `<a href="${url}"${url === '#site-menu' ? ' data-dialog="site-menu"' : ''}${url === shop[0] ? ' data-premium-menu' : ''}${url === current ? ` aria-current="${url === path ? 'page' : 'location'}"` : ''}>${mobile ? uiIcon(icon) : ''}${esc(title)}</a>`).join('')}</nav>`;
 }
 
 export function myodHome({ today: day, cfg }) {

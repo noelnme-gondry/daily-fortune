@@ -1,5 +1,5 @@
 import { editions } from '../content/editions.js';
-import { EDITION_EXTRA } from '../domain/fortune-products.js';
+import { bundleId, EDITION_EXTRA, fortuneProduct } from '../domain/fortune-products.js';
 import { bookPromotion } from './book-promotion.js';
 import { stories, portrait, cover } from './reading-presentation.js';
 import { questionSamples } from './questions.js';
@@ -37,6 +37,7 @@ export function readingDetail(p, ctx, checkout) {
   const {id, name, price} = p;
   const book = id === 'bundle';
   const guide = editions[id];
+  const withBook = guide && fortuneProduct(bundleId([id]));
   const { title, year } = bookPromotion(ctx.today);
   const story = stories[id];
   const headline = book ? title : guide?.title || story.headline.join(' ');
@@ -51,7 +52,7 @@ export function readingDetail(p, ctx, checkout) {
     <header class="rd-hero">
       <div class="print-art">${cover(p, year, false)}<span class="print-stamp">${story.badge || '24개월'}</span></div>
       <div class="rd-intro">
-        <div class="print-label"><strong>${esc(name)}</strong> ${price}원 · PDF 소장</div>
+        <div class="print-label"><strong>${esc(name)}</strong> ${book ? `<span data-book-price>${price}원 · PDF 소장</span>` : `${price}원 · PDF 소장`}</div>
         <h1${guide ? ' data-question-title' : ''}>${esc(headline)}</h1>
         <p>${esc(promise)}</p>
         <div class="rd-actions">
@@ -65,7 +66,7 @@ export function readingDetail(p, ctx, checkout) {
         ${book ? '' : `<h2>${guide ? '책 속 미리보기' : '두 사람의 궁합 미리보기'}</h2>`}
         ${sample}
         ${id === 'compatibility' ? `<section class="m-catalog-card m-compatibility"><h2>궁합 목차</h2>${chapterList(p)}</section>` : ''}
-        ${guide ? `<a class="rd-extra" href="/shop/bundle/#report-start">${photo('bundle')}<span>운세책과 함께 사면<b>${esc(name)} +${EDITION_EXTRA}원</b></span><span aria-hidden="true">↗</span></a>` : ''}
+        ${guide ? `<a class="rd-extra" href="/shop/bundle/?extra=${id}#report-start">${photo('bundle')}<span>운세책과 함께 사면<b>${esc(name)} +${EDITION_EXTRA}원</b>운세책 ${fortuneProduct('bundle').price.toLocaleString('ko-KR')}원 · 두 권 합계 ${withBook.price.toLocaleString('ko-KR')}원</span><span aria-hidden="true">↗</span></a>` : ''}
       </div>
       <div class="rd-check">${checkout}
         <p class="q-fine">결제한 풀이는 이 브라우저의 <a href="/shop/orders/">구매 보관함</a>에서 다시 열 수 있어요. 쿠키를 지우기 전에 PDF를 받아 두세요.</p>

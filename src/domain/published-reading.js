@@ -3,6 +3,10 @@ import { bandOf } from './score-band.js';
 import { factorTheme } from './reading.js';
 
 const levels = ['low', 'mid', 'good', 'high'];
+const periodHeadline = (key, level, period) => base[key][level].replaceAll('날입니다', ({month:'달입니다',week:'주입니다',year:'해입니다'})[period] || '날입니다');
+
+export const publishedWeekHeadlines = Object.keys(base).flatMap(key =>
+  levels.map((band, level) => ({ key, band, title: periodHeadline(key, level, 'week') })));
 const origins = { day: '', previousDay: '전날의 ', month: '이달의 ', year: '올해의 ' };
 const dates = { tomorrow: { 오늘: '내일', 내일: '모레', 어제: '오늘' },
   dated: { 오늘: '그날', 내일: '다음 날', 어제: '전날' } };
@@ -39,7 +43,7 @@ export function publishedReading({ key, score, evidence }, period = 'today') {
     if (!paragraphs.includes(paragraph)) paragraphs.push(paragraph);
     notes.push(origins[source] + id + (value > 0 ? '의 도움' : '의 부담'));
   }
-  const headline = base[key][level].replaceAll('날입니다', ({month:'달입니다',week:'주입니다',year:'해입니다'})[period] || '날입니다');
+  const headline = periodHeadline(key, level, period);
   const reason = paragraphs.shift() || perspective[key][level];
   const scene = paragraphs.join(' ');
   const action = active.length ? perspective[key][level] : '';

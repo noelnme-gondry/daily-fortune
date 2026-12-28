@@ -103,7 +103,7 @@ test('누락·존재하지 않는 날짜는 대상 확정 전에 안내한다', 
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
 });
 test('모의 승인: 서버가 돌려준 풀이만 결과에 표시하고 PDF로 내려받는다', async ({ page }) => {
-  const html = '<!doctype html><html lang="ko"><title>구매 운세</title><h1>검증된 상세 풀이</h1><p>음력 12월 풀이</p></html>';
+  const html = '<!doctype html><html lang="ko"><title>구매 운세</title><main class="download-report" data-reading-version="2"><h1>검증된 상세 풀이</h1><p>음력 12월 풀이</p></main></html>';
   await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({ json: { id: orderId, status: 'PAID', title: '구매 운세', amount: 990 } }));
   await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await page.route(`**/api/commerce/orders/${orderId}/pdf`, route => route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="fortune-test.pdf"' }, body: '%PDF-1.4' }));
@@ -232,7 +232,7 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
     order.members = [...order.members, ...added]; order.remaining -= added.length;
     return route.fulfill({ status: 201, json: { added, quantity: 3, remaining: order.remaining } });
   });
-  await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ko"><main><h1>엄마의 평생 사주</h1></main></html>' }));
+  await page.route(`**/api/commerce/orders/${orderId}/report*`, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ko"><main class="download-report" data-reading-version="2"><h1>엄마의 평생 사주</h1></main></html>' }));
   const zips = [];
   await page.route(`**/api/commerce/orders/${orderId}/pdf-zip*`, route => { zips.push(new URL(route.request().url()).search); return route.fulfill({ contentType: 'application/zip', headers: { 'content-disposition': 'attachment; filename="fortune-bundle.zip"' }, body: Buffer.from(zipSync({ '2. 아빠.pdf': strToU8('%PDF-') })) }); });
 
@@ -246,9 +246,11 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
   // 한 사람 입력: 이름이 없으면 등록하지 않는다.
   await fillPerson(page, 'r');
   await page.getByRole('button', { name: '선택권 1개 쓰고 운세 열기' }).click();
-  await expect(page.locator('[data-purchase-error]')).toContainText('이름을 입력');
+  await expect(page.locator('#credit-input-error')).toContainText('이름을 입력');
+  await expect(page.locator('#r-name')).toBeFocused();
   expect(posted).toHaveLength(0);
   await page.locator('#r-name').fill('엄마');
+  await page.locator('[data-consent=person] input').check();
   await page.getByRole('button', { name: '선택권 1개 쓰고 운세 열기' }).click();
   await expect(page).toHaveURL(/member=1/);
   expect(posted[0]).toEqual([expect.objectContaining({ name: '엄마', y: 1990, m: 5, d: 17, gender: 'F' })]);
@@ -277,14 +279,24 @@ test('선택권 묶음: 한 사람씩 입력하면 선택권이 줄고, 명단 �
   await first.selectOption('false');
   await expect(page.locator('[data-credit-upload]')).toBeDisabled();
   await page.getByLabel('3행 · 같은이름님의 생일').selectOption('true');
+  const agree = page.locator('[data-consent=file] input');
+  await agree.check();
   await expect(page.locator('[data-credit-upload]')).toBeEnabled();
-  await expect(page.locator('[data-credit-preview] li')).toHaveText([/같은이름 · 음력 2023/, /같은이름 · 음력 윤달 2023/]);
+  await expect(page.locator('[data-credit-preview] li')).toHaveText([
+    '같은이름 · 음력 평달 2023.2.1 · 남 · 묘시 · 05:30~07:30',
+    '같은이름 · 음력 윤달 2023.2.1 · 남 · 묘시 · 05:30~07:30',
+  ]);
   await first.selectOption('');
   await expect(page.locator('[data-credit-upload]')).toBeDisabled();
   await page.getByLabel('작성한 명단 파일 (.xlsx, .csv)').setInputFiles({ name: '명단.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + [header, example, ...rows.slice(0, 2)].map(r => r.join(',')).join('\r\n')) });
   const upload = page.getByRole('button', { name: '2명 등록하고 PDF 만들기 (선택권 2개 사용)' });
+  await expect(agree).not.toBeChecked();
+  await agree.check();
   await expect(upload).toBeEnabled();
-  await expect(page.locator('[data-credit-preview] li')).toHaveText([/^아빠 · 양력 1960\.1\.2 · 남 · 시간 모름$/, /^동생 · 음력 1994\.3\.9 · 여/]);
+  await expect(page.locator('[data-credit-preview] li')).toHaveText([
+    '아빠 · 양력 1960.1.2 · 남 · 시간 모름',
+    '동생 · 음력 평달 1994.3.9 · 여 · 묘시 · 05:30~07:30',
+  ]);
   const download = page.waitForEvent('download');
   await upload.click();
   expect((await download).suggestedFilename()).toBe('fortune-bundle.zip');

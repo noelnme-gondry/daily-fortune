@@ -7,7 +7,7 @@ import { EXAMPLE_INPUT, MANSE_BOUNDARIES } from '../src/site/public-examples.js'
 import { UNKNOWN_TIME } from '../src/content/calculation-notes.js';
 import { READING_GUIDES } from '../src/content/reading-guides.js';
 import { SITE } from '../src/content/pages.js';
-import { buildChart, day, addDays, isoDate, year, yearMonths, pillarKo, pillarLabel, ttiDay, ttiDayDetails, ttiMonths, solarTerms, fmtDate } from '../src/engine/index.js';
+import { buildChart, day, addDays, isoDate, year, yearMonths, pillarKo, pillarLabel, ttiDay, ttiDayDetails, ttiMonths, ttiYear, ANIMAL_SLUG, solarTerms, fmtDate } from '../src/engine/index.js';
 import { withLanguage } from '../src/i18n/runtime.js';
 import { siteValue } from '../src/site/copy.js';
 import { esc } from '../src/site/util.js';
@@ -238,6 +238,62 @@ test('네이버 노출 상위 13개 페이지는 초기 HTML에서 검색 목적
   }
   assert.match(site.render('/tti/today/rat/'), /쥐띠 오늘·내일 운세 비교/);
   assert.match(site.render('/saju/sinsal/hongran/'), /쥐띠 사주에서 홍란과 천희를 찾는 예/);
+});
+
+function annualFaq(html) {
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
+  const faq = graph.find(node => node['@type'] === 'FAQPage').mainEntity;
+  for (const { name, acceptedAnswer } of faq) {
+    assert.ok(html.includes(`<h3>${esc(name)}</h3>`));
+    assert.ok(html.includes(`>${esc(acceptedAnswer.text)}</p>`));
+  }
+  return faq;
+}
+
+test('띠별 월지 관계 목록은 월별 점수 순위와 구분하고 한영 표·요약·FAQ에 같은 달을 표시한다', () => {
+  for (const prefix of ['', '/en']) for (const y of [2026, 2027]) {
+    const index = site.render(`${prefix}/tti/${y}/`);
+    const rule = prefix ? /month branch.*monthly score rankings/i : /월지.*월별 종합 점수 순위/;
+    assert.match(index.match(/<p class="hint" data-month-relations>(.*?)<\/p>/s)?.[1] ?? '', rule);
+    const rows = index.match(/<table class="grid-table zodiac-year-table">.*?<tbody>(.*?)<\/tbody>/s)[1].match(/<tr>.*?<\/tr>/gs);
+    for (const [sign, slug] of ANIMAL_SLUG.entries()) {
+      const html = site.render(`${prefix}/tti/${y}/${slug}/`);
+      const summary = html.match(/<table class="facts">.*?<\/table>/s)[0];
+      const faq = annualFaq(html).find(q => /월지|month branch/i.test(q.name));
+      assert.ok(faq, slug);
+      assert.match(faq.acceptedAnswer.text, rule);
+      assert.doesNotMatch(summary + faq.name + faq.acceptedAnswer.text, /일이 잘 풀립니다\.|which months score favorably|>좋은 달<|>조심할 달<|>Favorable months</i);
+      const result = ttiYear(sign, y);
+      for (const months of [result.goodMonths, result.cautionMonths]) {
+        const label = months.map(m => prefix ? `Month ${m}` : `${m}월`).join(' · ');
+        for (const text of [rows[sign], summary, faq.acceptedAnswer.text]) assert.ok(text.includes(label), slug + ' ' + label);
+      }
+    }
+  }
+});
+
+test('띠별 삼재 FAQ와 JSON-LD는 한영 첫해·중간·마지막과 비해당을 한 번씩 설명한다', () => {
+  const next = createSite({ site: origin, assets: {}, now: Date.UTC(2027, 10, 1) });
+  for (const prefix of ['', '/en']) for (const y of [2026, 2027, 2028]) {
+    let matches = 0;
+    for (const [sign, slug] of ANIMAL_SLUG.entries()) {
+      const html = next.render(`${prefix}/tti/${y}/${slug}/`);
+      const faq = annualFaq(html).find(q => /삼재|Samjae/.test(q.name));
+      const answer = faq.acceptedAnswer.text;
+      const stage = ttiYear(sign, y).samjae;
+      assert.doesNotMatch(answer, /\. [a-z]|: (?:Entering|Middle|Leaving)|입니다\. 삼재/);
+      if (!stage) {
+        assert.match(answer, prefix ? /^No\. .*next Samjae/ : /^아니요\. .*다음 삼재/);
+        assert.equal(answer.match(/\d{4}/g).length, 3);
+        continue;
+      }
+      matches++;
+      assert.equal(stage.idx, (y - 2025) % 3);
+      assert.ok(answer.includes(prefix ? ['first year', 'second year', 'final year'][stage.idx] : stage.name));
+      assert.equal(answer.match(/Samjae|들삼재|눌삼재|날삼재/g).length, 1);
+    }
+    assert.equal(matches, 3);
+  }
 });
 
 test('띠 상세 비교는 연말의 오늘·내일과 연생별 월별 최고점·최저점을 엔진과 맞춘다', () => {

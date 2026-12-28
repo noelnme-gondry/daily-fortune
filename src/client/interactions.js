@@ -1,6 +1,85 @@
 import { track } from './analytics.js';
+
+// 관련 운세로 떠난 방문 기록만 표시한다. 입력값이나 이동 주소는 남기지 않는다.
+export function initRelatedReturn(guideLinks = []) {
+  let ready = false, shown = false, interacted = false;
+  const type = window.performance.getEntriesByType('navigation')[0]?.type;
+  let returning = !type || type === 'back_forward';
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || link.target || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        link.origin !== location.origin || link.pathname === location.pathname) return;
+    // 같은 기록을 여러 번 왕복할 수 있다. 다른 링크로 떠날 때만 표시를 교체한다.
+    const index = guideLinks.indexOf(link);
+    const related = index >= 0 ? { guideIndex: index } : !!link.closest('#tool-related[open]');
+    if (related || history.state?.relatedReturn) {
+      const state = { ...history.state };
+      if (related) state.relatedReturn = related;
+      else delete state.relatedReturn;
+      history.replaceState(state, '');
+    }
+  });
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+    window.addEventListener(type, () => { interacted = true; }, { capture: true, passive: true });
+  }
+  function restore() {
+    if (!ready || !shown || !returning || !history.state?.relatedReturn) return;
+    requestAnimationFrame(() => {
+      if (guideLinks.length) {
+        const link = guideLinks[history.state.relatedReturn?.guideIndex];
+        if (!link || interacted || document.querySelector('dialog[open]')) return;
+        if (document.activeElement !== document.body && document.activeElement !== link) return;
+        link.focus({ preventScroll: true });
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        return;
+      }
+      const button = document.querySelector('[data-dialog="tool-related"]');
+      const dialog = document.getElementById('tool-related');
+      if (!button || !dialog || interacted || document.querySelector('dialog[open]:not(#tool-related)')) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== button && !dialog.contains(active)) return;
+      if (dialog.open) dialog.close();
+      const guide = button.closest('details');
+      if (guide) guide.open = true;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  }
+  window.addEventListener('pagehide', () => { shown = interacted = false; });
+  window.addEventListener('pageshow', event => {
+    shown = true;
+    if (event.persisted) returning = true;
+    restore();
+  });
+  // 일부 도구는 비동기로 폼을 붙이고 안내 버튼을 접힌 details로 옮긴다.
+  return () => { ready = true; restore(); };
+}
+
 // 본문은 바로 읽고, 상세한 근거와 도감은 별도 창에서 확인한다.
 export function initInteractions() {
+  const guideLinks = [...document.querySelectorAll('.glossary dt a, a[data-guide-return]')];
+  if (guideLinks.length) initRelatedReturn(guideLinks)();
+  // 브라우저 기본 초점 스크롤은 화면 안의 고정 메뉴에 가린 부분을 고려하지 않는다.
+  document.addEventListener('focusin', event => {
+    const control = event.target.closest('.glossary dt a, a[data-guide-return], .example-nav a, a.rd-extra, #purchase-form:has(#purchase-quantity) [data-purchase-submit], ' +
+      '[data-purchase-result] :is(.q-download summary, .q-download a, .reading-entry a), ' +
+      '[data-credit-actions] :is(input, select, a, button)');
+    if (!control || control.closest('dialog')) return;
+    requestAnimationFrame(() => {
+      if (control !== document.activeElement || !control.matches(':focus-visible')) return;
+      // 체크박스는 동의 문장까지, 줄바꿈된 링크는 각 줄이 보일 때만 위치를 유지한다.
+      const box = control.closest('label') || control;
+      const registration = control.closest('[data-credit-actions]');
+      const obscured = Array.from(box.getClientRects()).some(rect => {
+        // 등록 폼은 2px 테두리와 2px 간격까지 화면 안에 둔다.
+        if (registration && (rect.top < 4 || rect.bottom > window.innerHeight - 4)) return true;
+        const x = rect.left + rect.width / 2;
+        return [rect.top + 2, rect.bottom - 2].some(y => !box.contains(document.elementFromPoint(x, y)));
+      });
+      if (obscured) box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  });
   document.addEventListener('change', (event) => {
     if (event.target.matches('[data-job-family]')) document.querySelectorAll('[data-job-panel]').forEach((panel) => { panel.hidden = panel.dataset.jobPanel !== event.target.value; });
   });

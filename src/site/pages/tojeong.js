@@ -1,5 +1,8 @@
 import { FREE_ACCESS, SITE } from '../../content/pages.js';
+import { tojeongBookPath, tojeongBookYears } from '../../domain/book-edition.js';
+import { fortuneProduct } from '../../domain/fortune-products.js';
 import { TOJEONG } from '../../content/tojeong.js';
+import { tojeongAccess } from '../../content/tojeong-access.js';
 import { calculateTojeong, TOJEONG_RANGE, tojeongYearTable } from '../../domain/tojeong.js';
 import { esc, factTable, faqBlock, faqLd, disclosure } from '../util.js';
 import { hero } from './tools.js';
@@ -9,11 +12,11 @@ import { isEnglish, tr } from '../../i18n/runtime.js';
 
 import { profilePicker, lunarChoiceField } from '../birth-form.js';
 
-function birthForm(ctx) {
+function birthForm(ctx, year) {
   const years = Array.from({ length: Math.min(ctx.today.y, TOJEONG_RANGE.max) - TOJEONG_RANGE.min + 1 }, (_, i) => Math.min(ctx.today.y, TOJEONG_RANGE.max) - i);
   const options = (values, suffix) => values.map((n) => `<option value="${n}">${n}${suffix}</option>`).join('');
   return `<form class="pform card" id="tojeong-form" novalidate>
-    <h2 class="form-title">${tr('내 토정비결 보기', 'Get your Tojeong reading')}</h2>
+    <h2 class="form-title">${year < ctx.today.y ? tr(`나의 ${year}년 토정비결 보기`, `Get your ${year} Tojeong reading`) : tr('내 토정비결 보기', 'Get your Tojeong reading')}</h2>
     ${profilePicker('tj')}
     <p class="hint">${tr('태어난 시간과 성별은 필요하지 않습니다.', 'Birth time and gender are not needed.')}</p>
     <fieldset class="field"><legend>${tr('생일 달력', 'Birth-date calendar')}</legend><div class="seg"><label><input type="radio" name="tj-calendar" value="solar" checked><span>${tr('양력', 'Solar')}</span></label><label><input type="radio" name="tj-calendar" value="lunar"><span>${tr('음력', 'Lunar')}</span></label></div></fieldset>
@@ -23,7 +26,8 @@ function birthForm(ctx) {
       <select class="input" id="tj-d" required aria-label="${tr('태어난 날', 'Birth day')}"><option value="">${tr('일', 'Day')}</option>${options(Array.from({ length: 31 }, (_, i) => i + 1), tr('일', ''))}</select>
     </div>${lunarChoiceField('tj')}</fieldset>
     <div class="field"><label for="tj-name">${tr('이름 (선택)', 'Name (optional)')}</label><input class="input" id="tj-name" maxlength="12" autocomplete="off" placeholder="${tr('결과에 표시할 이름', 'Name to show on your result')}"></div>
-    <div class="form-actions"><button class="btn" type="submit">${tr('무료 토정비결 보기', 'See my free Tojeong reading')}</button></div>
+    <div class="form-actions"><button class="btn" type="submit" aria-describedby="tj-reading-status">${tr('무료 토정비결 보기', 'See my free Tojeong reading')}</button></div>
+    <p class="hint" id="tj-reading-status" role="status" hidden></p>
     <p class="form-error" role="alert" id="tj-error" hidden></p>
     <div class="storage-options"><label class="check"><input type="checkbox" id="tj-save"> ${tr('이 기기에 저장', 'Save on this device')}</label><button class="link-btn" type="button" data-tojeong-delete>${tr('저장된 토정비결 정보 삭제', 'Delete saved Tojeong information')}</button><p class="hint" id="tj-storage-status" role="status">${tr('생일은 서버로 보내지 않습니다. 저장을 선택하면 이 기기에 보관합니다.', 'Your birth date is not sent to a server. If you choose to save it, it stays on this device.')}</p></div>
   </form>`;
@@ -89,25 +93,31 @@ function tojeongExample(y) {
 function legacyTojeongPage(ctx, year, { preview = false } = {}) {
   const y = year ?? ctx.today.y, path = tojeongPath(ctx, y), next = y > ctx.today.y;
   const { ganji } = tojeongYearTable(y);
-  const title = next ? tr(`[무료] ${y}년 토정비결 — 내년 총운과 12개월 월별 풀이 미리 보기`, `${y} Tojeong — preview next year and all 12 lunar months`) : tr(TOJEONG.title.replace('] ', `] ${y}년 `), `${y} ${TOJEONG.title}`);
+  const past = y < ctx.today.y;
+  const years = tojeongBookYears(ctx.today);
+  const yearLabel = yr => yr < ctx.today.y ? tr('지난 연도', 'Past year') : yr === ctx.today.y ? tr('올해', 'This year') : tr('내년', 'Next year');
+  const heading = past || next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1;
+  const title = past ? tr(`[무료] ${heading} — 한 해 총운과 음력 열두 달 풀이`, `${y} ${TOJEONG.title}`)
+    : next ? tr(`[무료] ${y}년 토정비결 — 내년 총운과 12개월 월별 풀이 미리 보기`, `${y} Tojeong — preview next year and all 12 lunar months`) : tr(TOJEONG.title.replace('] ', `] ${y}년 `), `${y} ${TOJEONG.title}`);
   const description = next
     ? tr(`${y}년 ${ko(ganji)}년 토정비결을 미리 확인하세요. 생년월일로 144괘 중 나의 괘를 구해 내년 총운과 음력 1~12월 풀이를 보여 드리고, ${y}년 작괘 기준표도 함께 싣습니다.`, `Preview your ${y} (${ganji}) Tojeong reading. Your birth date selects one of 144 readings with next year’s annual outlook and all 12 lunar months, alongside the ${y} calculation reference.`)
     : tr(`${y}년 ${ko(ganji)}년 ${TOJEONG.description}`, `${y} (${ganji}). ${TOJEONG.description}`);
   const previewTitle = tr(`${y}년 토정비결 무료 — 내 괘와 한 해 총운`, `${y} Tojeong — your reading and annual outlook`);
-  const previewDescription = tr(`생년월일로 144괘 중 내 괘와 ${y}년 총운, 음력 1월 풀이를 무료로 봅니다. 열두 달 전체 풀이는 990원 운세책 PDF에 담겨 있습니다.`, `Find your reading among 144, the ${y} outlook and lunar month 1 for free. All twelve months are in the KRW 990 fortune book.`);
-  const previewScope = tr('내 괘와 한 해 총운, 음력 1월 풀이까지 무료입니다. 음력 2~12월은 990원 운세책에서 볼 수 있습니다.', 'Your reading, annual outlook and lunar month 1 are free. Read lunar months 2–12 in the KRW 990 fortune book.');
+  const { price } = fortuneProduct('bundle');
+  const previewDescription = tr(`생년월일로 144괘 중 내 괘와 ${y}년 총운, 음력 1월 풀이를 무료로 봅니다. 열두 달 전체 풀이는 ${price}원 운세책 PDF에 담겨 있습니다.`, `Find your reading among 144, the ${y} outlook and lunar month 1 for free. All twelve months are in the KRW ${price} fortune book.`);
+  const { scope: previewScope } = tojeongAccess(preview);
   const faq = preview ? [{ q: tr('토정비결을 어디까지 무료로 볼 수 있나요?', 'How much of Tojeong can I read for free?'), a: previewScope }, ...TOJEONG.faq.slice(1)] : TOJEONG.faq;
   const visibleTitle = preview ? previewTitle : title;
   const visibleDescription = preview ? previewDescription : description;
   return {
     path, title: visibleTitle, description: visibleDescription, section: '/tojeong/', share: false,
     supplement: yearGuide(y, ctx, path),
-    crumbs: next ? [[tr('무료 토정비결', 'Free Tojeong reading'), '/tojeong/'], [tr(`${y}년 토정비결`, `${y} Tojeong`), path]] : [[tr('무료 토정비결', 'Free Tojeong reading'), path]],
-    ld: [faqLd(faq), { '@type': 'WebApplication', name: `${SITE.name} ${preview ? previewTitle : next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1}`, description: visibleDescription, url: `${ctx.site}${path}`, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: tr('ko-KR', 'en'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } }],
-    body: `${hero(next ? tr(`${y}년 토정비결`, `${y} Tojeong`) : TOJEONG.h1, preview ? visibleDescription : TOJEONG.lead, FREE_ACCESS.summary)}
-      <nav class="tojeong-years" aria-label="${tr('토정비결 연도 선택', 'Select a Tojeong year')}">${[ctx.today.y, ctx.today.y + 1].map((yr) => `<a class="btn ${yr === y ? '' : 'ghost'}" href="${tojeongPath(ctx, yr)}"${yr === y ? ' aria-current="page"' : ''}>${tr(`${yr}년`, `${yr}`)} · ${yr === ctx.today.y ? tr('올해', 'This year') : tr('내년', 'Next year')}</a>`).join('')}</nav>
+    crumbs: past || next ? [[tr('무료 토정비결', 'Free Tojeong reading'), '/tojeong/'], [heading, path]] : [[tr('무료 토정비결', 'Free Tojeong reading'), path]],
+    ld: [faqLd(faq), { '@type': 'WebApplication', name: `${SITE.name} ${preview ? previewTitle : heading}`, description: visibleDescription, url: `${ctx.site}${path}`, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: tr('ko-KR', 'en'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } }],
+    body: `${hero(heading, preview ? visibleDescription : TOJEONG.lead, FREE_ACCESS.summary)}
+      <nav class="tojeong-years" aria-label="${tr('토정비결 연도 선택', 'Select a Tojeong year')}">${(past ? [y, ...years] : years).map((yr) => `<a class="btn ${yr === y ? '' : 'ghost'}" href="${tojeongPath(ctx, yr)}"${yr === y ? ' aria-current="page"' : ''}>${tr(`${yr}년`, `${yr}`)} · ${yearLabel(yr)}</a>`).join('')}</nav>
       <section class="tojeong-layout" id="tojeong-tool" data-year="${y}"${preview ? ' data-preview="1"' : ''} aria-label="${tr('토정비결 계산기', 'Tojeong calculator')}">
-        ${birthForm(ctx)}
+        ${birthForm(ctx, y)}
         <div id="tojeong-result" class="tojeong-result" aria-live="polite"><section class="card tojeong-empty"><p class="eyebrow">${tr(`${y}년의 이야기`, `Your story for ${y}`)}</p><h2>${preview ? tr('내 괘와 총운, 음력 1월 풀이', 'Your reading, annual outlook and lunar month 1') : tr('총운부터 열두 달의 흐름까지', 'An annual outlook and twelve lunar months')}</h2><p>${tr('내 생일로 상괘·중괘·하괘를 구하면, 나에게 해당하는 한 해의 풀이가 펼쳐집니다.', 'Your birth date determines the upper, middle, and lower numbers that select your reading for the year.')}</p><ul><li>${tr('한 해를 아우르는 총운', 'An outlook for the whole year')}</li><li>${preview ? tr('음력 1월의 기회와 주의할 점', 'Opportunities and cautions for lunar month 1') : tr('음력 1~12월의 기회와 주의할 점', 'Opportunities and cautions for lunar months 1–12')}</li><li>${tr('내 괘가 나온 계산 근거', 'The calculation behind your reading')}</li></ul><p class="hint">${esc(TOJEONG.readingNote)}</p><noscript><p>${tr('계산하려면 자바스크립트를 켜 주세요.', 'Enable JavaScript to calculate your reading.')}</p></noscript></section></div>
       </section>
       ${tojeongExample(y)}
@@ -127,4 +137,7 @@ export function tojeongPage(ctx, year) {
   return y >= ctx.today.y ? legacyTojeongPage(ctx, year, { preview: true }) : tojeongReferencePage(ctx, year);
 }
 
-const previewOffer = (y) => `<section class="card box tojeong-offer" data-tojeong-offer><p class="eyebrow">${tr('열두 달 전체 풀이', 'All twelve months')}</p><h2>${tr(`${y}년 음력 2월부터 12월까지는 운세책에서`, `Months 2–12 are in the fortune book`)}</h2><p>${tr('달마다 할 일과 조심할 일, 사주와 토정비결을 함께 읽는 풀이까지 타고난 사주·인생 흐름·연간 운세와 함께 PDF 한 권으로 받습니다. 990원, 한 번 결제.', 'The fortune book PDF includes all months with your chart, life cycles and an annual reading. KRW 990, one-time payment.')}</p><a class="btn" href="/shop/bundle/" data-commerce-select>${tr('990원 운세책 보기', 'View the KRW 990 book')}</a></section>`;
+const previewOffer = (y) => {
+  const { price } = fortuneProduct('bundle');
+  return `<section class="card box tojeong-offer" data-tojeong-offer><p class="eyebrow">${tr('열두 달 전체 풀이', 'All twelve months')}</p><h2>${tr(`${y}년 음력 2월부터 12월까지는 운세책에서`, `Lunar months 2–12 for ${y} are in the fortune book`)}</h2><p>${tr(`달마다 할 일과 조심할 일, 사주와 토정비결을 함께 읽는 풀이까지 타고난 사주·인생 흐름·연간 운세와 함께 PDF 한 권으로 받습니다. ${price}원, 한 번 결제.`, `The Korean fortune book PDF includes all months with your chart, life cycles and an annual reading. KRW ${price}, one-time payment.`)}</p><a class="btn" href="${tojeongBookPath(y)}" data-commerce-select>${tr(`${price}원 운세책 보기`, `View the KRW ${price} book`)}</a></section>`;
+};

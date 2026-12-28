@@ -1,6 +1,7 @@
 import { addDays, dow, DOW_K, isoDate } from '../engine/core.js';
 import { day } from '../engine/fortune.js';
 import T from '../content/text.js';
+import { TIMING_DAYS } from './timing-window.js';
 
 export const timingQuestions = {
   career: '팀에 새 제안을 언제 꺼낼까?',
@@ -16,7 +17,7 @@ export const timingArea = key => Object.hasOwn(timingQuestions, key) ? key : 'ca
 export const timingDate = d => `${d.m}월 ${d.d}일 (${DOW_K[dow(d)]})`;
 
 // 기존 일간 점수를 날짜별로 모은다. 비교를 위한 추가 가중치는 없다.
-export function timingDays(chart, start, length = 30) {
+export function timingDays(chart, start, length = TIMING_DAYS) {
   return Array.from({ length }, (_, i) => {
     const date = addDays(start, i);
     const { cats } = day(chart, date, 'dated');

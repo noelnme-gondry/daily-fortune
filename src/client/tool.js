@@ -5,21 +5,22 @@ import {
   todayKST, addDays, isoDate, iljuSlug, pillarKo, pillarLabel, pillarH, josa,
 } from '../engine/index.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
-import { term } from '../i18n/terms.js';
 import { languagePath } from '../site/locale.js';
 import { myodIlju } from '../content/myod-ilju.js';
 import { ILJU_TAG } from '../content/knowledge.js';
-import { load, save, removeSaved, sessionLoad, sessionSave, takeLegacy, toEngine, listPeople, profileLabel, withProfileReference } from './profile.js';
+import { load, save, removeSaved, sessionLoad, sessionSave, takeLegacy, toEngine, listPeople, profileLabel, withProfileReference,
+  sameProfile, removedProfile, revisedProfile, syncProfileChanges, pendingProfileChanges } from './profile.js';
 import { showProfileGuide, refreshReader } from './profile-navigation.js';
 import { readingControls, applyReadingPreferences, wireReadingPreferences } from './reading-preferences.js';
 import { chartCard, dayView, weekView, monthView, yearView, manseOverview, manseView } from './views.js';
 import { resultShareHtml, wireShare } from './share.js';
-import { shareUrl, characterCode, SHARE_KINDS, cleanName } from '../site/share-codec.js';
+import { shareUrl, characterCode, periodShareTitle, cleanName } from '../site/share-codec.js';
 import { track, trackInputStart } from './analytics.js';
 import { syncTime, fillForm, readForm, check, inputErrorField, wireBirthForm } from './birth-form.js';
 import { renderResultWithPartnerAd, clearResultWithPartnerAd } from './partner-ad.js';
 import { readingNavigation, nextToolsHtml } from '../site/tool-navigation.js';
 import { wireReadingNavigation, syncReadingNavigation } from './reading-navigation.js';
+import { returnMonth, wireAnnualReturn, dailyMonthReturn, rememberDailyMonth, focusDailyReturn } from './month-visit.js';
 import { esc } from '../site/util.js';
 import { refreshPeriodContext } from './period-context.js';
 import { zodiacHandoff } from './zodiac-handoff.js';
@@ -28,7 +29,7 @@ import { wireReadingExplorer } from './reading-explorer.js';
 import { watchHomeScreenReading } from './home-screen.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { initCommerceLists } from './purchase-analytics.js';
-import { mountFreeComparison } from './timing-reader.js';
+import { comparisonDraft, mountFreeComparison, watchComparison } from './timing-reader.js';
 import { dailyQuestions } from './questions.js';
 import { arrangeReadingForm, personalizeOffer, showMonthOffer } from './myod-reading.js';
 
@@ -46,7 +47,6 @@ const points = (score) => tr(`${score}점`, `${score} pts`);
 function shareFor(mode, res, ca, cb, today, yr) {
   const n = cleanName(ca.name);
   const o = location.origin;
-  const label = (k) => SHARE_KINDS[k].label;
   if (mode === 'today' || mode === 'tomorrow') {
     const r = res; const k = mode;
     return { kind: k, url: shareUrl(o, { k, n, s: r.overall.score, h: r.overall.headline, d: isoDate(r.date) }), title: tr(`${who(n)}의 ${r.date.m}월 ${r.date.d}일 운세 ${r.overall.score}점`, `${owner(n)} fortune for ${isoDate(r.date)}: ${r.overall.score} pts`), text: r.overall.headline,
@@ -54,9 +54,10 @@ function shareFor(mode, res, ca, cb, today, yr) {
   }
   if (mode === 'week' || mode === 'month' || mode === 'year') {
     const r = res.report || res; const k = mode;
-    const what = mode === 'year' ? tr(`${yr}년 운세`, `${yr} fortune`) : label(k);
-    return { kind: k, url: shareUrl(o, { k, n, s: r.overall.score, h: r.overall.headline, y: mode === 'year' ? yr : '' }), title: `${owner(n)} ${what} ${points(r.overall.score)}`, text: r.overall.headline,
-      card: { kicker: `${owner(n)} ${what}`, big: points(r.overall.score), title: r.overall.headline, lines: r.cats.slice().sort((a, b) => b.score - a.score).slice(0, 3).map((c) => [c.name, points(c.score)]) } };
+    const d = mode === 'year' ? '' : isoDate(r.days[0].date);
+    const kicker = d ? periodShareTitle(k, n, d) : `${owner(n)} ${tr(`${yr}년 운세`, `${yr} fortune`)}`;
+    return { kind: k, url: shareUrl(o, { k, n, s: r.overall.score, h: r.overall.headline, d, y: mode === 'year' ? yr : '' }), title: `${kicker} ${points(r.overall.score)}`, text: r.overall.headline,
+      card: { kicker, big: points(r.overall.score), title: r.overall.headline, lines: r.cats.slice().sort((a, b) => b.score - a.score).slice(0, 3).map((c) => [c.name, points(c.score)]) } };
   }
   if (mode === 'lifetime' || mode === 'manseryeok') {
     const p = ca.pillars.day; const k = mode === 'lifetime' ? 'life' : 'manse';
@@ -64,7 +65,7 @@ function shareFor(mode, res, ca, cb, today, yr) {
     const reading = myodEnabled() && !isEnglish() ? myodIlju(index) : null;
     const tag = ILJU_TAG[index];
     return { kind: k, url: shareUrl(o, { k, n, i: iljuSlug(p) }), title: tr(`${josa(who(n), '은/는')} ${pillarKo(p)}일주 — ${reading?.alias ?? tag.split(' — ')[0]}`, `${owner(n)} day pillar: ${pillarLabel(p)} — ${tag.split(' — ')[0]}`), text: reading?.text ?? tag,
-      card: { kicker: tr(`${who(n)}의 사주`, `${owner(n)} saju`), big: tr(`${pillarKo(p)}일주 ${pillarH(p)}`, pillarLabel(p)), title: reading?.alias ?? tag, subtitle: reading?.text, lines: [[tr('원국', 'Birth chart'), ca.cols.slice().reverse().map((x) => pillarH(x)).join(' ')], [tr('일간 강약', 'Day Master strength'), term(ca.strengthLabel)]] } };
+      card: { kicker: tr(`${who(n)}의 사주`, `${owner(n)} saju`), big: tr(`${pillarKo(p)}일주 ${pillarH(p)}`, pillarLabel(p)), title: reading?.alias ?? tag, subtitle: reading?.text } };
   }
   if (mode === 'compatibility') {
     const r = res; const n2 = cleanName(cb.name);
@@ -103,11 +104,23 @@ export async function mount(root) {
   if (handoff) originEntry = 'zodiac';
   trackInputStart(form, mode, originEntry);
   const out = $('#result', root);
+  const hasComparison = mode === 'month' && !isEnglish() && document.body.hasAttribute('data-questions');
+  const wantsComparison = () => hasComparison && location.hash === '#compare';
+  if (hasComparison) watchComparison(out);
+  if (compact && mode === 'year') wireAnnualReturn(out);
   // 결과 DOM이 새로 생성되는 경우에도 뒤로 가기에서 예시를 열었던 링크로 돌아간다.
-  const offerReturnArea = window.performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
+  const navigationType = window.performance.getEntriesByType('navigation')[0]?.type;
+  const returning = navigationType === 'back_forward';
+  const offerReturnArea = returning && history.state?.monthVisit?.kind !== 'daily'
     ? history.state?.readingOfferArea : null;
+  let dailyReturn;
   out.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const monthOffer = event.target.closest('#month-offer');
+    if (monthOffer && event.target.closest('a')) {
+      rememberDailyMonth(event, monthOffer, isoDate(today), bundleYear(today));
+      return;
+    }
     const offer = event.target.closest('[data-reading-offer] [data-commerce-select]')?.closest('[data-reading-offer]');
     if (offer) history.replaceState({ ...history.state, readingOfferArea: offer.dataset.readingOffer, fromContents: !!event.target.closest('[data-all-chapters]') }, '');
   });
@@ -146,7 +159,17 @@ export async function mount(root) {
 
   wireBirthForm(form, pair ? ['a', 'b'] : ['a']);
 
+  function focusComparison(target) {
+    target.focus({ preventScroll: true });
+    const align = () => {
+      if (document.activeElement === target) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    align();
+    document.fonts.ready.then(align);
+  }
   function focusResult() {
+    const comparison = wantsComparison() && $('#compare[open] summary', out);
+    if (comparison) return focusComparison(comparison);
     const area = handoff && /^#reading-[a-z]+$/.test(location.hash) && out.querySelector(location.hash);
     const summary = area || (handoff && out.querySelector('#reading-' + handoff.key)) || $('#reading-summary', out) || out;
     summary.tabIndex = -1;
@@ -197,13 +220,15 @@ export async function mount(root) {
   }
 
   function render(a, b, source) {
+    const comparison = hasComparison && source === 'date_refresh' ? comparisonDraft(out) : null;
+    const hideNames = source === 'date_refresh' && $('.share-anonymous input', out)?.checked;
     // 궁합에서 저장된 상대는 개인 풀이의 검증·요약·재계산에 포함하지 않는다.
     b = pair ? b : null;
     const fresh = todayKST();
     const changed = isoDate(fresh) !== root.dataset.date;
     today = fresh;
     root.dataset.date = isoDate(today);
-    if (changed) refreshPeriodContext(root, mode, today);
+    if (changed) refreshPeriodContext(root, mode, today, { personal: !handoff?.date });
     const errA = check(a), errB = b && check(b);
     if (errA || errB) { showError(errA || errB, errA ? 'a' : 'b'); return false; }
     let ca, cb;
@@ -266,8 +291,10 @@ export async function mount(root) {
       const edition = bundleYear(today);
       if (mode !== 'today') return personalizeOffer(offer, ca, edition);
       const hashArea = location.hash.match(/^#reading-([a-z]+)$/)?.[1];
-      updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, hashArea || offerArea,
-        out.querySelector('.daily-cats'));
+      // 일부 브라우저는 navigation 항목을 제공하지 않는다. 이 기록에 직접 남긴 표시와 세션이 모두 일치해야 한다.
+      dailyReturn = (returning || !navigationType) && source === 'session_restore' && dailyMonthReturn(isoDate(today),edition);
+      updateMonthOffer = showMonthOffer(offer, ca, edition, res.cats, dailyReturn?.area || hashArea || offerArea,
+        out.querySelector('.daily-cats'), dailyReturn?.month);
     } : null;
     renderResultWithPartnerAd(out, html, { tool: mode, calc_origin: source, reading_date: readingDate }, offerArea, renderOffer);
     // 저장 버튼은 결과를 다 읽기 전에도 보이게 요약 바로 아래에 둔다.
@@ -277,8 +304,8 @@ export async function mount(root) {
     if (banner) {
       out.append(banner);
     }
-    if (myodEnabled()) arrangeLetter(out, mode, ca, res);
-    if (mode === 'month' && !isEnglish() && document.body.hasAttribute('data-questions')) mountFreeComparison(out, ca, today);
+    if (myodEnabled()) arrangeLetter(out, mode, ca, res, source.endsWith('_restore') && annualReturn);
+    if (hasComparison) mountFreeComparison(out, ca, today, comparison);
     if (compact && daily && !isEnglish() && document.body.hasAttribute('data-questions') && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
       dailyQuestions(out);
       initCommerceLists();
@@ -297,7 +324,7 @@ export async function mount(root) {
     if (mode === 'rank') rankTool.mountRankLeaders($('.rank-leaders', out), leaderRank);
     if (pair) stopMatches = compatTool.mountCompatMatches($('.compat-matches', out), { a: toEngine(a), b: toEngine(b) }, { a: ca, b: cb }, today);
     root.classList.add('has-result');
-    if (publicReading) publicReading.open = publicReading.contains(document.getElementById(location.hash.slice(1)));
+    if (publicReading && source !== 'date_refresh') publicReading.open = publicReading.contains(document.getElementById(location.hash.slice(1)));
     // 계산에 적용한 정보만 요약하고, 편집은 모든 화면에서 명시적으로 연다.
     editing = false;
     syncFormVisibility();
@@ -307,7 +334,13 @@ export async function mount(root) {
     }
     const savedEntry = $('[data-saved-entry]', root);
     if (savedEntry) savedEntry.hidden = true;
-    if (share) wireShare($('.result-share', out), share);
+    if (share) {
+      const anonymous = cleanName(ca.name) || cleanName(cb?.name)
+        ? shareFor(mode, res, { ...ca, name: '' }, cb && { ...cb, name: '' }, today, yr) : null;
+      const bar = $('.result-share', out);
+      if (hideNames && anonymous) $('.share-anonymous input', bar).checked = true;
+      wireShare(bar, share, anonymous);
+    }
     const ev = { tool: mode, calc_origin: source, entry_point: originEntry, reading_date: readingDate };
     track('calc_result', ev);
     if (source === 'form') track('calc_complete', ev);
@@ -322,7 +355,7 @@ export async function mount(root) {
   const persist = $('#save-device', form);
   form.inert = true;
   let savedA, savedB;
-  try { await listPeople(); [savedA, savedB] = await Promise.all([load('a'), load('b')]); }
+  try { await syncProfileChanges(); await listPeople(); [savedA, savedB] = await Promise.all([load('a'), load('b')]); }
   catch { storageStatus.textContent = tr("저장소를 불러오지 못했습니다. 저장 없이 계산할 수 있습니다.", "Could not load saved details. You can still calculate without saving."); }
   finally { form.inert = false; }
   persist.checked = !!savedA;
@@ -342,6 +375,7 @@ export async function mount(root) {
     sessionStorage.removeItem('myod:calc-handoff');
     if (handoff?.path === location.pathname && Date.now() - handoff.at >= 0 && Date.now() - handoff.at < 60000) { restoreOrigin = 'form'; originEntry = 'home'; }
   } catch { /* 분석용 출처 전달 실패는 계산을 막지 않는다. */ }
+  const annualReturn = compact && mode === 'year' && returnMonth('annual');
   const restoredResult = (entryPoint !== 'home' || compact) && a0 && (!pair || b0) && render(a0, b0, restoreOrigin);
   const savedEntry = $('[data-saved-entry]', root);
   if (restoredResult && entryPoint === 'home') document.querySelector('.m-home')?.prepend(root);
@@ -442,7 +476,45 @@ export async function mount(root) {
     syncFormVisibility();
     $('#a-y', form).focus({ preventScroll: true });
   });
-  document.addEventListener('profiles-changed', event => { refreshPeople(event.detail).catch(() => {}); });
+  document.addEventListener('profiles-changed', ({ detail: change }) => {
+    if (change.remote) {
+      const edited = slots.some(slot => revisedProfile(change, currentInputs?.[slot]));
+      const dropResult = edited || slots.some(slot => removedProfile(change, currentInputs?.[slot]));
+      let affected = dropResult, modified = edited;
+      for (const slot of slots) {
+        const selected = slot === 'a' ? a0 : b0;
+        const next = revisedProfile(change, selected);
+        if (!next && !removedProfile(change, selected)) continue;
+        if (next) modified = true;
+        affected = true;
+        const input = readForm(form, slot);
+        // 사용자가 수정 중인 초안은 저장하거나 비우지 않는다.
+        const replace = sameProfile(input, selected) || (!next && sameProfile(input, currentInputs?.[slot]));
+        if (replace) fillForm(form, slot, next || { calendar: 'solar' });
+        const linked = replace ? next : null;
+        picker(slot).value = linked?.profileId || '';
+        if (slot === 'a') a0 = linked; else b0 = linked;
+      }
+      if (affected) {
+        persist.checked = false;
+        refreshSaveButton?.();
+        try { sessionStorage.removeItem('ohaeng:save-device'); } catch { /* 저장 제한 */ }
+        if (savedEntry) { savedEntry.hidden = true; $('[data-saved-summary]', savedEntry).textContent = ''; }
+        storageStatus.textContent = modified
+          ? tr('다른 탭에서 저장 정보를 수정했습니다. 입력을 확인하고 다시 봐 주세요.', 'Details changed in another tab. Check your inputs and calculate again.')
+          : tr('다른 탭에서 저장 정보를 삭제했습니다. 저장하려면 다시 선택해 주세요.', 'Details were deleted in another tab. Select remember again to save.');
+      }
+      if (dropResult || !currentInputs) {
+        currentInputs = null; currentChart = null; stopMatches?.();
+        clearResultWithPartnerAd(out);
+        root.classList.remove('has-result');
+        if (publicReading) publicReading.open = true;
+        if (daily) watchHomeScreenReading('personal_daily', null);
+        form.hidden = false;
+      }
+    }
+    refreshPeople(change).catch(() => {});
+  });
   try { await refreshPeople(); } catch { /* 계산은 저장소 없이도 동작한다. */ }
   await showProfileGuide();
   root.addEventListener('click', event => {
@@ -485,17 +557,52 @@ export async function mount(root) {
       $('#calendar-day-detail', out).hidden = true;
       selectedDateButton?.setAttribute('aria-pressed', 'false');
       selectedDateButton?.focus();
+      checkDate();
     }
   });
   const checkDate = () => {
     const detail = $('#calendar-day-detail', out);
-    if (compact && editing) return;
-    if (document.visibilityState !== 'visible' || submitting || !currentInputs || document.querySelector('dialog[open]') || (detail && !detail.hidden)) return;
-    if (isoDate(todayKST()) !== root.dataset.date) render(currentInputs.a, currentInputs.b, 'date_refresh');
+    if (document.visibilityState !== 'visible' || submitting || document.querySelector('dialog[open]') || (detail && !detail.hidden)) return;
+    const fresh = todayKST();
+    if (isoDate(fresh) === root.dataset.date) return;
+    if (!currentInputs || editing || handoff?.date) {
+      if (!['today', 'tomorrow', 'week', 'month'].includes(entryPoint)) return;
+      today = fresh;
+      root.dataset.date = isoDate(today);
+      refreshPeriodContext(root, mode, today, { personal: false });
+      return;
+    }
+    // 결과를 교체할 때 그 안에서 읽던 위치만 복원한다. 폼과 공개 예시의 초점은 그대로 둔다.
+    const active = document.activeElement || document.body;
+    const restore = out.contains(active);
+    const selector = active.dataset.comparisonControl ? `[data-comparison-control="${active.dataset.comparisonControl}"]`
+      : active.dataset.share ? `[data-share="${active.dataset.share}"]`
+      : active.dataset.readingDate ? `[data-reading-date="${active.dataset.readingDate}"]`
+        : ['.share-anonymous input', '[data-manage-profiles]', '[data-edit-profile]'].find(s => active.matches(s));
+    if (!render(currentInputs.a, currentInputs.b, 'date_refresh') || !restore) return;
+    const control = selector && $(selector, out);
+    const target = control?.getClientRects().length && !control.disabled ? control :
+      (active.dataset.comparisonControl && ($('#compare select:has(option[value=""]:checked)', out) || $('#compare summary', out))) ||
+      $('#reading-summary', out) || $('.report-head', out) || out;
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
+  // 원래 날짜의 상세나 인물 창을 읽는 동안 미룬 갱신은 닫자마자 다시 검사한다.
+  document.addEventListener('close', event => {
+    if (event.target instanceof window.HTMLDialogElement) checkDate();
+  }, true);
   document.addEventListener('visibilitychange', checkDate);
   window.addEventListener('pageshow', checkDate);
+  if (compact && mode === 'today') window.addEventListener('pageshow', event => {
+    if (!event.persisted || history.state?.monthVisit?.kind !== 'daily') return;
+    const fresh = todayKST();
+    const visit = dailyMonthReturn(isoDate(fresh), bundleYear(fresh));
+    if (visit) focusDailyReturn(out, visit);
+    else if (history.state.monthVisit.visit) location.reload();
+  });
   window.addEventListener('focus', checkDate);
+  checkDate();
 
   $('[data-delete-profile]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = false; $('[data-confirm-delete-all]', form).focus(); });
   $('[data-cancel-delete-all]', form).addEventListener('click', () => { $('[data-delete-all-confirm]', form).hidden = true; $('[data-delete-profile]', form).focus(); });
@@ -529,6 +636,7 @@ export async function mount(root) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submitting) return;
+    if (pendingProfileChanges()) { await syncProfileChanges(); return; }
     track('calc_attempt', { tool: mode, entry_point: originEntry });
     const a = withProfileReference(readForm(form, 'a'), a0);
     const b = pair ? withProfileReference(readForm(form, 'b'), b0) : null;
@@ -559,7 +667,19 @@ export async function mount(root) {
   root.dataset.ready = 'true';
   const returnLink = offerReturnArea && restoredResult && out.querySelector(history.state?.fromContents
     ? '[data-reading-offer] [data-all-chapters]' : '[data-reading-offer] [data-commerce-select]');
-  if (returnLink) {
+  if (wantsComparison() && restoredResult) {
+    focusResult();
+  } else if (wantsComparison() && !form.hidden && !form.querySelector('[aria-invalid=true]')) {
+    const notice = document.createElement('p');
+    notice.id = 'compare-intro';
+    notice.className = 'note';
+    notice.tabIndex = -1;
+    notice.textContent = '두 날짜를 비교하려면 먼저 생년월일과 성별을 입력해 주세요. 월간 운세를 확인하면 날짜 비교가 바로 열려요.';
+    form.prepend(notice);
+    if (document.activeElement === document.body) focusComparison(notice);
+  } else if (dailyReturn && restoredResult) {
+    focusDailyReturn(out, dailyReturn);
+  } else if (returnLink) {
     requestAnimationFrame(() => {
       returnLink.focus({ preventScroll: true });
       returnLink.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -569,6 +689,6 @@ export async function mount(root) {
     if (restoredResult && publicReading?.contains(publicTarget)) {
       requestAnimationFrame(() => publicTarget.scrollIntoView({ block: 'start' }));
     } else if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
-    if (location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
+    if (!annualReturn && location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
   }
 }

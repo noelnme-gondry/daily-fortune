@@ -1,6 +1,7 @@
 // 평생 해설과 주요 시기 상세는 평생 운세에서만 로드한다.
 import { STEM_EL, STEM_H, EL_H, pillarH as hz } from '../engine/core.js';
 import { tr } from '../i18n/runtime.js';
+import { lifetimeAccess } from '../content/lifetime-access.js';
 import { cycleAgeNote } from './chart-basis.js';
 import { term, elementName } from '../i18n/terms.js';
 import { lifeEventsView } from './life-events-view.js';
@@ -23,10 +24,13 @@ function daeunChart(list) {
 }
 // 무료 맛보기: 타고난 기질·오행 균형·지금 대운까지만 보여 주고 나머지는 운세책으로 잇는다.
 function lockedRest(L) {
+  const { book, price, chapters } = lifetimeAccess();
   const now = L.daeun.find((d) => d.current);
   const nowCard = now ? `<section class="box card"><h3>${tr('지금 지나는 10년', 'Your current ten-year cycle')}</h3><p><b>${now.startYear}~${now.startYear + 9}${tr('년', '')}</b> · ${tr(`${now.age}세부터`, `from age ${now.age}`)}</p><p>${tr('이 10년이 어떤 주제를 가져오는지, 앞 5년과 뒤 5년이 어떻게 다른지는 운세책에서 풀어 드립니다.', 'The full Korean fortune book explains this cycle in detail.')}</p></section>` : '';
-  const items = [tr('성향과 맞는 일', 'Personality & work'), tr('재물운', 'Wealth'), tr('애정·결혼운', 'Love & marriage'), tr('건강', 'Wellbeing'), tr('평생 대운 열 칸', 'All ten-year cycles'), tr('결혼·이직이 들어오는 해', 'Years for marriage and job changes')];
-  return `${nowCard}<section class="box card wide life-locked" data-life-locked><h3>${tr('나머지 평생 풀이는 운세책에 있어요', 'The rest is in the fortune book')}</h3><ul class="life-locked-list">${items.map((t) => `<li>${t}</li>`).join('')}</ul><p>${tr('타고난 사주·인생 흐름·연간 운세·토정비결을 한 권의 PDF로 받습니다. 990원, 한 번 결제.', 'One PDF book with your chart, life cycles, an annual reading and Tojeong. KRW 990, one-time payment.')}</p><a class="btn" href="/shop/bundle/" data-commerce-select>${tr('990원 운세책 보기', 'View the KRW 990 book')}</a></section>`;
+  const items = chapters.map(c => tr(c.title, c.titleEn));
+  return `${nowCard}<section class="box card wide life-locked" data-life-locked><h3>${tr('나머지 평생 풀이는 운세책에 있어요', 'The rest is in the fortune book')}</h3><ul class="life-locked-list">${items.map((t) => `<li>${t}</li>`).join('')}</ul>
+    <p>${book} ${tr('한 번만 결제하면 돼요.', 'One-time payment.')}</p>
+    <a class="btn" href="/shop/bundle/" data-commerce-select>${tr(`${price}원 운세책 보기`, `View the KRW ${price} book`)}</a></section>`;
 }
 
 export function lifeView(L, c, today, { preview = false } = {}) {

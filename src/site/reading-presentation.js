@@ -51,11 +51,18 @@ export const stories = {
 
 export const portrait = id => stories[id].image || editions[id].image;
 
+// 이 축소본은 2027년판 공개 예시의 1·3·19쪽이다. 판매 연도는 별도로 정한다.
+export const bookSheets = {
+  cover: '/myod/book-sheet-cover.webp',
+  summary: '/myod/book-sheet-summary-2027.webp',
+  calendar: '/myod/book-sheet-calendar-2027.webp',
+};
+
 export function cover(p, year, lazy = true) {
   if (p.id !== 'bundle') return `<img class="print-photo" src="/myod/${portrait(p.id)}.webp" width="480" height="480" alt="" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'}>`;
   return `<div class="print-sheets" aria-hidden="true">
-    <img src="/myod/book-sheet-calendar.webp" width="480" height="679" alt="">
-    <img src="/myod/book-sheet-summary.webp" width="480" height="679" alt="">
+    <img src="${bookSheets.calendar}" width="480" height="679" alt="">
+    <img src="${bookSheets.summary}" width="480" height="679" alt="">
     <div class="m-cover" data-edition="${year}">${year}</div>
   </div>`;
 }

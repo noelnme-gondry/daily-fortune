@@ -6,6 +6,11 @@
   background: var(--blue); color: white; border-radius: 12px;
 }
 :root[data-design=B] body[data-questions] .m-bottom a[data-premium-menu] svg { color: var(--lime); }
+:root[data-design=B] body :is(.m-bottom, .m-top) a[aria-current] {
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+  font-weight: 900;
+}
 :root[data-design=B] body[data-questions] .m-top a[data-premium-menu]:hover { background: var(--night); }
 .m-lead { min-width: 0; }
 @media (min-width: 761px) and (max-width: 960px) {

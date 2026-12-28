@@ -13,7 +13,7 @@ import { featuredAreas, firstSentence, lockedLine } from '../domain/book-preview
 import { bundleYear } from '../domain/book-edition.js';
 import { monthLock } from './month-lock.js';
 
-export function monthReader(chart, year, area, initial) {
+export function monthReader(chart, year, area, initial, labelPreview) {
   const months = yearMonths(chart,year,{areaReadings:true});
   const rows = months.map(m => area ? {m:m.m,...m.cats.find(t=>t.key === area)} : m);
   const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
@@ -32,10 +32,11 @@ export function monthReader(chart, year, area, initial) {
     excerpt.innerHTML = `<h3>${tr(n+'월','Month '+n)} · ${esc(featured.name)} ${featured.score}${tr('점',' pts')}</h3>
       <p>${body(featured.text)}</p>
       ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${body(low.text)}</p>`}
-      ${locked ? monthLock(n) : ''}
+      ${locked ? monthLock(n, false, Boolean(labelPreview)) : ''}
       <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
+    if (locked) labelPreview?.(excerpt);
   }
   if (area) {
     const low = rows.reduce((a,b) => a.score < b.score ? a : b);
@@ -84,32 +85,47 @@ export async function personalizedYear(root) {
   await draw();
 }
 
-async function tojeongPreview(node,input,year) {
+// 한 페이지에서 같은 공개 괘를 여러 번 입력해도 진행 중인 요청과 응답을 재사용한다.
+async function readHexagram(cache, code) {
+  if (!cache.has(code)) {
+    const pending = fetch(`/data/tojeong/${code}.json`, { signal: AbortSignal.timeout(10000) })
+      .then(async response => {
+        if (!response.ok) throw new Error('Missing Tojeong reading');
+        const data = await response.json();
+        if (!data.interpretation || !Array.isArray(data.excerpts) || data.excerpts.length !== 12 ||
+          data.excerpts.some((row, i) => row?.m !== i + 1 || !row.label || !row.line)) throw new Error('Invalid Tojeong reading');
+        return data;
+      }).catch(error => { cache.delete(code); throw error; });
+    cache.set(code, pending);
+  }
+  return cache.get(code);
+}
+
+async function tojeongPreview(node,input,year,cache,labelPreview) {
   const { calculateTojeong } = await import('../domain/tojeong.js');
   const result = calculateTojeong(input, year);
-  const response = await fetch(`/data/tojeong/${result.code}.json`);
-  if (!response.ok) throw new Error('Missing Tojeong reading');
-  const t = await response.json();
+  const t = await readHexagram(cache, result.code);
   node.innerHTML = `<b>${year}년 · 토정비결 ${t.code}괘</b><h3>음력 열두 달의 흐름</h3><p>${esc(t.interpretation)}</p>
     <div class="lunar-grid">${t.excerpts.map(v=>`<button type="button"><b>${v.m}월</b>${esc(v.label)}</button>`).join('')}</div><div aria-live="polite"></div>`;
   const buttons = [...node.querySelectorAll('button')];
   function show(m) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===m)));
     const entry = t.excerpts[m-1];
-    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(m === 1 ? entry.line : firstSentence(entry.line))}</p>${m === 1 ? '' : monthLock(m, true)}`;
+    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(m === 1 ? entry.line : firstSentence(entry.line))}</p>${m === 1 ? '' : monthLock(m, true, true)}`;
+    if (m !== 1) labelPreview(node.lastElementChild);
   }
   buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i+1)));
   show(1);
 }
 
-async function renderExcerpt(node,subject,chapter,field,edition,toYear) {
+async function renderExcerpt(node,subject,chapter,field,edition,toYear,cache,labelPreview) {
   const input = toEngine(subject);
   const chart = buildChart(input);
   if (chapter==='year') {
-    node.append(monthReader(chart,edition,field));
+    node.append(monthReader(chart,edition,field,undefined,labelPreview));
     return;
   }
-  if (chapter==='tojeong') return tojeongPreview(node,input,toYear);
+  if (chapter==='tojeong') return tojeongPreview(node,input,toYear,cache,labelPreview);
   const { lifetime } = await import('../engine/lifetime.js');
   const {dayMaster,daeun} = lifetime(chart,todayKST());
   if (chapter==='nature') {
@@ -125,7 +141,7 @@ async function renderExcerpt(node,subject,chapter,field,edition,toYear) {
     <p>${cur.startYear}년부터 ${cur.startYear+9}년까지는 ‘${esc(cur.best)}’에 주목해 보세요.</p>`;
 }
 
-export function mountPreviews(product, form, pair) {
+export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
   if (isEnglish()) return;
   const book = product.querySelector('#book-contents');
   const host = document.createElement('div');
@@ -153,7 +169,91 @@ export function mountPreviews(product, form, pair) {
   };
   let restorePanel;
   let revision = 0;
+  const readings = new Map();
+  let previous;
+  const checkout = book && product.querySelector('#report-start');
+  const focus = target => {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  };
+  // 같은 상품 안에서는 별칭 경로와 fresh 쿼리를 유지한다. 인물과 선택된 달은 현재 DOM에만 둔다.
+  if (checkout) {
+    const currentLink = '.month-lock a[href="#report-start"]';
+    let resume;
+    form.addEventListener('input', event => {
+      if (event.target.id !== 'purchase-year') resume = null;
+    });
+    document.addEventListener('profiles-changed', () => { resume = null; });
+    host.addEventListener('click', event => {
+      if (!event.target.closest(currentLink) || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      // 인원 수정은 현재 견본을 그대로 두고, 실제 주문서로 넘어갈 때만 방문 기록을 만든다.
+      if (!bulk.price()) {
+        showQuantityIssue();
+        return;
+      }
+      const buttons = [...host.querySelectorAll('[data-month], .lunar-grid button')];
+      resume = {
+        key: host.closest('[data-book-panel]')?.dataset.samplePassage,
+        overall: host.dataset.part === 'year' && !book.querySelector('[data-book-field][aria-pressed=true]'),
+        monthIndex: buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
+      };
+      history.replaceState({ ...history.state, bookMonth: true }, '');
+      history.pushState({ ...bulk.orderState(), bookCheckout: true }, '', '#report-start');
+      checkout.focus({ preventScroll: true });
+      checkout.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    window.addEventListener('popstate', async event => {
+      if (product.querySelector('[data-purchase-review][aria-busy=true]')) return;
+      // 주문 확인에서 자동으로 닫은 목차도 주문서 다음에 돌아올 때만 복구한다.
+      if (event.state?.bookMonth && resume?.key && !form.hidden && !host.querySelector(currentLink)) {
+        const saved = resume;
+        book.dispatchEvent(new window.CustomEvent('restore-book-month', { detail: saved }));
+        await refresh().catch(() => {});
+        if (resume !== saved || !history.state?.bookMonth) return;
+        host.querySelectorAll('[data-month], .lunar-grid button')[saved.monthIndex]?.click();
+      }
+      const target = event.state?.bookMonth ? host.querySelector(currentLink) : event.state?.bookCheckout ? checkout : null;
+      if (target) requestAnimationFrame(() => {
+        if (target.isConnected && !form.hidden && (history.state?.bookMonth || history.state?.bookCheckout)) focus(target);
+      });
+    });
+  }
+  function attach(label, node) {
+    const panel = book?.querySelector('[data-book-panel]:not([hidden])');
+    if (panel) {
+      const original = [...panel.childNodes];
+      panel.replaceChildren(host);
+      restorePanel = () => {
+        book.querySelector('[data-book-samples]').prepend(host);
+        panel.replaceChildren(...original);
+      };
+    }
+    host.replaceChildren(label,node);
+    host.hidden = false;
+  }
   async function refresh() {
+    const chapter = book?.querySelector('[data-book-chapter][aria-expanded=true]')?.dataset.bookChapter;
+    const selected = book?.querySelector('[data-book-field][aria-pressed=true]');
+    const people = slots.map(s=>readForm(form,s));
+    const missing = people.some(p=>check(p));
+    const blocked = form.inert || form.hidden || bulk?.many();
+    const toYear = Number(form.querySelector('#purchase-year')?.value);
+    const caption = () => {
+      if (missing) return '운세책 미리보기';
+      const names = slots.map((s,i)=>readForm(form,s).name || (i?'상대':'나')).join(' × ');
+      return names + (pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기') + (selected ? ' · ' + selected.textContent : '');
+    };
+    // blur 때 발생하는 change가 누르던 버튼을 교체하지 않도록 이름은 별도로 표시한다.
+    const key = !blocked && chapter && !missing && JSON.stringify([
+      chapter, selected?.dataset.bookField, chapter === 'tojeong' ? toYear : null, toEngine({ ...people[0], name: '' }),
+    ]);
+    if (key && key === previous) {
+      const label = host.querySelector('.sample-caption');
+      if (label) label.textContent = caption();
+      return;
+    }
+    previous = key;
     const request = ++revision;
     // 마지막 입력의 change가 버튼을 누르는 도중 발생해도, 새 궁합을 계산하는 동안
     // 기존 영역을 접지 않는다. 접으면 mouseup이 다른 요소에서 발생해 제출이 취소된다.
@@ -163,13 +263,12 @@ export function mountPreviews(product, form, pair) {
     }
     restorePanel?.();
     restorePanel = null;
-    if (form.inert || form.hidden || form.querySelector('#purchase-quantity')?.valueAsNumber > 1) return;
-    const chapter = book?.querySelector('[data-book-chapter][aria-expanded=true]')?.dataset.bookChapter;
+    if (blocked) return;
     if (!chapter && !pair) return;
-    const people = slots.map(s=>readForm(form,s));
-    const missing = people.some(p=>check(p));
-    const selected = book?.querySelector('[data-book-field][aria-pressed=true]');
     const node = document.createElement('div');
+    const label = document.createElement('strong');
+    label.className = 'sample-caption';
+    label.textContent = caption();
     if (missing) {
       if (pair) {
         host.hidden = true;
@@ -193,25 +292,34 @@ export function mountPreviews(product, form, pair) {
       }
     } else {
       const field = selected?.dataset.bookField.replace('annual-','');
-      await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,+form.querySelector('#purchase-year').value);
+      host.dataset.part = chapter;
+      const pending = document.createElement('p');
+      pending.setAttribute('role','status');
+      pending.textContent = '입력한 정보로 미리보기를 준비하고 있어요.';
+      attach(label,pending);
+      try {
+        await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,toYear,readings,bulk.labelPreview);
+      } catch {
+        if (request !== revision) return;
+        node.innerHTML = `<p role="alert">입력한 정보로 ${chapter === 'tojeong' ? '토정비결을' : '이 장의 풀이를'} 불러오지 못했어요. 예시는 숨겨 두었어요. 입력한 정보는 그대로예요.</p><button type="button" class="sbtn">다시 시도</button>`;
+        node.querySelector('button').addEventListener('click', async () => {
+          previous = null;
+          const next = revision + 1;
+          await refresh();
+          if (revision === next && document.activeElement === document.body) {
+            const target = host.querySelector('button') || host;
+            if (target === host) target.tabIndex = -1;
+            focus(target);
+          }
+        });
+      }
+      if (revision === request) pending.replaceWith(node);
+      return;
     }
     if (revision!==request) return;
     host.dataset.part = chapter || 'pair';
-    const label = document.createElement('strong');
-    label.className = 'sample-caption';
-    label.textContent = missing ? '운세책 미리보기' : people.map((p,i)=>p.name || (i?'상대':'나')).join(' × ')+(pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기');
-    if (selected && !missing) label.textContent += ' · ' + selected.textContent;
-    const panel = book?.querySelector('[data-book-panel]:not([hidden])');
-    if (panel) {
-      const original = [...panel.childNodes];
-      panel.replaceChildren(host);
-      restorePanel = () => {
-        book.querySelector('[data-book-samples]').prepend(host);
-        panel.replaceChildren(...original);
-      };
-    }
-    host.replaceChildren(label,node);
-    host.hidden = false;
+    label.textContent = caption();
+    attach(label,node);
   }
   const update = () => refresh().catch(()=>{ /* Keep the public chapter and order form available. */ });
   book?.addEventListener('click',e=>{
@@ -221,6 +329,9 @@ export function mountPreviews(product, form, pair) {
   for (const event of ['change','input']) form.addEventListener(event,update);
   form.addEventListener('preview-refresh',update);
   document.addEventListener('profile-selected',update);
-  window.addEventListener('hashchange',update);
+  window.addEventListener('hashchange', () => {
+    if (history.state?.bookMonth || history.state?.bookCheckout) return;
+    update();
+  });
   update();
 }

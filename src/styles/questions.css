@@ -69,9 +69,13 @@
   .q-extra span, .q-extra strong { font-size: 13px; }
   .q-extra small { font-size: 12px; }
 }
-.q-download { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.q-download { display: grid; gap: 12px; width: min(100%, 22rem); min-width: 0; }
+.q-download > strong { font-size: 14px; margin-bottom: -6px; }
 .q-download details { padding: 0; border: 1px solid var(--line); border-radius: 12px; }
 .q-download summary, .q-download details a { padding: 12px 14px; font-size: 14px; cursor: pointer; }
+.q-download summary { font-weight: 700; }
+.q-download summary span { display: block; margin-top: 4px; font-weight: 500; word-break: keep-all; }
+.q-download :is(a, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .q-download details a { display: block; border-top: 1px solid var(--line); }
 @media (max-width: 740px) {
   .q-example button { padding-inline: 10px; font-size: 14px; }

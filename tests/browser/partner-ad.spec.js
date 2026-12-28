@@ -170,8 +170,16 @@ for (const variant of ['A', 'B']) {
       rows.push(geometry);
       if (!path.includes('/tojeong/')) await editProfile(page);
       await editProfile(page);
-      await page.locator(path.includes('/tojeong/') ? '#tj-d' : '#a-d').selectOption('2');
+      const day = page.locator(path.includes('/tojeong/') ? '#tj-d' : '#a-d');
+      // 이전 경로에서 이미 2일을 선택한 경우에도 실제로 날짜를 바꾼다.
+      await day.selectOption(await day.inputValue() === '2' ? '1' : '2');
+      if (path.includes('/tojeong/')) {
+        await expect(page.locator('#tojeong-result .result-share')).toHaveCount(0);
+        await expect(page.locator('.partner-ad')).not.toHaveAttribute('data-ad-context');
+        expect(isolated.isDetached()).toBe(false);
+      }
       await page.locator('button[type="submit"]').click();
+      if (path.includes('/tojeong/')) await expect(page.locator('#tojeong-result .result-share')).toBeVisible();
       expect(await isolated.evaluate(() => window.mobileSentinel)).toBe('retained');
       await expect(frame).toHaveCount(1);
       await page.reload();
@@ -237,6 +245,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       await page.goto(path);
       const slot = page.locator('[data-partner-ad-slot]');
       await expect(slot).toHaveAttribute('data-ad-state', 'initialized');
+      // 가상 시계에 맞춰 SSR 예시가 교체된 뒤 같은 문서에서 두 영역을 잰다.
+      if (path === '/today/') await expect(page.locator('#public-example')).toHaveAttribute('data-example-date','2026-10-15');
       const ad = await page.locator('.partner-ad').boundingBox();
       const additions = page.locator('#public-example, section[aria-labelledby="year-guide-title"]');
       if (await additions.count()) {
@@ -251,9 +261,11 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         expect(frame.x + frame.width).toBeLessThanOrEqual(width);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      for (const paragraph of await page.locator('.search-supplement p, .year-options dd').all()) {
-        expect(await paragraph.evaluate((el) => parseFloat(window.getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
-        expect(await paragraph.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const paragraphs = await page.locator('.search-supplement p, .year-options dd').evaluateAll(elements =>
+        elements.map(el => ({ size: parseFloat(window.getComputedStyle(el).fontSize), overflow: el.scrollWidth - el.clientWidth })));
+      for (const paragraph of paragraphs) {
+        expect(paragraph.size).toBeGreaterThanOrEqual(15);
+        expect(paragraph.overflow).toBeLessThanOrEqual(1);
       }
       if (width <= 390 && path === '/year/2026/') {
         const cards = await page.locator('.year-option').all();
