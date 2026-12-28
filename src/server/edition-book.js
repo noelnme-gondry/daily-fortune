@@ -17,6 +17,11 @@ export function portrait(id) {
 }
 
 const heading = (n, label) => `<header><em>M.Y.O.D &nbsp; / &nbsp; ${n}</em><h2>${label}</h2></header>`;
+export function editionSummary(id, now) {
+  const [left, right] = editions[id].pair;
+  return `${now.label} · ${left} ${now.scores[0]}점, ${right} ${now.scores[1]}점`;
+}
+
 export function editionBook(id, chart, person, today) {
   const spec = editions[id],
     { months, peaks, steps } = editionPlan(id, chart, today);
@@ -25,7 +30,7 @@ export function editionBook(id, chart, person, today) {
     last = months.at(-1);
   const [left, right] = spec.pair;
   const gap = now.scores[0] - now.scores[1];
-  const summary = `${now.label} · ${left} ${now.scores[0]}점, ${right} ${now.scores[1]}점`;
+  const summary = editionSummary(id, now);
   const contrast =
     first === second
       ? `두 흐름 모두 ${first.label}에 가장 높아요. 둘 중 하나를 먼저 고르기 어렵다면 지금 더 필요한 일부터 시작하세요.`

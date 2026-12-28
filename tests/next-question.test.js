@@ -385,10 +385,11 @@ test('가격·기준일·수량 검증, 달력 판매 차단, 같은 강화판 �
   await approve(order);
   const next = advance(1);
   await assert.rejects(service.create(request, owner), { status: 409 });
-  const repeat = await service.create(
+  await assert.rejects(service.create(
     { ...input('money', 990, next), people: [{ ...person, name: '다른 이름' }] },
     owner,
-  );
+  ), e => e.status === 409 && e.ownership?.kind === 'similar');
+  const repeat = await service.create(input('money', 990, next), owner);
   assert.equal(repeat.id, order.id);
   assert.equal(repeat.status, 'PAID');
   assert.ok(!('scope' in (await service.get(order.id, owner))));
@@ -428,4 +429,82 @@ test('기존 한 권 보유자는 합본 주문으로 같은 풀이를 두 번 �
   const single = await service.create(input('career', 990), owner);
   await approve(single);
   await assert.rejects(service.create(input('bundle_career', 1490), owner), /이미 직장운/);
+});
+
+test('출생 시각 모름의 입력 방식은 무시하고, 이름만 바뀌면 본인 확인 후 분리한다', async t => {
+  for (const [id, amount] of [['bundle',990],['money',990],['bundle_money',1490]]) {
+    const { service, owner, approve } = await fixture(t);
+    const request = input(id, amount);
+    const original = await service.create(request, owner);
+    await approve(original);
+    const repeat = await service.create({ ...request, people: [{ ...person, timeMode: 'branch' }] }, owner);
+    assert.equal(repeat.id, original.id);
+    const renamed = { ...request, people: [{ ...person, name: '가을' }] };
+    await assert.rejects(service.create(renamed, owner), e => e.status === 409 && e.ownership?.kind === 'similar');
+    assert.equal((await service.list(owner)).length, 1);
+    const other = await service.create({ ...renamed, differentPerson: true }, owner);
+    assert.notEqual(other.id, original.id);
+    assert.equal((await service.payment(other.id, owner)).amount, amount);
+    await approve(other);
+    assert.equal((await service.create(renamed, owner)).id, other.id);
+    assert.equal((await service.create({ ...request, differentPerson: true }, owner)).id, original.id);
+  }
+});
+
+test('이미 산 책을 뺄 수 없는 묶음은 빠진 단품만 안내하고 판매 중단 중 기존 승인만 열람한다', async t => {
+  const { service, owner, config, approve } = await fixture(t);
+  const original = await service.create(input('bundle',990), owner);
+  await approve(original);
+  await assert.rejects(service.create(input('bundle_money',1490),owner), e =>
+    e.status === 409 && e.ownership?.kind === 'partial' && e.ownership.missing.join() === 'money');
+  config.enabled = false;
+  assert.equal((await service.list(owner)).length, 1);
+  assert.equal((await service.get(original.id,owner,true)).status, 'PAID');
+  await assert.rejects(service.get(original.id,'unknown',true), { status:404 });
+  await assert.rejects(service.create(input('money',990),owner), { status:503 });
+  await assert.rejects(service.payment(original.id,owner), { status:503 });
+  config.clientId = 'other';
+  await assert.rejects(service.get(original.id,owner,true), { status:409 });
+});
+
+test('판매 9종은 구매 전 발췌만 생성하고 본문의 같은 요약을 유지한다', async () => {
+  const { normalizeReading, renderReading, createFortuneReport } = await import('../src/server/fortune-report.js');
+  for (const id of ['bundle', ...editionIds, 'compatibility']) {
+    const request = { ...input(id, 990), previewArea:'move' };
+    if (id === 'compatibility') request.people = [person, { ...person, gender:'F', y:1992 }];
+    const preview = renderReading(normalizeReading(request,start),start,'move',true);
+    const book = createFortuneReport(request,start);
+    assert.equal(preview.summary,book.summary,id);
+    assert.equal(preview.excerpt,book.excerpt,id);
+    assert.equal(preview.areaPreview,book.areaPreview,id);
+    assert.ok(!preview.reports && !preview.html);
+  }
+});
+
+test('결제 대기 중 같은 출생 정보의 다른 이름으로 구매했다면 재확인 전에는 준비를 막는다', async t => {
+  const { service, owner, approve } = await fixture(t);
+  const request = input('bundle',990);
+  const pending = await service.create(request,owner);
+  const named = await service.create({ ...request, people:[{...person,name:'다른 이름'}] },owner);
+  await approve(named);
+  await assert.rejects(service.payment(pending.id,owner), e=>e.ownership?.kind==='similar');
+  await assert.rejects(service.create(request,owner), e=>e.ownership?.kind==='similar');
+  const retry = { ...request,differentPerson:true };
+  const other = await service.create(retry,owner);
+  assert.notEqual(other.id, pending.id);
+  assert.equal((await service.create(retry,owner)).id,other.id);
+  assert.equal((await service.payment(other.id,owner)).amount,990);
+});
+
+test('판매 중단에서도 승인 확인 정보가 없거나 검증에 실패하면 원문을 차단한다', async t => {
+  const { service, owner, approve, config, gateway } = await fixture(t);
+  const paid = await service.create(input('money',990),owner);
+  await approve(paid);
+  config.enabled = false;
+  config.canRead = false;
+  await assert.rejects(service.list(owner),{status:503});
+  await assert.rejects(service.get(paid.id,owner,true),{status:503});
+  config.canRead = true;
+  gateway.lookup = async () => ({});
+  await assert.rejects(service.get(paid.id,owner,true),{status:409});
 });

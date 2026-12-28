@@ -78,12 +78,46 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     assert.deepEqual((await groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 })).remaining, 18);
     await assert.rejects(groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 }), e => e.status === 409);
     assert.deepEqual((await second.members(group.id)).map(m => [m.index, m.name]), [[1,'참여자1'],[2,'참여자2']]);
+    const listing = await groups.list('group-owner');
+    assert.equal(listing.length, 1);
+    assert.equal(listing[0].used, 2);
+    assert.equal(listing[0].remaining, 18);
+    assert.equal(listing[0].amount, 15840);
+    assert.equal(listing[0].tojeongYear, input.targetYear);
+    assert.ok(!('scope' in listing[0]) && !('members' in listing[0]));
+    assert.deepEqual(await migrated.summaries('other-owner'), []);
+    assert.equal((await migrated.summaries('owner-db'))[0].reports, undefined);
     assert.match((await second.member(group.id, 2)).content, /^[A-Za-z0-9+/]+=*$/);
     // 같은 순번을 다시 쓰면 한 행도 저장하지 않는다.
     await assert.rejects(migrated.withLock(group.id, scoped => scoped.addMembers(group.id, 1, [{ name:'새 사람', content:'x' }, { name:'중복', content:'x' }], Date.now())), e => e.status === 409);
     assert.equal((await second.members(group.id)).length, 2);
     await assert.rejects(second.member(group.id, 3), e => e.status === 404);
     assert.equal((await migrated.get(group.id)).members, undefined, '주문 원문에 풀이를 넣지 않는다');
+  });
+  await t.test('선택권 20건 목록의 사용 수와 미사용 수를 본문과 이름 없이 한 번에 읽는다', async () => {
+    const owner = 'summary-owner', rows = 20;
+    const service = createCommerceService({ config, store, gateway:{} });
+    for (let i = 0; i < rows; i++) {
+      const id = 'fortune_' + String(i).padStart(36,'0');
+      await store.put({ ...order, id, owner, quantity:2, amount:1980, credits:true, createdAt:order.createdAt+i,
+        status:'PAID', tid:'summary-'+i, reports:undefined });
+      await store.withLock(id, scoped => scoped.addMembers(id, 0, [{name:'비공개',content:'private'}], Date.now()));
+    }
+    const selectCount = start => pool.log.slice(start).filter(row => row.sql?.trim().startsWith('SELECT')).length;
+    const fallback = createCommerceService({ config, store:{ own:store.own, members:store.members }, gateway:{} });
+    const start = pool.log.length;
+    const reference = await fallback.list(owner);
+    assert.equal(selectCount(start), rows + 1);
+    const next = pool.log.length;
+    const list = await service.list(owner);
+    assert.equal(selectCount(next), 1);
+    assert.deepEqual(list, reference);
+    assert.equal(list.length, rows);
+    assert.ok(list.every(o => o.used === 1 && o.remaining === 1));
+    assert.doesNotMatch(JSON.stringify(list), /비공개|private|members|fingerprint|scope/);
+    const keys = await store.purchaseKeys(owner);
+    assert.equal(keys.length, rows);
+    assert.ok(keys.every(row => !('reports' in row || 'html' in row || 'title' in row)));
   });
   await t.test('승인 이전·타인 접근 차단과 재전송 승인 멱등성', async () => {
     await assert.rejects(one.get(order.id, 'owner-db', true), e => e.status === 402);
@@ -102,7 +136,7 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     assert.equal((await store.get(order.id)).html, order.html);
   });
   await t.test('실패 후 잠금 해제와 승인 직전 저장의 커밋을 확인한다', async () => {
-    const fresh = await one.create({ ...input, people: [{ ...input.people[0], name: '별도 주문' }] }, 'owner-db');
+    const fresh = await one.create({ ...input, differentPerson: true, people: [{ ...input.people[0], name: '별도 주문' }] }, 'owner-db');
     await assert.rejects(store.withLock(fresh.id, async scoped => { await scoped.put({ ...fresh, tid: 'DURABLE_BEFORE_APPROVAL' }); throw new PurchaseError('intentional'); }));
     assert.equal((await second.get(fresh.id)).tid, 'DURABLE_BEFORE_APPROVAL');
     await store.withLock(fresh.id, async scoped => assert.equal((await scoped.get(fresh.id)).id, fresh.id));

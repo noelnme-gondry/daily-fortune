@@ -53,14 +53,15 @@ export function questionSamples(p, today) {
 
 export function editionOptions() {
   return `<fieldset class="q-extra" data-edition-options>
-    <legend>더 궁금한 운세를 골라 보세요</legend>
-    <p>강화판은 한 권에 ${EDITION_EXTRA}원이에요. 같은 분의 24개월 흐름과 준비할 일을 별도 PDF로 드려요.</p>
+    <legend>강화판도 함께 볼까요?</legend>
+    <p>운세책과 함께 살 때만 한 권에 +${EDITION_EXTRA}원이에요. 24개월 비교와 준비 일정을 별도 PDF로 드려요.</p>
     <div class="q-extra-list">${editionIds.map(id => {
-      const { name, title } = editions[id];
+      const { name, tool, axes, pair } = editions[id];
+      const basis = axes ? `연간 운세와 같은 ${pair.join('·')} 점수` : '';
       return `<div class="q-extra-row"><label>
         <input type="checkbox" data-edition-extra="${id}" value="${id}"${id === 'career' ? ' data-career-extra' : ''}>
         <img src="/myod/${portrait(id)}.webp" width="42" height="50" alt="">
-        <span><b>${esc(name)}</b><small>${esc(title)}</small></span>
+        <span><b>${esc(name)}</b><small>${esc(tool)}</small>${basis ? `<small>${esc(basis)}</small>` : ''}</span>
         <strong>+${EDITION_EXTRA}원</strong></label>
         <a href="${productPath(id,true)}" target="_blank" rel="noopener" aria-label="${esc(name)} 견본 보기 (새 창)">견본 ↗</a></div>`;
     }).join('')}</div>

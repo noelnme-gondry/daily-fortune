@@ -211,7 +211,7 @@ ${myodMenu(ctx.today, true, cfg.questions, page)}
     <div class="foot-groups">${foot}</div>
     <div class="foot-note">
       <p>${tr('생년월일시와 성별로 사주를 풀이합니다. 운세는 참고용입니다.', 'Readings are based on your birth date, time and gender. Use them for reflection.')}</p>
-      <p><span>${tr('무료 운세는 브라우저에서 계산합니다.', 'Free readings run in your browser.')}</span> <span>${tr('상품 미리보기와 구매 정보는 서버에서 처리·보관합니다.', 'Our server processes and stores preview and purchase information.')}</span></p>
+      <p><span>${tr('무료 운세와 강화판 첫 점수는 브라우저에서 계산합니다.', 'Free readings and initial add-on scores run in your browser.')}</span> <span>${tr('동의한 한 쪽 미리보기는 서버에서 처리하고 주문과 구매한 책은 서버에 보관합니다.', 'With consent, our server generates page previews and stores orders and purchased reports.')}</span></p>
     </div>
     <div class="foot-meta">
       <span>${tr('운영', 'Operated by')} ${PUBLISHER.name}</span>

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
+import { LEGACY_BUNDLE_READINGS, validOrderId } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
 
 const schema = readFileSync(new URL('./sql/fortune-orders-v1.sql', import.meta.url), 'utf8');
-const validId = id => /^fortune_[a-f0-9-]{36}$/.test(id || '');
 const lockId = key => createHash('sha256').update(`fortune-commerce:${key}`).digest().readBigInt64BE(0).toString();
 const databaseError = e => e instanceof PurchaseError ? e : new PurchaseError(e?.code === '23505' ? '이미 다른 주문에 연결된 결제입니다. 주문 상태를 확인해 주세요.' : '주문 저장소에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.', e?.code === '23505' ? 409 : 503);
 
@@ -28,7 +28,7 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
   function operations(executor) {
     return {
       async get(id) {
-        if (!validId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
+        if (!validOrderId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
         const result = await executor.query('SELECT record FROM fortune_commerce.orders WHERE id = $1', [id]);
         if (!result.rows.length) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
         return result.rows[0].record;
@@ -37,8 +37,35 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
         const result = await executor.query('SELECT record FROM fortune_commerce.orders WHERE owner_hash = $1 ORDER BY created_at DESC', [owner]);
         return result.rows.map(row => row.record);
       },
+      // 원문, 표시 이름 목록과 회원별 파일은 상세에서만 읽는다.
+      async summaries(owner) {
+        const rows = await executor.query(`
+          SELECT o.id, o.mode, o.status, o.amount, o.tid IS NOT NULL AS tid,
+            o.created_at AS "createdAt", o.record->>'productId' AS "productId",
+            o.record->>'title' AS title, o.record->'quantity' AS quantity,
+            o.record->'targetYear' AS "targetYear", o.record->'tojeongYear' AS "tojeongYear",
+            o.record->'credits' AS credits,
+            (NOT (o.record->'reports' ? 'book') AND o.record->'reports' ?& $2::text[]) AS "legacyBundle",
+            CASE WHEN o.status = 'PAID' THEN
+              CASE WHEN jsonb_typeof(o.record->'members') = 'array' THEN jsonb_array_length(o.record->'members')
+                   WHEN o.record->'credits' = 'true' THEN (SELECT count(*)::int FROM fortune_commerce.order_members m WHERE m.order_id = o.id)
+              END
+            END AS used
+          FROM fortune_commerce.orders o WHERE o.owner_hash = $1 ORDER BY o.created_at DESC`,
+        [owner, LEGACY_BUNDLE_READINGS.map(part => part.id)]);
+        return rows.rows.map(row => ({ ...row, createdAt: Number(row.createdAt) }));
+      },
+      async purchaseKeys(owner) {
+        const { rows } = await executor.query(`
+          SELECT id, status, mode, client_id AS "clientId", fingerprint, created_at AS "createdAt",
+            tid IS NOT NULL AS tid, record->'scope' AS scope, record->'targetYear' AS "targetYear",
+            record->'tojeongYear' AS "tojeongYear"
+          FROM fortune_commerce.orders WHERE owner_hash = $1 AND status IN ('PENDING', 'PAID')
+          ORDER BY created_at DESC`, [owner]);
+        return rows;
+      },
       async put(order) {
-        if (!validId(order.id)) throw new PurchaseError('주문번호를 확인해 주세요.');
+        if (!validOrderId(order.id)) throw new PurchaseError('주문번호를 확인해 주세요.');
         const result = await executor.query(`INSERT INTO fortune_commerce.orders AS existing
           (id, owner_hash, fingerprint, mode, client_id, status, amount, created_at, tid, record)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
@@ -51,19 +78,19 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
         if (!result.rows.length) throw new PurchaseError('기존 주문의 구매 대상과 소유권을 변경할 수 없습니다.', 409);
       },
       async members(id) {
-        if (!validId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
+        if (!validOrderId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
         const result = await executor.query('SELECT position, name, created_at FROM fortune_commerce.order_members WHERE order_id = $1 ORDER BY position', [id]);
         return result.rows.map(row => ({ index: row.position, name: row.name, createdAt: Number(row.created_at) }));
       },
       async member(id, index) {
-        if (!validId(id) || !Number.isSafeInteger(index)) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
+        if (!validOrderId(id) || !Number.isSafeInteger(index)) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
         const result = await executor.query('SELECT position, name, content FROM fortune_commerce.order_members WHERE order_id = $1 AND position = $2', [id, index]);
         if (!result.rows.length) throw new PurchaseError('등록한 사람을 찾을 수 없습니다.', 404);
         return { index: result.rows[0].position, name: result.rows[0].name, content: result.rows[0].content };
       },
       // 한 문장으로 모두 저장하거나 하나도 저장하지 않는다. 같은 순번의 중복 등록은 기본 키가 막는다.
       async addMembers(id, start, members, createdAt) {
-        if (!validId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
+        if (!validOrderId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
         await executor.query(`INSERT INTO fortune_commerce.order_members (order_id, position, name, content, created_at)
           SELECT $1, start + ordinality, item.name, item.content, $5::bigint
           FROM (SELECT $2::int AS start) s, unnest($3::text[], $4::text[]) WITH ORDINALITY AS item(name, content, ordinality)`,
@@ -78,6 +105,8 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
     ready,
     get: id => run('get', id),
     own: owner => run('own', owner),
+    summaries: owner => run('summaries', owner),
+    purchaseKeys: owner => run('purchaseKeys', owner),
     put: order => run('put', order),
     members: id => run('members', id),
     member: (id, index) => run('member', id, index),

@@ -139,6 +139,7 @@ for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: �
   expect(await events(page, 'view_item')).toHaveLength(1);
   expect(await events(page, `view_${product === 'compatibility' ? product : 'bundle'}`)).toHaveLength(1);
   expect(await events(page, 'begin_checkout')).toHaveLength(1);
+  expect(await events(page, 'report_preview_ready')).toHaveLength(1);
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
   expect(await events(page, 'add_payment_info')).toHaveLength(0);
   await page.locator('[data-purchase-pay]').click();
@@ -455,6 +456,8 @@ test('결제 복귀 · 취소와 기술 오류를 구분하고 중복 콜백과 
   }
   const errors = await events(page, 'purchase_error');
   expect(errors.map(e => e.error_code)).toEqual(['provider_cancelled', 'provider_technical', 'provider_unknown']);
+  expect(errors.map(e => e.error_kind)).toEqual(['cancel', 'failure', 'failure']);
+  expect(await events(page, 'payment_window_cancel')).toEqual([expect.objectContaining({checkout_stage:'payment_window'})]);
   expect(JSON.stringify(errors)).not.toMatch(/private response|fortune_000/);
 });
 test('결제 복귀 · 무응답과 조회 실패 후 본인이 종료를 확인해야 재시도할 수 있다', async ({ page }) => {

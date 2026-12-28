@@ -3,19 +3,24 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { setImmediate as yieldToServer } from 'node:timers/promises';
 import { todayKST } from '../engine/core.js';
 import { BUNDLE_MAX_QUANTITY, fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
-import { createFortuneReport, PurchaseError } from './fortune-report.js';
+import { createFortuneReport, PurchaseError, normalizeReading, renderReading, bookYears } from './fortune-report.js';
 
 // 2명 이상 묶음은 결제 시점에 대상 없이 선택권만 만든다. 풀이는 결제 후 사람을 등록할 때 생성한다.
-export async function buildOrderReport(input, today) {
+export function prepareOrder(input, today) {
   const price = purchasePrice(fortuneProduct(input.productId), input.quantity);
   if (!price) throw new PurchaseError(`구매 수량은 1~${BUNDLE_MAX_QUANTITY}명으로 선택해 주세요.`);
-  if (price.quantity === 1) return { report: createFortuneReport(input, today), price };
-  const targetYear = input.targetYear;
-  if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
-  const tojeongYear = input.tojeongYear ?? targetYear;
-  if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
+  if (price.quantity === 1) {
+    const normalized = normalizeReading(input, today);
+    return { price, normalized, build: () => renderReading(normalized, today, input.previewArea) };
+  }
   const product = fortuneProduct('bundle');
-  return { price, report: { product, credits: true, title: `${product.name} · ${price.quantity}명`, normalized: { productId: product.id, quantity: price.quantity, targetYear, tojeongYear } } };
+  const normalized = { productId: product.id, quantity: price.quantity, ...bookYears(input, today) };
+  return { price, normalized, build: () => ({ product, credits: true, title: `${product.name} · ${price.quantity}명`, normalized }) };
+}
+
+export async function buildOrderReport(input, today = todayKST()) {
+  const { price, build } = prepareOrder(input, today);
+  return { price, report: build() };
 }
 
 // 구매 당시 판매한 연도의 풀이를 유지한다. 해가 바뀐 뒤 등록해도 같은 신년운세 연도로 만든다.

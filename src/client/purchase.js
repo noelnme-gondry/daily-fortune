@@ -11,7 +11,7 @@ import { prepareBookReader, wireCurrentMonth } from './book-reader.js';
 import { mountSamples, personalSample, putReaderFirst, nextQuestion } from './questions.js';
 import { mountReadingCatalog } from './reading-catalog.js';
 import { mountWorksheet } from './edition-reader.js';
-import { LEGACY_BUNDLE_READINGS, fortuneProduct, bundleId, bundleExtras, isQuestionProduct, EDITION_EXTRA, matchesNewOrder, matchesPayment } from '../domain/fortune-products.js';
+import { LEGACY_BUNDLE_READINGS, fortuneProduct, bundleExtras, isQuestionProduct, matchesNewOrder, matchesPayment } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
 import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference,
@@ -21,7 +21,8 @@ import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 import { trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
 import { requestWithRecovery } from './payment-window.js';
 import { rememberPurchase } from './book-popup.js';
-import T from '../content/text.js';
+import { showOwnership } from './order-recovery.js';
+import { bookSample, editionChoices, featureEdition } from './book-review.js';
 
 const $ = s => document.querySelector(s);
 async function api(path, body, signal) {
@@ -31,7 +32,8 @@ async function api(path, body, signal) {
   const data = await response.json().catch(() => null);
   if (!response.ok || data == null) {
     const message = typeof data?.message === 'string' && data.message ? data.message : fallback;
-    throw Object.assign(new Error(message), { status: response.status });
+    const ownership = response.status === 409 && ['similar','partial'].includes(data?.ownership?.kind) ? data.ownership : null;
+    throw Object.assign(new Error(message), { status: response.status, ownership });
   }
   return data;
 }
@@ -126,25 +128,14 @@ async function mountProduct(root) {
   const careerPreview = id === 'bundle' && myodEnabled();
   // 두 운세책 화면 모두 월별 견본 → 주문서 → 확인을 별도 방문 단계로 둔다.
   const reviewHistory = detail || careerPreview || pair;
-  const previewOptions = $('[data-preview-options]');
   const status = $('[data-purchase-status]');
-  let excerptObserver, previewRequest;
-  // 일일 운세에서 이어 온 분야나 목차에서 마지막으로 고른 분야로 한 쪽을 보여 준다.
-  let previewArea = 'career';
-  function labelPreview() {
-    const name = T.catName[previewArea];
-    previewOptions.querySelector('summary').textContent = `${root.dataset.readingYear}년 ${name} 한 쪽 무료로 보기`;
-    previewOptions.querySelector('.hint').textContent = `${name}이 가장 높은 달을 찾기 위해 출생 정보를 서버에서 처리해요.`;
-    preview.textContent = `정보 처리에 동의하고 ${name} 보기`;
-  }
+  let previewRequest;
   if (careerPreview) {
     review.classList.add('m-payment');
     const heading = document.createElement('header');
     heading.className = 'm-payment-head';
     heading.append($('#purchase-title'), $('[data-purchase-edit]'));
     review.insertBefore(heading, review.querySelector('.book-delivery'));
-    review.append(previewOptions);
-    labelPreview();
     form.querySelector('h2').textContent = '내 운세책 주문';
     const quantityNote = form.querySelector('#purchase-discount');
     const bulkDetails = document.createElement('details');
@@ -169,7 +160,10 @@ async function mountProduct(root) {
   const bulk = id === 'bundle' ? wireBundlePurchase(form) : null;
   // 이 방문에서 고른 연도와 인원만 잇는다. 인적 사항·동의·결제 정보는 넣지 않는다.
   const orderState = () => bulk?.orderState() ?? null;
-  const extraOffer = bulk && detail && extra && linkEditionOffer(form, extra, options);
+  const origin = bulk && detail && extra && linkEditionOffer(form, extra, options);
+  const extraOffer = origin?.note;
+  if (origin) featureEdition(extra, origin.option, origin.jump);
+  const sample = careerPreview && bookSample(root, review, origin?.option?.value);
   // 같은 검토 화면의 유입 분야만 남긴다. 실제 추가 선택과 동의는 매번 새로 받는다.
   const reviewState = () => ({
     ...orderState(), readingReview: true,
@@ -185,13 +179,6 @@ async function mountProduct(root) {
   wireProductSamples(root);
   if (pair) root.querySelector('a[href="#reading-sample"]')?.addEventListener('click', () => {
     root.querySelector('[data-product-samples]').open = true;
-  });
-  const handed = root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
-  if (handed && Object.hasOwn(T.catName, handed)) previewArea = handed;
-  if (careerPreview) labelPreview();
-  root.addEventListener('click', event => {
-    const field = event.target.closest('[data-book-field]')?.dataset.bookField.replace('annual-', '');
-    if (careerPreview && field && !confirmed) { previewArea = field; labelPreview(); }
   });
   // 표지와 목차에서 수량을 고칠 때는 주문서 첫 칸으로 이동하거나 주문을 제출하지 않는다.
   function openOrderForm(event) {
@@ -240,22 +227,22 @@ async function mountProduct(root) {
     if (review.contains($('[data-purchase-error]'))) placeError();
     showPairNotice(false);
     confirmed = null;
-    if (extra) {
-      for (const option of options) option.checked = false;
-      syncExtra();
-    }
+    if (extra) resetChoices(false);
     form.hidden = false; review.hidden = true;
     form.dispatchEvent(new window.Event('preview-refresh'));
-    excerptObserver?.disconnect();
+    if (sample) sample.reset();
     summary.hidden = true; summary.textContent = '';
-    if (careerPreview) { summary.classList.remove('m-excerpt'); preview.hidden = false; previewOptions.querySelector('.hint').hidden = false; }
     $('[data-preview-options]').open = false;
     error('');
     update();
   }
   function update() {
     review.setAttribute('aria-busy', String(busy));
-    pay.disabled = !confirmed || !config.enabled || !method.value || busy;
+    const recovery = root.querySelector('.order-recovery');
+    pay.disabled = !confirmed || !config.enabled || !method.value || busy ||
+      (!!recovery && !recovery.querySelector('[data-different-person]:checked'));
+    const separate = recovery?.querySelector('[data-different-person]');
+    if (separate) separate.disabled = busy;
     method.disabled = !config.enabled || !config.methods?.length || busy;
     root.querySelectorAll('[data-method-choice]').forEach(button=>{
       const select = button.closest('.purchase-method').querySelector('select');
@@ -274,32 +261,15 @@ async function mountProduct(root) {
     if (extra) extra.disabled = busy;
     $('[data-purchase-edit]').disabled = busy;
   }
-  function syncExtra() {
-    const keys = options.filter(option => option.checked).map(option => option.value);
-    const product = fortuneProduct(bundleId(keys));
-    if (confirmed) confirmed.productId = product.id;
-    $('#purchase-title').textContent = product.name;
-    review.querySelector('[data-order-name]').textContent = product.name;
-    review.querySelector('[data-order-price]').textContent = won(product.price);
-    const price = review.querySelector('.m-payment-price');
-    if (price) price.textContent = `PDF ${keys.length + 1}권 · ${won(product.price)} 1회 결제`;
-    const base = won(fortuneProduct('bundle').price);
-    extra.querySelector('[data-edition-total]').textContent = keys.length
-      ? `운세책 ${base} + 강화판 ${keys.length}권 ${won(keys.length * EDITION_EXTRA)} = 총 ${won(product.price)}`
-      : `운세책만 구매 · 총 ${base}`;
-    pay.textContent = `동의하고 ${won(product.price)} 결제하기`;
-  }
-  function showExtras() {
-    if (!confirmed || !extra || extra.hidden) return;
-    for (const option of options) option.checked = false;
-    syncExtra();
-    track('edition_extra_view', { product_id: id });
-  }
-  extra?.addEventListener('change', ({ target }) => {
-    if (!busy) error('');
-    syncExtra();
-    track('edition_extra_change', { product_id: target.value, selected: target.checked ? 'yes' : 'no' });
+  const resetChoices = extra && editionChoices(extra, review, options, productId => {
+    if (!confirmed || busy) return;
+    confirmed.productId = productId;
+    error('');
+    update();
   });
+  function showExtras() {
+    if (confirmed && extra && !extra.hidden) confirmed.productId = resetChoices(true);
+  }
   function inputStarted() {
     if (!started) trackCommerceStep('checkout_input_start', id);
     started = true;
@@ -396,7 +366,7 @@ async function mountProduct(root) {
     if (reviewHistory) form.scrollIntoView({ block: 'start' });
   });
   method.addEventListener('change', () => {
-    if (!busy) error('');
+    if (!busy && !root.querySelector('.order-recovery')) error('');
     update();
   });
   // 2명 이상 묶음: 대상 확인 단계 없이 선택권 주문을 만들고 바로 결제창을 연다.
@@ -537,40 +507,25 @@ async function mountProduct(root) {
     }
     const request = new AbortController();
     previewRequest = request;
-    busy = true; update(); error('');
+    const recovery = root.querySelector('.order-recovery');
+    busy = true; update();
+    if (!recovery) error('');
     try {
-      const p = await api('/preview', { ...reviewed, productId: id, privacyConsent: true, ...(careerPreview ? { previewArea } : {}) }, request.signal);
+      const p = await api('/preview', { ...reviewed, productId: id, privacyConsent: true, ...(sample ? { previewArea: sample.area } : {}) }, request.signal);
       if (pendingProfileChanges()) await syncProfileChanges();
       if (request.signal.aborted || reviewed !== confirmed || pendingProfileChanges()) return;
       summary.hidden = false; summary.textContent = p.summary;
-      if (careerPreview) {
-        if (p.excerpt) {
-          const frame = document.createElement('iframe');
-          frame.title = `내 운세책 3부 · ${T.catName[previewArea]} 미리보기`;
-          frame.setAttribute('sandbox', 'allow-same-origin');
-          frame.addEventListener('load', () => {
-            if (!frame.isConnected || !frame.contentDocument?.body) return;
-            excerptObserver?.disconnect();
-            excerptObserver = new window.ResizeObserver(() => {
-              const body = frame.contentDocument?.body;
-              if (body) frame.style.height = Math.ceil(body.getBoundingClientRect().height) + 2 + 'px';
-            });
-            excerptObserver.observe(frame.contentDocument.body);
-          });
-          frame.srcdoc = p.excerpt;
-          summary.classList.add('m-excerpt');
-          summary.replaceChildren(frame);
-        }
-        preview.hidden = true;
-        previewOptions.querySelector('.hint').hidden = true;
-        summary.tabIndex = -1;
-        summary.focus({ preventScroll: true });
-      }
+      if (sample) sample.show(p.excerpt);
+      track('report_preview_ready', { product_id: id, ...(sample ? { area: sample.area } : {}) });
       trackCommerceStep('begin_checkout', id);
     } catch (e) {
       if (request.signal.aborted) return;
       trackCheckoutError(id, 'preview', errorCode(e));
-      error(e.message);
+      if (!recovery) error(e.message);
+      else {
+        summary.hidden = false;
+        summary.textContent = e.message;
+      }
     } finally {
       if (previewRequest === request) {
         previewRequest = null;
@@ -601,17 +556,19 @@ async function mountProduct(root) {
       if (confirmed) error('저장 정보가 바뀌었어요. 주문 대상을 다시 확인해 주세요.');
       return;
     }
+    const differentPerson = !!root.querySelector('[data-different-person]:checked');
     busy = true; update(); error('');
     const submitted = confirmed;
     const productId = confirmed.productId;
     const agreedAmount = fortuneProduct(productId).price;
     const terms = isQuestionProduct(productId) ? { start: root.dataset.start, confirmedAmount: agreedAmount } : {};
     trackCommerceStep('payment_attempt', productId, method.value);
-    let orderCreated = false, redirecting = false;
+    let orderCreated = false, redirecting = false, ownership;
     try {
-      const order = await api('/orders', { ...confirmed, ...terms, privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
+      const order = await api('/orders', { ...confirmed, ...terms, ...(differentPerson && { differentPerson }), privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
       orderCreated = true;
       if (order.status === 'PAID') {
+        track('purchased_reading_reopen', { product_id: productId });
         const reading = bundleExtras(order.productId).includes(productId) ? '&reading=' + productId : '';
         location.assign(`/shop/result/?orderId=${encodeURIComponent(order.id)}${reading}`);
         redirecting = true;
@@ -620,7 +577,9 @@ async function mountProduct(root) {
       if (!matchesNewOrder(order, submitted, agreedAmount)) throw new OrderMismatch();
       await payOrder(order.id, method.value, productId, agreedAmount);
     } catch (e) {
-      if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e));
+      ownership = e.ownership;
+      if (ownership) track('checkout_ownership_notice', { product_id: productId, kind: ownership.kind });
+      else if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e));
       if (e instanceof OrderMismatch) explainMismatch(agreedAmount);
       else error(e.message);
     }
@@ -628,7 +587,10 @@ async function mountProduct(root) {
       if (!redirecting) {
         busy = false;
         update();
-        if (submitted === confirmed) restoreFailedReview();
+        if (submitted === confirmed) {
+          restoreFailedReview();
+          if (ownership) showOwnership($('[data-purchase-error]'), ownership, update);
+        }
       }
     }
   });
@@ -850,6 +812,7 @@ async function mountResult() {
     if (order.status === 'PAID') {
       status.textContent = '구매한 운세를 불러오고 있어요.';
       note.textContent = '';
+      track('order_paid_verified', { product_id: order.productId });
       try { await showPaidOrder(order, details); }
       catch (e) {
         if (e.status === 402) {
@@ -1148,6 +1111,7 @@ async function showPaidOrder(order, details) {
     doc.body.classList.add('report-embedded');
     const main = doc.querySelector('main');
     if (!main) return;
+    track('purchased_report_open', { product_id: order.productId });
     if (book) prepareBookReader(main);
     if (isEdition(order.productId) || isEdition(edition)) mountWorksheet(doc);
     if (document.body.hasAttribute('data-questions') && !order.members) nextQuestion(next, order);

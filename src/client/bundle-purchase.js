@@ -38,15 +38,15 @@ export function linkEditionOffer(form, extra, options) {
   option.id = `extra-${edition.id}`;
   jump.href = '#' + option.id;
   jump.dataset.extraJump = '';
-  jump.textContent = `${edition.name} 선택란으로 이동 (+${won(EDITION_EXTRA)})`;
+  jump.textContent = edition.name;
+  jump.setAttribute('aria-label', `${edition.name} 선택란으로 이동 (+${won(EDITION_EXTRA)})`);
   jump.addEventListener('click', event => {
     event.preventDefault();
     option.focus({ preventScroll: true });
     option.scrollIntoView({block:'center',behavior:'instant'});
   });
   // 조회 중·실패·판매 중단 때는 대상 선택란과 이동 링크가 함께 숨겨져야 한다.
-  extra.querySelector('legend').after(jump);
-  return note;
+  return { note, option, jump };
 }
 
 // 출처가 잘못돼도 주문서에서 직접 연도를 고르는 동작은 유지한다.

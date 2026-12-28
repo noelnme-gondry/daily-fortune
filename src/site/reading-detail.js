@@ -28,7 +28,7 @@ export function orderHeader(p, review = false) {
 export function receipt(p) {
   return `<div class="rd-receipt">
     ${photo(p.id)}
-    <div><b data-order-name>${esc(p.name)}</b><span>1회 결제 · 웹 열람과 PDF</span></div>
+    <div><b data-order-name>${esc(p.name)}</b><span data-selected-books hidden></span><span>1회 결제 · 웹 열람과 PDF</span></div>
     <strong data-order-price>${p.price}원</strong>
   </div>`;
 }
