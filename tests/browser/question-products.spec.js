@@ -2156,7 +2156,7 @@ test.describe('운영 V2 · 작은 화면과 계산기 준비', () => {
   for (const path of ['/today/','/en/manseryeok/']) {
     test('계산기 준비 전 일반 제출 차단과 입력 유지 ' + path, async ({page,baseURL}) => {
       const sandbox = sandboxConfig();
-      let release;
+      let release, loadingHeight;
       const held = new Promise(resolve => { release = resolve; });
       await page.route('**/src/client/tool.js*', async route => { await held; await route.fallback(); });
       const submit = page.locator('#tool-form [type=submit]');
@@ -2166,6 +2166,7 @@ test.describe('운영 V2 · 작은 화면과 계산기 준비', () => {
         await openQuestionSite(page,baseURL,path,sandbox);
         await expect(submit).toBeDisabled({timeout:1500});
         await expect(page.locator('[data-tool-loading]')).toBeVisible();
+        loadingHeight = (await page.locator('#tool-form .form-actions').boundingBox()).height;
         await fillDaily(page,'가상솔');
         await page.locator('#a-y').press('Enter');
         await submit.evaluate(button => button.click());
@@ -2173,6 +2174,7 @@ test.describe('운영 V2 · 작은 화면과 계산기 준비', () => {
       } finally { release(); }
       await expect(submit).toBeEnabled();
       await expect(page.locator('[data-tool-loading]')).toBeHidden();
+      expect((await page.locator('#tool-form .form-actions').boundingBox()).height).toBe(loadingHeight);
       await expect(page.locator('#a-name')).toHaveValue('가상솔');
       await expect(page.locator('#a-y')).toHaveValue('1993');
       await submit.press('Enter');
