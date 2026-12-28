@@ -116,7 +116,8 @@ function wireTojeongYear(form, field) {
     update();
     remember();
   });
-  // 표지·목차의 일반 앵커도 같은 주문서에 새 방문 기록을 만든다.
+  // 표지·목차에서 앵커로 이동한 직후 새로고침하면 hashchange보다 먼저 문서가 닫힐 수 있다.
+  window.addEventListener('popstate', remember);
   window.addEventListener('hashchange', remember);
   return yearState;
 }
