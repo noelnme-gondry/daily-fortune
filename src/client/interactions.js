@@ -62,7 +62,8 @@ export function initInteractions() {
   if (guideLinks.length) initRelatedReturn(guideLinks)();
   // 브라우저 기본 초점 스크롤은 화면 안의 고정 메뉴에 가린 부분을 고려하지 않는다.
   document.addEventListener('focusin', event => {
-    const control = event.target.closest('.glossary dt a, a[data-guide-return], .example-nav a, a.rd-extra, #purchase-form:has(#purchase-quantity) [data-purchase-submit], ' +
+    const control = event.target.closest('.glossary dt a, a[data-guide-return], .example-nav a, a.rd-extra, .rd-actions a, ' +
+      '#purchase-form .ymd :is(input, select), #purchase-form:has(#purchase-quantity) [data-purchase-submit], ' +
       '[data-purchase-result] :is(.q-download summary, .q-download a, .reading-entry a), ' +
       '[data-credit-actions] :is(input, select, a, button)');
     if (!control || control.closest('dialog')) return;

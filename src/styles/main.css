@@ -576,6 +576,8 @@ select.input { padding-right: 4px; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .form-actions .btn { flex: 1 1 180px; }
+#tool-form .form-actions .btn:disabled { cursor: wait; opacity: .65; }
+#tool-form [data-tool-loading] { flex-basis: 100%; margin: 0; }
 .hint { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .form-error { color: var(--seal); font-size: 14px; font-weight: 600; }
 .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }

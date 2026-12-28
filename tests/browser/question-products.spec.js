@@ -2081,6 +2081,108 @@ const sandboxConfig = () => ({
   unexpected: [],
 });
 
+test.describe('운영 V2 · 작은 화면과 계산기 준비', () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+
+  async function visibleAboveBar(page, control) {
+    await expect.poll(() => control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const bar = document.querySelector('.m-bottom').getBoundingClientRect();
+      return r.bottom <= bar.top && [r.top + 2, r.bottom - 2].every(y =>
+        el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    })).toBe(true);
+  }
+
+  test('홈 사진과 무료·유료 진입 버튼의 양 끝이 맞는다', async ({page, baseURL}) => {
+    await openQuestionSite(page,baseURL,'/',sandboxConfig());
+    for (const [width,height] of [[320,568],[390,844],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      const photo = await page.locator('.m-lead .m-photo').boundingBox();
+      for (const selector of ['.m-start','.paid-shortcuts']) {
+        const button = await page.locator('.m-lead ' + selector).boundingBox();
+        expect(Math.abs(button.x - photo.x)).toBeLessThan(1);
+        expect(Math.abs(button.width - photo.width)).toBeLessThan(1);
+      }
+    }
+  });
+
+  test('상세의 첫 주문과 견본 버튼이 Tab과 역방향 이동에서 고정 메뉴 위에 보인다', async ({page,baseURL}) => {
+    const sandbox = sandboxConfig();
+    await openQuestionSite(page,baseURL,'/shop/bundle/',sandbox);
+    for (const id of ['bundle','money']) {
+      if (id !== 'bundle') await page.goto('/shop/' + id + '/');
+      await expect(page.locator('.rd-page')).toHaveAttribute('data-ready','true');
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator('.rd-nav a').last().focus();
+      const links = page.locator('.rd-actions a');
+      for (const [key, index] of [['Tab',0],['Tab',1],['Shift+Tab',0]]) {
+        await page.keyboard.press(key);
+        await expect(links.nth(index)).toBeFocused();
+        await visibleAboveBar(page,links.nth(index));
+      }
+    }
+    expect(sandbox.unexpected).toEqual([]);
+  });
+
+  test('강화판 주문서로 이동하면 연도 입력과 초점 테두리가 가리지 않는다', async ({page,baseURL}) => {
+    const sandbox = sandboxConfig();
+    await openQuestionSite(page,baseURL,'/shop/career/',sandbox);
+    await expect(page.locator('.rd-page')).toHaveAttribute('data-ready','true');
+    await page.locator('[data-head-purchase]').press('Enter');
+    await expect(page.locator('#report-start')).toBeFocused();
+    const year = page.locator('#a-y');
+    await visibleAboveBar(page,year);
+    for (let i=0; i<6 && !await year.evaluate(e => e===document.activeElement); i++) await page.keyboard.press('Tab');
+    await expect(year).toBeFocused();
+    await visibleAboveBar(page,year);
+    await year.fill('1993');
+    await expect(year).toHaveValue('1993');
+    expect(sandbox.unexpected).toEqual([]);
+  });
+
+  test('계산기 모듈을 받지 못하면 제출을 막고 새로고침 뒤에 복구한다', async ({page,baseURL}) => {
+    const sandbox = sandboxConfig();
+    await page.route('**/src/client/tool.js*', route => route.abort(), { times: 1 });
+    await openQuestionSite(page,baseURL,'/manseryeok/',sandbox);
+    const submit = page.locator('#tool-form [type=submit]');
+    await expect(page.locator('[data-tool-loading]')).toContainText('새로고침');
+    await expect(submit).toBeDisabled();
+    await page.reload();
+    await expect(submit).toBeEnabled();
+    await expect(page.locator('[data-tool-loading]')).toBeHidden();
+    expect(sandbox.unexpected).toEqual([]);
+  });
+
+  for (const path of ['/today/','/en/manseryeok/']) {
+    test('계산기 준비 전 일반 제출 차단과 입력 유지 ' + path, async ({page,baseURL}) => {
+      const sandbox = sandboxConfig();
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      await page.route('**/src/client/tool.js*', async route => { await held; await route.fallback(); });
+      const submit = page.locator('#tool-form [type=submit]');
+      const requests = [];
+      page.on('request', req => { if (req.isNavigationRequest()) requests.push(req.url()); });
+      try {
+        await openQuestionSite(page,baseURL,path,sandbox);
+        await expect(submit).toBeDisabled({timeout:1500});
+        await expect(page.locator('[data-tool-loading]')).toBeVisible();
+        await fillDaily(page,'가상솔');
+        await page.locator('#a-y').press('Enter');
+        await submit.evaluate(button => button.click());
+        expect(requests).toEqual([baseURL + path]);
+      } finally { release(); }
+      await expect(submit).toBeEnabled();
+      await expect(page.locator('[data-tool-loading]')).toBeHidden();
+      await expect(page.locator('#a-name')).toHaveValue('가상솔');
+      await expect(page.locator('#a-y')).toHaveValue('1993');
+      await submit.press('Enter');
+      await expect(page.locator('.result-share')).toBeVisible();
+      expect(requests).toEqual([baseURL + path]);
+      expect(sandbox.unexpected).toEqual([]);
+    });
+  }
+});
+
 test.describe('운세책 목차에서 주문서로', () => {
   test.use({ hasTouch: true });
   async function book(page, baseURL, entry, prior, {questions=true,width=320}={}) {
