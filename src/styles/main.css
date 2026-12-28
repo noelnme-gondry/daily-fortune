@@ -576,6 +576,16 @@ select.input { padding-right: 4px; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .form-actions .btn { flex: 1 1 180px; }
+/* 준비 문구가 제출 버튼과 같은 자리를 사용해 로드 전후 아래 내용이 움직이지 않는다. */
+#tool-form .form-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+:root[data-design="B"] #tool-form .form-actions { min-height: 54px; }
+#tool-form .form-actions .btn { grid-area: 1 / 1; }
+#tool-form .form-actions .btn:has(+ [data-tool-loading]) { cursor: wait; opacity: 0; }
+#tool-form [data-tool-loading] {
+  grid-area: 1 / 1; display: grid; place-items: center; pointer-events: none;
+  margin: 0; padding: 4px 8px; border-radius: 10px; text-align: center;
+  font-size: 14px; line-height: 1.4; background: var(--sunk); color: var(--ink);
+}
 .hint { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .form-error { color: var(--seal); font-size: 14px; font-weight: 600; }
 .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }

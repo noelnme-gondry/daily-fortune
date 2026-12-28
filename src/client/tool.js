@@ -664,6 +664,9 @@ export async function mount(root) {
     }
     } finally { submitting = false; }
   });
+  // 일반 제출을 막는 리스너를 연결한 뒤에만 계산을 허용한다.
+  $('[data-tool-loading]', form)?.remove();
+  form.querySelector('[type="submit"]').disabled = false;
   root.dataset.ready = 'true';
   const returnLink = offerReturnArea && restoredResult && out.querySelector(history.state?.fromContents
     ? '[data-reading-offer] [data-all-chapters]' : '[data-reading-offer] [data-commerce-select]');

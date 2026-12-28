@@ -83,7 +83,7 @@ if (tool) {
   const restoreRelated = initRelatedReturn();
   import('./tool.js').then((m) => m.mount(tool)).then(restoreRelated).catch((e) => {
     console.error(e);
-    const out = document.getElementById('result');
-    if (out) out.innerHTML = `<div class="result-empty card"><p>${tr('계산기를 불러오지 못했습니다. 새로고침해 주세요.', 'Could not load the calculator. Please refresh the page.')}</p></div>`;
+    const status = tool.querySelector('[data-tool-loading]') || document.getElementById('result');
+    if (status) status.textContent = tr('계산기를 불러오지 못했습니다. 새로고침해 주세요.', 'Could not load the calculator. Please refresh the page.');
   });
 }

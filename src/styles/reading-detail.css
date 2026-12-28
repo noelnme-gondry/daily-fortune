@@ -113,6 +113,10 @@
   .rd-sample { grid-column: 1; grid-row: 1; }
   .rd-check { grid-column: 2; grid-row: 1; }
 }
+/* 짧은 화면에서는 html의 scroll-padding에 이미 포함된 헤더 높이를 두 번 더하지 않는다. */
+@media (max-width: 900px) and (max-height: 640px) {
+  .rd-check #report-start { scroll-margin-top: .5rem; }
+}
 @media (max-width: 900px) {
   :root[data-design=B] body .fortune-shop .rd-page[data-fortune-product] { max-width: 600px; --round: 18px; }
   .rd-columns { grid-template-columns: minmax(0,1fr); gap: 22px; }
