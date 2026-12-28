@@ -149,3 +149,39 @@
   .rd-receipt .rd-photo { width: 40px; height: 40px; }
   .rd-receipt strong { font-size: 19px; }
 }
+
+/* 보고 온 분야를 한 번만 표시하고 다른 분야는 선택할 때 펼친다. */
+.rd-check .q-extra legend:has([data-extra-jump]) { margin-bottom:8px; }
+.rd-check .q-extra legend [data-extra-jump] { padding:5px 0; color:var(--ink); text-underline-offset:5px; }
+.rd-check .q-featured { background:var(--accent-soft); }
+.rd-check .q-featured label { padding-block:14px; }
+.rd-check .q-extra label small { line-height:1.5; overflow-wrap:anywhere; }
+.rd-check .q-extra-row a { min-height:40px; display:flex; align-items:center; }
+.rd-check [data-more-editions] { margin-top:6px; padding:0; border:0; }
+.rd-check [data-more-editions] summary {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer;
+  min-height:48px; font-size:14px; font-weight:750; list-style:none; color:var(--accent);
+}
+.rd-check [data-more-editions] summary::-webkit-details-marker { display:none; }
+.rd-check [data-more-editions] summary::after { content:'+'; font-size:20px; }
+.rd-check [data-more-editions][open] summary::after { content:'−'; }
+.rd-check .rd-receipt [data-selected-books]:not([hidden]) {
+  margin-block:4px; color:var(--accent); font-weight:750; font-size:15px; overflow-wrap:anywhere;
+}
+.rd-check .rd-receipt > div { min-width:0; overflow-wrap:anywhere; }
+.rd-check .score-privacy { margin:0; text-align:center; }
+.rd-check .order-recovery { display:grid; gap:8px; margin-top:12px; color:var(--ink); }
+.rd-check .order-recovery :is(a,label) { display:flex; align-items:center; gap:10px; min-height:44px; font-size:15px; }
+.rd-check .order-recovery a { text-decoration:underline; text-underline-offset:4px; color:var(--accent); }
+.rd-check .order-recovery input { flex:none; width:20px; height:20px; accent-color:var(--accent); }
+.rd-check .q-extra output {
+  position:absolute; width:1px; height:1px; padding:0; margin:0; overflow:hidden; clip-path:inset(50%);
+}
+.rd-check .q-featured label { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; gap:8px; align-items:center; }
+.rd-check .q-featured label span { display:contents; }
+.rd-check .q-featured label input, .rd-check .q-featured label img { grid-row:1; }
+.rd-check .q-featured label b { grid-row:1; grid-column:3; font-size:15px; }
+.rd-check .q-featured label strong { grid-row:1; grid-column:4; align-self:center; font-size:15px; }
+.rd-check .q-featured label small { grid-column:1 / -1; color:var(--ink); font-size:14px; }
+.rd-check .q-featured label small:last-child { padding-right:56px; color:var(--ink-2); }
+.rd-check .q-featured a { bottom:4px; color:var(--accent); font-weight:700; }

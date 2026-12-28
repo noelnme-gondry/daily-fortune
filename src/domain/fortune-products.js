@@ -4,6 +4,8 @@ import { READING_CHAPTERS } from './premium-reading.js';
 const BOOK_PRICE = 990;
 export const EDITION_EXTRA = 500;
 
+export const validOrderId = id => typeof id === 'string' && /^fortune_[a-f0-9-]{36}$/.test(id);
+
 // 구판에 없는 응답 필드는 비교하지 않는다. 결제 준비 응답의 금액과 번호는 반드시 있어야 한다.
 export function matchesNewOrder(order, input, amount) {
   if (typeof order?.id !== 'string' || !order.id.trim() || order.status !== 'PENDING' || order.canPay === false) return false;

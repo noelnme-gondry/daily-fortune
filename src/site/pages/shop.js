@@ -114,6 +114,7 @@ export function productPage(id, ctx, year) {
       ${ctx.cfg.questions ? orderHeader(p) : ''}
       <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
       ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 화면에서 원하는 강화판을 한 권당 ${EDITION_EXTRA}원에 추가할 수 있어요.</p>` : ''}
+      ${question ? '<p class="hint score-privacy">첫 점수는 이 브라우저에서 계산해요.</p>' : ''}
       <button class="btn" type="submit" data-purchase-submit>${question ? '내 풀이 미리보기 · 무료' : p.price + '원 · 주문 내용 확인'}</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">

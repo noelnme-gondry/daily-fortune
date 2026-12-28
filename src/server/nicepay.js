@@ -22,8 +22,9 @@ export function nicepayConfig(env = process.env) {
   const provider = (env.PAYMENTS_PROVIDER || 'nicepay').toLowerCase();
   const methods = nicepayMethods(env.NICEPAY_METHODS);
   const liveAllowed = mode !== 'live' || ['true', '1'].includes(env.PAYMENTS_LIVE_ENABLED);
-  const enabled = ['sandbox', 'live'].includes(mode) && !!clientId && !!secretKey && !!origin && storageReady && approvalModel === 'server' && provider === 'nicepay' && methods.length > 0 && liveAllowed;
-  return { enabled, questions: questionProductsEnabled(env), mode, origin, clientId, secretKey, methods, directory: databaseConfigured ? '' : directory, databaseUrl, base: mode === 'live' ? 'https://api.nicepay.co.kr' : 'https://sandbox-api.nicepay.co.kr' };
+  const canRead = ['sandbox', 'live'].includes(mode) && !!clientId && !!secretKey && !!origin && storageReady && approvalModel === 'server' && provider === 'nicepay';
+  const enabled = canRead && methods.length > 0 && liveAllowed;
+  return { enabled, canRead, questions: questionProductsEnabled(env), mode, origin, clientId, secretKey, methods, directory: databaseConfigured ? '' : directory, databaseUrl, base: mode === 'live' ? 'https://api.nicepay.co.kr' : 'https://sandbox-api.nicepay.co.kr' };
 }
 export function createNicepayGateway(config, fetcher = fetch) {
   async function call(operation, path, body) {

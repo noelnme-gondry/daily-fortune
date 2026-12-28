@@ -3,7 +3,7 @@ import { editionIds } from '../../src/content/editions.js';
 import { bundleId, fortuneProduct, LEGACY_BUNDLE_READINGS, purchasePrice } from '../../src/domain/fortune-products.js';
 import { POPUP_KEYS } from '../../src/domain/book-popup.js';
 import { createSite } from '../../src/site/render.js';
-import { createFortuneReport } from '../../src/server/fortune-report.js';
+import { createFortuneReport, normalizeReading, renderReading } from '../../src/server/fortune-report.js';
 import { presentStoredReport } from '../../src/server/premium-report.js';
 import { isoDate, parseISO, todayKST } from '../../src/engine/core.js';
 import { buildChart, day } from '../../src/engine/index.js';
@@ -1417,7 +1417,11 @@ for (const [width,area,mode] of [[320,'social','retry'],[1440,'love','disabled']
       await expect(page.locator('[data-purchase-status]')).toContainText('결제할 수 없어요');
       await unavailable();
     } else {
+      await expect(extras).toHaveCount(1);
+      const otherEditions = review.locator('[data-more-editions] summary');
+      await otherEditions.press('Enter');
       await expect(extras).toHaveCount(editionIds.length);
+      await otherEditions.press('Enter');
       await expect(jump).toBeVisible();
       await jump.press('Enter');
       await expect(page.locator(`[data-edition-extra=${area}]`)).toBeFocused();
@@ -3544,6 +3548,9 @@ for (const [width,height] of [[320,568],[390,844],[1440,900]]) test.describe('�
       }
       await key('Enter');
       await expect(page).toHaveURL(path);
+      // 주소가 먼저 바뀌어도 새 주문서가 준비된 후에 유입 분야와 금액을 검사한다.
+      await page.locator('[data-fortune-product="bundle"][data-ready="true"]').waitFor();
+      await expect(page.locator('[data-extra-offer]')).toHaveAttribute('data-extra-offer', id);
       await expect(page.locator('[data-extra-offer]')).toContainText('1,490원');
       await expect(page.locator('[data-purchase-submit]')).toContainText('990원');
       await expect(page.locator('[data-edition-extra]:checked')).toHaveCount(0);
@@ -6453,6 +6460,83 @@ test('모바일 띠 궁합과 수량, 결과 공유에서 나란히 쓰는 조�
     expect(image.x).toBeGreaterThan(copy.x + copy.width);
     expect(await bar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   }
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+for (const width of [320, 1440]) test(`관심 분야 견본과 합계, 기보유 주문의 확인과 단품 복구 ${width}`, async ({page,baseURL}) => {
+  const sandbox = sandboxConfig();
+  await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+  const errors = await openQuestionSite(page,baseURL,'/shop/bundle/?extra=move#report-start',sandbox);
+  const attempts = [];
+  await page.evaluate(() => {
+    window.steps = [];
+    window.gtag = (kind, name, data) => { if (kind === 'event') window.steps.push({ name, data }); };
+  });
+  await page.route('**/api/commerce/preview', route => {
+    const input = route.request().postDataJSON();
+    expect(input.previewArea).toBe('move');
+    const day = todayKST(sandbox.now);
+    const result = renderReading(normalizeReading(input,day),day,input.previewArea,true);
+    return route.fulfill({json:{summary:result.areaPreview, excerpt:result.excerpt}});
+  });
+  await page.route('**/api/commerce/orders', route => {
+    const request = route.request().postDataJSON();
+    attempts.push([request.productId,request.differentPerson === true]);
+    const ownership = attempts.length === 1 ? { kind:'similar',missing:[] } : { kind:'partial',missing:['money'] };
+    return route.fulfill({ status:409, json:{ message:'구매한 책을 확인하세요.',ownership } });
+  });
+  await subject(page,'a');
+  await page.locator('[data-purchase-submit]').click();
+  const review = page.locator('[data-purchase-review]');
+  const preview = review.locator('[data-preview-options] summary');
+  await expect(preview).toContainText('이동운');
+  const pay = review.locator('[data-purchase-pay]');
+  await expect(pay).toContainText('990원');
+  const previewBox = await preview.boundingBox();
+  expect(previewBox.y).toBeLessThan((await pay.boundingBox()).y);
+  await page.locator('[data-extra-jump]').press('Enter');
+  await page.keyboard.press('Space');
+  await expect(pay).toContainText('1,490원');
+  await review.locator('[data-more-editions] summary').press('Enter');
+  await review.locator('[data-edition-extra=money]').check();
+  await review.locator('[data-more-editions] summary').press('Enter');
+  await expect(review.locator('[data-selected-books]')).toHaveText('금전운 · 이동운');
+  await expect(pay).toContainText('1,990원');
+  await pay.press('Enter');
+  const owned = page.getByRole('link',{name:'구매한 책 열기'});
+  await expect(owned).toBeFocused();
+  await expect(owned).toBeInViewport();
+  await expect(pay).toBeDisabled();
+  await preview.press('Enter');
+  await review.locator('[data-preview-request]').press('Enter');
+  const excerpt = review.frameLocator('[data-preview-summary] iframe');
+  await expect(excerpt.locator('.book-month-score')).toContainText('이동운');
+  const dimensions = await excerpt.locator('html').evaluate(el=>[el.scrollWidth, el.clientWidth]);
+  expect(dimensions[0]).toBe(dimensions[1]);
+  await review.locator('#purchase-method').dispatchEvent('change');
+  await expect(pay).toBeDisabled();
+  await owned.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-different-person]')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(pay).toBeEnabled();
+  expect(attempts).toEqual([['bundle_money_move',false]]);
+  await pay.press('Enter');
+  await expect(page.locator('.order-recovery a').last()).toHaveAttribute('href','/shop/money/');
+  await expect(page.locator('.order-recovery a').last()).toContainText('990원');
+  await expect(pay).toBeDisabled();
+  expect(attempts).toEqual([['bundle_money_move',false],['bundle_money_move',true]]);
+  const events = await page.evaluate(() => window.steps);
+  expect(events.filter(e => e.name === 'report_preview_ready')).toMatchObject([{ data:{ area:'move' } }]);
+  expect(events.filter(e => e.name === 'checkout_ownership_notice').map(e=>e.data.kind)).toEqual(['similar','partial']);
+  expect(JSON.stringify(events)).not.toMatch(/1993|가상하늘|fortune_[a-f0-9-]{36}/);
+  expect(events.some(e => ['purchase','add_payment_info','order_paid_verified','purchased_report_open'].includes(e.name))).toBe(false);
+  await review.locator('[data-purchase-edit]').click();
+  await page.locator('[data-purchase-submit]').click();
+  await expect(pay).toBeEnabled();
+  await expect(pay).toContainText('990원');
+  await expect(owned).toHaveCount(0);
   expect(sandbox.unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });

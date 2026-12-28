@@ -23,15 +23,24 @@ function syncPersonalArea() {
   const nav = document.querySelector('.tti-personal-next');
   if (!nav || nav.hasAttribute('inert')) return;
   const choices = [...document.querySelectorAll('[data-zodiac-area]')];
-  const chosen = choices.find(link => link.hash === location.hash)
-    || choices.find(link => link.dataset.zodiacArea === nav.dataset.defaultArea);
+  const explicit = choices.find(link => link.hash === location.hash);
+  const chosen = explicit || choices.find(link => link.dataset.zodiacArea === nav.dataset.defaultArea);
   if (!chosen) return;
   const key = chosen.dataset.zodiacArea;
+  const area = nav.querySelector('[data-reading-target="area"]');
+  const overview = nav.querySelector('[data-reading-target="overview"]');
+  if (area && overview) {
+    const primary = explicit ? area : overview;
+    const secondary = explicit ? overview : area;
+    if (nav.firstElementChild !== primary) nav.insertBefore(primary, secondary);
+    primary.classList.replace('sbtn', 'btn');
+    secondary.classList.replace('btn', 'sbtn');
+  }
   for (const link of nav.querySelectorAll('[data-zodiac-handoff]')) {
     const url = new URL(link.href);
     url.searchParams.set('zodiac_area', key);
     if (link.dataset.readingTarget === 'area') {
-      link.textContent = chosen.dataset.personalLabel;
+      link.textContent = chosen.dataset.personalLabel + (explicit ? tr(' · 무료', ' · Free') : '');
       url.hash = 'reading-' + key;
     }
     link.href = url.href;

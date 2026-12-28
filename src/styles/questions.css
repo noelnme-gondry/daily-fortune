@@ -60,7 +60,7 @@
 .q-extra strong { align-self: flex-start; font-size: 14px; color: var(--accent); }
 .q-extra input { width: 19px; height: 19px; flex: none; margin: 0; accent-color: var(--accent); }
 .q-extra img { object-fit: contain; border-radius: 9px; height: 42px; }
-.q-extra a { position: absolute; bottom: 0; right: 0; padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
+.q-extra-row a { position: absolute; bottom: 0; right: 0; padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
 .q-extra output { display: block; padding: 14px; margin-top: 12px; border-radius: 12px; background: var(--sunk); font-size: 15px; font-weight: 700; text-align: right; }
 #purchase-form:has([data-bundle-checkout]:not([hidden])) .q-extra-note { display: none; }
 @media (max-width: 385px) {

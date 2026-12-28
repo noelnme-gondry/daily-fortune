@@ -324,7 +324,9 @@ for (const period of ['today', 'tomorrow']) for (const prefix of ['', '/en']) te
   const date = await offer.getAttribute('data-reading-date-iso');
   await selection.click();
   await expect(page.locator('#zodiac-ox-money')).toBeInViewport();
-  await expect(offer).toHaveText(await selection.getAttribute('data-personal-label'));
+  await expect(offer).toHaveText((await selection.getAttribute('data-personal-label')) + (prefix ? ' · Free' : ' · 무료'));
+  await expect(page.locator('.tti-personal-next a').first()).toHaveAttribute('data-reading-target', 'area');
+  await expect(offer).toHaveClass(/\bbtn\b/);
   await expect(offer).toHaveAttribute('data-zodiac-handoff', 'money');
   await page.reload();
   await expect(offer).toHaveAttribute('data-zodiac-handoff', 'money');

@@ -8,10 +8,12 @@ import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
 import { careerBook } from './career-book.js';
-import { editionBook } from './edition-book.js';
+import { editionBook, editionSummary } from './edition-book.js';
+import { careerMonths } from '../domain/career-score.js';
+import { editionMonths } from '../domain/editions.js';
 import { LABEL } from '../content/career.js';
 import { fortuneProduct, hasBook, bundleExtras } from '../domain/fortune-products.js';
-import { bundleBook, bookExcerpt } from './bundle-book.js';
+import { bundleBook, bookExcerpt, previewChapter } from './bundle-book.js';
 import { tojeongPlain } from '../domain/tojeong-plain.js';
 import { tojeongPremium, lifetimePremium, compatibilityPremium, reportDocument } from './premium-report.js';
 import { annualPassages, lifetimePassages, pairPassages, tojeongPassages, paidPassages } from './reading-passages.js';
@@ -34,7 +36,7 @@ function person(raw, dateOnly, today) {
   if (!['M', 'F'].includes(raw.gender)) throw new PurchaseError('성별을 선택해 주세요.');
   p.gender = raw.gender;
   p.noTime = raw.noTime === true;
-  p.timeMode = raw.timeMode === 'branch' ? 'branch' : 'exact';
+  p.timeMode = !p.noTime && raw.timeMode === 'branch' ? 'branch' : 'exact';
   p.time = null;
   if (!p.noTime && p.timeMode === 'exact') {
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw.time || '')) throw new PurchaseError('태어난 시각을 확인해 주세요.');
@@ -48,59 +50,83 @@ function person(raw, dateOnly, today) {
 }
 const engineInput = p => ({ ...p, time: p.noTime || p.timeMode === 'branch' ? null : p.time, ...(!p.noTime && p.timeMode === 'branch' ? { timeBranch: p.timeBranch } : { timeBranch: undefined }) });
 
-// 계산 엔진을 수정하지 않고 기존 상세 보기와 같은 결과를 한 번 생성한다.
+// 결제 전 유효성 검사와 구매 이력 대조에는 원문 생성이 필요하지 않다.
+export function normalizeReading(input, today) {
+  const product = fortuneProduct(input?.productId);
+  if (!product) throw new PurchaseError('상품을 다시 선택해 주세요.');
+  if (input.privacyConsent !== true) throw new PurchaseError('출생 정보 처리에 동의해 주세요.');
+  if (!Array.isArray(input.people) || input.people.length !== product.people) throw new PurchaseError('상품에 필요한 출생 정보를 모두 입력해 주세요.');
+  const people = input.people.map(p => person(p, product.id === 'tojeong', today));
+  const normalized = { productId: product.id, people, targetYear: null };
+  if (hasBook(product.id)) Object.assign(normalized, bookYears(input, today));
+  if (isEdition(product.id) || bundleExtras(product.id).length) normalized.start = isoDate(today);
+  if (['annual', 'tojeong'].includes(product.id)) normalized.targetYear = input.targetYear;
+  return normalized;
+}
+
+export function bookYears(input, today) {
+  const { targetYear, tojeongYear = targetYear } = input;
+  if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
+  if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
+  return { targetYear, tojeongYear };
+}
+
 export function createFortuneReport(input, today = todayKST()) {
+  return renderReading(normalizeReading(input, today), today, input.previewArea);
+}
+
+export function renderReading(normalized, today, area, previewOnly = false) {
   return withLanguage('ko', () => {
-    const product = fortuneProduct(input?.productId);
-    if (!product) throw new PurchaseError('상품을 다시 선택해 주세요.');
-    if (input.privacyConsent !== true) throw new PurchaseError('출생 정보 처리에 동의해 주세요.');
-    if (!Array.isArray(input.people) || input.people.length !== product.people) throw new PurchaseError('상품에 필요한 출생 정보를 모두 입력해 주세요.');
-    const people = input.people.map(p => person(p, product.id === 'tojeong', today));
+    const product = fortuneProduct(normalized.productId);
+    const { people } = normalized;
     const extras = bundleExtras(product.id);
     if (extras.length) {
-      const base = createFortuneReport({ ...input, productId: 'bundle' }, today);
+      const base = renderReading({ ...normalized, productId: 'bundle' }, today, area, previewOnly);
+      if (previewOnly) return { ...base, product, normalized };
       const through = {};
       const reports = { ...base.reports };
       for (const id of extras) {
-        const edition = createFortuneReport({ ...input, productId: id }, today);
+        const edition = renderReading({ productId: id, people, targetYear: null, start: normalized.start }, today);
         reports[id] = edition.reports.book;
         through[id] = edition.through;
       }
       return { ...base, product, title: base.title + ' + ' + extras.map(id => fortuneProduct(id).name).join(' · '),
-        normalized: { ...base.normalized, productId: product.id, start: isoDate(today) }, through, reports };
+        normalized, through, reports };
     }
     if (isEdition(product.id)) {
       const chart = buildChart(engineInput(people[0]));
       const name = people[0].name || '나';
-      const normalized = { productId: product.id, people, targetYear: null, start: isoDate(today) };
       if (product.id !== 'career') {
+        const title = `${name}의 ${product.name}`;
+        if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0]) };
         const { html, summary, through } = editionBook(product.id, chart, people[0], today);
-        return { product, normalized, title: `${name}의 ${product.name}`, summary, through, reports: { book: html } };
+        return { product, normalized, title, summary, through, reports: { book: html } };
       }
-      const { html, r } = careerBook(chart, people[0], today);
-      const now = r.months[0];
+      const title = `${name}의 직장운 · 옮길까, 남을까`;
+      const book = previewOnly ? null : careerBook(chart, people[0], today);
+      const now = (book?.r.months ?? careerMonths(chart, today, 1))[0];
       const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
-      const through = isoDate(r.months.at(-1).end);
-      return { product, normalized, title: `${name}의 직장운 · 옮길까, 남을까`, summary, through, reports: { book: html } };
+      if (previewOnly) return { product, normalized, title, summary };
+      const through = isoDate(book.r.months.at(-1).end);
+      return { product, normalized, title, summary, through, reports: { book: book.html } };
     }
     if (hasBook(product.id)) {
-      const targetYear = input.targetYear;
-      if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
-      const tojeongYear = input.tojeongYear ?? targetYear;
-      if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
-      // 한 사람의 운세책 한 권: 타고난 나 · 인생 흐름 · 연간 운세 · 토정비결
+      const { targetYear, tojeongYear } = normalized;
       const chart = buildChart(engineInput(people[0]));
-      const tj = calculateTojeong(people[0], tojeongYear);
-      const previewArea = CATS.includes(input.previewArea) ? input.previewArea : undefined;
-      const book = bundleBook({ previewArea, chart, person: people[0], today, targetYear, tojeong: tojeongPlain(tj, readings[tj.code]) });
+      const previewArea = CATS.includes(area) ? area : undefined;
+      const tj = !previewOnly && calculateTojeong(people[0], tojeongYear);
+      const book = previewOnly
+        ? previewChapter(chart, targetYear, previewArea, people[0].name)
+        : bundleBook({ previewArea, chart, person: people[0], today, targetYear,
+          tojeong: tojeongPlain(tj, readings[tj.code]) });
       const peak = previewArea && book.peak;
       const areaPreview = peak && `${targetYear}년 ${peak.name}이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;
-      return { product, normalized: { productId: product.id, people, targetYear, tojeongYear }, title: `${people[0].name || '나'}의 운세책 · ${bookYearLabel(targetYear,tojeongYear)}`, summary: book.summary,
-        ...(peak ? { areaPreview, excerpt: bookExcerpt(book.excerpt) } : {}), reports: { book: book.html } };
+      return { product, normalized, title: `${people[0].name || '나'}의 운세책 · ${bookYearLabel(targetYear,tojeongYear)}`, summary: book.summary,
+        ...(peak ? { areaPreview, excerpt: bookExcerpt(book.excerpt) } : {}), ...(!previewOnly && { reports: { book: book.html } }) };
     }
-    let targetYear = null, title, summary, body, passages;
+    const { targetYear } = normalized;
+    let title, summary, body, passages;
     if (product.id === 'tojeong') {
-      targetYear = input.targetYear;
       if (![today.y, today.y + 1].includes(targetYear)) throw new PurchaseError('올해 또는 내년을 선택해 주세요.');
       const r = calculateTojeong(people[0], targetYear), reading = readings[r.code];
       title = `${people[0].name || '나'}의 ${targetYear}년 토정비결`;
@@ -110,7 +136,6 @@ export function createFortuneReport(input, today = todayKST()) {
     } else {
       const charts = people.map(p => buildChart(engineInput(p)));
       if (product.id === 'annual') {
-        targetYear = input.targetYear;
         if (targetYear !== today.y + 1) throw new PurchaseError('구매 가능한 연도가 바뀌었습니다. 최신 운세 목록을 확인해 주세요.', 409);
         const annual = year(charts[0], targetYear);
         title = `${people[0].name || '나'}의 ${targetYear}년 신년운세`;
@@ -128,11 +153,11 @@ export function createFortuneReport(input, today = todayKST()) {
         const r = compat(charts[0], charts[1], today);
         title = `${josa(people[0].name || '나', '과/와')} ${people[1].name || '상대'}의 궁합`;
         summary = r.headline;
+        if (previewOnly) return { product, normalized, title, summary };
         passages = pairPassages(r, ...charts);
         body = compatibilityPremium(r, charts[0], charts[1], people, today);
       }
     }
-    const normalized = { productId: product.id, people, targetYear };
     const html = reportDocument(title, paidPassages(passages) + body, isoDate(today), product.id);
     return { product, normalized, title, summary, html, passages };
   });

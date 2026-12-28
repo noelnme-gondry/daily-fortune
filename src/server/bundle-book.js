@@ -197,8 +197,10 @@ export function bookExcerpt(card) {
     <style>${BOOK_STYLE}
       html, body { background:var(--paper); }
       .book-month-card { padding:16px; }
-      .book-month-card h4 { font-size:22px; }
-      .book-month-score { white-space:nowrap; }
+      .book-month-card header { margin:-16px -16px 14px; padding:14px 16px; align-items:center; gap:8px; }
+      .book-month-card header > div:first-child { min-width:0; overflow-wrap:anywhere; }
+      .book-month-card h4 { margin:4px 0 0; font-size:clamp(18px,7vw,22px); line-height:1.25; }
+      .book-month-score { flex:none; flex-direction:column; align-items:flex-end; gap:0; white-space:nowrap; }
     </style></head><body>${card}</body></html>`;
 }
 
@@ -291,17 +293,25 @@ function partTojeong(tj, yb, hasTime) {
     + section('tojeong-months', '음력 열두 달', `${monthIndex(tj.months, 'lunar')}<div class="book-months is-wide">${months}</div>`, '4-3');
 }
 
+function chapterFromYear(yb, area, name) {
+  const peak = bookPreview(yb.months, area);
+  return { peak, excerpt: peak ? areaCard(yb, peak, name) : '', summary: DAEUN_TG[yb.tgB].theme };
+}
+
+export function previewChapter(chart, year, area, name) {
+  return chapterFromYear(yearBook(chart, year), area, name);
+}
+
 export function bundleBook({ chart: c, person, today, targetYear, tojeong, previewArea = 'career' }) {
   const profile = natalProfile(c);
   const cycles = lifeCycles(c, today);
   const yb = yearBook(c, targetYear);
-  const peak = bookPreview(yb.months, previewArea);
-  const excerpt = peak ? areaCard(yb, peak, person.name) : '';
+  const { peak, excerpt, summary } = chapterFromYear(yb, previewArea, person.name);
   const name = person.name || '나';
   const body = cover(c, person, profile, targetYear, today, tojeong) + `<nav class="book-jump book-nav" aria-label="운세책 빠른 이동"><a href="#toc">목차</a><a href="#summary">요약</a><a href="#part-1">타고난 나</a><a href="#part-2">인생 흐름</a><a href="#year-months">${targetYear}년 운세</a><a href="#tojeong-months">토정비결</a></nav>` + toc(cycles, yb, tojeong) + summaryPage(c, profile, cycles, yb)
     + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb, c.hasTime)}</div>` : ''}`
     + '<footer class="book-footer"><p class="book-end">좋은 날은<br>미리 비워 두세요.</p><p class="book-end-note">오늘의 운세는 makeyourownday-fortune.com에서 날마다 볼 수 있습니다.</p><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${bookYearLabel(targetYear, tojeong?.year)}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;
-  return { html, title, summary: DAEUN_TG[yb.tgB].theme, profile, cycles, year: yb, peak, excerpt };
+  return { html, title, summary, profile, cycles, year: yb, peak, excerpt };
 }

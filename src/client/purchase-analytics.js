@@ -1,5 +1,5 @@
 import { track } from './analytics.js';
-import { fortuneProduct, purchasePrice, bundleExtras, EDITION_EXTRA } from '../domain/fortune-products.js';
+import { validOrderId, fortuneProduct, purchasePrice, bundleExtras, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { watchPremiumLinks } from './premium-routes.js';
 import { observeView } from './view-tracking.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
@@ -35,7 +35,11 @@ export function trackCheckoutError(productId, stage, errorCode) {
   // 수신한 오류 메시지·입력값·주문번호를 진단 이벤트에 포함하지 않는다.
   const stages = ['configuration', 'input', 'preview', 'order_create', 'sdk_load', 'payment_prepare', 'payment_window', 'payment_return', 'report_load'];
   const codes = ['consent_required', 'invalid_input', 'http_4xx', 'http_5xx', 'request_failed', 'provider_cancelled', 'provider_technical', 'provider_unknown', 'provider_check_required'];
-  if (stages.includes(stage) && codes.includes(errorCode)) track('purchase_error', {
+  if (!stages.includes(stage) || !codes.includes(errorCode)) return;
+  if (errorCode === 'provider_cancelled') track('payment_window_cancel', { checkout_stage: stage });
+  // 기존 시계열을 유지하면서 취소와 기술 실패를 별도 필드로 구분한다.
+  track('purchase_error', {
+    error_kind: errorCode === 'provider_cancelled' ? 'cancel' : stage === 'input' ? 'input' : 'failure',
     commerce_version: '5', checkout_stage: stage, error_code: errorCode, ...(product ? { items: [item(product)] } : {}),
   });
 }
@@ -67,7 +71,7 @@ export function initCommerceLists() {
 export function trackPurchase(order) {
   const product = fortuneProduct(order.productId);
   const quote = purchasePrice(product, order.quantity);
-  if (order.mode !== 'live' || order.status !== 'PAID' || !quote || order.amount !== quote.total || !/^fortune_[a-f0-9-]{36}$/.test(order.id)) return false;
+  if (order.mode !== 'live' || order.status !== 'PAID' || !quote || order.amount !== quote.total || !validOrderId(order.id)) return false;
   const key = `myod:purchase:${order.id}`;
   if (sent.has(key)) return false;
   try { if (localStorage.getItem(key) === 'sent') return false; } catch { /* GA4 transaction_id 중복 방지와 메모리 기록을 사용한다. */ }
