@@ -421,8 +421,13 @@ test('4부 수동 선택 · 새 주문, 만료된 선택, 견본에서 주문서
   await expect(form).not.toHaveAttribute('inert');
   await form.locator('[data-year-options] summary').press('Enter');
   await year.selectOption('2026');
+  // 새 방문 항목이 만들어지자마자 새로고침해도 hashchange 타이밍에 의존하지 않는다.
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => { window.yearAtCheckout = history.state?.tojeongChoice; }, { once: true });
+  });
   await page.locator('[data-start-purchase]').first().press('Enter');
   await expect(page).toHaveURL('/shop/bundle/#report-start');
+  expect(await page.evaluate(() => window.yearAtCheckout)).toBe('2026');
   await reloadYear(null,'2026');
   await fillDaily(page,'가상봄');
   await page.locator('[data-book-chapter=tojeong]').press('Enter');
@@ -849,6 +854,42 @@ for (const prefix of ['', '/en']) test(`궁합 카드와 안내 복귀 · 두 �
   const full=questionSite(baseURL,false,sandbox.now).render(prefix+'/lifetime/').split('id="tool-related"')[1].split('</dialog>')[0];
   expect(full).toContain(`href="${prefix}/compatibility/"`);
   expect(full).not.toContain('PDF');
+  expect(sandbox.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('오늘 월 미리보기 · 진입 직후 키보드로 고른 달에서 분야 본문으로 초점을 빼앗지 않는다', async ({page, baseURL}) => {
+  const sandbox = { ...sandboxConfig(), now: Date.UTC(2026, 11, 26, 3) };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(stamp => { Date.now = () => stamp; }, sandbox.now);
+  const errors = await openQuestionSite(page, baseURL, '/today/', sandbox);
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true');
+  await fillDaily(page, '가상초록');
+  await page.locator('#save-device').uncheck();
+  await page.locator('#tool-form [type=submit]').press('Enter');
+  await expect(page.locator('#month-offer')).toBeVisible();
+  await page.goto('/');
+  await page.goto('/today/#reading-love');
+  await expect(page.locator('#reading-love')).toBeFocused();
+
+  // 진입 위치를 맞추는 첫 프레임 전에 월 버튼으로 이동한 순서를 고정한다.
+  await page.addInitScript(() => {
+    const observer = new window.MutationObserver(() => {
+      const month = document.querySelector('#tool[data-ready=true] #month-offer [data-month="9"]');
+      if (!month) return;
+      observer.disconnect();
+      month.focus();
+      requestAnimationFrame(() => requestAnimationFrame(() => { window.monthFrameDone = true; }));
+    });
+    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.monthFrameDone);
+  const september = page.locator('#month-offer [data-month="9"]');
+  await expect(september).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(september).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#month-offer .month-lock a')).toContainText('990원');
   expect(sandbox.unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });

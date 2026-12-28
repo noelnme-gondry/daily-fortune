@@ -692,6 +692,11 @@ export async function mount(root) {
     if (restoredResult && publicReading?.contains(publicTarget)) {
       requestAnimationFrame(() => publicTarget.scrollIntoView({ block: 'start' }));
     } else if (restoredResult && entryPoint === 'today' && originEntry === 'home') focusResult();
-    if (!annualReturn && location.hash.startsWith('#reading-')) requestAnimationFrame(() => syncReadingNavigation(out, location.hash, true));
+    const entryHash = location.hash;
+    if (!annualReturn && entryHash.startsWith('#reading-')) requestAnimationFrame(() => {
+      // 첫 프레임 전에 키보드로 다른 곳을 선택했다면 그 위치를 유지한다.
+      if (location.hash !== entryHash || (document.activeElement !== document.body && document.activeElement !== publicTarget)) return;
+      syncReadingNavigation(out, entryHash, true);
+    });
   }
 }

@@ -100,7 +100,8 @@ function mountZodiac(card) {
   const closed = wire(card, reason => { shown = false; hide(); closed(reason); });
   function place() {
     frame = 0;
-    if (!shown) return;
+    // 같은 탭의 노출 이력은 남더라도, 새 본문을 읽기 전에는 예약된 배치도 건너뛴다.
+    if (!shown || card.hidden) return;
     const box = card.getBoundingClientRect();
     const covered = [...document.querySelectorAll(protectedContent)].some(node => {
       const rect = node.getBoundingClientRect();
@@ -110,7 +111,7 @@ function mountZodiac(card) {
     card.toggleAttribute('data-suspended', !card.contains(document.activeElement) && (covered || typing));
     document.documentElement.style.setProperty('--book-mini-inset', Math.ceil(window.innerHeight - box.top + 12) + 'px');
   }
-  const schedule = () => { if (shown && !frame) frame = window.requestAnimationFrame(place); };
+  const schedule = () => { if (shown && !card.hidden && !frame) frame = window.requestAnimationFrame(place); };
   function show() {
     if (!shown && !admit('zodiac')) return;
     shown = true;

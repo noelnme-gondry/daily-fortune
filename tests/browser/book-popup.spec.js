@@ -135,10 +135,18 @@ test('띠별 화면 안에서 이동하면 접었다가 새 본문 끝에서 다
   await ready(page);
   await readTo(page);
   await expect(page.locator(mini)).toBeVisible();
-  await page.locator('.tti-nav a[href="/tti/today/"]').evaluate(el => el.click());
+  await page.locator('.tti-nav a[href="/tti/today/"]').click();
   await expect(page).toHaveURL(/\/tti\/today\/$/);
   await expect(page.locator('h1')).toContainText('오늘');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  // 이전 카드가 접힌 동안 스크롤·리사이즈가 일어나도 빈 카드 높이를 하단 여백으로 잡지 않는다.
+  const inset = await page.evaluate(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    window.dispatchEvent(new window.Event('resize'));
+    await new Promise(done => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
+    return document.documentElement.style.getPropertyValue('--book-mini-inset');
+  });
+  await expect(page.locator(mini)).toBeHidden();
+  expect(inset).toBe('');
   await readTo(page);
   await expect(page.locator(mini)).toBeVisible();
   expect(await hits(page, 'view_promotion')).toHaveLength(1);
