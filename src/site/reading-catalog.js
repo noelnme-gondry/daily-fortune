@@ -1,4 +1,4 @@
-import { editions, editionIds, isEdition } from '../content/editions.js';
+import { editionIds, isEdition } from '../content/editions.js';
 import { bundleId, fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { publicSamplePassages, sampleBirths } from './product-samples.js';
@@ -10,13 +10,10 @@ import { esc } from './util.js';
 import { stories, cover } from './reading-presentation.js';
 
 function excerpt(id, today) {
-  const story = stories[id];
   if (isEdition(id)) {
     const [flow, note] = editionSheets(id, today);
-    const example = editions[id].cases?.[story.example ?? 0];
-    const text = example ? `<p>${esc(example[1])}</p><blockquote>${esc(example[2])}</blockquote>` : note[1];
     return `<small>${editionSampleLabel}</small><section class="print-flow">${flow[1]}</section>
-      <h3>${esc(story.sample)}</h3>${text}`;
+      ${note[1]}`;
   }
   const product = id === 'bundle' ? 'annual' : id;
   const passage = publicSamplePassages(product, today)[0];

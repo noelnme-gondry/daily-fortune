@@ -1,5 +1,6 @@
 // 토정비결 쉬운 풀이: 괘의 옛 해설에서 길흉의 방향과 다루는 주제만 뽑고, 문장은 이 사이트의 말로 새로 쓴다.
 // 옛 해설 문장을 그대로 옮기지 않는다. 한문 사자 구절(원구절)과 괘 번호·계산식만 원래 형태로 보여 준다.
+import { sourceConditions } from '../content/tojeong-conditions.js';
 import { READINGS } from '../content/tojeong-readings.js';
 
 // 부정어가 붙어 오히려 좋은 뜻이 되는 표현 (근심이 사라지고, 재앙이 물러가고 …)
@@ -53,7 +54,7 @@ const ADVICE = {
     '아껴 둔 아이디어가 있다면 작은 시도부터 사람들에게 보여 주세요.',
     '좋은 제안을 받았다면 내가 원하는 조건도 함께 이야기해 보세요.',
     '공들인 일이 있다면 결과를 기다리기만 하지 말고 먼저 소식을 물어보세요.',
-    '손에 익은 일에서 한 단계 더 해 보고 싶은 부분을 골라 보세요.',
+    '이미 손에 익은 일이라면 그동안 미뤄 온 부분까지 손이 닿겠습니다.',
     '뜻이 맞는 사람과 함께라면 혼자서 엄두가 안 났던 일도 작게 시작해 보세요.',
     '순조롭게 끝난 일은 어떤 준비가 도움이 됐는지 남겨 두세요.',
     '오래 고민해 온 선택이라면 마음이 기운 쪽을 직접 경험해 보세요.'],
@@ -124,7 +125,14 @@ const clues=[
 function chooseTip(pool, source, allowed) {
   const matches=clues.filter(([re])=>re.test(source));
   const fit=t=>matches.filter(([,re])=>re.test(t)).length;
-  return pool.filter(allowed).sort((x,y)=>fit(y)-fit(x))[0];
+  const eligible = pool.filter(allowed);
+  const best = Math.max(...eligible.map(fit));
+  const choices = eligible.filter(line=>fit(line)===best);
+  // 맞는 단서가 없으면 문장의 위치가 아닌 원문에 담긴 흐름을 본다.
+  if (choices.length<2) return choices[0];
+  const cluesInOrder = source.match(/재물|도움|지인|사업|가정|몸|길|재수|먼|흉|일|성취|조심|막히|걱정|평안|기쁨|귀인|구설|해결|고생|이동|계획|사람|경사|시비|소원|손재|가까|어려|운수|복|이롭|도난|분쟁/g) ?? [];
+  const tie = cluesInOrder.reduce((n,clue)=>(n*31+clue.charCodeAt(0))>>>0,0);
+  return choices[tie%choices.length];
 }
 // Keep the source of help, conditions and precautions separate. A negative
 // clause cannot establish a windfall; a conditional loss is not a prediction.
@@ -249,7 +257,8 @@ function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
     '서로 원하는 일과 부담스러운 일을 한 가지씩 물어보세요.');
   const fits = t => !usedAdvice.has(t) && !otherReadings.has([...lines, t].join(' '));
   const key=(tone==='good'?a.clauses.good:a.clauses.low).join(' ');
-  const tip = (practice && lines.includes(detail) && fits(practice) && practice) || chooseTip(guidance, key, fits) || chooseTip(ADVICE[tone], key, fits)
+  const specific = sourceConditions(text,goodThemes[0]?.key,badThemes[0]?.key).find(fits);
+  const tip = (practice && lines.includes(detail) && fits(practice) && practice) || specific || chooseTip(guidance, key, fits) || chooseTip(ADVICE[tone], key, fits)
     || chooseTip(ADVICE[tone], key, t => !usedAdvice.has(t));
   otherReadings.add([...lines, tip].join(' '));
   usedAdvice.add(tip);

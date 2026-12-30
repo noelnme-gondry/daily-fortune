@@ -284,8 +284,11 @@ export function ttiCompat(a, b, usedPractices) {
   const e = elRel(BR_EL[a], BR_EL[b]);
   const base = { '합': 90, '삼합': 86, '같음': 70, '없음': 72, '충': 46, '원진': 48, '형': 53, '해': 58, '파': 60 }[rel];
   const adj = [0, 3, -2, -2, 3][e];
+  // 합충이 없는 경우에만 오행의 실제 방향으로 풀이 주제를 좁힌다.
+  const neutral = e===0 ? ['social-roles','social-credit'] :
+    e===1 || e===4 ? ['social-credit','social-request'] : ['social-boundary','social-reply'];
   const topic = { '충': 'social-agreement', '형': 'social-roles', '원진': 'social-reply', '해': 'social-boundary', '파': 'social-request' }[rel]
-    || (rel === '없음' ? ['social-request', 'social-reply', 'social-boundary'] : ['social-credit', 'social-roles', 'social-agreement']);
+    || (rel === '없음' ? neutral : ['social-credit', 'social-roles', 'social-agreement']);
   const practice = periodPractice(topic, [Math.min(a, b), Math.max(a, b), rel].join('|'), usedPractices);
   const source = e === 3 || e === 4 ? b : a;
   const target = source === a ? b : a;

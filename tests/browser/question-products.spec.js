@@ -2126,6 +2126,100 @@ const sandboxConfig = () => ({
   unexpected: [],
 });
 
+for (const [width, height] of [[320,568], [390,844], [1169,824], [1440,900]]) {
+  test.describe('개인 일간 풀이 ' + width, () => {
+    const mobile = width < 600;
+    test.use({ viewport: {width,height}, hasTouch: mobile, reducedMotion: 'reduce' });
+    test('총운과 일곱 분야는 제자리에서 바뀌고 무료 미리보기는 같은 대상과 가격으로 열린다', async ({page,baseURL}) => {
+      const sandbox = sandboxConfig();
+      await page.addInitScript(() => {
+        window.readingEvents = [];
+        window.gtag = (op, name, params) => {
+          if (op === 'event') window.readingEvents.push({name,params});
+        };
+      });
+      const errors = await openQuestionSite(page, baseURL, '/today/', sandbox);
+      await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
+      await fillDaily(page,'가상봄');
+      await page.locator('#tool-form [type=submit]').click();
+      const picks = page.locator('.seven-picks');
+      const rows = page.locator('.seven-readings > article:visible');
+      await expect(picks.locator('a')).toHaveCount(8);
+      await expect(page.locator('.letter-date [data-period-link]')).toHaveCount(5);
+      await page.evaluate(() => document.fonts.ready);
+      const position = () => picks.evaluate(n => [window.scrollY, n.getBoundingClientRect().top]);
+      const choose = async key => {
+        const link = picks.locator('[href="#reading-' + key + '"]');
+        const before = await position();
+        if (mobile) await link.tap();
+        else await link.click();
+        await expect(link).toHaveAttribute('aria-current','location');
+        await expect(picks.locator('[aria-current]')).toHaveCount(1);
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toHaveId(await link.getAttribute('aria-controls'));
+        await expect(rows.locator('.daily-cat-head h3')).toHaveText(await link.locator('b').innerText());
+        await expect(rows.locator('.daily-cat-head .num')).toHaveText(await link.locator('strong').innerText());
+        await expect(page.locator('[data-period-link]').first()).toHaveAttribute('href','/today/#reading-' + key);
+        expect(await position()).toEqual(before);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        if (!mobile) {
+          const rect = await page.locator('#reading-summary').boundingBox();
+          const right = await rows.boundingBox();
+          const bottom = await page.locator('.daily-tools').boundingBox();
+          expect(right.y).toBe(rect.y);
+          expect(Math.abs(right.width - rect.width)).toBeLessThan(1);
+          expect(Math.abs(right.y + right.height - bottom.y - bottom.height)).toBeLessThan(1);
+        }
+      };
+      for (const key of ['summary',...editionIds,'summary','summary','money']) await choose(key);
+      await page.goBack();
+      await expect(rows).toHaveId('daily-overall');
+      await expect(rows.locator('.lucky')).toBeVisible();
+      await page.goForward();
+      await expect(rows).toHaveId('reading-money');
+      await page.selectOption('[data-reading-size]','large');
+      const overall = picks.locator('[href="#reading-summary"]');
+      await overall.press('Enter');
+      await expect(overall).toBeFocused();
+      await expect(rows).toHaveId('daily-overall');
+      await expect(page.locator('.daily-overall [data-overall-basis]')).toBeVisible();
+      const link = picks.locator('[href="#reading-love"]');
+      await link.press('Enter');
+      await expect(link).toBeFocused();
+      await expect(rows).toHaveId('reading-love');
+      const preview = rows.locator('[data-question-link=love]');
+      await expect(preview).toContainText('무료');
+      await expect(rows.locator('[data-question-area]')).toContainText('24개월 PDF 990원');
+      await expect(page.locator('#month-offer')).toHaveAttribute('data-reading-offer','love');
+      await preview.press('Enter');
+      await expect(page).toHaveURL(baseURL + '/shop/love/#report-start');
+      await expect.poll(() => page.evaluate(() => window.readingEvents.filter(e => e.name === 'premium_entry').map(e => e.params.content_group))).toEqual(['/today/|question_love|love']);
+      await expect(page.locator('#a-y')).toHaveValue('1993');
+      const submit = page.locator('[data-purchase-submit]');
+      // 자동 스크롤을 하는 click/press 전에 실제 도착 위치부터 확인한다.
+      await expect(page.locator('[data-person-caption]')).toBeInViewport();
+      await expect(submit).toBeInViewport({ratio:1});
+      expect(await submit.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+      })).toBe(true);
+      await submit.press('Enter');
+      const periods = page.locator('[data-question-preview] table');
+      await expect(periods.getByRole('rowheader')).toHaveText(['만남','깊어지기']);
+      await expect(periods.getByRole('cell')).toHaveCount(4);
+      await expect(periods.getByRole('columnheader')).toHaveCount(3);
+      expect(await periods.evaluate(table=>table.scrollWidth<=table.clientWidth+1)).toBe(true);
+      await expect(page.locator('[data-question-preview]')).toContainText('깊어지기');
+      await expect(page.locator('[data-purchase-pay]')).toContainText('990원');
+      await expect(page.locator('[data-purchase-details]')).toContainText('가상봄');
+      const events = await page.evaluate(() => JSON.stringify(window.readingEvents));
+      expect(events).not.toMatch(/가상봄|1993/);
+      expect(sandbox.unexpected).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
 test.describe('운영 V2 · 작은 화면과 계산기 준비', () => {
   test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 

@@ -2,7 +2,8 @@ import { tr, isEnglish } from '../i18n/runtime.js';
 import { term, elementName } from '../i18n/terms.js';
 // 평생 운세: 원국 해석 + 대운 흐름 + 앞으로 15년의 주요 시기.
 import T from '../content/text.js';
-import { DAY_MASTER, STRENGTH, GYEOK, WEALTH, SPOUSE_PALACE, HEALTH } from '../content/book-text.js';
+import { workReading, elementReading } from '../domain/natal-context.js';
+import { DAY_MASTER, STRENGTH, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
 import { EL_H, BR_MAIN, tenGod, branchRels, pillarLabel, josa } from './core.js';
 import { yearPillar } from './calendar.js';
 import { daeunAt } from './chart.js';
@@ -120,11 +121,11 @@ export function lifetime(c, today) {
       elements: { counts: c.counts, excess: excess.map((e) => T.element[e].excess), lack: lack.map((e) => T.element[e].lack) },
       strength: { label: term(c.strengthLabel), ratio: c.ratio, text: STRENGTH[c.strengthLabel].text },
       roles: c.roles,
-      persona: T.groupPersona[domGroup],
+      persona: workReading(c.groupW,T.groupPersona[domGroup]),
       career: { jobs: `${GYEOK[c.structure.gyeok.name].jobs} (${c.structure.gyeok.name}), ${careerG.jobs}`, note: GYEOK[c.structure.gyeok.name].text, industry: T.elementIndustry[c.roles.yong] },
       wealth: wealthKeys.map(k => WEALTH[k]),
       love: loveKo,
-      health: [`가장 약한 기운은 ${elementName(weakEl)}(${EL_H[weakEl]})입니다. 전통적으로 ${josa(HEALTH[weakEl], '이/가')} 약해지기 쉬운 곳으로 봅니다. 정기 검진을 챙기세요.`, `가장 강한 기운은 ${elementName(strongEl)}(${EL_H[strongEl]})입니다. 기운이 넘치는 ${HEALTH[strongEl]} 쪽도 무리하지 마세요.`, '사주로 보는 건강은 전통적인 경향이며 건강 상태를 판단하지 않습니다. 실제 건강은 병원 진단으로 확인하세요.'],
+      health: elementReading(elementName(weakEl),elementName(strongEl)),
       daeun, events,
     };
   }

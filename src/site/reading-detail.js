@@ -41,7 +41,7 @@ export function readingDetail(p, ctx, checkout) {
   const { title, year } = bookPromotion(ctx.today);
   const story = stories[id];
   const headline = book ? title : guide?.title || story.headline.join(' ');
-  const promise = book ? story.copy + ` 강화판은 한 권에 ${EDITION_EXTRA}원씩 추가할 수 있어요.` : story.copy;
+  const promise = book ? story.copy + ` 강화판은 한 권에 ${EDITION_EXTRA}원씩 추가할 수 있어요.` : story.detail ?? story.copy;
   const action = guide ? '내 생일로 무료 미리보기' : book ? '내 운세책 주문하기' : '두 사람 생일 넣기';
   const sample = book ? bookContents(p, ctx.today) : guide ? questionSamples(p, ctx.today) : compatibilitySamples(ctx.today);
   return `<div class="rd-page" data-cover="${id}" data-fortune-product="${id}" data-start="${ctx.todayISO}"${book ? ` data-reading-year="${year}"` : ''}>

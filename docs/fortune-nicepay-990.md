@@ -29,7 +29,7 @@
 
 개발 서버는 `node --env-file=.env node_modules/vite/bin/vite.js --host 127.0.0.1`로 환경 파일을 명시할 수 있다. 운영 변수는 Railway에 설정한다. `DATABASE_URL`이 있으면 Postgres를 사용하며, 잘못된 URL이나 DB 장애가 있어도 파일 저장으로 우회하지 않는다. 주문 생성·승인·조회에는 DB 세션 잠금을 사용하고, 승인 직전 거래번호를 즉시 커밋해 프로세스 재시작에도 보존한다. 운세 파일은 구매 시점 원문을 DB에 저장한다.
 
-첫 주문 저장소 확인 때 `fortune_commerce.orders` 전용 스키마·테이블과 인덱스를 멱등적으로 만든다. 같은 DB 안의 Library 기존 테이블을 변경하지 않는다. DB 연결 계정에는 해당 스키마를 만들 수 있는 권한이 필요하다. 출생 정보가 포함되므로 DB 접속·백업 권한을 제한한다. DB를 사용하는 Fortune 앱에는 별도 파일 볼륨이 필요하지 않다.
+첫 주문 저장소 확인 때 `fortune_commerce.orders` 전용 스키마·테이블과 인덱스를 멱등적으로 만든다. 같은 DB 안의 다른 서비스가 쓰는 기존 테이블을 변경하지 않는다. DB 연결 계정에는 해당 스키마를 만들 수 있는 권한이 필요하다. 출생 정보가 포함되므로 DB 접속·백업 권한을 제한한다. DB를 사용하는 Fortune 앱에는 별도 파일 볼륨이 필요하지 않다.
 
 이전 파일 저장 방식은 `DATABASE_URL`을 설정하지 않고 `FORTUNE_ORDERS_DIR`을 지정했을 때만 유지된다. 기존 파일을 삭제하거나 자동 이관하지 않는다. 파일 주문이 실제로 있는 배포를 전환한다면 먼저 원본 백업·DB 이관 검증이 필요하다. DB에서 발생한 새 주문은 URL을 제거한다고 파일 저장소로 복사되지 않으므로, 되돌릴 때도 DB와 주문 데이터를 보존한다.
 
@@ -37,7 +37,7 @@
 
 ### Railway 적용 순서
 
-1. Fortune와 같은 Railway 프로젝트에 Postgres 서비스를 준비한다. Fortune 앱 서비스 Variables에 `DATABASE_URL=${{Postgres.DATABASE_URL}}`을 연결한다. DB 서비스 이름이 다르면 실제 이름으로 참조한다. 다른 프로젝트의 MKT_Library 연결 그림만으로 Fortune 연결이 완료되지는 않는다.
+1. Fortune와 같은 Railway 프로젝트에 Postgres 서비스를 준비한다. Fortune 앱 서비스 Variables에 `DATABASE_URL=${{Postgres.DATABASE_URL}}`을 연결한다. DB 서비스 이름이 다르면 실제 이름으로 참조한다. Fortune 앱에서 실제 DB 연결을 확인한다.
 2. `SITE_URL=https://makeyourownday-fortune.com`, 같은 샌드박스 상점의 `NICEPAY_CLIENT_ID`와 `NICEPAY_SECRET_KEY`, `NICEPAY_MODE=sandbox`, `NICEPAY_APPROVAL_MODEL=server`, `NICEPAY_METHODS=card,naverpayCard,kakaopay,samsungpayCard,bank`, `PAYMENTS_PROVIDER=nicepay`, `PAYMENTS_LIVE_ENABLED=false`, `FORTUNE_PAID_READINGS=1`을 설정하고 배포한다. 기존 `NICEPAY_CLIENT_KEY`는 `NICEPAY_CLIENT_ID`로 맞춘다.
 3. `/healthz` 응답과 `/api/commerce/config`의 `enabled: true`, `mode: sandbox`를 확인한다. `/shop/`에서 PC·모바일 테스트 결제, 취소, 주문 재조회와 다운로드를 검증한다.
 4. 실제 판매를 열 때 운영 상점 키로 교체하고 `NICEPAY_MODE=live`, `PAYMENTS_LIVE_ENABLED=true`, `FORTUNE_PAID_READINGS=1`을 설정한 뒤 다시 배포한다. 이미 `FORTUNE_PAID_READINGS=0`을 설정한 서비스는 `1`로 변경하거나 변수를 제거해야 한다.

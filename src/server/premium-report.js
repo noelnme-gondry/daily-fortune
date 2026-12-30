@@ -1,5 +1,5 @@
 import { READINGS as readings } from '../content/tojeong-readings.js';
-import { dialogue, dialogueKeys } from '../content/partner-dialogue.js';
+import { partnerReading, tendencies } from '../content/partner-reading.js';
 import { readFileSync } from 'node:fs';
 import { READING_CHAPTERS, READING_TOPICS, topicEvidence, monthPractices, readingSentences, ELEMENT_PRACTICE, TEN_GOD_PRACTICE, COMPAT_PRACTICE } from '../domain/premium-reading.js';
 import { lifeEventDetails } from '../domain/life-event-detail.js';
@@ -97,23 +97,14 @@ export function lifetimePremium(r, c, person, today) {
     + closingView('lifetime', [{ basis: `내 성향에서 다듬을 점: ${dm.weaknesses.join(', ')}`, action: dm.advice }, { basis: `균형을 살펴볼 주제: ${balance.focus}`, action: balance.question }]);
 }
 
-const practicePrompts = {
-  talk: ['서운했던 말 한마디를 골라, 말한 쪽의 의도와 들은 쪽이 받아들인 뜻을 차례로 얘기해 보세요.', '그때 어떤 말을 먼저 들었으면 안심이 됐을까요?'],
-  love: ['각자 최근에 마음을 알아줬다고 느낀 순간을 하나씩 떠올려 보세요. 상대가 예상한 장면과 같은지도 물어보세요.', '다음에 다시 해 줬으면 하는 표현은 무엇인가요?'],
-  money: ['함께 쓰는 비용 하나를 골라 누가 먼저 내고 어떻게 나눌지 정해 보세요.', '어느 정도 지출부터 미리 의논하면 두 사람 모두 편할까요?'],
-  family: ['다가오는 가족 일정을 놓고 꼭 함께할 자리와 각자 다녀와도 편한 자리를 나눠 보세요.', '일정이 겹치면 누구에게 어떻게 알릴까요?'],
-  personality: ['둘이 쉬는 하루를 각자 그려 보세요. 함께 보내고 싶은 시간과 혼자 있고 싶은 시간을 맞춰 보세요.', '상대에게 맞추면서도 꼭 지키고 싶은 습관은 무엇인가요?'],
-};
-
-// Each partner gets a concrete part in the conversation. Count only the
-// pillars present in the chart, and do not infer traits from missing time.
+// 시각 미입력 시에는 실제 드러난 십신만 비교한다.
 const roleByTopic = {
   personality: ['비견', '겁재'], love: ['정인', '상관'], talk: ['식신', '편인'],
   money: ['편재', '정재'], family: ['정관', '편관'],
 };
 function conversation(chart, partner, focus, prior) {
   const related=focus.flatMap(cat=>roleByTopic[cat.key]);
-  const options=dialogueKeys.filter(key=>chart.tenGodCount[key]>0).map(key=>({
+  const options=Object.keys(tendencies).filter(key=>chart.tenGodCount[key]>0).map(key=>({
     key,related:related.includes(key),count:chart.tenGodCount[key],
     gap:chart.tenGodCount[key]-(partner.tenGodCount[key]||0),
   })).sort((a,b)=>b.related-a.related || b.count-a.count || b.gap-a.gap ||
@@ -136,28 +127,11 @@ export function pairIssue(a,b,areas) {
   return {field,first,second,gap:weight(a)-weight(b),spread:Math.max(...areas.map(x=>x.score))-low,
     elements:distance===0?'same':distance===2 || distance===3?'tension':'support'};
 }
-function partnerPrompt(chart,name,issue,other,scene,reply,partner,strength) {
-  const key=issue?.key;
-  if (!key || !other) return '';
-  const prompt=dialogue(key,other,scene,chart.roles.yong,reply,partner.roles.yong,issue);
-  // Bring a demonstrated relative strength into the exercise. With a tie
-  // there is no single basis for choosing one approach.
-  const lens={
-    personality:['각자 원하는 방식을 먼저 정한 뒤','서로 다른 점을 하나 인정하고'],
-    love:['고마웠던 순간을 떠올리며','상대가 반가워할 표현을 골라'],
-    talk:['서로의 말을 한 번씩 요약한 뒤','들은 내용을 내 말로 확인하고'],
-    money:['함께 쓸 수 있는 시간을 예산처럼 나눠 보고','시간과 비용을 나눠 적은 뒤'],
-    family:['가까운 사람을 챙기는 방법을 떠올리며','서로 맡을 수 있는 일을 나눠 보고'],
-  };
-  const start=lens[strength]?.[Number(reply)];
-  return p(name+' · '+key+' — '+(start ? start+' 답하기 · ' : '')+prompt);
-}
-
 export function compatibilityPremium(r, a, b, people, today) {
   const reasons = compatReasons(a, b);
   // 추천 탐색용 근거의 호칭을 실제 구매 대상 이름으로 바꾼다. 계산값은 그대로 둔다.
   const reasonText = text => text.replaceAll('기준 인물', r.nameA).replaceAll('추천 사주', `${r.nameB}의 사주`).replaceAll('기준 ', `${r.nameA} `).replaceAll('추천 ', `${r.nameB} `).replaceAll('기준 사주', `${r.nameA}의 사주`);
-  const areas = r.cats.map(cat => { const guide = COMPAT_PRACTICE[cat.key]; return `<article class="reading-topic"><div class="reading-score-head"><h3>${cat.name} 궁합</h3><p><strong>${cat.score}</strong>점</p></div>${p(guide.meaning)}<dl class="reading-terms"><div><dt>두 사람의 계산 근거</dt><dd>${reasons[cat.key].map(reasonText).map(p).join('')}</dd></div></dl>${exercise(guide.agreement, guide.question)}</article>`; }).join('');
+  const areas = r.cats.map(cat => { const guide = COMPAT_PRACTICE[cat.key]; return `<article class="reading-topic"><div class="reading-score-head"><h3>${cat.name} 궁합</h3><p><strong>${cat.score}</strong>점</p></div>${p(guide.meaning)}<dl class="reading-terms"><div><dt>두 사람의 계산 근거</dt><dd>${reasons[cat.key].map(reasonText).map(p).join('')}</dd></div></dl>${p(cat.score<60 ? guide.caution : guide.agreement)}</article>`; }).join('');
   const positives = items => items.filter(item => Number.isFinite(item.signal) && item.signal > 0);
   const marriage = positives(r.events.marriageYears), child = positives(r.events.childYears);
   const eventList = items => items.length ? items.map(item => `<div class="reading-year"><h4>${item.y}년 · ${pillarLabel(item.pillar)}</h4>${p(item.why)}</div>`).join('') : p('비교 기간에 선정 기준을 넘는 신호가 없습니다. 실제 결혼·출산의 가능성이나 결과를 뜻하지 않습니다.');
@@ -170,14 +144,12 @@ export function compatibilityPremium(r, a, b, people, today) {
     : `둘이 상대적으로 편한 부분은 ${upper.map(x=>x.name).join('·')}(${strongest}점), 조금 더 대화해 볼 부분은 ${lower.map(x=>x.name).join('·')}(${minimum}점)이에요.`;
   const issue=pairIssue(a,b,r.cats);
   const {first:issueA,second:issueB}=issue;
-  const first=issueA?.key,second=issueB?.key;
-  const scene=issue.field;
-  const situation=issueA?.gap>0 && issueA.secondary ? issueA.secondary : issueB?.secondary ?? second;
-  const replyScene=scene;
-  const strength=upper.length===1 && strongest>=60 ? upper[0].key : null;
-  const prompts = lower.map(x => exercise(...practicePrompts[x.key])).join('') +
-    '<h3>각자 한마디씩</h3>' + p('각자의 사주에 있는 십신 중 대화할 분야와 관련된 것을 먼저 살피고, 나온 횟수와 두 사람의 차이를 함께 봤어요.') +
-    partnerPrompt(a,r.nameA,{...issueA,situation,fieldGap:issue.gap,elements:issue.elements},second,scene,false,b,strength) + partnerPrompt(b,r.nameB,{...issueB,situation,fieldGap:-issue.gap,elements:issue.elements},first,replyScene,true,a,strength);
+  const prompts = '<h3>같은 상황을 다르게 받아들이는 이유</h3>' +
+    [[issueA,r.nameA],[issueB,r.nameB]].map(([part,name])=>{
+      if (!part) return '';
+      const detail = partnerReading(issue.field,part,part===issueA?issueB:issueA);
+      return p(name+' · '+part.key+' — '+detail);
+    }).join('');
   const moneyYears = r.events.moneyYears.map(x => x.y + '년').join('·');
   const spendingPlan = r.events.moneyYears.map(({y}) => {
     const [left, right] = [a,b].map(c => yearOverview(c,y).cats.find(x => x.key === 'money').score);
@@ -196,7 +168,7 @@ export function compatibilityPremium(r, a, b, people, today) {
     : `두 사람의 금전운 평균이 상대적으로 높은 해는 ${moneyYears}이에요. 두 사람이 함께 세운 계획에 필요한 준비 기간을 거꾸로 짚어 보세요.`;
   const lowest = lower.map(cat => ({
     basis: `${cat.name} ${cat.score}점 · 다섯 분야 중 가장 낮은 점수`,
-    action: COMPAT_PRACTICE[cat.key].question,
+    action: COMPAT_PRACTICE[cat.key].caution,
   }));
   return chapter('compatibility', 'together', `<div class="reading-score-head"><p class="reading-intro">${esc(r.headline)}</p><p><strong>${r.total}</strong>점</p></div>${r.lines.map(p).join('')}<div class="reading-duo">${[a, b].map((c, i) => `<article><h3>${esc(people[i].name || (i ? '상대' : '나'))}의 기본 성향</h3>${p(T.dayMaster[c.dm].summary)}${p(T.dayMaster[c.dm].advice)}</article>`).join('')}</div><p class="hint">종합과 분야별 점수는 원국 관계를 해석한 값이며 관계 만족도나 결혼 성공 확률이 아닙니다.</p>`)
     + chapter('compatibility', 'areas', areas)

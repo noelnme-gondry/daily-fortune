@@ -1,4 +1,4 @@
--- Fortune 전용 확장 스키마. 기존 Library 테이블·파일을 변경하지 않는다.
+-- Fortune 전용 확장 스키마. 다른 서비스의 기존 테이블·파일을 변경하지 않는다.
 CREATE SCHEMA IF NOT EXISTS fortune_commerce;
 CREATE TABLE IF NOT EXISTS fortune_commerce.orders (
   id TEXT PRIMARY KEY CHECK (id ~ '^fortune_[a-f0-9-]{36}$'),

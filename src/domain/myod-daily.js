@@ -1,8 +1,10 @@
+import { orderPractice } from './judgment.js';
+import { selectPractice, selectReading } from './reading-plan.js';
 import { repeatedOpening } from './reading-openings.js';
 import { dailyPurpose } from './daily-purpose.js';
 import { responses, reserveChecks } from '../content/daily-response.js';
 import { interpretation, constrain } from './interpretation.js';
-import { goalLinks } from '../content/daily-links.js';
+import { extraPractices, goalLinks } from '../content/daily-links.js';
 import { decisionsFor, describeDecision, offsetEffect } from '../content/driver-decisions.js';
 import { bestEligible, decide, decisionKey, mechanism } from './reading-decision.js';
 import { driverImpact } from '../content/driver-impact.js';
@@ -370,7 +372,7 @@ export function chooseDailyStory(a, recent, _identity, upcoming = [], record) {
     const age=upcoming.some(s=>s.id===x.id)?0:last?a.cycle-last.cycle:29;
     return {x,seen,age,tie:focus?.includes(x.id)?-focus.indexOf(x.id):hash(x.id+'|'+basis)};
   });
-  const chosen=ranked.sort((a,b)=>Number(a.age<=14)-Number(b.age<=14) || a.seen-b.seen || b.age-a.age || b.tie-a.tie)[0].x;
+  const chosen=selectReading(ranked.map(row=>({...row,fit:1})),{recent:14}).x;
   const useShared=sharedCost && chosen.id==='모임';
   record?.({decision,selection:{eligible:options.length,top:top.length,fit:top[0].fit,variant:useShared?'sharedCostWithIncome':chosen.id}});
   return useShared ? {...chosen,...sharedCostWithIncome} : chosen;
@@ -382,6 +384,7 @@ export function chooseDailyStory(a, recent, _identity, upcoming = [], record) {
 const calendars = new WeakMap();
 const blockSize = 60;
 const historyDays = 28;
+const practiceDays = 30;
 function selectedDay(chart, cycle) {
   const start = Math.floor(cycle / blockSize) * blockSize;
   if (!calendars.has(chart)) calendars.set(chart, new Map());
@@ -393,11 +396,14 @@ function selectedDay(chart, cycle) {
   const block = blocks.get(start);
   while (block.next <= cycle) {
     const n = block.next;
-    const upcoming = [];
+    const following = [];
     const end = start + blockSize;
-    for (let offset = end; offset <= n + 14; offset++) {
-      upcoming.push(selectedDay(chart, offset));
+    for (let offset = end; offset <= n + practiceDays; offset++) {
+      following.push(selectedDay(chart, offset));
     }
+    // 근거와 기본 원고의 선택 범위는 그대로 둔다. 실천 문장끼리만 30일을 비교한다.
+    const upcoming = following.slice(0, Math.max(0, n + 14 - end + 1));
+    const exposure = [...block.days.slice(-practiceDays), ...following];
     const factors = dayReadingFactors(chart, fromUTC(n * DAY_MS));
     const entries = factors.map(({ key, score, main, counter, support, stage, elW, background }, i) => {
       const evidence = [];
@@ -421,6 +427,14 @@ function selectedDay(chart, cycle) {
       const selection=plan.selection;
       const purpose=reading.purpose;
       const example=purpose ? selectDailyAction(input,neighbors,reading,selection,story) : story;
+      // 일진과 맞는 목적 안에서 실행 조건과 최근 작업의 종류를 가른다.
+      // 같은 행동이나 장면을 30일 안에 다시 쓰지 않는 조건이 우선이다.
+      const prior=exposure.map(row=>row[i]);
+      const eligible=purpose && orderPractice({natal:chart.groupW,score,main,counter,support},[
+        example, ...goalLinks(key,evidence,purpose.id,reading.impacts[0]),
+        ...purpose.rows, ...(extraPractices[key+'/'+purpose.id] ?? []),
+      ],prior.slice(-7).map(entry=>entry.practice.action));
+      const practice=purpose ? choosePractice(n,prior,eligible,'practice').selected : example;
       selection.variant=example.id;
       if (!purpose) {
         selection.via='score';
@@ -428,7 +442,7 @@ function selectedDay(chart, cycle) {
       }
       recent.push({ cycle: n, story, example, ...reading });
       if (recent.length > historyDays) recent.shift();
-      return { ...input, story, example, plan, ...reading };
+      return { ...input, story, example, practice, plan, ...reading };
     });
     block.days.push(entries);
     block.next++;
@@ -514,6 +528,16 @@ const applications = {
     ],
   },
 };
+function choosePractice(cycle,neighbors,bank,field = 'example') {
+  const seen=new Map();
+  for (const previous of neighbors) {
+    const row=previous[field]??previous.story;
+    for (const part of [row.action,row.scene]) {
+      seen.set(part,Math.min(seen.get(part)??Infinity,Math.abs(cycle-previous.cycle)));
+    }
+  }
+  return selectPractice(bank,row=>Math.min(seen.get(row.action)??Infinity,seen.get(row.scene)??Infinity));
+}
 function selectDailyAction(input,neighbors,{purpose,impacts},selection,story) {
   const {key,evidence,cycle}=input;
   const links=goalLinks(key,evidence,purpose.id,impacts[0]);
@@ -521,19 +545,7 @@ function selectDailyAction(input,neighbors,{purpose,impacts},selection,story) {
   const authored=key==='money' && compatibleMoney[purpose.id]?.includes(story.id) &&
     (story.id!=='감면' || story!==pool.money.find(x=>x.id===story.id));
   const bank=[...(authored?[story]:[]),...links,...purpose.rows];
-  const seen=new Map();
-  for (const previous of neighbors) {
-    const row=previous.example??previous.story;
-    for (const part of [row.action,row.scene]) {
-      seen.set(part,Math.min(seen.get(part)??Infinity,Math.abs(cycle-previous.cycle)));
-    }
-  }
-  let distance=-1,selected;
-  for (const row of bank) {
-    const gap=Math.min(seen.get(row.action)??Infinity,seen.get(row.scene)??Infinity);
-    if (gap>distance) { selected=row;distance=gap; }
-    if (gap===Infinity) break;
-  }
+  const { selected, distance } = choosePractice(cycle,neighbors,bank);
   const {id,source,driver,index}=purpose;
   selection.intent={id,source,driver,index,subject:selected.subject??purpose.title,row:selected.id};
   selection.task=selection.purpose=id;
@@ -743,7 +755,7 @@ export function myodDailyReadings(chart, report, dayType = 'today', trace) {
   const dates = relativeDates[dayType];
   const atDate = text => dates ? text.replace(/오늘|내일|어제/g, word => dates[word]) : text;
   const raw=trace && dayReadingFactors(chart,report.date,true);
-  return selectedDay(chart, cycle).map(({ key, score, band, evidence, story:base, example, plan, referenced, clauses, reason }, i) => {
+  return selectedDay(chart, cycle).map(({ key, score, band, evidence, story:base, example, practice, plan, referenced, clauses, reason }, i) => {
     const story=example ? {
       ...base,id:example.id,topic:example.topic??example.id,advice:example.advice??example.id,
       headline:example.headline,scene:example.scene,action:example.action,
@@ -760,6 +772,7 @@ export function myodDailyReadings(chart, report, dayType = 'today', trace) {
     const change = cat.reading.change.replace(/점입니다\.$/, '점이야.');
     return {
       ...story, score, band, clauses, reason, change, evidence,
+      practice: {outlook:practice.headline && atDate(practice.headline), scene:atDate(practice.scene), action:atDate(practice.action), basis:atDate(reason)},
       headline: atDate(story.headline), scene: atDate(story.scene), action: atDate(story.action),
     };
   });

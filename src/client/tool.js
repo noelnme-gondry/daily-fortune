@@ -307,7 +307,7 @@ export async function mount(root) {
     if (myodEnabled()) arrangeLetter(out, mode, ca, res, source.endsWith('_restore') && annualReturn);
     if (hasComparison) mountFreeComparison(out, ca, today, comparison);
     if (compact && daily && !isEnglish() && document.body.hasAttribute('data-questions') && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
-      dailyQuestions(out);
+      dailyQuestions(out, ca, today);
       initCommerceLists();
     }
     if (!compact) applyReadingPreferences(out);

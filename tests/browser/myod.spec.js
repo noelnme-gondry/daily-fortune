@@ -47,7 +47,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await form.locator('#a-time').fill('14:30');
   await form.locator('#a-name').fill('하늘');
   await form.locator('[type=submit]').click();
-  await expect(page.locator('#result .seven-picks a')).toHaveCount(7);
+  await expect(page.locator('#result .seven-picks a')).toHaveCount(8);
   await expect(page.locator('.seven-readings > .daily-cat:visible')).toHaveCount(1);
   await expect(inputLead).toBeHidden();
   await expect(page.locator('.m-public-reading')).not.toHaveAttribute('open', '');
@@ -111,7 +111,11 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   await expect(page.locator('#tool')).toHaveClass(/has-result/);
   await expect(page.locator('#today-birth-time-comparison')).toBeVisible();
   await expect(page.locator('#public-example')).toBeVisible();
-  await page.locator('.period-switch a[href*="/tomorrow/"]').click();
+  const currentArea = await active.getAttribute('href');
+  const tomorrowLink = page.locator('.period-switch a[href*="/tomorrow/"]');
+  await expect(tomorrowLink).toHaveAttribute('href', '/tomorrow/' + currentArea);
+  await tomorrowLink.click();
+  await expect(active).toHaveAttribute('href', currentArea);
   await expect(page.locator('#m-page-title')).toContainText('하늘의 운세책');
   await expectLuckyTitles(page.locator('#result'), '내일의 행운 조합');
   await expect(form).toBeHidden();
@@ -172,7 +176,7 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
     }
   }
   await page.goto('/today/');
-  await expect(page.locator('#result .seven-picks a')).toHaveCount(7);
+  await expect(page.locator('#result .seven-picks a')).toHaveCount(8);
   await expect(page.locator('.seven-readings > .daily-cat:visible')).toHaveCount(1);
   await expect(inputLead).toBeHidden();
   await page.locator('.m-profile-actions [data-edit-profile]').click();

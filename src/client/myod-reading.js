@@ -182,7 +182,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
       const row = month.cats.find(c => c.key === selected);
       return `<section${month.m === peak.m ? ' class="is-peak"' : ''}><h4>${month.m}월 · ${row.score}점</h4><p${month.m === peak.m ? ' data-month-reading' : ''}>${esc(month.m === peak.m ? row.text : lockedLine(row.text))}</p></section>`;
     }).join('');
-    jump.innerHTML = `<span>${year}년 내 ${esc(peak.name)} 최고점</span><b>${peak.m}월 전후 흐름 보기 ↓</b>`;
+    jump.innerHTML = `<span>${year}년 내 ${esc(peak.name)} 최고점</span><b>${peak.m}월 전후 무료로 보기 ↓</b>`;
     offer.id = 'month-offer';
     offer.tabIndex = -1;
     offer.dataset.readingOffer = selected;
@@ -210,7 +210,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
     if (initial !== peak.m) read(initial);
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');
-    link.textContent = peak.name + ' · 운세책 두 달 비교 보기 →';
+    link.textContent = peak.name + ' 두 달 무료로 비교하기';
     offer.append(link, contents, back);
     return true;
   }

@@ -49,7 +49,7 @@
 
 배포 전 운영 도메인 접근을 확인하고, 승인된 배포 이후 대표 계산기·새 가이드·문의·영어 대응·오류 페이지의 실제 응답과 광고 제외를 점검해야 한다. 그 다음 관리자 상세 안내를 확인하고 사이트 전체 수정이 반영된 상태에서 재검토를 진행한다. 임의의 합격 기한이나 페이지 수를 보장하지 않는다.
 
-기존 AGENTS.md, START_HERE.txt, Creative/, videos/, output/, docs/search-audit-2026-10-15/는 보존했다. .agents/와 .legacy-local/, 이전 원본 폴더는 수정하지 않았다. GrowthOptPlaybook 코드는 수정하지 않았다.
+기존 AGENTS.md, START_HERE.txt, Creative/, videos/, output/, docs/search-audit-2026-10-15/는 보존했다. .agents/와 .legacy-local/, 이전 원본 폴더는 수정하지 않았다.
 
 새 수집·분석 자료는 output/seo-aeo-geo/2026-10-24_214335_5dde4bfc/에 독립 보관했다. 스크린샷 임시 원본은 다시 열리지 않아 대화 화면을 전사했으며, 계정 전체의 GSC·GA4·네이버 성과는 이번 범위에 포함하지 않았다.
 

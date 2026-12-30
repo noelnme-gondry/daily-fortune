@@ -1,3 +1,7 @@
+import { yearDecision, fieldBalance, periodPair } from '../domain/field-balance.js';
+import { annualGuidance, recoveryPlan } from '../domain/annual-guidance.js';
+import { myodWeekText } from '../domain/myod-week.js';
+import { readingVoice } from '../domain/reading-voice.js';
 import { calendarMonthReading, monthPassage, publishedReading } from '../domain/published-reading.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, stemName, branchName, elementName, weekdayName } from '../i18n/terms.js';
@@ -161,9 +165,19 @@ export function catText(c, cat, m, score, P, key, used, elW, rhythm, timeline) {
     const seed = unit === '해' ? hash(JSON.stringify([cat,score,factors,rhythm])) : hash(key + cat);
     const reading = periodReading(cat, score, { ...factors, unit, seed, actionSeed: hash(cat + '|action|' + key), elW, rhythm, timeline });
     if (unit !== '해') return plainText(reading);
-    const evidence = [factors.main, factors.counter, factors.support].filter(Boolean).map(([id,value]) => ({id,value}));
-    const copy = publishedReading({key:cat, score, evidence}, 'year');
-    return [reading.conclusion, reading.reason, copy.reason, copy.action].filter(Boolean).join(' ');
+    // 최고점 한 달을 연간 내내 권하지 않는다. 연중 반대 근거가 있으면 그 제약이 우선이다.
+    // 한 해 동안 실제로 높은 달이 이어지거나 두 분야가 함께 작용하는 경우는
+    // 그 비교에 맞는 조언을 쓴다. 그 외에는 원국과 세운에 대응하는 과제를 읽는다.
+    // 한 달의 호조가 연간 판단을 덮지 않게 한다. 두 날짜를 실제로
+    // 비교해 불리한 조건을 피할 때만 월별 실행 순서가 우선이다.
+    const personal=annualGuidance(cat,score,{...factors,natal:c.groupW,scores:timeline?.scores});
+    const turn=timeline?.turn;
+    const plan=turn && recoveryPlan(cat,turn,c.groupW,timeline.scores);
+    if (plan) {
+      return [reading.conclusion,reading.reason,plan.reason,plan.action].filter(Boolean).join(' ');
+    }
+    const action=timeline?.reschedule ? timeline.action : personal || timeline?.action;
+    return [reading.conclusion, reading.reason, action].filter(Boolean).join(' ');
   }
   const band = bandOf(score);
   const C = T.cat[cat];
@@ -233,6 +247,11 @@ function dailyPractices(chart, date) {
   return chartCalendars.get(chart)(readingCycle(date));
 }
 
+function periodContrast(key,series) {
+  const fields=series.map(row=>CATS.map((key,i)=>({key,name:T.catName[key],score:row[i]})));
+  return periodPair(key,series.map(row=>row[CATS.indexOf(key)]),fields);
+}
+
 function buildReport(c, comb, kind, ctx) {
   const sc = scoresOf(comb, kind);
   const key = c.key + '|' + ctx.key;
@@ -241,7 +260,26 @@ function buildReport(c, comb, kind, ctx) {
   const shortPeriod = kind === 'day' || kind === 'week';
   const cats = CATS.map((cat, i) => {
     const base = { key: cat, name: T.catName[cat], score: sc.cats[i] };
-    if (ctx.monthCopy) return { ...base, text: ctx.monthCopy(i,cat) };
+    if (ctx.published && kind === 'month' && !isEnglish()) {
+      const timeline = ctx.timeline(i);
+      const factors = withSupport(plainFactors(topFactors(c,cat,comb.acc[i]),base.score),comb.acc[i]);
+      let trace;
+      const reading = periodReading(cat,base.score,{...factors,unit:'달',seed:hash(key+cat),
+        elW:comb.elW,timeline:{...timeline,trace:ctx.trace && (data => { trace = data; })}});
+      const pair=timeline.pair;
+      if (pair?.later!=null) {
+        const {peer,i,later}=pair;
+        // 최고점에 무리할 이유와 두 조건을 함께 만족하는 실행일을 나눈다.
+        // 달마다 숫자만 다른 점수 상승 문장을 독립 조언으로 되풀이하지 않는다.
+        reading.reason+=' '+(i+1)+'일은 '+base.name+' '+timeline.scores[i]+'점이지만 '+peer.name+'은 '+peer.score+'점입니다.';
+        if (!timeline.recentConflicts.includes(peer.key)) reading.reason+=' '+pair.reading;
+        const better=timeline.fields[later][CATS.indexOf(peer.key)];
+        reading.action=(later+1)+'일('+base.name+' '+timeline.scores[later]+'점, '+peer.name+' '+better+'점) — '+reading.action;
+      }
+      const {text, dates} = calendarMonthReading(timeline.scores,reading);
+      if (trace) ctx.trace({...trace,text,action:readingVoice(reading.action)});
+      return {...base,text,dates};
+    }
     if (!shortPeriod) return { ...base, text: catText(c, cat, comb.acc[i], sc.cats[i], ctx.P, key, used, comb.elW, !isEnglish() && ctx.rhythm?.(i, cat), !isEnglish() && ctx.timeline?.(i)) };
     if (!isEnglish()) {
       // 날짜 순번은 결론의 표현에만 적용한다.
@@ -250,7 +288,7 @@ function buildReport(c, comb, kind, ctx) {
       const seed = (ctx.cycle ?? 0) + hash(c.key + '|' + cat);
       const plain = plainReading(cat, sc.cats[i], {
         ...factors, unit: kind === 'day' ? '날' : '한 주', seed,
-        elW: ctx.dayEl || comb.elW, used: ctx.formatWeek ? undefined : usedReasons,
+        elW: ctx.dayEl || comb.elW, used: ctx.formatWeek || ctx.published ? undefined : usedReasons,
       });
       if (kind === 'day') {
         // 기본 보기에도 같은 날의 실제 작용만 쓴다. 반대 근거가 있으면 보조 근거로 바꾸지 않는다.
@@ -263,12 +301,7 @@ function buildReport(c, comb, kind, ctx) {
         return { ...base, focus: plain.title, reading, text: reading.text };
       }
       const rhythm = weekRhythm(ctx.days, i);
-      if (ctx.published) {
-        const evidence = [factors.main,factors.counter].filter(Boolean).map(([id,value])=>({id,value}));
-        const copy = publishedReading({...base,evidence},'week');
-        return { ...base, focus:copy.headline, text:[rhythm.text,copy.headline,copy.reason,copy.scene,copy.action].filter(Boolean).join(' ') };
-      }
-      if (ctx.formatWeek) {
+      if (ctx.published || ctx.formatWeek) {
         const timeline = ctx.timeline(i);
         const context = readingContext(cat,sc.cats[i],factors,timeline);
         context.previous=timeline.previous;
@@ -276,6 +309,14 @@ function buildReport(c, comb, kind, ctx) {
         plain.reason = locateEffects(plain.reason,[factors.main,factors.counter],{...timeline,context});
         periodFocus(plain,cat,'한 주',context);
         if (ctx.trace) plain.diagnostic=()=>periodTrace(context,timeline,context.renderedAction??plain.action);
+      }
+      if (ctx.published) {
+        plain.context.pair=periodContrast(cat,ctx.days.map(d=>d.cats));
+        const {headline} = publishedReading({...base,evidence:[]},'week');
+        const text = readingVoice(myodWeekText(plain,rhythm,cat,true));
+        const action = readingVoice(plain.context.renderedAction ?? plain.action);
+        ctx.trace?.({...plain.diagnostic(),text,action});
+        return {...base,focus:headline,text};
       }
       const text = ctx.formatWeek?.(plain, rhythm, cat) ?? [rhythm.text, plainText(plain)].join(' ');
       if (plain.diagnostic) ctx.trace({...plain.diagnostic(),text});
@@ -435,7 +476,7 @@ function priorWeek(c,start) {
   const {days,parts,comb}=weekEvidence(c,start);
   const scores=scoresOf(comb,'week').cats;
   const facts=CATS.map((cat,i)=>readingContext(cat,scores[i],plainFactors(topFactors(c,cat,comb.acc[i]),scores[i]),
-    {scores:days.map(d=>d.cats[i]),rows:parts.map(([ev])=>['',ev.acc[i]])}));
+    {natal:c.groupW,scores:days.map(d=>d.cats[i]),rows:parts.map(([ev])=>['',ev.acc[i]])}));
   if (cache.size>=14) cache.delete(cache.keys().next().value);
   cache.set(key,facts);
   return facts;
@@ -444,7 +485,7 @@ export function week(c,o,{formatWeek,trace,published=false}={}) {
   const start = addDays(o, -((dow(o) + 6) % 7));
   const {days,parts,comb}=weekEvidence(c,start);
   const prior=[];
-  if (formatWeek && !isEnglish()) for (let i=1;i<=12;i++) {
+  if ((published || formatWeek) && !isEnglish()) for (let i=1;i<=12;i++) {
     const previous=addDays(start,-7*i);
     if (previous.y<1900) break;
     prior.push(priorWeek(c,previous));
@@ -452,7 +493,7 @@ export function week(c,o,{formatWeek,trace,published=false}={}) {
   const end = addDays(start, 6);
   const r = buildReport(c, comb, 'week', {
     key: `w${start.y}-${start.m}-${start.d}`, P: tr('이번 주는', 'This week'), unit: tr('한 주', 'Week'), label: `${fmtShort(start)} ~ ${fmtShort(end)}`,
-    timeline: i=>({ field:CATS[i], previous:prior.map(row=>row[i]), scores:days.map(day=>day.cats[i]), rows:parts.map(([ev],j)=>[days[j].label+'요일',ev.acc[i]]) }),
+    timeline: i=>({ natal:c.groupW,field:CATS[i], previous:prior.map(row=>row[i]), scores:days.map(day=>day.cats[i]), rows:parts.map(([ev],j)=>[days[j].label+'요일',ev.acc[i]]) }),
     cycle: readingCycle(start, 'week'), days, intro: weekRhythm(days).text, formatWeek, trace, published,
   });
   r.start = start; r.days = days;
@@ -484,7 +525,8 @@ function monthEvidence(c,y,m) {
   const scores=scoresOf(comb,'month').cats;
   const facts=CATS.map((cat,i)=>{
     const factors=withSupport(plainFactors(topFactors(c,cat,comb.acc[i]),scores[i]),comb.acc[i]);
-    const timeline={field:cat,month:mEv.acc[i],scores:fieldScores.map(s=>s[i]),rows:dParts.map(([ev],j)=>[(j+1)+'일',ev.acc[i]])};
+    const timeline={natal:c.groupW,fields:fieldScores,field:cat,month:mEv.acc[i],scores:fieldScores.map(s=>s[i]),rows:dParts.map(([ev],j)=>[(j+1)+'일',ev.acc[i]])};
+    timeline.pair=periodContrast(cat,fieldScores);
     return {timeline,context:readingContext(cat,scores[i],factors,timeline)};
   });
   const data={mp,mEv,comb,days,facts};
@@ -496,14 +538,18 @@ export function month(c,y,m,{trace, published=false}={}) {
   const {mp,mEv,comb,days:raw,facts}=monthEvidence(c,y,m);
   const days=raw.map(row=>({...row,date:{...row.date},pillar:{...row.pillar}}));
   const previous=[];
-  if (!isEnglish() && !published) for (let back=1;back<=9;back++) {
+  if (!isEnglish()) for (let back=1;back<=9;back++) {
     const prior=m-back;
     if (y===1900 && prior<=0) break;
     previous.push(monthEvidence(c,prior>0?y:y-1,prior>0?prior:prior+12).facts);
   }
   const r = buildReport(c, comb, 'month', {
-    monthCopy: published && !isEnglish() && ((i,cat)=>calendarMonthReading(cat,facts[i].context)),
-    timeline: i=>({...facts[i].timeline,trace,previous:previous.map(row=>row[i].context)}),
+    published, trace,
+    timeline: i=>({...facts[i].timeline,trace,previous:previous.map(row=>row[i].context),
+      recentConflicts:previous.slice(0,3).flatMap(row=>{
+        const {pair}=row[i].timeline;
+        return pair?.later!=null?[pair.peer.key]:[];
+      })}),
     key: `m${y}-${m}`, P: tr('이번 달은', 'This month'), unit: tr('한 달', 'Month'), label: tr(`${y}년 ${m}월`, `${y}-${String(m).padStart(2, '0')}`),
     intro: introFor(c, mEv, tr(`이번 달은 ${pillarLabel(mp)}월입니다.`, `This is a ${pillarLabel(mp)} month.`)),
   });
@@ -521,6 +567,14 @@ function annualBasis(c, y) {
   if (dy) parts.push([evalPillar(c, dy), 0.32]);
   return { yp, yEv, dy, comb: combine(parts) };
 }
+// 대운에서 선택한 해의 판단 근거도 연간 점수와 동일한 세운·대운 합산값을 읽는다.
+export function annualFactors(c,y,key) {
+  const {comb}=annualBasis(c,y);
+  const i=CATS.indexOf(key);
+  const score=scoresOf(comb,'year').cats[i];
+  const weights=comb.acc[i];
+  return {score,...withSupport(plainFactors(topFactors(c,key,weights),score),weights)};
+}
 // Chart tables and life stages use scores alone. They must not generate
 // twelve additional monthly readings for every year in a person's life.
 export function yearOverview(c, y) {
@@ -530,29 +584,38 @@ export function yearOverview(c, y) {
     cats: CATS.map((key, i) => ({ key, name: T.catName[key], score: sc.cats[i] })),
   };
 }
+// 한 해가 무난해도 한 달만 크게 꺾이면 연평균을 그대로 권하지 않는다.
+// 그 달의 가중 근거가 실제로 음수일 때만 별도 대비책을 고른다.
+export function annualDip(scores,annualScore) {
+  const low=Math.min(...scores);
+  const i=scores.indexOf(low);
+  return annualScore>=55 && low<50 && annualScore-low>=15 && i===scores.lastIndexOf(low) ? i : -1;
+}
+
 export function year(c, y, which = 'this') {
   const { yp, yEv, dy, comb } = annualBasis(c, y);
   let intro = introFor(c, yEv, tr(`${y}년은 ${pillarLabel(yp)}년입니다.`, `${y} is a ${pillarLabel(yp)} year.`));
   if (dy) intro += tr(` 이 해는 ${dy.age}세부터 이어지는 ${pillarLabel(dy)} 대운(${tenGod(c.dm, dy.s)}·${tenGod(c.dm, BR_MAIN[dy.b])})의 영향 아래 있습니다.`, ` This year falls within the ${pillarLabel(dy)} major luck cycle that begins at age ${dy.age}, associated with ${term(tenGod(c.dm, dy.s))} and ${term(tenGod(c.dm, BR_MAIN[dy.b]))}.`);
   const projections = !isEnglish() && Array.from({ length: 12 }, (_, j) => projectedMonth(c,y,j+1));
   const months = projections && projections.map(x=>x.sc.cats);
-  const rhythm = (i, cat) => {
-    const quarter = yearRhythm(months, i, cat);
-    const scores = months.map(row=>row[i]);
-    const peak = Math.max(...scores), low = Math.min(...scores);
-    if (peak-low<4) return quarter;
-    const at = score => projections.flatMap(({mp},j) => {
-      if (scores[j] !== score) return [];
-      return [(j+1)+'월('+pillarLabel(mp).split('(')[0]+')'];
-    }).join('·');
-    const first = scores.indexOf(peak);
-    const rest = months[first].filter((_,j)=>j!==i);
-    const top = Math.max(...rest);
-    const names = CATS.filter((_,j)=>j!==i && months[first][j]===top).map(key=>T.catName[key]);
-    const related = top<60 || names.length>2 ? '' : (first+1)+'월에는 다른 여섯 분야 중 '+names.join('·')+'이 '+top+'점으로 가장 높습니다.';
-    return [quarter, '월별로는 '+at(peak)+'에 '+peak+'점으로 가장 높고 '+at(low)+'에 '+low+'점으로 가장 낮습니다.', related].filter(Boolean).join(' ');
+  const fields = months && months.map(row=>CATS.map((key,i)=>({key,name:T.catName[key],score:row[i]})));
+  const decisions = fields && CATS.map((cat,i)=>yearDecision(fields,cat,yearRhythm(months,i,cat)));
+  const rhythm = i => decisions[i].text;
+  const annual=scoresOf(comb,'year');
+  const timeline=i=>{
+    const scores=months.map(row=>row[i]);
+    const field=CATS[i];
+    const focus=annualDip(scores,annual.cats[i]);
+    let turn;
+    if (focus>=0 && !decisions[i].reschedule) {
+      const weights=projections[focus].comb.acc[i];
+      const factors=withSupport(plainFactors(topFactors(c,field,weights),scores[focus]),weights);
+      if (factors.main?.[1]<0) turn={...factors,score:scores[focus],month:focus+1};
+    }
+    return {natal:c.groupW,scores,turn,action:decisions[i].action,reschedule:decisions[i].reschedule,
+      field,rows:projections.map((x,j)=>[(j+1)+'월',x.comb.acc[i]])};
   };
-  const r = buildReport(c, comb, 'year', { timeline:i=>({ field:CATS[i], rows: projections.map((x,j)=>[(j+1)+'월',x.comb.acc[i]]) }), rhythm, key: `y${y}`, P: isEnglish() ? `In ${y}` : which === 'next' ? '내년에는' : `${y}년에는`, unit: tr('한 해', 'Year'), label: tr(`${y}년`, String(y)), intro });
+  const r = buildReport(c, comb, 'year', { timeline, rhythm, key: `y${y}`, P: isEnglish() ? `In ${y}` : which === 'next' ? '내년에는' : `${y}년에는`, unit: tr('한 해', 'Year'), label: tr(`${y}년`, String(y)), intro });
   r.year = y; r.pillar = yp; r.pillarText = tr(`${pillarLabel(yp)}년`, `${pillarLabel(yp)} year`); r.daeun = dy;
   return r;
 }
@@ -566,9 +629,10 @@ function projectedMonth(c, y, m) {
   return { mp, mEv, comb, sc: scoresOf(comb, 'ym') };
 }
 export function yearMonths(c, y, { areaReadings = false } = {}) {
-  const out = [];
+  const out = [], guidance = new Set();
+  const projections=Array.from({length:12},(_,i)=>projectedMonth(c,y,i+1));
   for (let m = 1; m <= 12; m++) {
-    const {mp, mEv, comb, sc} = projectedMonth(c, y, m);
+    const {mp, mEv, comb, sc} = projections[m-1];
     const key = `${c.key}|ym${y}-${m}`;
     const ranked = CATS.map((cat, i) => [cat, sc.cats[i], i]).sort((a, b) => b[1] - a[1]);
     const top = ranked[0], low = ranked[ranked.length - 1];
@@ -577,7 +641,9 @@ export function yearMonths(c, y, { areaReadings = false } = {}) {
       if (isEnglish()) return catText(c, cat, comb.acc[i], score, `In month ${m}`, key, undefined, comb.elW);
       const {main, counter, support} = withSupport(plainFactors(topFactors(c, cat, comb.acc[i]), score), comb.acc[i]);
       const basis = periodReading(cat, score, { main, counter, support, unit:'달', seed:hash(key + cat), elW:comb.elW }).reason;
-      return monthPassage(cat, score, [main, counter, support], m, basis);
+      const compare = () => fieldBalance(cat, CATS.map((key,n)=>({key,name:T.catName[key],score:sc.cats[n]})), guidance);
+      return monthPassage(cat, score, [main, counter, support], m, basis, guidance, compare,
+        {scores:projections.map(row=>row.sc.cats[i]),natal:c.groupW,tg:mEv.tgB,main,counter});
     };
     out.push({
       m, pillar: mp, pillarText: pillarLabel(mp), tgS: mEv.tgS, tgB: mEv.tgB, score: sc.overall,

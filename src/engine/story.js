@@ -126,18 +126,21 @@ export function lifeStory(c, today, displayName = full => full) {
     if (isEnglish() || index%3===0) context.push(chapterBasis);
     if (isEnglish() || !seenBands.has(sk+band)) context.push(STAGE_BAND[sk][band]);
     seenBands.add(sk+band);
-    if (!isEnglish() && previous) {
+    if (previous) {
       const changes = cs.map((value,i)=>({ name:T.catName[CATS[i]], delta:value-previous[i] }));
       const size = Math.max(...changes.map(x=>Math.abs(x.delta)));
       const major = changes.filter(x=>Math.abs(x.delta)===size);
       const peak=Math.max(...cs);
-      const leading = CATS.filter((_,i)=>cs[i]===peak).map(k=>T.catName[k]).join('·');
-      context.push(size ? '이번 장에서는 '+leading+' 점수가 가장 높고, 앞 장과 차이가 가장 큰 분야는 '+major.map(x=>x.name+' '+size+'점 '+(x.delta>0?'상승':'하락')).join('·')+'입니다.' : '일곱 분야가 모두 앞 장과 같은 점수입니다.');
+      const leading = CATS.filter((_,i)=>cs[i]===peak).map(k=>T.catName[k]).join(tr('·', ', '));
+      if (isEnglish()) {
+        const changes = major.map(x=>x.name+' ('+(x.delta>0?'+':'')+x.delta+')').join(', ');
+        context.push(size ? 'The highest score is in '+leading+'. The largest change from the preceding chapter is in '+changes+'.' : 'All seven scores match the preceding chapter.');
+      } else context.push(size ? '이번 장에서는 '+leading+' 점수가 가장 높고, 앞 장과 차이가 가장 큰 분야는 '+major.map(x=>x.name+' '+size+'점 '+(x.delta>0?'상승':'하락')).join('·')+'입니다.' : '일곱 분야가 모두 앞 장과 같은 점수입니다.');
     }
     previous = cs;
     const story = [
       context.join(' '),
-      tr(`제${index + 1}장, ${CHAPTERS[index]}. 이야기 속 당신은 "${full}"입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${full}". ${job.desc}`),
+      tr(`${CHAPTERS[index]}의 상징은 ${full}입니다. ${job.desc}`, `Chapter ${index + 1}: ${CHAPTERS[index]}. In this story, you are the "${full}". ${job.desc}`),
       isEnglish() ? `${dSeg.length ? `Major luck cycles in this chapter: ${dSeg.join(', ')}. ` : ''}The strongest theme is ${term(tg)} (${T.tgKeyword[tg]}).` : dSeg.length ? `이 시기를 지나는 대운은 ${dSeg.join(', ')}이며, 가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.` : `가장 강한 기운은 ${tg}(${T.tgKeyword[tg]})입니다.`,
     ].join(' ');
     return {

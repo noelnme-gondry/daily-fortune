@@ -14,7 +14,7 @@
 .ed-cover img{width:100%;height:100%;object-fit:cover;min-height:170px}
 .ed-book article,.ed-print{padding:16px 0;border-top:2px solid #15151e;margin-top:14px;break-inside:avoid}
 .ed-book article>b,.ed-book em{font-weight:850;color:#2447db}
-.ed-book blockquote{margin:0;padding:16px;background:#eef2ff;border-radius:12px}
+.ed-book :is(blockquote,.ed-example){margin:0;padding:16px;background:#eef2ff;border-radius:12px}
 .ed-note{color:#545564;font-size:14px}
 .ed-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:16px}
 .ed-period{padding:9px 10px;border:1px solid #d2d6e2;border-radius:10px;font-size:13px}
@@ -27,7 +27,7 @@
 .ed-print{display:none}
 .ed-book [data-windows]{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .ed-book [data-windows] label{min-width:0}
-.ed-book article small{color:#3c508f}
+.ed-book article small{display:block;margin-top:5px;color:#3c508f}
 .ed-book [data-windows]:empty{display:none}
 @media(max-width:410px){.ed-book nav{gap:6px}.ed-book nav a{font-size:12px}.ed-book [data-windows] select{padding:8px 3px}}
 @media print{.ed-book [data-windows]{display:none}}
@@ -40,3 +40,41 @@
 @media screen and (max-width:358px){.ed-grid{grid-template-columns:1fr}}
 @page{size:A4;margin:15mm}
 @media print{body{font-size:14px}.ed-book section{padding:0;break-before:page}.ed-book #answer{break-before:auto}.ed-book nav,[data-worksheet]{display:none}.ed-print{display:block}.ed-book h2{margin:12px 0;font-size:22px}.ed-period{padding:7px}.ed-book article{padding:10px 0}.ed-book h1{font-size:32px}.ed-cover img{max-height:225px}}
+.ed-turn,.ed-practice{margin:16px 0;padding:16px 18px;border-radius:14px;background:#eff5ea;break-inside:avoid}
+.ed-practice{background:#eef2ff}
+.ed-turn p,.ed-practice p{margin:7px 0 0}
+.ed-calc,.ed-lines{display:grid;gap:7px 16px;margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ed-calc{font-weight:750;color:#1c3fac}
+.ed-calc span:only-child{grid-column:1/-1}
+.ed-online{color:#55586a}
+@media screen{.ed-book [data-interactive]~[data-case]{display:none}}
+@media(max-width:520px){.ed-calc{grid-template-columns:1fr}}
+@media print{
+  .ed-online{display:none}
+  .ed-book #days article{margin-top:9px;padding:9px 0}
+  .ed-book #days h3{margin:4px 0;font-size:16px}
+  .ed-book #days p{margin:4px 0 9px}
+  .ed-book #days .ed-dates>div{padding:6px}
+  .ed-book #cases :is(blockquote,.ed-example){padding:8px 14px;margin:6px 0}
+  .ed-book #cases article p{margin:5px 0}
+  .ed-book #cases article{margin-top:8px;padding:9px 0}
+  .ed-book #map .ed-period{padding:6px}
+  .ed-book .ed-lines{line-height:1.8;font-size:13px}
+}
+.ed-reason small, .ed-book article small {font-size:.9em;line-height:1.45;color:#364d95}
+.ed-reason {margin-top:16px}
+.ed-reason p, .ed-book article small + p {margin-top:4px}
+@media print {
+  .ed-cover {margin-bottom:14px}
+  .ed-book #answer article {margin-top:8px;padding:8px 0 0}
+  .ed-book #windows article {margin:8px 0;padding:6px 0}
+  .ed-book #windows p {margin:6px 0}
+  .ed-book #days article {margin-top:6px;padding:6px 0}
+}
+.ed-turn small {display:block;color:#374939;margin-top:5px}
+
+.ed-choices{margin-top:8px}
+.ed-choices>div{text-align:left;min-width:0}
+.ed-choices>div+div{background:#f5f5f2}
+.ed-choices small{display:block;margin:4px 0}
+@media screen and (max-width:520px){.ed-choices{flex-direction:column}}

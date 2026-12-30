@@ -179,7 +179,7 @@ test('선택한 분야의 최고점으로 이동하고 돌아와도 결제 클�
   await page.locator('#a-d').selectOption('17');
   await page.locator('[name="a-gender"][value="M"]').check();
   await page.locator('#tool-form [type=submit]').click();
-  const jump = page.locator('.seven-readings > .m-month-jump');
+  const jump = page.locator('.seven-readings .m-month-jump');
   const offer = page.locator('#month-offer');
   await expect(jump).toHaveCount(1);
   await jump.scrollIntoViewIfNeeded();

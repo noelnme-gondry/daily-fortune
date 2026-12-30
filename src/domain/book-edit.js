@@ -1,6 +1,6 @@
+import { dayDecision, datedScene, annualRange } from './book-decisions.js';
 // 운세책 3부의 편집: 같은 문장을 두 번 싣지 않고, 달마다 실제 날짜를 붙인다.
 import { DOW_K } from '../engine/core.js';
-import { MONTH_ACTIONS } from '../content/book-actions.js';
 import { bookPreview, featuredAreas } from './book-preview.js';
 
 const lines = text => text.split(/(?<=[.!?])\s+/);
@@ -21,7 +21,7 @@ function keepNew(text, seen) {
 }
 
 // 분야마다 가장 높은 달의 풀이는 미리보기에서 약속한 그대로 싣는다. 나머지는 앞에 나온 문장을 뺀다.
-export function editYear(yb) {
+export function editYear(yb, used = new Set(), chart) {
   const seen = new Map(), openings = new Map();
   const peaks = yb.cats.map(cat => bookPreview(yb.months, cat.key)).filter(Boolean);
   const isPeak = (m, key) => peaks.some(p => p.m === m && p.key === key);
@@ -29,28 +29,38 @@ export function editYear(yb) {
     for (const line of lines(peak.text)) seen.set(bare(line), true);
     openings.set(peak.key + bare(lines(peak.text)[0]), { m: peak.m, score: peak.score });
   }
-  const areas = yb.cats.map(cat => ({ ...cat, text: joinKept(keepNew(lines(cat.text).filter(line => !/다른 여섯 분야 중/.test(line)).join(' '), seen)) }));
-  // 풀이가 짧아진 달은 그 분야의 할 일로 채운다. 한 권 안에서 같은 할 일을 되풀이하지 않는다.
-  const complete = (text, key, good) => {
-    const pool = MONTH_ACTIONS[key][good ? 'good' : 'low'].filter(line => !seen.has(line));
-    const parts = text ? lines(text) : [];
-    for (const line of pool.slice(0, parts.length < 2 && pool.length > 4 ? 2 : parts.length < 5 ? 1 : 0)) { seen.set(line, true); parts.push(line); }
-    return parts.join(' ');
-  };
+  for (const line of seen.keys()) used.add(line);
+  for (const cat of yb.cats) for (const line of lines(cat.text)) used.add(line);
+  const areas = yb.cats.map(cat => {
+    // 3부의 연간 비교에서는 한 달의 최고점만 보지 않는다. 가장 높은
+    // 달과 낮은 달에서 원국에 실제로 작용하는 일진을 한 번씩 대조한다.
+    const peak=datedScene(yb,cat,chart,used,null,false);
+    const opportunity=peak || dayDecision(yb,cat,used,null,false,chart)?.text || annualRange(yb,cat);
+    const risk=datedScene(yb,cat,chart,used,null,true);
+    const text=joinKept(keepNew([opportunity,risk].filter(Boolean).join(' '),seen));
+    return { ...cat, text };
+  });
   const months = yb.months.map(month => {
     const [top, low] = featuredAreas(month);
-    const edit = (cat, good) => {
+    const edit = cat => {
       if (isPeak(month.m, cat.key)) return cat;
+      const scene = datedScene(yb,cat,chart,used,month,cat.key===low.key);
+      if (scene) return { ...cat,text:joinKept(keepNew(scene,seen)) };
+      const decision = dayDecision(yb,cat,used,month,cat.key===low.key,chart);
+      if (decision) {
+        const text=joinKept(keepNew(decision.text,seen));
+        return { ...cat, text };
+      }
       const opening = cat.key + bare(lines(cat.text)[0]);
       const before = openings.get(opening);
       const kept = joinKept(keepNew(cat.text, seen));
-      if (!before) { openings.set(opening, { m: month.m, score: cat.score }); return { ...cat, text: complete(kept, cat.key, good) }; }
+      if (!before) { openings.set(opening, { m: month.m, score: cat.score }); return { ...cat, text: kept }; }
       const gap = cat.score - before.score;
       const link = `${before.m}월과 비슷한 흐름이고 점수는 ${gap ? `${Math.abs(gap)}점 ${gap > 0 ? '높습니다' : '낮습니다'}` : '같습니다'}.`;
-      return { ...cat, text: complete([link, kept].filter(Boolean).join(' '), cat.key, good) };
+      return { ...cat, text: [link, kept].filter(Boolean).join(' ') };
     };
     const extras = peaks.filter(p => p.m === month.m && p.key !== top.key && p.key !== low.key);
-    return { ...month, top: edit(top, true), low: edit(low, low.score >= 60), extras };
+    return { ...month, top: edit(top), low: edit(low), extras };
   });
   return { areas, months };
 }
