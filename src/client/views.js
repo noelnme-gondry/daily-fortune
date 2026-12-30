@@ -1,3 +1,4 @@
+import { hourNotes } from '../engine/hour-check.js';
 import { publishedDay } from '../domain/published-day.js';
 // 계산 결과를 HTML로 그리는 함수들 (브라우저 전용, 순수 문자열 생성)
 import {
@@ -62,6 +63,7 @@ export function chartCard(c, profile, today, { compact = false } = {}) {
         <div><h3>${tr('일주 · 신살 · 대운', 'Day pillar, symbolic stars & luck cycle')} ${tip(TIPS.extras, tr('일주·신살·대운 설명', 'Pillars, stars and cycles'))}</h3><div class="chips"><a class="chip" href="/saju/ilju/${iljuSlug(day)}/"><em>${tr('일주', 'Day pillar')}</em><b class="hz">${hz(day)}</b> ${tr(`${pillarKo(day)}일주`, pillarLabel(day))}</a>${ss.map((n) => (SS_LINK[n] ? `<a class="chip" href="/saju/sinsal/${SS_LINK[n]}/">${term(n)}</a>` : `<span class="chip">${term(n)}</span>`)).join('')}${cur ? `<span class="chip"><em>${tr('현재 대운', 'Current luck cycle')}</em><b class="hz">${hz(cur)}</b> ${tr(`${cur.age}세~`, `Age ${cur.age}+`)}</span>` : ''}</div></div>
       </div>
     </div>
+    ${!isEnglish() && !c.hasTime ? `<details class="reading-fold"><summary>태어난 시간을 모르면 달라질 수 있는 부분</summary>${hourNotes(c).map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
     ${compact ? '' : chartBasis(c, today) + chartRelations(c)}
   </section>`;
   if (compact) {
@@ -87,8 +89,9 @@ function readingParagraph(text,weekly) {
   return '<p>'+sentences.map(t=>/\d+점/.test(t)
     ? '<strong data-week-scores>'+esc(t)+'</strong>' : esc(t)).join(' ')+'</p>';
 }
+const stageLine = c => c.stage ? `<p class="hint" data-life-stage><b>${esc(c.stage.label)}</b> ${esc(c.stage.text)}</p>` : '';
 export function catList(cats, withText = true, scope = null, weekly = false) {
-  return `<section class="cats">${cats.map((c) => `<article class="cat"${scope ? ` id="${scope}-${c.key}" tabindex="-1" aria-labelledby="${scope}-${c.key}-title"` : ''}><div class="cat-top"><h3${scope ? ` id="${scope}-${c.key}-title"` : ''}>${c.name}</h3>${band(c.score)}<div class="track"><i style="width:${c.score}%"></i></div><span class="num">${c.score}</span></div>${withText && c.text ? readingParagraph(c.text,weekly) : ''}${withText && c.dates ? '<p class="muted" data-month-scores>'+esc(c.dates)+'</p>' : ''}</article>`).join('')}</section>`;
+  return `<section class="cats">${cats.map((c) => `<article class="cat"${scope ? ` id="${scope}-${c.key}" tabindex="-1" aria-labelledby="${scope}-${c.key}-title"` : ''}><div class="cat-top"><h3${scope ? ` id="${scope}-${c.key}-title"` : ''}>${c.name}</h3>${band(c.score)}<div class="track"><i style="width:${c.score}%"></i></div><span class="num">${c.score}</span></div>${withText && c.text ? readingParagraph(c.text,weekly) : ''}${withText ? stageLine(c) : ''}${withText && c.dates ? '<p class="muted" data-'+(weekly?'week':'month')+'-scores>'+esc(c.dates)+'</p>' : ''}</article>`).join('')}</section>`;
 }
 export function readingAreaLinks(cats, scope = 'reading') {
   return `<nav class="daily-links area-switch${scope === 'reading' ? ' reading-area-nav' : ''}" aria-label="${tr('분야별 운세 바로가기', 'Jump to a reading area')}">${scope === 'reading' ? `<a href="#reading-summary" data-reading-area>${tr('종합', 'Overview')}</a>` : ''}${cats.map(cat => `<a href="#${scope}-${cat.key}"${scope === 'reading' ? ' data-reading-area' : ''}>${esc(cat.name)}<b>${cat.score}${tr('점', ' pts')}</b></a>`).join('')}</nav>`;
@@ -102,7 +105,7 @@ function dailyCategories(cats, id, stories, symbols) {
       ${stories ? myodDailyBody(stories[i], symbols) : cat.reading.reason !== undefined ? `<div class="daily-reading-body is-plain"><p class="daily-outlook" data-daily-outlook>${esc(cat.reading.outlook)}</p>${cat.reading.reason ? `<p class="daily-reason" data-daily-basis>${esc(cat.reading.reason)}</p>` : ''}<p class="daily-action" data-daily-action>${esc(cat.reading.action)}</p><p class="daily-change" data-daily-change>${esc(cat.reading.change)}</p></div>` : `<div class="daily-reading-body"><p class="daily-outlook" data-daily-outlook${cat.reading.basis === cat.reading.outlook ? ' data-daily-basis' : ''}>${esc(cat.reading.outlook)}</p>
       <div class="daily-aspects"><section><h4>${tr('이렇게 드러날 수 있어요', 'How it may show up')}</h4><p data-daily-opportunity>${esc(cat.reading.opportunity)}</p></section><section><h4>${tr('치우치기 쉬운 쪽', 'When the balance tips')}</h4><p data-daily-caution>${esc(cat.reading.caution)}</p></section></div>
       <p class="daily-action" data-daily-action>${esc(cat.reading.action)}</p>
-      <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>`}
+      <section class="daily-context">${cat.reading.basis && cat.reading.basis !== cat.reading.outlook ? `<h4>${tr('내 사주와 만난 요소', 'The factors meeting your chart')}</h4><p data-daily-basis>${esc(cat.reading.basis)}</p>` : ''}<h4>${tr('전날과 비교하면', 'Compared with the previous day')}</h4><p data-daily-change>${esc(cat.reading.change)}</p></section></div>`}${stageLine(cat)}
     </article>`).join('')}</section>`;
 }
 export function luckyRow(l) {
@@ -133,11 +136,12 @@ export function monthView(r, today) {
     r.days.map((d) => { const s = Math.max(0, Math.round((d.score - 30) * 1.25)); return `<button type="button" data-reading-date="${isoDate(d.date)}" aria-controls="calendar-day-detail" aria-pressed="false" class="c${s > 52 ? ' hot' : ''}${same(d.date, today) ? ' today' : ''}" style="--s:${Math.min(85, s)}" title="${d.date.m}/${d.date.d} ${d.score}${tr("점 상세", " points, details")}"><span class="dn">${d.date.d}</span><span class="ps">${hz(d.pillar)}</span><b class="day-score" aria-label="${tr("종합", "Overall")} ${d.score}${tr("점", " pts")}">${d.score}${tr("점", " pts")}</b></button>`; }).join('');
   const dl = (arr) => arr.map((d) => `<span class="chip"><b class="num">${d.date.m}/${d.date.d}</b> ${hz(d.pillar)} · ${d.score}${tr("점", " pts")}</span>`).join('');
   const scores = r.days.map(d => d.score);
-  const range = tr(`이달의 일별 점수는 ${Math.min(...scores)}~${Math.max(...scores)}점입니다. 아래에는 점수가 높은 쪽에서 네 날, 낮은 쪽에서 세 날을 골랐습니다. 같은 점수의 다른 날은 달력에서 확인할 수 있어요.`,
+  const range = tr(`이달의 일별 점수는 ${Math.min(...scores)}~${Math.max(...scores)}점입니다. 아래에는 ${r.upcoming ? '남은 날 중 ' : ''}점수가 높은 쪽에서 네 날, 낮은 쪽에서 세 날을 골랐습니다. 같은 점수의 다른 날은 달력에서 확인할 수 있어요.`,
     `Daily scores this month range from ${Math.min(...scores)} to ${Math.max(...scores)}. The lists show four dates from the upper end and three from the lower end. Other dates may have the same score; select a calendar day for its reading.`);
   return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}月</span>`) +
     `<section class="box card"><div class="box-head"><h3>${tr("날짜별 기운", "Daily scores")}</h3><span class="legend">${tr("낮음", "Low")} <i style="background:var(--paper)"></i><i style="background:color-mix(in srgb, var(--accent) calc(45 * var(--calendar-tint)), var(--paper))"></i><i style="background:color-mix(in srgb, var(--accent) calc(85 * var(--calendar-tint)), var(--paper))"></i> ${tr("높음", "High")}</span></div><div class="cal">${cells}</div><p class="hint">${range}</p>
-      <div class="split"><div><h4>${tr("이달 안에서 점수가 높은 날", "Higher-scoring dates this month")}</h4><div class="chips">${dl(r.goodDays)}</div></div><div><h4>${tr("이달 안에서 점수가 낮은 날", "Lower-scoring dates this month")}</h4><div class="chips">${dl(r.badDays)}</div></div></div></section>` +
+      ${!isEnglish() && r.termDay > 1 ? `<p class="hint">${r.termDay}일에 절기가 바뀝니다. 1~${r.termDay - 1}일은 아직 지난달 기운에 가깝고, 이달 점수는 ${r.termDay}일부터의 기운으로 봤습니다.</p>` : ''}
+      <div class="split"><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 높은 날" : "이달 안에서 점수가 높은 날", "Higher-scoring dates this month")}</h4><div class="chips">${dl(r.goodDays)}</div></div><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 낮은 날" : "이달 안에서 점수가 낮은 날", "Lower-scoring dates this month")}</h4><div class="chips">${dl(r.badDays)}</div></div></div></section>` +
     calendarDetail() + catList(r.cats, true, 'reading');
 }
 function ymChart(months, curM) {
@@ -148,7 +152,7 @@ function ymChart(months, curM) {
   for (const v of [25, 50, 75, 100]) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"></line><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   const bars = months.map((m, i) => {
     const x = L + i * bw + bw * 0.22, w = bw * 0.56;
-    const cls = m.m === curM ? 'cur' : m.score < 50 ? 'dim' : '';
+    const cls = m.m === curM ? 'cur' : m.score < 45 ? 'dim' : '';
     return `<rect class="bar ${cls}" x="${x.toFixed(1)}" y="${y(m.score).toFixed(1)}" width="${w.toFixed(1)}" height="${(ih * m.score / 100).toFixed(1)}" rx="3"></rect><text class="v" x="${(x + w / 2).toFixed(1)}" y="${(y(m.score) - 5).toFixed(1)}" text-anchor="middle">${m.score}</text><text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${tr(`${m.m}월`, `M${m.m}`)}</text>`;
   }).join('');
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("월별 종합 점수", "Monthly overall scores")}">${g}${bars}</svg>`;
@@ -171,7 +175,7 @@ export function yearView(yr, months, today, { detailed = yr.year <= today.y, off
     ? `<section class="reading-chapter" id="reading-annual">${overview}</section>
        <section class="reading-chapter" id="reading-months">${calendar}</section>`
     : overview + calendar;
-  return report + annualPlan(yr, months);
+  return report + annualPlan(yr, months, isEnglish() || curM < 0 ? 0 : curM - 1);
 }
 
 /* ── 만세력 ───────────────────────────── */

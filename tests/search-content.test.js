@@ -32,12 +32,12 @@ test('핵심 5개는 초기 HTML·자기 canonical·색인 허용·사이트맵�
   }
 });
 
-test('공개 가상 사례의 원국·연간·월별 값은 변경 전 엔진 기준값을 유지한다', () => {
+test('공개 가상 사례의 원국·연간·월별 값은 분야별 점수 기준을 맞춘 엔진 기준값을 유지한다', () => {
   const c = buildChart({ ...EXAMPLE_INPUT }), r = year(c, 2027, 'next');
   assert.deepEqual(c.cols.map(pillarKo), ['경오', '신사', '임오', '정미']);
   assert.deepEqual(c.counts, [0, 4, 1, 2, 1]);
   assert.equal(r.overall.score, 58);
-  assert.deepEqual(r.cats.map((c) => c.score), [60, 57, 75, 39, 53, 64, 49]);
+  assert.deepEqual(r.cats.map((c) => c.score), [59, 59, 72, 36, 60, 63, 47]);
   assert.deepEqual(yearMonths(c, 2027).map((m) => m.score), [45, 66, 63, 42, 46, 39, 56, 57, 65, 51, 79, 75]);
   const mhtml = site.render('/manseryeok/'), yhtml = createSite({ site: origin, assets: {}, now: Date.UTC(2027, 0, 2) }).render('/year/2027/');
   for (const p of c.cols) assert.ok(mhtml.includes(`<td>${pillarLabel(p)}</td>`));

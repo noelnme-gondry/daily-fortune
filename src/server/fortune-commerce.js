@@ -110,7 +110,14 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         if (existing) return db.purchaseKeys ? db.get(existing.id) : existing;
         const state = randomBytes(32).toString('hex');
         // 잠금 안에서 이미 열 수 있는 주문과 재시도를 먼저 판정한다.
-        const report = build();
+        // 강화판을 따로 사면 같은 사람이 먼저 산 책의 조언을 되풀이하지 않는다.
+        const earlier = [];
+        if (scope?.editions) for (const o of orders) {
+          if (o.status !== 'PAID' || o.mode !== config.mode || o.clientId !== config.clientId || o.scope?.subject !== scope.subject) continue;
+          const saved = o.reports || !db.purchaseKeys ? o : await db.get(o.id);
+          earlier.push(...Object.values(saved?.reports ?? {}).filter(html => typeof html === 'string'));
+        }
+        const report = build(earlier);
         const order = {
           id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear,
           ...(hasBook(report.product.id) ? { tojeongYear: report.normalized.tojeongYear } : {}),

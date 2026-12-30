@@ -153,7 +153,7 @@ test('전수 검토한 일곱 분야의 기본·세부 해석 후보가 빠지�
     }
     counts[field]=[...plans.values()].reduce((n,p)=>n+p.rows.length,0);
   }
-  assert.deepEqual(counts,{career:184,money:162,love:207,move:188,health:161,social:216,study:176});
+  assert.deepEqual(counts,{career:184,money:162,love:207,move:188,health:171,social:216,study:176});
 });
 
 test('같은 근거라도 정산·관계·과제 평가의 대상이 뒤섞이지 않는다',()=>{

@@ -44,7 +44,7 @@ export function annualPassages(annual, months) {
       intro: `${annual.year}년 ${area.name}은 연간 ${area.score}점입니다. 같은 사람의 열두 달을 이 분야 안에서 비교했습니다.`,
       preview: hi === lo
         ? { heading: '열두 달의 흐름', text: readingSentences(area.text)[0] }
-        : { heading: `${months[peak].m}월 · ${hi}점`, text: readingSentences(readings[peak].text).at(-1) },
+        : { heading: `${months[peak].m}월 · ${hi}점`, text: readingSentences(readings[peak].text).at(-1).replace(/^(또|다만|그래도) /, '') },
       sections };
   });
 }

@@ -52,7 +52,7 @@ export function personalSample(root, id, person) {
   const target = root.querySelector('[data-question-preview]');
   const today = todayKST();
   const chart = buildChart(toEngine(person));
-  const {periods,dates,years,summary,advice} = editionComparison(id,chart,today);
+  const {periods,dates,years,summary,cause,advice} = editionComparison(id,chart,today);
   const spec = editions[id];
   const scope = id === 'career' ? '절기별' : '월별';
   const contents = id === 'career' ? '지원·면접 후보일' : spec.tool;
@@ -64,7 +64,7 @@ export function personalSample(root, id, person) {
         <td><b>${periods[0].scores[i]}점</b></td><td><strong>${periods[1].scores[i]}점</strong></td></tr>`).join('')}
       </tbody>
     </table>
-    <p>${esc(advice)}</p><small>전체판 · 24개월 비교표와 ${esc(contents)}</small>`;
+    ${cause ? `<p>${esc(cause)}</p>` : ''}<p>${esc(advice)}</p><small>전체판 · 24개월 비교표와 ${esc(contents)}</small>`;
   track('question_preview', { product_id: id });
 }
 

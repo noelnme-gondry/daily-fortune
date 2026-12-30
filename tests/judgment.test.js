@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recoveryPlan } from '../src/domain/annual-guidance.js';
-import { annualDip } from '../src/engine/fortune.js';
+import { annualDips } from '../src/engine/fortune.js';
 import { buildChart } from '../src/engine/chart.js';
 import { lifeCycles, yearBook } from '../src/engine/book.js';
 import { longReading, lifeJudgment } from '../src/domain/life-judgment.js';
@@ -30,10 +30,10 @@ test('저점 직후 회복이 확인될 때에만 두 달로 과제를 나누고
 });
 
 test('연간이 무난한데 유독 낮은 달만 보호 대상으로 삼고 동점과 작은 차이는 제외한다',()=>{
-  assert.equal(annualDip([67,43,51],65),1);
-  assert.equal(annualDip([43,64,43],65),-1);
-  assert.equal(annualDip([70,50,54],70),-1);
-  assert.equal(annualDip([70,46,50],56),-1);
+  assert.deepEqual(annualDips([75,40,70]),[1]);
+  assert.deepEqual(annualDips([40,75,75,40,75]),[0,3],'공동 최저 달을 모두 알린다');
+  assert.deepEqual(annualDips([70,50,54]),[]);
+  assert.deepEqual(annualDips([56,46,50]),[]);
 });
 
 test('같은 성향이어도 관계의 충, 재성의 쏠림, 힘의 강약은 각각 해당 생활 판단을 바꾼다',()=>{
@@ -55,9 +55,9 @@ test('같은 식신의 도움이어도 대운과 남은 세운이 다르면 과�
     return longReading(chart,cycle,'식신',true,from,from+4,today.y,new Set()).text;
   }
   const a=read(sample,2023), b=read(other,2053);
-  assert.match(a,/학업·문서운 대운 68점.*2026~2027년.*설명/);
+  assert.match(a,/학업·문서운 대운 69점.*2027년 69점.*정인 도움.*문제/);
   assert.doesNotMatch(a,/2023년|수입/);
-  assert.match(b,/금전운 대운 87점.*2057년 92점.*편재.*비용/);
+  assert.match(b,/금전운 대운 88점.*2057년 93점.*편재.*비용/);
   assert.equal(read({...sample,name:'검수'},2023),a);
 });
 

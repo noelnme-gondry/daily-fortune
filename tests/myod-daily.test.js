@@ -32,9 +32,9 @@ test('B 주간 · 일곱 분야의 요일과 점수를 보존하고 원래 보�
   const original = week(c, date);
   const next = week(c, date, { formatWeek: myodWeekText });
   assert.match(original.cats[0].text, /공유하세요/);
-  assert.equal(next.cats[0].score, 70);
-  assert.match(next.cats[0].text, /수요일은 85점.*일요일은 47점.*수요일엔 동료/);
-  assert.match(next.cats[4].text, /월요일·화요일\(60점\)/);
+  assert.equal(next.cats[0].score, 68);
+  assert.match(next.cats[0].text, /수요일은 85점.*일요일은 44점.*수요일엔 동료/);
+  assert.match(next.cats[4].text, /월요일·화요일\(69점\)/);
   assert.deepEqual(next.days, original.days);
   for (const [i, cat] of next.cats.entries()) {
     assert.ok(cat.focus.endsWith('하기') && cat.text.includes(cat.focus.slice(0,-2)));
@@ -67,14 +67,16 @@ test('금전운 · 비슷한 제안보다 다른 행동을 고르고 안정적�
   const money = (offset) => myodDailyReadings(chart, day(chart, addDays(start, offset)))[CATS.indexOf('money')];
   const later = money(3);
   const earlier = money(-7);
-  assert.deepEqual([earlier.score, later.score], [41, 56]);
+  assert.deepEqual([earlier.score, later.score], [44, 58]);
   assert.notEqual(earlier.topic, later.topic);
   assert.notEqual(earlier.advice, later.advice);
-  assert.doesNotMatch(earlier.scene, /수입이 안정/);
-  assert.match(later.scene, /평소 수입이 안정적이더라도/);
-  assert.match(later.action, /함께 쓰는 비용을 자연스럽게 나눠/);
+  assert.ok(!earlier.evidence.some(e => e.id === '정재' && e.value > 0));
+  assert.doesNotMatch(earlier.scene, /수입이 안정|들어올 돈이 분명/);
+  assert.ok(later.evidence.some(e => e.id === '정재' && e.value > 0));
+  assert.match(later.scene, /들어올 돈이 분명할 때/);
+  assert.match(later.action, /확정된 수입에서 필수 지출을 제외/);
   const idea = money(0);
-  assert.equal(idea.score, 64);
+  assert.equal(idea.score, 66);
   assert.match(idea.headline, /늘 하던 일에서 작은 수입/);
   assert.match(idea.scene, /솜씨를 눈여겨본 사람.*비슷한 일을 부탁/);
   assert.doesNotMatch(idea.scene, /[“”]/);

@@ -1,3 +1,4 @@
+import { addStageNotes } from '../domain/life-stage.js';
 import { bundleYear } from '../domain/book-edition.js';
 // 계산기 페이지: 폼 ↔ 저장된 입력값 ↔ 결과 렌더링 ↔ 결과 공유
 import {
@@ -252,14 +253,16 @@ export async function mount(root) {
       const target = handoff?.date || (mode === 'today' ? today : tomorrow);
       const dayType = isoDate(target) === isoDate(tomorrow) ? 'tomorrow' : isoDate(target) === isoDate(today) ? 'today' : 'dated';
       res = day(ca, target, dayType);
+      addStageNotes(ca, today, res);
       html += dayView(res, { scope: 'reading', chart: ca, dayType });
     }
     else if (mode === 'week') {
-      res = week(ca, today, { published:true });
+      res = week(ca, today, { published:true, today });
+      addStageNotes(ca, today, res);
       html += weekView(res, today);
     }
-    else if (mode === 'month') { res = month(ca, today.y, today.m, { published:true }); html += monthView(res, today); }
-    else if (mode === 'year') { res = year(ca, yr); html += yearView(res, yearMonths(ca, yr), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
+    else if (mode === 'month') { res = month(ca, today.y, today.m, { published:true, today }); addStageNotes(ca, today, res); html += monthView(res, today); }
+    else if (mode === 'year') { res = year(ca, yr, 'this', { today }); addStageNotes(ca, today, res); html += yearView(res, yearMonths(ca, yr), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
     else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
     else if (mode === 'compatibility') { res = compatTool.compat(ca, cb, today); html += compatTool.compatView(res, ca, cb, today); }
     else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca); }

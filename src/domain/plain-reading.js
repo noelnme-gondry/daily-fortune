@@ -93,6 +93,14 @@ function comparePeriods(means, labels, cat, slot) {
   }[cat];
 }
 export function monthRhythm(days, i, cat, slot) {
+  const from = slot?.from ?? 0;
+  // 남은 날만 견준다. 이미 지난 구간은 후보에서 뺀다.
+  const compare = spans => {
+    const left = spans.map(([label,a,b]) => [label,days.slice(Math.max(a,from),b)]).filter(([,rows]) => rows.length);
+    const means = left.map(([,rows]) => Math.round(rows.reduce((sum, row) => sum + row[i], 0) / rows.length));
+    return means.length>1 ? comparePeriods(means, left.map(([label])=>label), cat, slot) : '';
+  };
+  if (from) return compare([['초순',0,10],['중순',10,20],['하순',20]]) || compare([['1~7일',0,7],['8~14일',7,14],['15~21일',14,21],['22일 이후',21]]);
   const sections = [days.slice(0, 10), days.slice(10, 20), days.slice(20)];
   const means = sections.map(rows => Math.round(rows.reduce((sum, row) => sum + row[i], 0) / rows.length));
   const broad = comparePeriods(means, ['초순', '중순', '하순'], cat, slot);
@@ -101,9 +109,10 @@ export function monthRhythm(days, i, cat, slot) {
   weeks.push(windowMeans(days.slice(21), i, 10)[0]);
   return comparePeriods(weeks, ['1~7일', '8~14일', '15~21일', '22일 이후'], cat, slot);
 }
-export function yearRhythm(months, i, cat) {
-  const means = windowMeans(months, i, 3);
-  return comparePeriods(means, ['1분기', '2분기', '3분기', '4분기'], cat);
+export function yearRhythm(months, i, cat, from = 0) {
+  const quarters = ['1분기', '2분기', '3분기', '4분기'].map((label,q) => [label,months.slice(Math.max(q*3,from),q*3+3)]).filter(([,rows]) => rows.length);
+  const means = quarters.map(([,rows]) => Math.round(rows.reduce((sum,row)=>sum+row[i],0)/rows.length));
+  return comparePeriods(means, quarters.map(([label])=>label), cat);
 }
 // Each band keeps its original actions and adds practical choices aimed at
 // the same outcome. Never advise expansion from a low-scoring pool.
@@ -137,16 +146,34 @@ const secondaryEffects={
   money:{양인:'양인(칼날)의 기운으로 비용을 나눌 때 각자 부담할 금액을 두고 다투기 쉽습니다.'},
   health:{간충:'정면으로 부딪히는 기운인 간충으로 갈등이 생기면 긴장이 이어져 쉬는 동안에도 마음이 불편할 수 있습니다.'},
 };
+// 자리만 다른 두 근거가 같은 결론을 내면 뒤에서는 결론을 되풀이하지 않고 힘이 겹친다고만 말한다.
+export function withoutEcho(reason) {
+  const lines = reason.split(/(?<=[.!?])\s+/), tail = (words, n) => words.slice(-n).join(' ');
+  return lines.map((line, i) => {
+    const words = line.split(' ');
+    for (const past of lines.slice(0, i)) {
+      const before = past.split(' ');
+      let n = 0;
+      while (n < Math.min(words.length, before.length) - 1 && tail(words, n + 1) === tail(before, n + 1)) n++;
+      const head = words.slice(0, words.length - n).join(' ');
+      if (n >= 4 && /(?:들어와|있어|부딪혀\(충\)|이뤄)$/.test(head)) return head + ' 그 힘이 한 번 더 실립니다.';
+    }
+    return line;
+  }).join(' ');
+}
 export function locateEffects(reason, factors, timeline) {
   if (!timeline || !reason) return reason;
   const active = factors.filter(Boolean);
+  // 도움과 부담이 같은 때에 가장 크면 시점을 한 번만 말한다.
+  let told = '';
+  const from = timeline.from ?? 0;
   return reason.split(/(?<=[.!?])\s+/).map((line,i)=>{
     if (!active[i]) return line;
     const [key,value] = active[i];
     line=line.replace('사소한 말로 부딪히기','사소한 말로 다투기').replace('의견 차이로 부딪히기','의견 차이로 다투기');
     const rows = timeline.rows.map(([label,map])=>[label,(map.get(key)||0)*Math.sign(value)]);
-    const max = Math.max(...rows.map(x=>x[1]));
-    const peak = rows.filter(x=>x[1]===max);
+    const max = Math.max(...rows.slice(from).map(x=>x[1]));
+    const peak = rows.filter((x,j)=>j>=from && x[1]===max);
     const recurring = rows.filter(([,v])=>v>0.25).length;
     // Distinguish a background pattern from a brief spike. The outcome
     // depends on whether the driver is the lead or offsets another one.
@@ -210,12 +237,14 @@ export function locateEffects(reason, factors, timeline) {
       const source=base>0 ? '월운과 같은 방향으로' : base<0 ? '월운과는 반대로' : '일별 흐름에서';
       if (max<=0.25 || peak.length>3 || peak.length===rows.length) {
         const hits=rows.filter(([,v])=>v>0.25);
-        if (!hits.length || hits.length===rows.length) return line;
+        if (from || !hits.length || hits.length===rows.length) return line;
         const a=hits.filter(([d])=>parseInt(d,10)<=10).length;
         const b=hits.filter(([d])=>parseInt(d,10)>20).length;
         if (a===b) return line;
         const when=a>b ? '하순보다 초순에' : '초순보다 하순에';
-        return line.replace(/^(다만 |그래도 |또 )?/,lead=>lead+when+' '+key+'의 '+(value>0?'도움':'부담')+'이 더 잦고, ');
+        // 며칠인지까지 말해야 달이 바뀌어도 같은 문장이 되지 않는다.
+        const [more,less]=a>b ? [a,b] : [b,a];
+        return line.replace(/^(다만 |그래도 |또 )?/,lead=>lead+when+' '+key+'의 '+(value>0?'도움':'부담')+'이 '+(less ? more+'일로 '+(more-less)+'일 더 많고, ' : more+'일 몰려 있고, '));
       }
       const dates=peak.map(x=>x[0]).join('·');
       const best = Math.max(...timeline.scores), low=Math.min(...timeline.scores);
@@ -237,7 +266,10 @@ export function locateEffects(reason, factors, timeline) {
         return line.replace(/^(다만 |그래도 |또 )?/,lead=>lead+prefix);
       }
     }
-    return line.replace(/^(다만 |그래도 |또 )?/, lead=>lead+peak.map(x=>x[0]).join('·')+'에 특히 ');
+    const when = peak.map(x=>x[0]).join('·');
+    if (when===told) return line.replace(/^(다만 |그래도 |또 )?/, lead=>lead+(/월$/.test(when)?'같은 달에 ':'같은 날에 '));
+    told = when;
+    return line.replace(/^(다만 |그래도 |또 )?/, lead=>lead+when+'에 특히 ');
   }).join(' ');
 }
 
@@ -288,8 +320,8 @@ export function periodFocus(reading,cat,unit,context) {
       const [open,low]=p.shape;
       const topic=p.intent.title;
       if (unit==='한 주' && p.scores?.length===7 && (low||open)) {
-        const extreme=(low?Math.min:Math.max)(...p.scores);
-        const days=p.scores.flatMap((n,i)=>n===extreme?['월화수목금토일'[i]+'요일']:[]);
+        const from=p.from ?? 0, extreme=(low?Math.min:Math.max)(...p.scores.slice(from));
+        const days=p.scores.flatMap((n,i)=>i>=from && n===extreme?['월화수목금토일'[i]+'요일']:[]);
         if (days.length<=2) return [days.join('·')+(low?'의 부담을 고려해 ':'의 여유를 활용해 ')+topic+'할 {U}입니다.'];
       }
       const when=low?'부담이 큰 날을 피해 ':open?'여유 있는 날에 ':'평소 일정에 맞춰 ';
@@ -389,7 +421,8 @@ const stretches = {
 registerActions(ACTION,stretches);
 export function monthWindow(cat, scores, band, context) {
   const caution = band==='low' || (band==='mid' && scores.some(x=>x<45));
-  const active = scores.map(x=>caution ? x<45 : x>=60);
+  const from = context.from ?? 0;
+  const active = scores.map((x,i)=>i>=from && (caution ? x<45 : x>=60));
   if (active.every(Boolean) || !active.some(Boolean)) return '';
   let span=0, run=0;
   const starts=[];
@@ -417,8 +450,8 @@ export function monthWindow(cat, scores, band, context) {
     const length=(caution?s<45:s>=60) ? run+1 : 0;
     return [Math.max(best,length),length];
   },[0,0])[0];
-  const extended=prior && span>=previousSpan+3;
-  const compressed=prior && span<=previousSpan-3;
+  const extended=!from && prior && span>=previousSpan+3;
+  const compressed=!from && prior && span<=previousSpan-3;
   if (caution) {
     if (cat==='health' && context.main?.[1]<0 && /형$|충$/.test(context.main[0])) {
       const warm=context.main[0].endsWith('형');
@@ -458,7 +491,7 @@ export function monthWindow(cat, scores, band, context) {
 // When no single driver stands out, report the observed distribution.
 // Keep monthly counts separate from the shares within each segment.
 function monthBasis(context) {
-  const base='한 달의 점수에는 월운과 하루하루의 흐름, 연운이 함께 반영됩니다.';
+  const base='한 달의 점수에는 월운과 연운이 함께 반영됩니다.';
   const prior=context?.previous?.[0];
   if (!prior) return base;
   const [open,low]=context.shape;
@@ -486,7 +519,7 @@ function monthBasis(context) {
     last===0 ? '중순에 '+(first>0?'높아진':'낮아진')+' 뒤 하순까지 이어졌고' :
     first===last ? '초순부터 하순까지 갈수록 '+(last>0?'높아졌고':'낮아졌고') :
     first>0 ? '중순에 가장 높았고' : '중순에 가장 낮았고';
-  return '월운과 일별 흐름, 연운을 반영한 월 점수와 별도로 '+level+'인 날의 비율은 '+pattern.slice(0,-1)+'습니다. '+detail;
+  return '월운과 연운을 반영한 월 점수와 별도로 '+level+'인 날의 비율은 '+pattern.slice(0,-1)+'습니다. '+detail;
 }
 
 export function periodReading(cat, score, { main, counter, support, unit, seed, elW, rhythm, timeline, actionSeed = hash('action|' + seed) }) {
@@ -506,7 +539,7 @@ export function periodReading(cat, score, { main, counter, support, unit, seed, 
       id + (value > 0 ? ' 기운이 힘을 보탭니다.' : ' 기운이 부담으로 작용합니다.');
     return (i ? (support ? '또 ' : value < 0 ? '다만 ' : '그래도 ') : '') + line;
   });
-  reading.reason = locateEffects(reasons.join(' '),[main,counter,support],timeline) || (unit === '해'
+  reading.reason = withoutEcho(locateEffects(reasons.join(' '),[main,counter,support],timeline) || '') || (unit === '해'
     ? '한 해의 흐름을 한 가지 기운만으로 설명하기는 어렵습니다.'
     : monthBasis(context));
   if (context) {

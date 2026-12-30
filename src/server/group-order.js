@@ -11,7 +11,7 @@ export function prepareOrder(input, today) {
   if (!price) throw new PurchaseError(`구매 수량은 1~${BUNDLE_MAX_QUANTITY}명으로 선택해 주세요.`);
   if (price.quantity === 1) {
     const normalized = normalizeReading(input, today);
-    return { price, normalized, build: () => renderReading(normalized, today, input.previewArea) };
+    return { price, normalized, build: earlier => renderReading(normalized, today, input.previewArea, false, earlier) };
   }
   const product = fortuneProduct('bundle');
   const normalized = { productId: product.id, quantity: price.quantity, ...bookYears(input, today) };

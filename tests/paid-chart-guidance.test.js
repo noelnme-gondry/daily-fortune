@@ -11,6 +11,7 @@ import { contributions, dayEvidence } from '../src/domain/edition-evidence.js';
 import { editionBook } from '../src/server/edition-book.js';
 import { careerBook } from '../src/server/career-book.js';
 import { monthGuide } from '../src/server/edition-guidance.js';
+import { editionJudgment } from '../src/domain/edition-judgment.js';
 import { editionMonths } from '../src/domain/editions.js';
 
 const date = {y:2026, m:12, d:28};
@@ -47,7 +48,8 @@ function render(id,person) {
   const book = job ? careerBook(c,person,date) : editionBook(id,c,person,date);
   const m = job ? book.r.main : editionMonths(id,c,date,1)[0];
   const scores = job ? [m.move,m.rise] : m.scores;
-  const hint = monthGuide(id,c,m,job ? Number(m.move>=62) : Number(scores[1]>scores[0]));
+  const hint = monthGuide(id,c,m,job ? Number(m.move>=62) : Number(scores[1]>scores[0]),undefined,undefined,
+    job ? undefined : editionJudgment(id,c,m));
   const body = book.html.split('id="answer"')[1];
   assert.ok(body.includes(hint.reason) && body.includes(hint.action));
   return {body:body.replace(/<div class="ed-cover">.*?<\/div><img [^>]*><\/div>/s,''),hint,scores,month:m.start??m.label};
@@ -59,13 +61,13 @@ test('표시 이름이나 표지 변경으로 권장 행동이 달라지지 않�
 });
 
 const pairs = {
-  career: [sample(1989,5,19,"M","15:10"), sample(1965,6,28,"F",null)],
-  money: [sample(1951,6,10,"M","21:10"), sample(1965,4,19,"M","03:10")],
-  study: [sample(1965,8,11,"F",null), sample(1966,8,9,"M",null)],
-  love: [sample(1956,7,26,"F","07:10"), sample(1964,8,13,"M",null)],
-  move: [sample(1967,3,2,"M","15:10"), sample(1965,4,19,"M","03:10")],
-  social: [sample(1951,6,10,"M","21:10"), sample(1964,12,3,"F","03:10")],
-  health: [sample(2005,12,17,"F","15:10"), sample(1984,4,14,"M","15:10")],
+  career: [sample(1964,3,27,'F',null), sample(1964,3,7,'F','07:10')],
+  money: [sample(1957,6,12,'M','03:10'), sample(1999,4,10,'M','21:10')],
+  study: [sample(1999,12,22,'M','07:10'), sample(1999,4,10,'M','21:10')],
+  love: [sample(1971,12,14,'M','21:10'), sample(1971,4,18,'M','07:10')],
+  move: [sample(1971,4,18,'M','07:10'), sample(1957,10,28,'M','15:10')],
+  social: [sample(1999,12,22,'M','07:10'), sample(1971,12,14,'M','21:10')],
+  health: [sample(1999,12,6,'M','03:10'), sample(1957,10,28,'M','15:10')],
 };
 
 test('같은 달에 같은 두 점수라도 근거가 다른 일곱 쌍은 행동 자체가 다르다',()=>{

@@ -2,6 +2,7 @@ import { groupOf, josa } from '../engine/core.js';
 import { annualFactors } from '../engine/fortune.js';
 import { decisionScene } from './decision-scene.js';
 import { limits } from '../content/horizon.js';
+import { laterLimits, laterScenes } from '../content/later-life.js';
 import { scenes } from './period-scene.js';
 import { continuity } from './judgment.js';
 
@@ -62,7 +63,9 @@ export function lifeJudgment(rows,tg,helps,natal,used,decade,stage='adult') {
       + (protect ? Math.max(0,50-lo) : hi-60+run.span);
     const natalGroup=natal.indexOf(Math.max(...natal));
     const alternate=natalGroup!==group && natal.lastIndexOf(natal[natalGroup])===natalGroup;
-    const bank=(protect?limits:scenes)[key];
+    // 쉰 살부터는 승진·첫 거래를 전제하지 않는 과제를 쓴다.
+    const later=rows[0].age>=50;
+    const bank=(protect?(later?laterLimits:limits):later?laterScenes:scenes)[key];
     const action=alternate && (used.has(bank[group]) || (!aligned && !used.has(bank[natalGroup])))
       ? bank[natalGroup] : bank[group];
     const memory=memories[key][protect?1:hi-lo>=20?2:0];
@@ -138,7 +141,10 @@ export function decadeChange(d,used) {
   // 지난 일이나 아동기에는 성인의 장기 과제를 지시하지 않는다.
   if (d.age<20 && !d.past) return evidence+' — '+(delta>0?'후반':'전반')+'에는 '+josa(young[key],'을/를')+' 소중히 여겨 주세요.';
   if (d.past) {
-    const lens=memories[key][delta>0?0:1];
+    // 앞 구간에서 이미 돌아본 일이면 같은 분야의 다른 기억을 묻는다.
+    const lenses=[memories[key][delta>0?0:1],memories[key][2],memories[key][delta>0?1:0]];
+    const lens=lenses.find(x=>!used.has('회고/'+x)) ?? lenses[0];
+    used.add('회고/'+lens);
     return evidence+' — '+(delta>0?'후반':'전반')+'에 '+josa(lens,'이/가')+' 있었는지 살펴보세요.';
   }
   const advice=transitions[key][Number(delta>0)];

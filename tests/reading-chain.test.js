@@ -24,27 +24,34 @@ function render(chart,date,period) {
 // Expectations describe the independent reader's objection, not a snapshot
 // of the generator. Do not use these patterns for production selection.
 const cases=[
-  ['day',36,'hearFirst',/순서|의견/,/의견.*결론/],
-  ['day',37,'bill',/입금 전|잔액/,/낼 돈.*잔액/],
+  ['day',36,'hearFirst',/순서|의견/,/윗사람의 말.*네 생각/],
+  ['day',37,'bill',/먼저 낼 돈/,/먼저 내야 하는 금액.*남|먼저 내야 하는 금액.*나머지/],
   ['day',53,'scheduleGap',/시각|일정/,/다음 일정.*돌아올/],
-  ...[55,83].map(n=>['day',n,'network',/업무|맡은 일/,/고민하는 업무.*경험.*도움/]),
-  ['day',67,'returnSpot',/다시 찾|기록/,/장소.*저장/],
+  ...[55,1273].map(n=>['day',n,'network',/업무|맡은 일/,/고민하는 업무.*경험.*도움/]),
+  ['day',326,'returnSpot',/다시 찾|기록/,/장소.*저장/],
   ['day',68,'endurance',/힘|속도/,/절반.*속도/],
-  ['day',82,'recovery',/휴식|회복/,/쉬기 전.*편해/],
-  ['day',99,'combineWork',/대조|합치/,/초안.*채워/],
+  ['day',257,'recovery',/휴식|회복/,/쉬기 전.*편해/],
   ['day',124,'smallChallenge',/도전/,/남은 기운.*목표.*무리 없이/],
-  ['week',10,'intro',/새로운 만남.*준비/,/첫 대화.*관심.*이유/],
+  ['week',45,'intro',/새로운 만남.*준비/,/첫 대화.*관심.*이유/],
   ['week',37,'rhythm/money/sustained/schedule',/지출.*시간/,/지출.*시간/],
   ['month',37,'rhythm/money/sustained/buffer',/지출.*시간/,/지출.*시간/],
-  ['month',60,'inspiration',/발상.*정리/,/평소.*비교.*떠오른 생각/],
-  ['month',68,'mentalRest',/마음을 가라앉힐 시간/,/알 수 없는 일.*결론.*서두르지/],
-  ['month',79,'reschedule',/변경.*수수료/,/일정.*돌려받/],
+  ['month',396,'inspiration',/발상.*정리/,/평소.*비교.*떠오른 생각/],
+  ['month',68,'mentalRest',/마음을 가라앉힐 시간/,/당장 처리하지 않아도 될 일.*신경/],
+  ['month',604,'reschedule',/변경에 드는 돈/,/옮길 때 드는 비용.*취소/],
 ];
 for (const [period,n,id,title,action] of cases) test('해석과 행동 · '+period+' '+n+' '+id,()=>{
   const row=render(...input('for037sealed:new',n-1,2071),period)[(n-1)%7];
   assert.equal(row.selection.purpose,id);
   assert.match(row.text.split(/[.!?]/)[0],title);
   assert.match(row.action,action);
+});
+
+test('해석과 행동 · day combineWork',()=>{
+  const chart=E.buildChart({calendar:'solar',y:1960,m:1,d:1,gender:'M',timeMode:'exact',noTime:false,time:'00:01'});
+  const row=render(chart,{y:2031,m:1,d:13},'day').find(r=>r.cat==='career');
+  assert.equal(row.selection.purpose,'combineWork');
+  assert.match(row.text.split(/[.!?]/)[0],/대조|합치|합칠/);
+  assert.match(row.action,/초안.*채워|공통 항목.*합쳐/);
 });
 
 // Rotate inputs with the UTC day. Print the seed so CI failures can be replayed.

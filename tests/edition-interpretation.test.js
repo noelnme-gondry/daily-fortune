@@ -122,7 +122,7 @@ test('다른 후보일의 과제가 점검 한 가지로 고정되지 않고 해
     const week = html.split('id="days"')[1].split('</article>')[0];
     return week.split('다른 날 · ')[1];
   };
-  assert.match(alternate({y:1984,m:4,d:2,time:'07:10'}), /배움과 준비에 정인·상관의 도움이 겹침<\/small><p>자료를 만드는 시간과 사용법을 알려 주는 시간을 따로 재 보세요/);
+  assert.match(alternate({y:1995,m:2,d:4,time:'15:10'}), /표현과 결과물에 정인·상관의 도움이 겹침<\/small><p>자료를 만드는 시간과 사용법을 알려 주는 시간을 따로 재 보세요/);
   assert.match(alternate({y:2001,m:5,d:4,time:'21:10',gender:'M'}), /자료와 이해 활용<\/small><p>일정표에 없는 통화 시간/);
 });
 

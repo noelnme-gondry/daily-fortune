@@ -18,10 +18,12 @@ export function readingContext(cat,score,{main,counter,support},timeline) {
   const decision=decide(cat,score,main,counter,scores,support);
   const key=JSON.stringify([cat,score,factors,shape,presence]);
   const strength = main && timeline.rows.map(([,row])=>(row.get(main[0])||0)*Math.sign(main[1]));
-  const max = strength && Math.max(...strength);
-  const peaks = max>0.25 ? timeline.rows.filter((_,i)=>strength[i]===max) : [];
+  // 이미 지난 날은 결론을 정하는 데는 쓰되, 날짜로 권하지는 않는다.
+  const from = timeline.from ?? 0;
+  const max = strength && Math.max(...strength.slice(from));
+  const peaks = max>0.25 ? timeline.rows.filter((_,i)=>i>=from && strength[i]===max) : [];
   const peak = peaks.length && peaks.length<=2 ? peaks.map(x=>x[0]).join('·') : '';
-  return {score,main,counter,support,scores,shape,key,peak,decision,natal:timeline.natal};
+  return {score,main,counter,support,scores,shape,key,peak,decision,natal:timeline.natal,from};
 }
 // Rank only the candidates for this role, direction and score band.
 const actions=new Set(['practice','conflict','stretch']);

@@ -8,13 +8,17 @@ import { appraisalFindings, cycleOpenings, workPair, jobEnvironment, workExample
 import { chartQuestion, dayGuide, monthGuide } from './edition-guidance.js';
 import { jobChecks, reviewChecks, pauseChecks } from '../content/edition-guidance.js';
 import { contributions, origin, theme } from '../domain/edition-evidence.js';
+import { stageLine } from './edition-book.js';
+import { hourNotes } from '../engine/hour-check.js';
 import { portrait } from './edition-book.js';
+import { editionJudgment } from '../domain/edition-judgment.js';
 import { bookDocument } from './bundle-book.js';
 import { groupOf, STEM_EL, BR_EL, BR_MAIN, tenGod, pillarLabel, elRel, DOW_K, STEM_H, BR_H } from '../engine/core.js';
 import { daeunAt } from '../engine/chart.js';
 import {
   CAL,
   label,
+  RECOMMENDED,
   careerMonths,
   QUESTIONS,
   rawOf,
@@ -93,7 +97,7 @@ export function careerDeep(c, today) {
       (m) => m.dec,
     );
   // 지금 고민하는 사람의 답이므로 1년 안에서 먼저 고른다. 그 안에 때가 없을 때만 더 멀리 본다.
-  const main = soon[0].move >= 60 ? soon[0] : all.find((m) => m.move >= 62) || soon[0];
+  const main = soon[0].move >= 60 ? soon[0] : all.find((m) => m.move >= RECOMMENDED) || soon[0];
   const later = all[0].i > main.i && all[0].i > 12 && all[0] !== main && all[0].dec >= main.dec + 4 ? all[0] : null;
   const picks = [
     main,
@@ -248,7 +252,7 @@ const tagOf = (m) => {
   if (m.move === m.rise) return '두 항목 동점';
   return (m.move > m.rise ? '옮기기' : '인정') + ' ' + Math.abs(m.move - m.rise) + '점 우위';
 };
-const tone = (s) => (s >= 75 ? 'best' : s >= 62 ? 'good' : s >= 48 ? 'mid' : 'low');
+const tone = (s) => (s >= 75 ? 'best' : s >= 60 ? 'good' : s >= 45 ? 'mid' : 'low');
 
 // 순위와 역할이 다른 이유를 두 점수의 실제 차이로 보여 준다.
 export function compareCandidate(main, candidate) {
@@ -335,7 +339,7 @@ export function interviewTask(m, want, signal, r, used) {
 
 // 이동운이 강해도 새 자리에서 기여를 인정받을지는 별개로 확인한다.
 export function careerLead(c, main, used = new Set()) {
-  return monthGuide('career',c,main,main.move >= 62 ? 1 : 0,used);
+  return monthGuide('career',c,main,main.move >= RECOMMENDED ? 1 : 0,used);
 }
 
 // 용신의 질문 한 가지에 옮기기와 인정받기의 실제 월운에서 나온 질문을 붙인다.
@@ -415,12 +419,12 @@ export function cycleOpportunity(years, cycle, tg, used=new Set()) {
   return when+angle;
 }
 
-export function careerBook(c, person, today) {
+export function careerBook(c, person, today, earlier) {
   const r = careerDeep(c, today),
     { main } = r,
     name = person.name || '나',
     used = new Set(),
-    tasks = taskLedger('career'),
+    tasks = taskLedger('career', earlier),
     actUsed = {};
   const profile = {g:r.g, gi:r.gi, yong:r.yong, secondary:secondaryBasis(c)};
   const G = GROUP[r.g],
@@ -442,7 +446,7 @@ export function careerBook(c, person, today) {
   const range = (a, b) => `${ymd(a)} ~ ${a.y === b.y ? md(b) : ymd(b)}`,
     when = (m) => range(m.start, m.end),
     month = (m) => `${m.start.y}년 ${m.start.m}월`;
-  const good = r.months.filter((m) => m.move >= 62).length;
+  const good = r.months.filter((m) => m.move >= RECOMMENDED).length;
   const near = v(r.range.apply[0]) <= v(addDays(today, 30)),
     weak = main.move < 60;
   const firstRise = r.stay.find((m) => m.i < main.i && v(m.start) > v(today));
@@ -457,6 +461,7 @@ export function careerBook(c, person, today) {
   const working = linked || (c.strong ? G.strong : G.weak);
   used.add(natal.action);
   const lead = careerLead(c, main, used);
+  const judgment = editionJudgment('career', c, r.months[0]);
   tasks.add(natal.action);
   if (lead) tasks.add(lead.action);
   const fallback = weak
@@ -493,7 +498,7 @@ export function careerBook(c, person, today) {
         : run.at(-1)===main ? '첫 추천이 이 구간의 끝이어서 다음 달에는 옮기기가 낮아집니다.'
           : '첫 추천은 이 구간 안에 있어 앞뒤로 일정을 조정할 여지가 있습니다.';
   const stretch = longest?.length>1 && (streak.length===1
-    ? `옮기기 62점 이상인 ${good}개월이 ${span}에 모여 있습니다.`
+    ? `추천 기준인 옮기기 62점 이상이 ${good}개월이고 ${span}에 모여 있습니다.`
     : longest===run ? `62점 이상인 ${good}개월 가운데 추천일을 포함한 ${span}이 최장 구간입니다(${longest.length}개월).`
       : `옮기기 62점 이상은 ${streak.length}개 구간에 걸쳐 총 ${good}개월이고, ${span}이 가장 깁니다(${longest.length}개월).`);
   const sub = (stretch
@@ -565,14 +570,14 @@ export function careerBook(c, person, today) {
   const bestY = [...r.years].sort((a, b) => b.move - a.move)[0];
   const mainY = r.years.find((y) => y.y === main.start.y);
   const previous = r.months[main.i-1], following = r.months[main.i+1];
-  const edge = previous?.move>=62 && following?.move>=62 ? '전후 한 달도 옮기기 62점 이상이니 면접과 인계를 나눠 잡을 여지가 있습니다.'
-    : previous?.move>=62 ? '직전 달도 옮기기 62점 이상이니 조건을 일찍 듣는 편이 낫습니다.'
-      : following?.move>=62 ? '협상이 길어지면 다음 달도 옮기기 62점 이상인 후보입니다.'
+  const edge = previous?.move>=RECOMMENDED && following?.move>=RECOMMENDED ? '전후 한 달도 옮기기 62점 이상이니 면접과 인계를 나눠 잡을 여지가 있습니다.'
+    : previous?.move>=RECOMMENDED ? '직전 달도 옮기기 62점 이상이니 조건을 일찍 듣는 편이 낫습니다.'
+      : following?.move>=RECOMMENDED ? '협상이 길어지면 다음 달도 옮기기 62점 이상인 후보입니다.'
         : main.rise>=main.move ? '같은 기간에 현재 팀의 평가 결과도 받아 본 뒤 조건을 비교하세요.'
           : '옮기기 62점 이상인 달이 양옆으로 이어지지 않아 경력 증빙은 미리 준비하는 편이 낫습니다.';
   const annualContrast = mainY && (main.rise<mainY.rise
     ? `${mainY.y}년 연간 운세에서 옮기기는 ${mainY.move}점입니다. ${md(main.start)}부터는 옮기기 ${main.move}점으로 높아져도 인정받기는 연간 ${mainY.rise}점보다 낮은 ${main.rise}점입니다.`
-    : mainY.rise>=62
+    : mainY.rise>=RECOMMENDED
       ? `${mainY.y}년에는 인정받기(${mainY.rise}점)가 옮기기(${mainY.move}점)를 앞섭니다. 다만 ${md(main.start)}부터 한 달은 이직 쪽도 ${main.move}점입니다.`
       : `${mainY.y}년 전체의 옮기기는 ${mainY.move}점이지만 ${md(main.start)}부터의 한 달은 ${main.move}점입니다.`);
   const lone =
@@ -634,7 +639,7 @@ ${page(
   1,
   '먼저, 답부터',
   '지원할 시기와 실제로 옮길 조건을 따로 살폈습니다.',
-  `<div class="d-answer"><small>${weak ? '꼭 옮긴다면' : '가장 권하는 때'}</small><strong>${when(main)}</strong>${lead ? `<small class="d-basis">${esc(lead.label)}</small>` : ''}<p>${esc(verdict)}</p></div><p>${esc(sub)}</p>${mini(main)}
+  `<div class="d-answer"><small>${weak ? '꼭 옮긴다면' : '가장 권하는 때'}</small><strong>${when(main)}</strong>${lead ? `<small class="d-basis">${esc(lead.label)}</small>` : ''}<p>${esc(verdict)}</p></div>${judgment ? `<p>지금 절기에 ${esc(judgment.text)}</p>` : ''}<p>${esc(sub)}</p>${mini(main)}
 <div class="d-three"><div><small>다른 후보</small>${
     r.picks
       .slice(1)
@@ -654,7 +659,7 @@ ${page(
   2,
   '나는 어떤 자리에서 크나',
   '때를 고르기 전에, 어디로 갈지부터 정합니다.',
-  `<div class="d-type"><small>${esc(natal.label)} · 용신으로 본 ${ASK[r.yong].need}</small><strong>${G.type}</strong><p>${esc(working)}</p></div><div class="d-duo"><div><small>오래 가는 곳</small><p>${esc(fit)}</p></div><div class="is-low"><small>빨리 지치는 곳</small><p>${esc(drain)}</p></div></div>
+  `<div class="d-type"><small>${esc(natal.label)} · 용신으로 본 ${ASK[r.yong].need}</small><strong>${G.type}</strong><p>${esc(working)}</p>${stageLine('career', c, today, Math.max(r.months[0].move, r.months[0].rise))}${hourNotes(c).slice(-1).map((line) => `<small>${esc(line)}</small>`).join('')}</div><div class="d-duo"><div><small>오래 가는 곳</small><p>${esc(fit)}</p></div><div class="is-low"><small>빨리 지치는 곳</small><p>${esc(drain)}</p></div></div>
 <h3>용신으로 본 ${ASK[r.yong].need} · 이직과 평가</h3><p>${esc(natal.action)}</p><ol class="d-ask">${interviewQuestions(r).map((q) => `<li>${esc(q)}</li>`).join('')}</ol>
 <h3>조건이 분명하지 않을 때</h3><p>${esc(follow)}</p><p>${esc(WARN[r.gi])}</p><h3>면접에서 나를 소개할 때</h3><p>${esc(INTRO[c.dm])}</p>`,
 )}

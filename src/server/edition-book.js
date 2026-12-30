@@ -4,6 +4,7 @@ import { editionPlan, compareMonths, monthNotes, monthDecision, worksheet } from
 import { reconsider } from '../content/edition-guidance.js';
 import { taskLedger } from '../domain/edition-actions.js';
 import { natalBasis } from '../domain/edition-evidence.js';
+import { closeGap, editionJudgment, leadingAxis } from '../domain/edition-judgment.js';
 import { fieldPassage, peakPlan, caseGuide, changeGuide, chartQuestion, dayGuide, monthGuide } from './edition-guidance.js';
 import { jointChoices } from '../content/edition-crosschecks.js';
 import { workbooks } from '../content/edition-workbook.js';
@@ -12,6 +13,9 @@ import { monthScene } from '../domain/decision-scene.js';
 import { dayReadingFactors, yearMonths } from '../engine/fortune.js';
 import T from '../content/text.js';
 import { esc } from '../site/util.js';
+import { monthPillar } from '../engine/calendar.js';
+import { stageNote } from '../domain/life-stage.js';
+import { hourNotes } from '../engine/hour-check.js';
 import { bookDocument } from './bundle-book.js';
 
 const style = readFileSync(new URL('../styles/edition-book.css', import.meta.url), 'utf8');
@@ -148,17 +152,23 @@ function turningPoint(id, chart, months, notes, chosen) {
     ${hint ? `<small>${esc(hint.label)}</small>` : ''}<p>${esc(hint ? hint.reason+' '+hint.action : (better ? notes.lift : notes.limit))}</p></div>`;
 }
 
-const closeGap = 5;
 const side = ([a, b]) => (Math.abs(a - b) < closeGap ? 2 : a > b ? 0 : 1);
-const axis = m => m.scores[1] > m.scores[0] ? 1 : 0;
+const axis = m => leadingAxis(m.scores);
 
 // 견본도 앞에서 사용한 조언을 제외한 뒤 같은 달의 실제 노트를 고른다.
-export function editionPassages(id, chart, { months, peaks }) {
+export function stageLine(id, chart, today, score) {
+  const note = stageNote(chart, today, monthPillar({ ...today, d: 15 }), id, score);
+  return note ? `<p><b>${esc(note.label)}</b> ${esc(note.text)}</p>` : '';
+}
+
+export function editionPassages(id, chart, { months, peaks }, previous) {
   const spec = editions[id], notes = workbooks[id], now = months[0];
   const natal = chartQuestion(id,chart);
-  const chosen = taskLedger(id);
+  const chosen = taskLedger(id, previous);
   chosen.add(natal.action);
-  const current = monthGuide(id,chart,now,axis(now),chosen);
+  // 무료 미리보기와 같은 쪽을 먼저 읽는다.
+  const judgment = editionJudgment(id,chart,now);
+  const current = monthGuide(id,chart,now,axis(now),chosen,undefined,judgment);
   const runners = peaks.map((peak,n)=>months.filter(m=>m!==peak)
     .reduce((a,b)=>b.scores[n]>a.scores[n]?b:a));
   const peakNotes = peaks.map((m,n)=>monthGuide(id,chart,m,n,chosen,peakPlan(id,months,m,n,runners[n])));
@@ -172,17 +182,17 @@ export function editionPassages(id, chart, { months, peaks }) {
     const context = variant === 2 ? '두 점수가 비슷할 때' : josa(spec.pair[variant], '이/가')+' 앞설 때';
     return { title, m, context, label, situation, example, response };
   });
-  return { natal, chosen, current, runners, peakNotes, turning, group, cases };
+  return { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases };
 }
 
-export function editionBook(id, chart, person, today) {
+export function editionBook(id, chart, person, today, previous) {
   const spec = editions[id], notes = workbooks[id];
   const { months, peaks, steps } = editionPlan(id, chart, today);
   const [first, second] = peaks, now = months[0], last = months.at(-1);
   const [left, right] = spec.pair;
   const summary = editionSummary(id, now);
   const focus = side(now.scores);
-  const { natal, chosen, current, runners, peakNotes, turning, group, cases: rows } = editionPassages(id, chart, { months, peaks });
+  const { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases: rows } = editionPassages(id, chart, { months, peaks }, previous);
   const cases = rows.map(({ title, m, context, label, situation, example, response }, i) =>
     `<article data-case><b>0${i + 1} &nbsp; ${esc(title)}</b><small>${m.label} · ${context}${label ? ' · '+esc(label) : ''}</small><p>${esc(situation)}</p>
       <p class="ed-example">${esc(example)}</p><p>${esc(response)}</p></article>`);
@@ -272,7 +282,7 @@ export function editionBook(id, chart, person, today) {
     <div class="ed-cover"><div><b>M.Y.O.D &nbsp; / &nbsp; ${spec.name}</b><h1>${spec.title}</h1><small>${esc(person.name || '나')} · ${now.label}부터</small></div><img alt="" src="${portrait(id)}"></div>
     <h2>${now.label} · ${notes.choice[focus]}</h2>${bars(now)}
     <div class="ed-reason"><small>${esc(natal.label)}</small><p>${esc(natal.action)}</p>
-    ${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
+    ${hourNotes(chart).slice(-1).map(line => `<small>${esc(line)}</small>`).join('')}${stageLine(id, chart, today, Math.max(...now.scores))}${judgment ? `<p>이번 달 ${esc(judgment.text)}</p>` : ''}${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
     <h2>${onset}</h2><p>${overlap}</p>
     ${alternatives.join('')}
     <p class="ed-note">${spec.caution}</p></section>
@@ -280,7 +290,7 @@ export function editionBook(id, chart, person, today) {
     <p>${now.label} ~ ${last.label} · 양력 24개월</p>
     <div class="ed-grid">${months.map((m) => `<div class="ed-period${peaks.includes(m) ? ' peak' : ''}"><b>${m.label}</b>${bars(m)}</div>`).join('')}</div>
     ${turning}
-    <p class="ed-note">${spec.basis} ${closeGap}점 미만 차이는 비슷하게 읽고, 각 항목의 첫 최고점은 연두색으로 표시했어요. 사건이 일어날 확률은 아니에요.</p></section>
+    <p class="ed-note">${spec.basis} 점수는 매달 15일의 절기로 계산했고, 절기가 바뀌는 4~8일쯤 전까지는 앞 달의 흐름에 가까워요. ${closeGap}점 미만 차이는 비슷하게 읽고, 각 항목의 첫 최고점은 연두색으로 표시했어요. 사건이 일어날 확률은 아니에요.</p></section>
     <section id="windows">${heading('03', '두 달을 나란히 보면')}
     <p class="ed-note">기본 비교 · 이번 달과 다음 석 달 중 두 항목을 통틀어 최고점이 나온 첫 달<br>순위 · 항목별 24개월 기준, 동점은 공동 순위</p>
     <div data-windows="${esc(JSON.stringify(windows))}" data-second="${selected[1]}" data-decision="${esc(JSON.stringify(decision))}"></div>

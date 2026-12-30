@@ -101,9 +101,12 @@ export function peakAssignment(key,month,{scores,natal,tg,main,counter}) {
 
 export function monthPassage(key, score, factors, month, basis, used, compare, window) {
   const evidence = factors.filter(Boolean).map(([id,value]) => ({id,value}));
-  const signature = [key, score, evidence.map(({id,value})=>id+(value>0?'+':'-')).join(',')].join('|');
+  const signature = [key, score>=60 ? 'up' : bandOf(score), evidence.map(({id,value})=>id+(value>0?'+':'-')).join(',')].join('|');
   const edition = monthCases[signature];
-  if (edition) return [month + '월은 ' + edition[0], basis, ...edition.slice(1)].filter(Boolean).join(' ');
+  if (edition && !used?.has(edition)) {
+    used?.add(edition);
+    return [month + '월은 ' + edition[0], basis, ...edition.slice(1)].filter(Boolean).join(' ');
+  }
   const assignment=window && peakAssignment(key,month,window);
   if (assignment && !used.has(assignment.task)) {
     used.add(assignment.task);
@@ -121,10 +124,14 @@ export function monthPassage(key, score, factors, month, basis, used, compare, w
 }
 
 /** Daily scores belong to this field, not to the combined calendar score. */
-export function calendarMonthReading(scores,{conclusion,reason,action}) {
+export function calendarMonthReading(scores,{conclusion,reason,action},from = 0) {
   const high = Math.max(...scores), low = Math.min(...scores);
   const at = value => scores.flatMap((s,i)=>s===value?[i+1+'일']:[]).join('·');
   const dates = high===low ? '이달에는 날짜별 점수가 모두 '+high+'점으로 같습니다.'
     : '이달에는 '+at(high)+'에 '+high+'점으로 가장 높고, '+at(low)+'에 '+low+'점으로 가장 낮습니다.';
-  return {text:[conclusion,reason,readingVoice(action)].filter(Boolean).join(' '),dates};
+  // 최고·최저일은 한 달의 기록이고, 지난 날이면 남은 날 가운데 고를 날을 따로 알린다.
+  const left = scores.slice(from), best = Math.max(...left);
+  const rest = from && left.length>1 && high!==low && !left.includes(high)
+    ? ' 남은 날 중에는 '+scores.flatMap((s,i)=>i>=from && s===best?[i+1+'일']:[]).join('·')+'이 '+best+'점으로 가장 높습니다.' : '';
+  return {text:[conclusion,reason,readingVoice(action)].filter(Boolean).join(' '),dates:dates+rest};
 }

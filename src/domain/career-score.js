@@ -80,8 +80,10 @@ export const CAL = {
   },
 };
 
+// 등급은 75·60·45로 나누고, 그달을 골라 추천할 때만 조금 더 높은 기준을 쓴다.
+export const RECOMMENDED = 62;
 export const label = (mv, ri) =>
-  mv >= 62 && ri >= 60 ? 'both' : mv >= 62 ? 'move' : ri >= 62 ? 'rise' : mv < 50 && ri < 50 ? 'hold' : 'steady';
+  mv >= RECOMMENDED && ri >= 60 ? 'both' : mv >= RECOMMENDED ? 'move' : ri >= RECOMMENDED ? 'rise' : mv < 50 && ri < 50 ? 'hold' : 'steady';
 export function careerMonths(c, today, count = 24) {
   const Q = QUESTIONS.career;
   return sajuMonths(today, count).map((m, i) => {

@@ -55,7 +55,7 @@ test('이동운에서 같은 오행·편재라도 서로 다른 시기에서 부
   const c = buildChart({...date,calendar:'solar',timeMode:'exact',time:'07:10',gender:'F'});
   const read = d => myodDailyReadings(c,day(c,{y:2026,m:6,d}))[CATS.indexOf('move')];
   const [first, later] = [read(11), read(13)];
-  assert.deepEqual([first.score, later.score], [55,43]);
+  assert.deepEqual([first.score, later.score], [47,38]);
   assert.notEqual(first.reason, later.reason);
   assert.match(later.reason, /오행 기운은 부담을 더하는/);
 });

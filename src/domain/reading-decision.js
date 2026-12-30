@@ -39,8 +39,10 @@ export function decide(domain,score,main,counter,scores=[score],support) {
     high===1?'spike':scores.some((n,i)=>n>=60 && scores[i+1]>=60)?'sustained':
     high>1?'scattered':scores.at(-1)>scores[0]?'rising':scores.at(-1)<scores[0]?'falling':'background';
   const caution=score<45 || primary.direction==='burden';
-  const stance=caution ? (domain==='health' && primary.mechanism!=='변동'?'회복':'보류') :
-    score>=60 && !counter?'추진':'조율';
+  // 같은 작용이라도 치우친 십신(편·겁·상)은 힘이 고르지 않다. 도움이면 폭을 맞추고, 정한 만큼만 쓴다.
+  const uneven=/편인|겁재|상관|편관/.test(main?.[0] ?? '');
+  const stance=caution ? (domain==='health' && primary.mechanism!=='변동'?'회복':uneven || score<45?'보류':'조율') :
+    score>=60 && !counter && !uneven?'추진':'조율';
   const target=domain==='health' && primary.mechanism==='변동'?'일정':targets[domain];
   const opposing=[counter,support].filter(f=>f && main && f[1]*main[1]<0);
   const net=main && [main,counter,support].reduce((sum,f)=>sum+(f?.[1]??0),0);

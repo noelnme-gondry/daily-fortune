@@ -44,6 +44,15 @@ const sameWork = {
   ],
 };
 
+// 같은 사람이 이미 받은 책에서 읽은 문장. 다음 책은 같은 조언을 다시 고르지 않는다.
+export function spokenIn(htmls) {
+  const said = new Set();
+  for (const html of htmls) for (const line of sentencesOf(html)) said.add(line);
+  return said.size ? { has: text => sentencesOf(String(text)).some(line => said.has(line)) } : undefined;
+}
+const sentencesOf = html => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n').split(/\n|(?<=[.!?])\s+| — /)
+  .map(line => line.trim()).filter(line => line.length > 12 && /[.!?]$/.test(line));
+
 export function taskLedger(id, previous) {
   const used = new Set();
   function keys(text) {

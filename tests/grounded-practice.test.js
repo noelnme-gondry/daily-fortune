@@ -57,9 +57,9 @@ test('지나간 대운에서는 과거의 사건을 단정하거나 그때 직�
 
 test('주간 부담은 근거가 강한 날과 실제 조치에 연결한다',()=>{
   const cases=[
-    [input(1988,9,23,'F',null),2,14,'health','일지형','posture',/목요일.*자세/],
-    [input(1975,9,25,'F','00:01'),8,20,'health','편관','workload',/일요일.*(?:마칠 시각.*쉬|쉴 시간을 먼저 빼고.*남은 시간)/],
-    [input(2000,2,24,'M','00:01'),4,2,'love','비견','disagree',/토요일.*상대의 이유/],
+    [input(1988,9,23,'F',null),2,10,'health','일지형','posture',/목요일.*자세/],
+    [input(1963,6,12,'M','00:01'),4,28,'health','편관','workload',/화요일.*(?:마칠 시각.*쉬|쉴 시간을 먼저 빼고.*남은 시간)/],
+    [input(2000,2,24,'M','00:01'),7,7,'love','비견','disagree',/금요일.*상대의 이유/],
   ];
   for (const [profile,m,d,cat,driver,scope,action] of cases) {
     const rows=[];
@@ -74,12 +74,12 @@ test('주간 부담은 근거가 강한 날과 실제 조치에 연결한다',()
 });
 
 test('일간 비용 부담은 원인에 따라 공동 정산과 구매 보류를 구분한다',()=>{
-  for (const [profile,m,d,driver,pattern] of [
-    [input(1971,10,23,'F',null),4,27,'비견',/영수증.*함께 쓴/],
-    [input(1986,1,11,'M','14:21'),8,1,'편인',/다음 수입 전까지 필요한 금액/],
+  for (const [profile,date,driver,pattern] of [
+    [input(1971,10,23,'F',null),{y:2032,m:1,d:28},'비견',/영수증.*함께 쓴/],
+    [input(1986,1,11,'M','14:21'),{y:2031,m:6,d:2},'편인',/다음 수입 전까지 필요한 금액/],
   ]) {
     const c=buildChart(profile),rows=[];
-    myodDailyReadings(c,day(c,{y:2031,m,d}),'today',r=>rows.push(r));
+    myodDailyReadings(c,day(c,date),'today',r=>rows.push(r));
     const row=rows.find(r=>r.cat==='money');
     assert.equal(row.main[0],driver);
     assert.match(row.action,pattern);

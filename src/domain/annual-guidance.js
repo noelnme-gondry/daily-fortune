@@ -19,10 +19,11 @@ export function recoveryPlan(key,turn,natal,scores) {
   const group=weights.indexOf(Math.max(...weights));
   if (group<0 || weights.lastIndexOf(weights[group])!==group) return null;
   // 12월 다음 해를 이 해 1월로 되감지 않는다.
-  const next=scores[turn.month];
+  const months=turn.months ?? [turn.month], last=months.at(-1);
+  const next=scores[last];
   const rebounds=next>=60;
-  const low=turn.month+'월에는 '+turn.main[0]+'의 부담이 작용합니다.';
-  const reason=rebounds ? low+' '+(turn.month+1)+'월에는 '+next+'점으로 회복합니다.' : low;
+  const low=(months.length>1 ? months.map(m=>m+'월').join('과 ')+'의 점수가 가장 낮습니다. ' : '')+turn.month+'월에는 '+turn.main[0]+'의 부담이 작용합니다.';
+  const reason=rebounds ? low+' '+(last+1)+'월에는 '+next+'점으로 회복합니다.' : low;
   const action=annualRecovery[key][group][Number(rebounds)];
   return {group,rebounds,reason,action};
 }

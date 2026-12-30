@@ -50,43 +50,45 @@ export function periodPair(key,values,fields) {
   return {...pair,i,later:later>i?later:null};
 }
 
-export function yearDecision(rows, field, fallback) {
+// from: 이미 지난 달의 수. 남은 달만 견주고 이름은 원래 달로 적는다.
+export function yearDecision(year, field, fallback, from = 0) {
+  const rows = year.slice(from), label = i => i+1+from;
   const scores = rows.map(month=>month.find(x=>x.key===field).score);
   const peak = Math.max(...scores), low = Math.min(...scores);
   if (peak-low<4) return { text:fallback };
-  const dates = n => scores.flatMap((s,i)=>s===n?[i+1+'월']:[]).join('·');
+  const dates = n => scores.flatMap((s,i)=>s===n?[label(i)+'월']:[]).join('·');
   // 한 해에 한 번만 오르는 경우와 동점일 때를 구분한다.
   const highAt=scores.indexOf(peak);
 
-  const facts = '최고 '+dates(peak)+' '+peak+'점, 최저 '+dates(low)+' '+low+'점';
+  const facts = (from ? '남은 달 중 ' : '')+'최고 '+dates(peak)+' '+peak+'점, 최저 '+dates(low)+' '+low+'점';
   const contrast=periodPair(field,scores,rows);
   if (contrast?.later!=null) {
     const {peer,i,later,reading,action}=contrast;
     const resolved=rows[later].find(x=>x.key===peer.key);
-    return {text:facts+' · '+(i+1)+'월 '+peer.name+'('+peer.score+'점)을 보면 '+reading,
-      reschedule:true,action:(later+1)+'월에는 '+rows[later].find(x=>x.key===field).name+' '+scores[later]+'점에 '+peer.name+'도 '+resolved.score+'점입니다. '+action};
+    return {text:facts+' · '+label(i)+'월 '+peer.name+'('+peer.score+'점)을 보면 '+reading,
+      reschedule:true,action:label(later)+'월에는 '+rows[later].find(x=>x.key===field).name+' '+scores[later]+'점에 '+peer.name+'도 '+resolved.score+'점입니다. '+action};
   }
   const close=i=>scores[i]>=60 && peak-scores[i]<=5;
   if (scores.lastIndexOf(peak)===highAt && sustained[field] && (close(highAt-1)||close(highAt+1))) {
     let start=highAt, end=highAt;
     while (close(start-1)) start--;
     while (close(end+1)) end++;
-    const stretch=(start+1)+'~'+(end+1)+'월에는 '+Math.min(...scores.slice(start,end+1))+'점 이상이 이어집니다.';
+    const stretch=label(start)+'~'+label(end)+'월에는 '+Math.min(...scores.slice(start,end+1))+'점 이상이 이어집니다.';
     // 본 분야가 여러 달 강해도 함께 필요한 조건이 한 달만 받쳐 주거나
     // 정점에서 발목을 잡는다면 그 조건부터 확인한다.
     if (contrast) {
       const {peer,reading,action,pressure}=contrast;
       const holds=rows.slice(start,end+1).every(month=>month.find(x=>x.key===peer.key)?.score>=60);
       if (pressure || !holds || peer.score>=peak+5) {
-        return {text:facts+' · '+stretch+' '+(highAt+1)+'월 '+peer.name+'('+peer.score+'점)을 함께 보면 '+reading,
-          action,span:[start+1,end+1]};
+        return {text:facts+' · '+stretch+' '+label(highAt)+'월 '+peer.name+'('+peer.score+'점)을 함께 보면 '+reading,
+          action,span:[label(start),label(end)]};
       }
     }
-    return {text:facts+' · '+stretch,action:sustained[field],span:[start+1,end+1]};
+    return {text:facts+' · '+stretch,action:sustained[field],span:[label(start),label(end)]};
   }
   const pair = fieldBalance(field,rows[highAt]);
   if (!pair) return { text:fallback ? facts+' · '+fallback : facts+'입니다.' };
-  const at=highAt+1;
+  const at=label(highAt);
   const {peer,reading,action}=pair;
   return { text:facts+' · '+at+'월 '+peer.name+'('+peer.score+'점)을 함께 보면 '+reading, action };
 }

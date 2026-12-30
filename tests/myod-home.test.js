@@ -29,7 +29,7 @@ test('홈 맛보기는 연말·월말에도 전날 선택과 5점 조건을 따�
     }
     last = pick.key;
   }
-  assert.deepEqual([before, after, december.size], [20, 15, 31]);
+  assert.deepEqual([before, after, december.size], [10, 9, 31]);
 });
 
 test('한국 날짜별 기존 순서와 상세 점수, 공동 3위까지 표시', () => {

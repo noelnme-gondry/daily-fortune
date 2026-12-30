@@ -386,11 +386,11 @@ for (const arm of ['A', 'B']) test(arm + ' 직장운 미리보기에서 운세�
     expect(await page.locator('[data-active-reader]').evaluate(el => window.getComputedStyle(el, '::before').content)).toBe('none');
   }
   if (arm === 'A' && todayKST().y === 2026) {
-    await expect(sample.getByRole('heading', { name: '9월 · 76점', exact: true })).toBeVisible();
+    await expect(sample.getByRole('heading', { name: '9월 · 75점', exact: true })).toBeVisible();
     await sample.getByText('풀이 근거와 월별 흐름 보기', { exact: true }).click();
-    await expect(sample.getByRole('heading', { name: /9월 · 76점 .*가장 높은 달/ })).toBeVisible();
-    await expect(sample.getByRole('heading', { name: /6월 · 44점/ })).toBeVisible();
-    await expect(sample.getByText(/8월 61점에서/)).toBeVisible();
+    await expect(sample.getByRole('heading', { name: /9월 · 75점 .*가장 높은 달/ })).toBeVisible();
+    await expect(sample.getByRole('heading', { name: /6월 · 42점/ })).toBeVisible();
+    await expect(sample.getByText(/8월 59점에서/)).toBeVisible();
   }
   if (arm === 'A') await expect(sample).toContainText(excerpt.trim().replace(/^\d+월 · \d+점\s+/, ''));
   await expect.poll(() => events(page, 'product_sample_view')).toMatchObject([{ product_id: 'bundle', sample_reading: 'annual-career' }]);
