@@ -34,7 +34,7 @@ export function publicSamplePassages(id, today) {
       const chart = buildChart(example);
       const months = yearMonths(chart, targetYear, { areaReadings: true });
       // 견본의 전문은 책에 실리는 편집본과 글자까지 같아야 한다.
-      const edited = editYear(yearBook(chart, targetYear)).months;
+      const edited = editYear(yearBook(chart, targetYear),new Set(),chart).months;
       const printed = months.map((month, i) => ({ ...month, cats: month.cats.map(cat => [edited[i].top, edited[i].low, ...edited[i].extras].find(x => x.key === cat.key) || cat) }));
       passages = annualPassages(year(chart, targetYear), months).map(p => ({
         ...p, comparison: exampleMonths(printed, targetYear, p.id.slice('annual-'.length)),

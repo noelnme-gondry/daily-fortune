@@ -82,7 +82,7 @@ export const ZODIAC_DAY_STORIES = {
   ],
   'separate-quote-from-inference': [
     '말은 한 번 뱉으면 주워 담기 어렵다고 했습니다. 들은 말보다 짐작이 더 크게 자라지 않도록 마음을 다스릴 때입니다.',
-    'For example, “let’s talk later” can sound like a brush-off. The other person may simply have been short of time.',
+    'A hurried goodbye may have more to do with a tight schedule than with a lack of interest.',
   ],
   'divide-start-and-finish': [
     '사공이 많으면 배가 산으로 간다는 말이 있습니다. 역할을 나눌수록 일이 바른 물길을 탑니다.',

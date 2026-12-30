@@ -1,3 +1,14 @@
+// 주간에는 같은 요일에 같이 처리하기 좋은 일과 따로 시간을 낼 일을 구분한다.
+const weekConditions={
+  career:['근무 일정이 정해지는 대로 남는 시간을 활용하기 좋습니다.','마감이 늦어질 수 있으니 퇴근 직후에는 다른 약속을 잡지 않는 편이 낫습니다.'],
+  money:['필요한 비용까지 함께 의논하기 좋습니다.','준비한 금액을 넘는다면 취소 비용이 들기 전에 예약을 조정하는 편이 낫습니다.'],
+  love:['가까운 사람과 함께할 시간도 내기 수월합니다.','중요한 이야기는 다른 일정 사이에 끼워 넣지 않는 편이 좋습니다.'],
+  move:['평소 들르기 어려웠던 곳까지 다녀올 만합니다.','이동이 겹친다면 먼 곳의 볼일부터 다른 날로 옮기는 편이 낫습니다.'],
+  health:['한동안 미룬 바깥일을 겸할 여력이 따릅니다.','중간에 쉬지 못하는 긴 일정은 피하는 편이 좋습니다.'],
+  social:['서로 모르는 두 사람을 소개하기에도 좋은 날입니다.','여럿의 답을 기다리는 일은 각자 가능한 시간부터 받아 두면 수월합니다.'],
+  study:['필요한 자료를 함께 검토하기 수월합니다.','확인할 서류가 많다면 검토를 마친 뒤로 약속을 잡는 편이 낫습니다.'],
+};
+
 import { bandOf } from './score-band.js';
 import { myodVoice } from './myod-daily.js';
 
@@ -144,7 +155,7 @@ function timing({ high, low, best, quiet, kind }, cat) {
 }
 
 // The weekly band describes the whole period, not each individual day.
-function outlook(conclusion, context) {
+function outlook(conclusion, context, published) {
   const short = conclusion.replace(/한 주입니다\.$/,'한 주야.');
   if (!context || !short.endsWith('한 주야.')) return short;
   const {scores,shape:[good,low,spread]}=context;
@@ -212,8 +223,13 @@ function outlook(conclusion, context) {
   if (good===7) {
     const strong=windows(x=>x>=75);
     if (strong && scores.some(x=>x<75)) return base+'라 '+strong+(strong.includes('부터')?' 특히 흐름이 좋아.':'에 특히 힘이 실려.');
+    if (published) {
+      const peak=windows(x=>x===Math.max(...scores));
+      if (peak) return base+'라 다른 날도 무난하지만 '+peak+(peak.includes('부터')?'가':'이')+' 가장 수월합니다.';
+    }
     return base+'라 하루를 놓쳐도 다른 날을 고를 여유가 있어.';
   }
+  if (good===1 && published) return base+'인데 여유가 생기는 날은 '+windows(x=>x>=60)+' 하루입니다.';
   if (good===1) return base+'인데 흐름이 분명하게 좋아지는 건 하루뿐이야.';
   if (good>1) {
     const open=windows(x=>x>=60);
@@ -233,7 +249,7 @@ function outlook(conclusion, context) {
   return short;
 }
 
-export function myodWeekText({ conclusion, reason, action, context }, rhythm, cat) {
+export function myodWeekText({ conclusion, reason, action, context }, rhythm, cat, published = false) {
   const basis = reason
     ? reason.split(/(?<=[.!?])\s+/).map(myodVoice).join(' ')
     : '이번 주 점수를 한 가지 기운만으로 설명하긴 어려워.';
@@ -266,5 +282,27 @@ export function myodWeekText({ conclusion, reason, action, context }, rhythm, ca
       low ? names(rhythm.quiet)+'에 여유를 두는 편이 좋아' : '매일 흐름이 무난해';
     interpretation='이번 주 점수를 한 가지 기운만으로 설명하긴 어려워서 일별 흐름을 보면, '+range+'.';
   }
-  return [outlook(conclusion,context), interpretation, timing(rhythm,cat), practice].filter(Boolean).join(' ');
+  const opening = outlook(conclusion,context,published);
+  if (published) {
+    const {high,low,best,quiet} = rhythm;
+    const dates = high===low ? '이번 주는 매일 '+high+'점으로 같습니다.'
+      : '가장 높은 날은 '+names(best)+'('+high+'점), 가장 낮은 날은 '+names(quiet)+'('+low+'점)입니다.';
+    const pair=context?.pair;
+    if (pair) {
+      const {peer,i,later}=pair;
+      const when='월화수목금토일'[i]+'요일';
+      const turn=later==null ? '' : ' · '+'월화수목금토일'[later]+'요일에는 두 분야 모두 60점 이상';
+      const contrast='최저 '+names(quiet)+' '+low+'점 · 최고 '+when+' '+high+'점';
+      const timing=peer.name+' '+peer.score+'점 · '+weekConditions[peer.key][Number(pair.pressure)];
+      return [opening,reason || interpretation,contrast+turn+' — '+timing,practice].filter(Boolean).join(' ');
+    }
+    // 최고·최저가 한 번씩이면 실제 순서로 읽는다. 동점이면 요일을 모두 보인다.
+    const order='월화수목금토일';
+    const first=order.indexOf(best[0].label)<order.indexOf(quiet[0].label);
+    const top=names(best)+'('+high+'점)', bottom=names(quiet)+'('+low+'점)';
+    const comparison=best.length!==1 || quiet.length!==1 ? dates :
+      first ? top+'에 가장 높고 '+bottom+'에 가장 낮습니다.' : bottom+'에 가장 낮고 '+top+'에 가장 높습니다.';
+    return [opening,reason || interpretation,comparison,practice].filter(Boolean).join(' ');
+  }
+  return [opening, interpretation, timing(rhythm,cat), practice].filter(Boolean).join(' ');
 }

@@ -60,25 +60,42 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
   const calendar = find('.box:has([data-reading-date])');
   if (grid) {
     out.classList.add('letter-day');
-    const overall = document.createElement('button');
-    overall.type = 'button';
-    overall.innerHTML = `<b>총운</b><strong>${report.overall.score}점</strong>`;
-    overall.addEventListener('click', () => {
-      const more = summary.querySelector('details');
-      more.open = true;
-      more.querySelector('summary').focus();
-    });
-    grid.prepend(overall);
-    if (!find('[data-reading-end="month"]') && !location.hash.startsWith('#reading-')) {
-      const top = report.cats.reduce((a,b)=>a.score>=b.score?a:b);
-      fields.dataset.initial = top.key;
-    }
-    nav?.remove();
+    // 날짜와 기간은 두 패널이 공유한다. 총운도 다른 분야와 같은 자리에서 본다.
+    if (intro) line.querySelector('select').before(intro);
     const heading = find('.daily-intro h2');
     heading.textContent = '총운과 일곱 분야';
     heading.insertAdjacentHTML('afterend','<small>100점 기준</small>');
+    const overall = nav.querySelector('[href="#reading-summary"]');
+    overall.innerHTML = `<b>총운</b><strong>${report.overall.score}점</strong>`;
+    grid.prepend(overall);
+    nav.remove();
+    grid.removeAttribute('aria-label');
+    grid.setAttribute('aria-labelledby', heading.id);
+    for (const link of grid.children) {
+      link.setAttribute('aria-controls', link === overall ? 'daily-overall' : link.hash.slice(1));
+    }
+    const full = document.createElement('article');
+    full.id = 'daily-overall';
+    full.className = 'daily-overall card';
+    full.setAttribute('aria-labelledby', 'daily-overall-title');
+    full.innerHTML = `<header class="daily-cat-head"><h3 id="daily-overall-title">총운</h3><b class="num">${report.overall.score}점</b></header>`;
+    if (notes) full.append(notes);
+    full.append(note, summary.querySelector('.lucky'));
     for (const block of out.querySelectorAll('.m-symbols')) fold(block.parentElement, '행운의 색과 숫자', block);
-    fields.querySelector('.daily-cat').before(profile);
+    const top = report.cats.reduce((a,b)=>a.score>=b.score?a:b);
+    fields.dataset.initial = find('[data-reading-end="month"]')?.dataset.readingOffer || top.key;
+    fields.prepend(summary, full);
+    summary.append(heading.parentElement, grid);
+    const tools = document.createElement('div');
+    tools.className = 'daily-tools';
+    tools.append(profile);
+    const jump = find('.m-month-jump');
+    if (jump) tools.append(jump);
+    fields.append(tools);
+    const status = document.createElement('span');
+    status.setAttribute('role', 'status');
+    status.dataset.areaStatus = '';
+    grid.after(status);
   } else if (calendar) {
     out.classList.add('letter-calendar');
     summary.after(calendar);
@@ -87,6 +104,6 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     if (nav) detail.after(nav);
     if (profile) detail.after(profile);
   } else if (profile) summary.after(profile);
-  fold(summary, tr('풀이의 근거와 행운 정보','Reading notes and lucky details'),notes,note,summary.querySelector('.lucky'));
+  if (!grid) fold(summary, tr('풀이의 근거와 행운 정보','Reading notes and lucky details'),notes,note,summary.querySelector('.lucky'));
   applyReadingPreferences(out);
 }

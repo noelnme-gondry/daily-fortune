@@ -195,7 +195,7 @@ export const DAILY_ACTION_ALTERNATIVES = {
     ['같이 있을 때 말이 잠깐 끊기면 억지로 채우지 말고 그 침묵이 편한지 느껴 보세요.', 'When a conversation falls quiet, notice whether the silence feels comfortable before filling it.', 'allow-silence'],
   ],
   'love-plans': [
-    ['다시 보고 싶은 마음이 든다면 거창한 계획 없이 “또 얘기할래?” 하고 물어도 좋아요.', 'If you would like to see someone again, a simple “Shall we talk again?” can be enough.', 'invite-to-activity'],
+    ['한 번 더 만나고 싶다면 둘이 즐겼던 일로 가벼운 약속을 잡아 보세요.', 'If you both enjoyed the outing, the same activity can be an easy way to meet again.', 'invite-to-activity'],
     ['계획을 잡는 쪽이 늘 한 사람이라면 이번엔 서로 하고 싶은 걸 하나씩 꺼내 보세요.', 'If one person usually makes the plans, each suggest something you would enjoy.', 'exchange-preferences'],
     ['아직 함께할 사람이 떠오르지 않더라도 가보고 싶은 곳은 내 일정에 먼저 넣어도 좋아요.', 'Even if nobody comes to mind to join you, you can make a plan for a place you want to visit.', 'make-solo-plan'],
   ],

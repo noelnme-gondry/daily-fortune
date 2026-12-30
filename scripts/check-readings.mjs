@@ -3,7 +3,6 @@ import { compareReadings } from './reading-regression.mjs';
 import assert from 'node:assert/strict';
 import * as E from '../src/engine/index.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
-import { myodWeekText } from '../src/domain/myod-week.js';
 import { myodZodiacDetail } from '../src/domain/myod-zodiac.js';
 import { homePick } from '../src/domain/myod-home.js';
 import { EXAMPLE_INPUT } from '../src/site/public-examples.js';
@@ -159,7 +158,7 @@ function daily(c, id, y, days) {
   });
 }
 function periods(c, id, y) {
-  const weeks = Array.from({length: 52}, (_, j) => E.week(c, E.addDays({y,m:1,d:5},7*j), {formatWeek:myodWeekText}));
+  const weeks = Array.from({length: 52}, (_, j) => E.week(c, E.addDays({y,m:1,d:5},7*j), {published:true}));
   for (const [i, key] of E.CATS.entries()) {
     scan('주간 해석', weeks.map(w=>sentences(w.cats[i].text).map(t=>t.text)
       .filter(t=>!/\d+점|주초와 주말의 평균|요일별 점수 차이|평균이/.test(t)).join(' ')),id+key,0.35,4);
@@ -199,12 +198,15 @@ function premium(input, c, id, today) {
   const yearAreas = matches(html.split('id="year-areas"')[1].split('id="year-months"')[0], /<article class="book-area">[\s\S]*?<p>([^<]+)<\/p>/g);
   assert.equal(yearAreas.length,7);
   const annual = E.year(c,y,'next');
-  // 분야별 운은 월별 풀이와 겹치는 문장만 덜어 낸다. 연간 풀이의 모든 문장은 3부 어딘가에 한 번 실려야 한다.
-  const part3 = html.split('id="part-3"')[1].split('id="part-4"')[0];
-  const plain = s => s.replace(/^\d+월은 /, '').replace(/^(또|다만|그래도) /, '');
+  // 연간 점수는 동일하다. 책에는 월별 비교와 일별 근거를 싣고 무료 원고를 이식하지 않는다.
+  const blocks = html.split('id="year-areas"')[1].split('id="year-months"')[0].split('<article class="book-area">').slice(1);
   annual.cats.forEach((area,i) => {
     assert.ok(yearAreas[i].length > 60, id + ' ' + area.key);
-    for (const line of area.text.split(/(?<=[.!?])\s+/)) if (!/다른 여섯 분야 중/.test(line)) assert.equal(part3.split(plain(line)).length - 1, 1, id + ' ' + area.key + ' ' + line);
+    assert.ok(blocks[i].includes('<b>'+area.score+'점</b>'), id+' '+area.key);
+    assert.match(yearAreas[i], /월.*점/);
+    for (const line of area.text.split(/(?<=[.!?])\s+/)) {
+      if (line) assert.ok(!yearAreas[i].includes(line), id+' '+area.key+' '+line);
+    }
   });
 
   const months = E.yearMonths(c, y, {areaReadings:true});
@@ -259,7 +261,7 @@ function measureDistribution(y, inputs) {
     const monthly = E.CATS.map(()=>[]);
     for (const year of [y,y+1]) {
       for (let m = 0; m <= 12; m++) {
-        const r = m ? E.month(c,year,m) : E.year(c,year);
+        const r = m ? E.month(c,year,m,{published:true}) : E.year(c,year);
         assert.equal(r.cats.length,7);
         for (const area of r.cats) {
           const key = [year,m,area.key].join('-');

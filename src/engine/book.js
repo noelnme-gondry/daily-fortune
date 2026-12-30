@@ -41,7 +41,10 @@ export function cycleDetail(c, d, today) {
   const roleS = roleOf(c, STEM_EL[d.s]), roleB = roleOf(c, BR_EL[d.b]);
   const palace = c.positions.flatMap(pos => branchRels(d.b, c.pillars[pos].b).filter(r => ['합', '충', '형'].includes(r)).map(rel => ({ rel, pos })));
   const stemRel = stemHe(d.s, c.dm) ? '합' : stemChung(d.s, c.dm) ? '충' : null;
-  const years = Array.from({ length: 10 }, (_, i) => d.startYear + i).map(y => ({ y, age: y - c.birth.y, score: yearOverview(c, y).overall.score }));
+  const years = Array.from({ length: 10 }, (_, i) => d.startYear + i).map(y => {
+    const annual = yearOverview(c, y);
+    return { y, age:y - c.birth.y, score:annual.overall.score, cats:annual.cats };
+  });
   const sorted = [...years].sort((a, b) => b.score - a.score || a.y - b.y);
   const cats = CATS.map((key, i) => ({ key, name: T.catName[key], score: sc.cats[i] }));
   return {

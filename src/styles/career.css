@@ -448,6 +448,19 @@
     margin-top: 26px;
     font-size: 21px;
   }
+  #years .d-years :is(th, td) {
+    padding: 6px 8px;
+  }
+  #years h3 {
+    margin: 12px 0 6px;
+  }
+  #years .d-end {
+    margin-top: 14px;
+    padding: 12px 18px;
+  }
+  #years .d-note {
+    margin-top: 10px;
+  }
   #good .d-month {
     padding: 19px 22px;
     margin-bottom: 14px;
@@ -547,4 +560,29 @@
 }
 .d-steps li {
   grid-template-columns: 78px 1fr auto;
+}
+.d-book .d-basis {
+  display: block;
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #394c82;
+}
+@media print {
+  .d-steps .d-basis {font-size:12px}
+  .d-steps li {padding:3px 6px}
+  .d-steps h3 {margin:0 0 4px}
+  #days .d-plan li {padding-bottom:6px;break-inside:avoid}
+  #days .d-plan small {display:inline-block;margin-right:14px}
+  #days .d-steps {gap:8px}
+  #days .d-steps > div {padding:8px 12px}
+  #days .d-steps li {line-height:1.46}
+}
+.d-book .d-answer .d-basis {color:#fff}
+@media print {
+  #stay .d-month {padding:9px 15px;margin-bottom:8px;line-height:1.52}
+  #stay .d-two {margin:6px 0}
+  #stay .d-month p {margin:4px 0}
+  #answer .d-answer {padding:16px 20px}
+  #answer .d-answer p {font-size:17px}
 }

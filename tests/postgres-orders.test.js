@@ -40,7 +40,7 @@ const input = { productId: 'bundle', targetYear: bundleYear(todayKST()), people:
 test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작·기존 데이터 보존', async t => {
   const db = new PGlite(), pool = embeddedPool(db);
   t.after(() => db.close());
-  await db.exec('CREATE TABLE public.library_marker (value TEXT); INSERT INTO public.library_marker VALUES (\'keep\')');
+  await db.exec('CREATE TABLE public.unrelated_marker (value TEXT); INSERT INTO public.unrelated_marker VALUES (\'keep\')');
   const store = createPostgresOrderStore('', { pool }), second = createPostgresOrderStore('', { pool });
   const payments = new Map(); let approvals = 0;
   function payment(order, status = 'ready') {
@@ -50,9 +50,9 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
   const gateway = { lookup: async tid => { if (!approvals) throw new PurchaseError('승인 전 조회 결과 없음', 502); return payments.get(tid); }, approve: async tid => { approvals++; const p = { ...payments.get(tid), status: 'paid' }; payments.set(tid, p); return p; }, netCancel: async () => ({}) };
   const one = createCommerceService({ config, store, gateway }), two = createCommerceService({ config, store: second, gateway });
   let order;
-  await t.test('스키마 초기화 재시도에도 Library 데이터를 보존한다', async () => {
+  await t.test('스키마 초기화 재시도에도 다른 서비스의 데이터를 보존한다', async () => {
     await Promise.all([store.ready(), second.ready()]);
-    assert.deepEqual((await db.query('SELECT value FROM public.library_marker')).rows, [{ value: 'keep' }]);
+    assert.deepEqual((await db.query('SELECT value FROM public.unrelated_marker')).rows, [{ value: 'keep' }]);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname='fortune_commerce'")).rows[0].n, 4);
   });
   await t.test('두 서비스의 중복 주문과 JSONB 운세 파일 보존', async () => {

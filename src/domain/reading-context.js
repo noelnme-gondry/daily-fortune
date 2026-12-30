@@ -1,3 +1,5 @@
+import { priorities, taskFit } from './judgment.js';
+import { selectReading } from './reading-plan.js';
 // Match the interpretation to a scored cause, never to a person's name,
 // a calendar offset or the position of a text in a rotation.
 import { bestEligible, decide, sameJudgment } from './reading-decision.js';
@@ -19,7 +21,7 @@ export function readingContext(cat,score,{main,counter,support},timeline) {
   const max = strength && Math.max(...strength);
   const peaks = max>0.25 ? timeline.rows.filter((_,i)=>strength[i]===max) : [];
   const peak = peaks.length && peaks.length<=2 ? peaks.map(x=>x[0]).join('·') : '';
-  return {score,main,counter,support,scores,shape,key,peak,decision};
+  return {score,main,counter,support,scores,shape,key,peak,decision,natal:timeline.natal};
 }
 // Rank only the candidates for this role, direction and score band.
 const actions=new Set(['practice','conflict','stretch']);
@@ -47,12 +49,27 @@ export function rankOptions(context, choices, role, seen, repeat) {
     // or signed effect. They are alternatives within that same claim.
     return {option,tag,fit:isAction ? tag?.fit??0 : 1};
   });
-  const top=bestEligible(candidates);
-  const winner=top.find(x=>x.option===repeat) ?? top.map(x=>({
-    ...x,used:(x.option.text??x.option).split(/(?<=[.!?])\s+/).some(line=>seen.has(line)),
+  const eligible=bestEligible(candidates);
+  // 단독 근거의 전용 원고는 원래의 편집 순서를 존중한다. 다른 작용이
+  // 개입하면 같은 과제 중 그 제약을 처리하는 행동을 우선한다.
+  const plan=role.startsWith('intent:') && context.natal && context.counter && priorities(context);
+  let top=eligible;
+  if (plan) {
+    for (const item of eligible) {
+      const {rank,tag}=taskFit(plan,item.option.text??item.option);
+      item.task=tag;
+      item.rank=rank;
+    }
+    const unused=eligible.filter(x=>!seen.has(x.task) && !seen.has(x.option.text??x.option));
+    const bank=unused.length?unused:eligible;
+    const best=Math.max(...bank.map(x=>x.rank));
+    top=bank.filter(x=>x.rank===best);
+  }
+  const winner=top.find(x=>x.option===repeat) ?? selectReading(top.map(x=>({
+    ...x,seen:(x.tag?.verb && seen.has(x.tag.verb)) || (x.option.text??x.option).split(/(?<=[.!?])\s+/).some(line=>seen.has(line)),
     tie:hash((x.option.text??x.option)+'|'+role+'|'+tieKey),
-  })).sort((a,b)=>a.used-b.used || b.tie-a.tie)[0];
-  return {choice:winner?.option??'',tag:winner?.tag,eligible:candidates.filter(x=>x.fit>0).length,top:top.length};
+  })));
+  return {choice:winner?.option??'',task:winner?.task,tag:winner?.tag,eligible:candidates.filter(x=>x.fit>0).length,top:top.length};
 }
 
 // Reconstruct accepted choices in chronological order. The previous
@@ -76,6 +93,10 @@ export function selectFor(context, choices, role, poolForEarlier) {
     }
     if (!bank?.length) { decisions.push({key:p.key});continue; }
     const used=new Set(past.flatMap(t=>(t.choice?.text??t.choice)?.split(/(?<=[.!?])\s+/)??[]));
+    for (const t of past) {
+      if (t.verb) used.add(t.verb);
+      if (t.task) used.add(t.task);
+    }
     const selected=rankOptions(p,bank,role,used,same?.choice);
     const {choice}=selected;
     if (p===context && actions.has(role)) {
@@ -85,7 +106,7 @@ export function selectFor(context, choices, role, poolForEarlier) {
       context.selection[slot]={eligible:selected.eligible,top:selected.top,fit:selected.tag?.fit??0};
       if (slot==='manuscript') context.continues=!!choice && sameJudgment(context) && choice===past.at(-1)?.choice;
     }
-    decisions.push({key:p.key,timing:p.decision?.timing,choice});
+    decisions.push({key:p.key,timing:p.decision?.timing,choice,task:selected.task,verb:selected.tag?.verb});
   }
   return decisions.at(-1).choice;
 }

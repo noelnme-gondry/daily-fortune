@@ -12,7 +12,7 @@ const practices = Object.fromEntries(Object.entries(DAILY_ACTION_ALTERNATIVES).m
 const workFactors = {
   월지충: ['익숙한 순서가 바뀌면 첫걸음이 더딜 수 있어요. 함께 하는 일이 있다면 오늘 먼저 할 것 하나만 정해 보세요.',
     'A change in routine can slow the first step. If you are doing something together, agree on one thing to start with.', 'agree-first-step'],
-  월지형: ['같은 일을 두고도 어디까지 해야 끝인지 생각이 다를 수 있어요. “이 정도면 된 걸까?” 하고 먼저 맞춰 보세요.',
+  월지형: ['같은 일을 두고도 어디까지 해야 끝인지 생각이 다를 수 있어요. 일을 넘기기 전에 마쳤다고 볼 기준부터 맞춰 두세요.',
     'People can picture different finish lines for the same task. If that happens, ask what would count as finished.', 'narrow-finish-line'],
 };
 

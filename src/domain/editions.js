@@ -1,7 +1,7 @@
 import { editions } from '../content/editions.js';
 import { models } from './edition-models.js';
 import { monthParts, rawOf, scale } from './career-score.js';
-import { addDays, daysIn, isoDate } from '../engine/core.js';
+import { addDays, daysIn, isoDate, josa } from '../engine/core.js';
 import { dayReadingFactors, CATS, scoresOf, combine } from '../engine/fortune.js';
 
 export function editionMonths(id, chart, today, length = 24) {
@@ -37,11 +37,23 @@ export function editionPlan(id, chart, today) {
 export function monthNotes(spec, rows, a, b) {
   const sentences = text => text.split(/(?<=[.!?])\s+/);
   const stripMonth = text => text.replace(/^\d+월[은는]\s*/, '');
-  const previous = new Set(sentences(a.reading).map(stripMonth));
+  const basis = text => stripMonth(text).replace(/^(다만|또)\s+/, '');
+  const normalize = a.task ? basis : stripMonth;
+  const previous = new Set(sentences(a.reading).map(normalize));
   return [a,b].map((m,index)=>{
     const ranks = m.scores.map((score,n)=>1+rows.filter(row=>row.scores[n]>score).length);
     const summary = m.scores.map((score,n)=>spec.pair[n]+' '+score+'점('+ranks[n]+'위)').join(' · ');
-    const distinct = sentences(m.reading).filter(s=>!previous.has(stripMonth(s)));
+    const distinct = sentences(m.reading).filter(s=>!previous.has(normalize(s)));
+    if (m.task) {
+      // 새 판본은 월운의 근거와 반대 근거를 짝으로 남긴다. 같은 설명이
+      // 되풀이되는 경우 두 달 중 달라진 근거만 다시 인용한다.
+      const phrases = index ? distinct : sentences(m.reading);
+      const text = phrases.join(' ').replace(/^(다만|또)\s+/, '') ||
+        '앞에서 짚은 월운의 근거가 같아 두 항목의 순위를 나란히 보세요.';
+      const review = m.review;
+      const show = review && (!index || review.action !== a.review?.action);
+      return { ...m, summary, text, review:show ? review : null };
+    }
     const text = !index ? m.reading : distinct.length>=2 ? distinct.join(' ') :
       '두 달은 사주 풀이에서 겹치는 대목이 많아요. '+(Math.abs(m.scores[0]-m.scores[1])<5?
         '이달의 두 점수도 비슷하니 실제 조건에 맞춰 선택해 보세요.' : spec.focus[m.scores[0]>m.scores[1]?0:1]);
@@ -96,4 +108,21 @@ export function worksheet(id, values, today) {
     ];
   }
   return null;
+}
+
+// 비교 순서를 뒤집어도 실행 순서는 실제 달력의 앞뒤를 따른다.
+// 문장은 책에 같이 저장해 두어, 보관함에서 다시 열어도 구매한 판본을 읽게 한다.
+export function monthDecision(rows, a, b, guidance) {
+  const [early, late] = rows.indexOf(a) < rows.indexOf(b) ? [a,b] : [b,a];
+  const pick = guidance.comparison;
+  if (pick && early.label === pick.first && late.label === pick.second) return pick.advice;
+  const [x,y] = early.scores.map((s,i)=>s-late.scores[i]);
+  if (!x && !y) return guidance.equal;
+  if (x*y < 0) return guidance.split[x>0 ? 0 : 1];
+  const lead = x+y>0 ? early : late;
+  const [left, right] = guidance.pair;
+  const difference = x && y
+    ? josa(left, '과/와') + ' ' + right + ' 모두 더 높아요.'
+    : (x ? left : right) + '만 더 높고 ' + josa(x ? right : left, '은/는') + ' 동점이에요.';
+  return lead.label + '에 ' + difference + ' ' + guidance.together;
 }

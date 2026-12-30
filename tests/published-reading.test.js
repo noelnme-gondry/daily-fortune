@@ -122,7 +122,7 @@ test('개인 월간·주간 및 연간 계획의 일곱 분야에서 생활 과�
       assert.deepEqual(result.cats.map(c=>c.score),original.cats.map(c=>c.score));
       const weekly = week(chart,{y:2027,m,d:10},{published:true});
       for (const cat of [...weekly.cats,...result.cats]) assert.doesNotMatch(cat.text,bad);
-      for (const cat of result.cats) assert.match(cat.text,/일에 \d+점|날짜별 점수/);
+      for (const cat of result.cats) assert.match(cat.dates,/일에 \d+점|날짜별 점수/);
     }
   }
 });

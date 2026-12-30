@@ -1,8 +1,13 @@
 // 유료 운세책 한 권: 표지 → 목차(링크) → 1 타고난 나 → 2 인생 흐름 → 3 연간 운세 → 4 토정비결
 import { readFileSync } from 'node:fs';
-import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, DOW_K, tenGod, STEM_EL, BR_EL, josa, pillarLabel } from '../engine/core.js';
+import { STEM_H, BR_H, STEM_K, BR_K, BR_MAIN, DOW_K, tenGod, STEM_EL, BR_EL, groupOf, josa, pillarLabel } from '../engine/core.js';
 import { natalProfile, lifeCycles, yearBook, ROLE_KO } from '../engine/book.js';
-import { pastWindow, planCycles, cycleWindow, monthContext, togetherAdvice, themeReading } from '../domain/book-context.js';
+import { lunarWindow } from '../domain/book-decisions.js';
+import { limits } from '../content/horizon.js';
+import { periodScene, scenes as opportunities } from '../domain/period-scene.js';
+import { longReading, decadeChange } from '../domain/life-judgment.js';
+import { monthlyTurn } from '../domain/period-shifts.js';
+import { monthContext, togetherAdvice, themeReading } from '../domain/book-context.js';
 import { natalPortrait } from '../domain/natal-portrait.js';
 import { bookPreview } from '../domain/book-preview.js';
 import { bookYearLabel } from '../domain/book-edition.js';
@@ -10,9 +15,10 @@ import { editYear, bestDays, lowDays, dayLabel, dayTones } from '../domain/book-
 import { lunarOf } from '../engine/calendar.js';
 import { esc } from '../site/util.js';
 import {
-  DAY_MASTER, STRENGTH, BASIS_TEXT, SEASON_TEXT, GYEOK, ELEMENT, METHOD_TEXT, SEASON_YONG, WEALTH, SPOUSE_PALACE, HEALTH,
+  DAY_MASTER, STRENGTH, BASIS_TEXT, SEASON_TEXT, GYEOK, ELEMENT, METHOD_TEXT, SEASON_YONG, SPOUSE_PALACE,
   DAEUN_TG, PALACE, PALACE_REL, LIFE_STAGE, verdictOf, MONTH_TG,
 } from '../content/book-text.js';
+import { natalPractice, workReading, elementReading, partnershipReading, wealthReading } from '../domain/natal-context.js';
 import T from '../content/text.js';
 
 export const BOOK_STYLE = readFileSync(new URL('../styles/book.css', import.meta.url), 'utf8');
@@ -98,16 +104,20 @@ function partNature(c, person, profile) {
   const yong = ELEMENT[c.roles.yong], hee = ELEMENT[c.roles.hee], gi = ELEMENT[c.roles.gi];
   const total = profile.share;
   const domGroup = [0, 1, 2, 3, 4].sort((a, z) => total[z] - total[a])[0];
-  const wealthText = profile.wealth.map(k => WEALTH[k]);
+  const habitByField=natalPractice(profile,c.strong);
+  const wealthText = wealthReading(profile,habitByField?.wealth);
   const sp = profile.spouse;
-  const love = [SPOUSE_PALACE[sp.palace]];
-  love.push(sp.count === 0 ? `사주에 ${josa(c.gender === 'M' ? '아내' : '남편', '을/를')} 뜻하는 글자(${sp.stars.join('·')})가 드러나 있지 않습니다. 인연이 늦게 오거나 일에 집중하느라 연애를 미루기 쉬우니, 운에서 이 글자가 들어오는 해(2부 참고)를 놓치지 마세요.` : sp.count >= 3 ? `${josa(c.gender === 'M' ? '아내' : '남편', '을/를')} 뜻하는 글자(${sp.stars.join('·')})가 ${sp.count}개로 많습니다. 이성에게 인기가 많고 인연이 자주 찾아오지만, 그만큼 한 사람을 정하기까지 고민이 깁니다.` : `${josa(c.gender === 'M' ? '아내' : '남편', '을/를')} 뜻하는 글자(${sp.stars.join('·')})가 ${sp.count}개로 알맞게 있어, 때가 되면 인연이 자연스럽게 찾아옵니다.`);
-  for (const r of sp.rels) if (r.rel === '충') love.push(`배우자 자리(일지)가 ${POS_KO[r.pos]}와 부딪힙니다(충). 서로 생활 방식이 달라 갈등이 생기기 쉬우니, 각자의 시간과 공간을 인정하는 것이 좋습니다.`);
-  else if (r.rel === '합') love.push(`배우자 자리(일지)가 ${POS_KO[r.pos]}와 합을 이룹니다. 가정과 배우자를 소중히 여기고 가까운 사이의 정이 깊습니다.`);
-  if (sp.dohwa) love.push('사주에 도화(桃花)가 있어 사람을 끄는 매력이 있습니다. 인기가 많은 만큼 오해를 사지 않도록 선을 분명히 하세요.');
+  const love = [SPOUSE_PALACE[sp.palace], ...partnershipReading(sp.rels)];
+  if (sp.dohwa) love.push('도화가 있는 사주는 여럿 사이에서 눈에 띄는 모습에 빗댑니다. 두 사람만 있을 때도 같은 마음인지 살피는 편이 좋습니다.');
+  if (habitByField) love.push(habitByField.love);
   const weak = profile.health.weakest, strong = profile.health.strongest;
+  const runner=total.map((w,i)=>[w,i]).sort((a,b)=>b[0]-a[0]);
+  const [first,next,third]=runner;
+  const field=['social','career','money','health','study'][first[1]];
+  const habit=first[0]>next[0] && next[0]>third[0] && next[0]>=0.2
+    ? (c.strong?opportunities:limits)[field][next[1]] : dm.advice;
   return partHead(1, '타고난 나', '태어난 순간의 네 기둥(사주)에 담긴 성격, 재능, 돈과 사랑의 방식입니다. 평생 크게 변하지 않는 바탕입니다.')
-    + section('nature', '성격과 기질', `<p class="book-lead">${esc(dm.name)} · ${esc(dm.image)}</p>${p(natalPortrait(profile))}<div class="book-duo"><div><h4>타고난 강점</h4>${ul(dm.strengths)}</div><div><h4>조심할 점</h4>${ul(dm.weaknesses)}</div></div><blockquote>${esc(dm.advice)}</blockquote>`, '1-1')
+    + section('nature', '성격과 기질', `<p class="book-lead">${esc(dm.name)} · ${esc(dm.image)}</p>${p(natalPortrait(profile))}<div class="book-duo"><div><h4>타고난 강점</h4>${ul(dm.strengths)}</div><div><h4>조심할 점</h4>${ul(dm.weaknesses)}</div></div><blockquote>${esc(habit)}</blockquote>`, '1-1')
     + section('structure', '사주의 구조', `<div class="book-chart">${pillarsTable(c)}${elementBars(c)}</div>
       <h4>${esc(STRENGTH[profile.strength].title)} (${esc(profile.strength)})</h4>${p(STRENGTH[profile.strength].text)}
       <ul class="book-checks"><li class="${b.deukryeong ? 'is-yes' : 'is-no'}"><b>태어난 달의 도움(득령)</b> ${esc(BASIS_TEXT.deukryeong[b.deukryeong ? 0 : 1])}</li><li class="${b.deukji ? 'is-yes' : 'is-no'}"><b>태어난 날의 뿌리(득지)</b> ${esc(BASIS_TEXT.deukji[b.deukji ? 0 : 1])}</li><li class="${b.deukse ? 'is-yes' : 'is-no'}"><b>주변 글자의 도움(득세)</b> ${esc(BASIS_TEXT.deukse[b.deukse ? 0 : 1])} (${b.others}글자 중 ${b.helping}글자)</li></ul>${p(SEASON_TEXT[b.season])}
@@ -115,10 +125,10 @@ function partNature(c, person, profile) {
       <h4>나를 돕는 기운: ${yong.name}${c.roles.hee !== undefined ? `, 그다음 ${hee.name}` : ''}</h4>${p(METHOD_TEXT[profile.strength === '중화' && st.method.startsWith('억부') ? st.method.replace('억부', '중화') : st.method])}${st.seasonalElement != null && SEASON_YONG[st.seasonalElement] ? p(SEASON_YONG[st.seasonalElement]) : ''}
       <div class="book-yong"><div><h5>${josa(yong.short, '이/가')} 뜻하는 것</h5><p>${esc(yong.nature)} — ${esc(yong.life)}이 운을 엽니다.</p></div><dl><div><dt>힘이 되는 색</dt><dd>${yong.color}</dd></div><div><dt>방향</dt><dd>${yong.direction}</dd></div><div><dt>계절</dt><dd>${yong.season}</dd></div></dl></div>
       ${p(`반대로 ${gi.name} 기운은 이 사주에 부담이 되는 기운(기신)입니다. 운에서 ${gi.short} 기운이 강하게 들어오는 시기에는 무리한 결정을 줄이는 것이 좋습니다.`)}`, '1-2')
-    + section('work', '일과 적성', `${p(T.groupPersona[domGroup])}<dl class="book-facts"><div><dt>사주의 틀에 맞는 일</dt><dd>${esc(GYEOK[st.gyeok.name].jobs)}</dd></div><div><dt>나를 돕는 기운(${yong.short})의 분야</dt><dd>${esc(yong.fields)}</dd></div></dl>`, '1-3')
+    + section('work', '일과 적성', `${p(workReading(c.groupW,T.groupPersona[domGroup]))}${habitByField?p(habitByField.work):''}<dl class="book-facts"><div><dt>사주의 틀에 맞는 일</dt><dd>${esc(GYEOK[st.gyeok.name].jobs)}</dd></div><div><dt>나를 돕는 기운(${yong.short})의 분야</dt><dd>${esc(yong.fields)}</dd></div></dl>`, '1-3')
     + section('wealth', '재물', wealthText.map(p).join(''), '1-4')
     + section('love', '연애와 결혼', love.map(p).join(''), '1-5')
-    + section('health', '건강', `${p(`사주에서 가장 약한 기운은 ${ELEMENT[weak].name}입니다. 전통적으로 ${josa(HEALTH[weak], '이/가')} 약해지기 쉬운 곳으로 봅니다. 몸이 보내는 신호를 가볍게 넘기지 말고 정기 검진을 챙기세요.`)}${p(`가장 강한 기운은 ${ELEMENT[strong].name}입니다. 기운이 넘치는 곳도 탈이 나기 쉬우니 ${HEALTH[strong]} 쪽을 무리하게 쓰지 않도록 하세요.`)}<p class="book-note">사주로 보는 건강은 전통적인 경향입니다. 실제 진단은 병원에서 받으세요.</p>`, '1-6');
+    + section('health', '건강', elementReading(ELEMENT[weak].name,ELEMENT[strong].name).map(p).join('')+(habitByField?p(habitByField.rhythm):''), '1-6');
 }
 
 function lifeGraph(cycles) {
@@ -130,16 +140,15 @@ function lifeGraph(cycles) {
   return `<figure class="book-graph"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="10년 단위 대운 점수 그래프"><g class="book-graph-grid">${grid}</g><path d="${path}"/>${dots}</svg><figcaption>10년 단위 대운 점수 · 진한 점이 지금 시기</figcaption></figure>`;
 }
 
-function cyclePart(c, d, memory, timing, plan, year) {
-  const theme = DAEUN_TG[d.tgB].theme;
+function cyclePart(c, d, year, scenes) {
+  const transition=decadeChange(d,scenes);
   const good = d.score >= 55;
   const side = t => t === 'bad' || (t === 'mid' && !good) ? 'bad' : 'good';
   const half = (tg,t,from,to,part) => {
     const helps=side(t)==='good';
-    const past=to<year && pastWindow(d,from,to,tg,helps,memory);
-    const reading=past ? p(past.prompt)+'<small>'+esc(past.comparison)+'</small>'
-      : p(themeReading(memory,tg,helps,DAEUN_TG[tg][side(t)],cycleWindow(d.years,from,to,timing,tg),d.age+from-d.startYear));
-    return `<div class="book-half is-${helps?t:'bad'}"><h5>${from}~${to}년 · ${part} ${esc(tg)}${past?(helps?'의 도움':'의 부담'):''}</h5>${reading}</div>`;
+    const {text,detail}=longReading(c,d,tg,helps,from,to,year,scenes);
+    const reading=p(text)+(detail?'<small>'+esc(detail)+'</small>':'');
+    return `<div class="book-half is-${helps?t:'bad'}"><h5>${from}~${to}년 · ${part} ${esc(tg)}${helps?'의 도움':'의 부담'}</h5>${reading}</div>`;
   };
   // 천간과 지지의 십신이 같으면 10년 내내 같은 주제라 한 칸으로 보여 준다.
   const halves = d.tgS === d.tgB && side(d.toneS) === side(d.toneB)
@@ -155,7 +164,7 @@ function cyclePart(c, d, memory, timing, plan, year) {
   const chart = columns(d.years, r => r.score, r => `${String(r.y).slice(2)}년<br>${r.age}세`, r => r.y === year ? ' is-now' : '');
   const basis = `<p class="book-basis">풀이 근거 · 앞 5년의 천간 ${josa(STEM_K[d.s], '은/는')} ${ROLE_KO[d.roleS]}, 뒤 5년의 지지 ${josa(BR_K[d.b], '은/는')} ${ROLE_KO[d.roleB]}</p>`;
   return `<article class="book-cycle${d.current ? ' is-now' : ''}${d.past ? ' is-past' : ''}" id="cycle-${d.startYear}"><header><p>${LIFE_STAGE(d.age)} · ${d.startYear}~${d.endYear}년${d.current ? ' · <b>지금 이 시기</b>' : d.past ? ' · 지나온 시기' : ''}</p><h3>${d.age}~${d.ageTo}세 · ${esc(d.pillarText)} 대운</h3><div class="book-cycle-score">${badge(d.score)}<b>${d.score}점</b></div></header>
-    <p class="book-lead">이 10년의 주제는 ‘${esc(theme)}’입니다.</p>${plan.summary?p(plan.summary):''}${chart}
+    ${transition?'<p class="book-lead">'+esc(transition)+'</p>':''}${chart}
     ${halves}
     ${rels.length ? `<h5>이 시기에 생기는 변화</h5>${light ? `<p class="book-tags">${rels.join('')}</p>` : `<ul class="book-rels">${rels.join('')}</ul>`}` : ''}
     ${d.past ? monthBars(d) : `<div class="book-cats">${d.cats.map(cat => bar(cat.name, cat.score)).join('')}</div>`}
@@ -163,15 +172,13 @@ function cyclePart(c, d, memory, timing, plan, year) {
     <a class="book-top" href="#toc">목차로</a></article>`;
 }
 
-function partLife(c, cycles, today) {
-  const memory = new Map(), timing = new Map();
-  const plans=planCycles(cycles);
+function partLife(c, cycles, today, scenes) {
   const now = cycles.find(d => d.current);
   const best = [...cycles].filter(d => !d.past).sort((a, b) => b.score - a.score)[0];
   const first = cycles[0];
   return partHead(2, '인생 흐름', '사주의 운은 10년마다 바뀝니다(대운). 시기마다 해마다의 점수를 그래프로 그리고, 앞 5년과 뒤 5년에 할 일을 나눠 적었습니다.')
     + section('life-graph', '평생 운 그래프', `${lifeGraph(cycles)}${p(`${first.startYear}년(${first.age}세)에 첫 대운이 시작됩니다. 그 전의 어린 시절은 부모님의 운과 원래 사주의 영향이 큽니다.`)}${now ? p(`지금은 ${now.age}~${now.ageTo}세의 ${now.pillarText} 대운(${verdictOf(now.score).label}, ${now.score}점)입니다.`) : ''}${best ? p(`앞으로 가장 힘이 실리는 시기는 ${best.age}~${best.ageTo}세(${best.startYear}~${best.endYear}년)의 ${best.pillarText} 대운입니다.`) : ''}<table class="book-table"><thead><tr><th>나이</th><th>연도</th><th>대운</th><th>주제</th><th>판정</th></tr></thead><tbody>${cycles.map(d => `<tr class="${d.current ? 'is-now' : ''}"><td><a href="#cycle-${d.startYear}">${d.age}~${d.ageTo}세</a></td><td>${d.startYear}~${d.endYear}</td><td>${esc(d.pillarText)}</td><td>${esc(DAEUN_TG[d.tgB].theme)}</td><td>${badge(d.score)} ${d.score}</td></tr>`).join('')}</tbody></table>`, '2-1')
-    + cycles.map((d,i) => cyclePart(c, d, memory, timing, plans[i], today.y)).join('');
+    + cycles.map(d => cyclePart(c, d, today.y, scenes)).join('');
 }
 
 const monthArea = (cat, label, color, days = '') => `<section class="is-${color}"><h5>${label} · ${esc(cat.name)} ${cat.score}점</h5>${p(cat.text)}${days}</section>`;
@@ -225,25 +232,44 @@ function yearCalendar(yb) {
   return `<p class="book-cal-key">${key}${yb.y}년 일별 종합 점수의 상·하위 약 15%입니다. 경계 점수가 같으면 함께 표시합니다.</p><div class="book-cals">${yb.months.map(m => grid(m.m)).join('')}</div>`;
 }
 
-function partYear(c, yb) {
-  const good = yb.overall >= 55;
+function partYear(c, yb, scenes, edited) {
   const rels = yb.palace.map(r => `<li><b>${PALACE[r.pos]} 자리와 ${r.rel}</b> ${esc(PALACE_REL[r.rel][r.pos])}</li>`).join('');
   // 한 달씩 카드: 이달의 흐름 → 좋은 분야와 날짜 → 조심할 분야와 날짜 → 일곱 분야 점수
-  const memory = new Map(), edited = editYear(yb);
+  const memory = new Map(), changes = new Set();
   const months = edited.months.map(m => {
     const { top, low } = m, days = yb.days.filter(x => x.m === m.m);
     const good = cat => dayLine('잘 맞는 날', bestDays(days, cat.key));
     const extras = m.extras.map(x => monthArea(x, '이 분야 최고점', x.score < 45 ? 'bad' : x.score < 60 ? 'mid' : 'good', good(x))).join('');
     const helps = ['yong', 'hee'].includes(m.roleB) || (m.roleB === 'han' && m.score >= 55);
     const verdict = verdictOf(m.score).label.replace('시기', '달');
+    const prior = yb.months[m.m-2];
+    const change = prior && monthlyTurn(m.cats,prior.cats,changes,m,scenes);
+    const point = !change && periodScene(days,m.cats,m.tgB,'일',scenes);
     const summary = `${top.name}(${top.score}점)이 가장 좋고, ${low.name}(${low.score}점)은 ${low.score < 50 ? '조심해야 합니다' : '상대적으로 약합니다'}.`;
     return `<article class="book-month-card is-${tone(m.score)}${extras ? ' has-extras' : ''}" id="solar-month-${m.m}"><header><div><h4>${m.m}월</h4><small>${esc(m.pillarText)}월 · ${esc(m.tgS)}·${esc(m.tgB)}</small></div><div class="book-month-score"><span class="book-badge is-${tone(m.score)}">${verdict}</span><b>${m.score}점</b></div></header>
-      <p class="book-lead">${esc(summary)}</p>${p(themeReading(memory, m.tgB, helps, MONTH_TG[m.tgB][helps ? 0 : 1], monthContext(m, yb.months)))}
+      <p class="book-lead">${esc(summary)}</p>${p(change || point || themeReading(memory, m.tgB, helps, MONTH_TG[m.tgB][helps ? 0 : 1], monthContext(m, yb.months)))}
       <div class="book-month-areas">${monthArea(top, '잘 풀리는 분야', 'good', good(top))}${monthArea(low, low.score < 50 ? '조심할 분야' : '살펴볼 분야', low.score < 50 ? 'bad' : 'mid', dayLine('쉬어 갈 날', lowDays(days, low.key)))}${extras}</div>
       ${monthBars(m)}</article>`;
   }).join('');
-  return partHead(3, `${yb.y}년 운세`, `${yb.y}년 ${pillarLabel(yb.pillar)}년 한 해의 흐름을 분야별·달별로 정리했습니다. 월은 양력 기준입니다.`)
-    + section('year-summary', '한눈에 보는 한 해', `<div class="book-year-head"><div><b>${yb.overall}</b><span>점</span></div><div><p class="book-lead">${esc(yb.headline)}</p>${badge(yb.overall)}</div></div>${p(`${yb.y}년은 ${pillarLabel(yb.pillar)}년입니다. 천간은 ${yb.tgS}(${ROLE_KO[yb.roleS]}), 지지는 ${yb.tgB}(${ROLE_KO[yb.roleB]})으로 들어옵니다. ${good ? '나를 돕는 기운이 들어와 해 볼 만한 한 해입니다.' : '부담되는 기운이 섞여 있어 속도를 조절하며 지켜 가는 한 해입니다.'} 이 해의 주제는 ‘${DAEUN_TG[yb.tgB].theme}’입니다.`)}${p(DAEUN_TG[yb.tgB][good ? 'good' : 'bad'].replace('시기입니다', '해입니다'))}${(() => { const r = [...yb.cats].sort((a, b) => b.score - a.score); return p(`분야별로는 ${r[0].name}(${r[0].score}점)이 가장 좋고, ${r.at(-1).name}(${r.at(-1).score}점)은 가장 조심해야 합니다.`); })()}${rels ? `<ul class="book-rels">${rels}</ul>` : ''}<p class="book-peaks"><span>좋은 달 <b>${yb.bestMonths.map(m => m + '월').join(' · ')}</b></span><span>조심할 달 <b>${yb.lowMonths.map(m => m + '월').join(' · ')}</b></span></p>`, '3-1')
+  const active=yb.cats.map(field=>{
+    const tally=yb.months.map(m=>m.cats.find(x=>x.key===field.key).score);
+    const stable=tally.filter(v=>v>=60).length;
+    return {...field,stable};
+  }).sort((a,b)=>b.stable-a.stable || b.score-a.score);
+  const focus=active[0], risk=active.at(-1);
+  const useStrength=focus.stable>=6;
+  const topic=useStrength?focus:risk;
+  const lens=groupOf(yb.tgB);
+  const aim=(useStrength?opportunities:limits)[topic.key][lens];
+  // 가장 약한 분야에도 힘이 붙는 달이 있는지 본다. 연간 최저라는
+  // 이유만으로 해마다 같은 분야를 1년 내내 피하라는 조언은 하지 않는다.
+  const room=yb.months.filter(m=>m.cats.find(x=>x.key===topic.key).score>=60);
+  const emphasis=topic.name+'이 60점 이상인 달은 '+(room.length
+    ? room.length===12?'열두 달 전부입니다.':room.map(m=>m.m+'월').join('·')+'입니다.' : '없습니다.');
+  const direction=scenes.has(aim)?'':aim;
+  scenes.add(aim);
+  return partHead(3,`${yb.y}년 운세`, `${yb.y}년 ${pillarLabel(yb.pillar)}년 한 해의 흐름을 분야별·달별로 정리했습니다. 월은 양력 기준입니다.`)
+    + section('year-summary', '한눈에 보는 한 해', `<div class="book-year-head"><div><b>${yb.overall}</b><span>점</span></div><div><p class="book-lead">${esc(yb.headline)}</p>${badge(yb.overall)}</div></div>${p(`${yb.y}년은 ${pillarLabel(yb.pillar)}년입니다. 천간은 ${yb.tgS}(${ROLE_KO[yb.roleS]}), 지지는 ${yb.tgB}(${ROLE_KO[yb.roleB]})으로 들어옵니다. 지지의 주제는 ‘${DAEUN_TG[yb.tgB].theme}’입니다.`)}${p([emphasis,direction].filter(Boolean).join(' '))}${(() => { const r = [...yb.cats].sort((a, b) => b.score - a.score); return p(`연간 최고 ${r.filter(x=>x.score===r[0].score).map(x=>x.name).join('·')}(${r[0].score}점) · 최저 ${r.filter(x=>x.score===r.at(-1).score).map(x=>x.name).join('·')}(${r.at(-1).score}점)`); })()}${rels ? `<ul class="book-rels">${rels}</ul>` : ''}<p class="book-peaks"><span>좋은 달 <b>${yb.bestMonths.map(m => m + '월').join(' · ')}</b></span><span>조심할 달 <b>${yb.lowMonths.map(m => m + '월').join(' · ')}</b></span></p>`, '3-1')
     + section('year-areas', '분야별 운', edited.areas.map(cat => `<article class="book-area"><header><h4>${esc(cat.name)}</h4>${badge(cat.score)}<b>${cat.score}점</b></header><div class="book-area-body"><div>${p(cat.text)}<p class="book-days"><b>${yb.y}년 좋은 날</b> ${bestDays(yb.days, cat.key).map(x => `${x.m}월 ${dayLabel(x)}`).join(' · ')}</p></div>${columns(yb.months, m => m.cats.find(x => x.key === cat.key).score, m => m.m)}</div></article>`).join(''), '3-2')
     + section('year-calendar', '좋은 날 달력', yearCalendar(yb), '3-3')
     + section('year-months', '열두 달 운세', `${monthIndex(yb.months, 'solar')}<div class="book-month-list">${months}</div>`, '3-4');
@@ -262,7 +288,7 @@ const TOGETHER = {
   'mid-low': ['low', '대체로 조심할 달'],
   'mid-mid': ['mid', '무난한 달'],
 };
-function togetherSection(yb, tj, hasTime) {
+function togetherSection(yb, tj, hasTime, decisions) {
   const basis = hasTime
     ? '사주는 태어난 연·월·일·시의 여덟 글자로 풀었습니다.'
     : '출생 시각을 몰라 태어난 연·월·일의 여섯 글자로 사주를 풀었습니다. 시주와 다른 기둥의 관계는 해석에서 제외했습니다.';
@@ -273,7 +299,13 @@ function togetherSection(yb, tj, hasTime) {
     const t = lunar && lunar.y === tj.year ? tj.months[lunar.m - 1] : null;
     const s = sajuTone(m.score);
     const [cls, label, text] = t ? TOGETHER[`${s}-${t.tone}`] : [s === 'good' ? 'good' : s, s === 'good' ? '좋은 달' : s === 'low' ? '조심할 달' : '무난한 달', '토정비결은 지난해 괘의 끝자락(설 이전)이라 사주만으로 봅니다.'];
-    const action = t && togetherAdvice(m, s, t.tone, used, yb.months[m.m - 2], t.themes);
+    const common=t && yb.days.filter(day=>{
+      if (day.m!==m.m) return false;
+      const actual=lunarOf({y:yb.y,m:day.m,d:day.d});
+      return actual && actual.y===tj.year && actual.m===lunar.m && actual.leap===lunar.leap;
+    });
+    const action=t && (lunarWindow(m,t,common,decisions) ||
+      togetherAdvice(m, s, t.tone, used, yb.months[m.m - 2], t.themes, decisions));
     return { m: m.m, score: m.score, s, t, lunar, cls, label, text: action || text };
   });
   const sure = rows.filter(r => r.cls === 'sure-good').map(r => r.m + '월'), care = rows.filter(r => r.cls === 'sure-low').map(r => r.m + '월');
@@ -284,11 +316,11 @@ function togetherSection(yb, tj, hasTime) {
   return section('tojeong-together', '사주와 토정비결 함께 읽기', `${p(basis + ' 토정비결은 음력 생일과 나이로 144괘 중 하나를 뽑습니다. 두 풀이는 계산 방법이 달라 결과도 다를 수 있습니다.')}<p class="book-lead">${esc(lead)}</p>${sure.length || care.length ? `<p class="book-peaks"><span>두 풀이가 모두 좋은 달 <b>${sure.join(' · ') || '없음'}</b></span><span>두 풀이가 모두 조심인 달 <b>${care.join(' · ') || '없음'}</b></span></p>` : ''}<table class="book-table book-together"><thead><tr><th>달(양력)</th><th>사주</th><th>토정비결</th><th>함께 읽으면</th></tr></thead><tbody>${rows.map(r => `<tr class="is-${r.cls}"><td>${r.m}월</td><td>${r.score}점 · ${r.s === 'good' ? '좋음' : r.s === 'low' ? '조심' : '보통'}</td><td>${r.t ? `음력 ${r.lunar.m}월 · ${r.t.tone === 'good' ? '좋음' : r.t.tone === 'low' ? '조심' : '보통'}` : '—'}</td><td><b>${esc(r.label)}</b><span>${esc(r.text)}</span></td></tr>`).join('')}</tbody></table>`, '4-1');
 }
 
-function partTojeong(tj, yb, hasTime) {
+function partTojeong(tj, yb, hasTime, decisions) {
   if (!tj) return '';
   const months = tj.months.map(m => `<article class="book-month book-tj-month is-${m.tone}" id="lunar-month-${m.m}"><header><h4>음력 ${m.m}월</h4><b>${m.label}</b></header>${m.themes.length ? `<p class="book-tags">${m.themes.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}${m.phrase?'<blockquote>'+esc(m.phrase)+'</blockquote>':''}<p>${esc(m.line)}</p></article>`).join('');
   return partHead(4, `${tj.year}년 토정비결`, '조선의 토정 이지함이 지었다고 전하는 토정비결로 본 한 해입니다. 태어난 음력 날짜와 나이로 괘를 뽑고, 그 괘의 옛 풀이를 오늘의 말로 옮겼습니다. 3부의 사주 운세와 함께 참고하는 풀이입니다.')
-    + togetherSection(yb, tj, hasTime)
+    + togetherSection(yb, tj, hasTime, decisions)
     + section('tojeong-year', `${tj.code}괘 · 토정비결로 본 한 해`, `<div class="book-year-head"><div><b>${tj.code}</b><span>괘</span></div><div>${tj.phrase ? `<p class="book-lead">“${esc(tj.phrase)}”</p>` : ''}<span class="book-badge is-${tj.tone}">${esc(tj.label)}</span></div></div>${tj.summary.map(p).join('')}${tj.themes.length ? `<dl class="book-facts">${tj.themes.map(t => `<div><dt>${esc(t.name)}</dt><dd>${esc(t.text)}</dd></div>`).join('')}</dl>` : ''}<p class="book-note">괘 계산: (세는나이 ${tj.values.age} + 태세수 ${tj.values.taese}) ÷ 8 → 상괘 ${tj.upper}, (생월 날수 ${tj.values.monthDays} + 월건수 ${tj.values.wolgeon}) ÷ 6 → 중괘 ${tj.middle}, (생일 ${tj.values.birthDay} + 일진수 ${tj.values.iljin}) ÷ 3 → 하괘 ${tj.lower}. 음력 기준이며 풀이 기간은 ${tj.period}입니다.</p>`, '4-2')
     + section('tojeong-months', '음력 열두 달', `${monthIndex(tj.months, 'lunar')}<div class="book-months is-wide">${months}</div>`, '4-3');
 }
@@ -308,8 +340,12 @@ export function bundleBook({ chart: c, person, today, targetYear, tojeong, previ
   const yb = yearBook(c, targetYear);
   const { peak, excerpt, summary } = chapterFromYear(yb, previewArea, person.name);
   const name = person.name || '나';
+  const decisions = new Set();
+  // 약속한 견본과 실제 날짜를 먼저 배정한다. 대운과 괘에서는 같은 과제를 다시 쓰지 않는다.
+  const edited = editYear(yb, decisions, c);
+  const scenes = new Set(decisions);
   const body = cover(c, person, profile, targetYear, today, tojeong) + `<nav class="book-jump book-nav" aria-label="운세책 빠른 이동"><a href="#toc">목차</a><a href="#summary">요약</a><a href="#part-1">타고난 나</a><a href="#part-2">인생 흐름</a><a href="#year-months">${targetYear}년 운세</a><a href="#tojeong-months">토정비결</a></nav>` + toc(cycles, yb, tojeong) + summaryPage(c, profile, cycles, yb)
-    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today)}</div><div class="book-part">${partYear(c, yb)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb, c.hasTime)}</div>` : ''}`
+    + `<div class="book-part">${partNature(c, person, profile)}</div><div class="book-part">${partLife(c, cycles, today, scenes)}</div><div class="book-part">${partYear(c, yb, scenes, edited)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb, c.hasTime, decisions)}</div>` : ''}`
     + '<footer class="book-footer"><p class="book-end">좋은 날은<br>미리 비워 두세요.</p><p class="book-end-note">오늘의 운세는 makeyourownday-fortune.com에서 날마다 볼 수 있습니다.</p><p>사주와 토정비결은 오래된 동양의 해석 체계로, 앞날을 확정하는 예언이 아닙니다. 좋은 운은 더 잘 쓰고, 조심할 운은 미리 대비하는 참고로 활용하세요.</p><p>이 파일에는 출생 정보가 담겨 있습니다. 개인적으로 보관해 주세요.</p><p>© make your own day · makeyourownday-fortune.com</p></footer>';
   const title = `${name}의 운세 · ${bookYearLabel(targetYear, tojeong?.year)}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${BOOK_STYLE}</style></head><body><main class="fortune-book" data-book-version="1">${body}</main></body></html>`;

@@ -14,7 +14,7 @@ test('분야 선택, 월별 풀이와 모바일 복귀', async ({page})=>{
   await page.fill('#a-time','14:30');
   await page.click('#tool-form [type=submit]');
   const tiles = page.locator('.seven-picks a');
-  await expect(tiles).toHaveCount(7);
+  await expect(tiles).toHaveCount(8);
   for(const width of [320,390,768,1024,1512]){
     await page.setViewportSize({width,height:900});
     const sizes = await tiles.evaluateAll(nodes=>nodes.map(n=>[n.offsetWidth,n.offsetHeight,n.scrollWidth]));

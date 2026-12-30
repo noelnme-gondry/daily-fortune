@@ -6,7 +6,6 @@ import {decisionFailures} from './decision-guard.mjs';
 import assert from 'node:assert/strict';
 import * as E from '../src/engine/index.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
-import { myodWeekText } from '../src/domain/myod-week.js';
 import { myodZodiacDetail } from '../src/domain/myod-zodiac.js';
 import { createFortuneReport } from '../src/server/fortune-report.js';
 import { tojeongPlain } from '../src/domain/tojeong-plain.js';
@@ -55,7 +54,7 @@ for (const [id,person] of profiles.entries()) {
       const date=kind==='month'?{y:year+Math.floor((11+j)/12),m:(11+j)%12+1,d:1}:E.addDays(start,j*(kind==='week'?7:1));
       const facts=[],trace=x=>facts.push(x);
       const items=kind==='day'?myodDailyReadings(c,E.day(c,date),'today',trace):
-        kind==='week'?E.week(c,date,{formatWeek:myodWeekText,trace}).cats:E.month(c,date.y,date.m,{trace}).cats;
+        kind==='week'?E.week(c,date,{published:true,trace}).cats:E.month(c,date.y,date.m,{published:true,trace}).cats;
       assert.equal(items.length,7);
       items.forEach((item,i)=>{
         const field=E.CATS[i],f=facts[i],score=item.score;
@@ -115,10 +114,10 @@ for (const [id,person] of profiles.entries()) {
   const pair=createFortuneReport({productId:'compatibility',people,privacyConsent:true},start).html.split('id="reading-practice"')[1].split('class="reading-chapter"')[0];
   const qs=[...pair.matchAll(/<p[^>]*>((?:나|상대) · [^<]+)<\/p>/g)].map(m=>m[1]);
   assert.equal(qs.length,2);
-  questionRows.push(qs.map(q=>q.split(' — ').at(-1).split('답하기 · ').at(-1)));
+  questionRows.push(qs.map(q=>q.split(' — ').at(-1)));
   rows.push({kind:'pair',id,text:qs.join(' ')});
 }
-questionRows.forEach((qs,i)=>measure('pair question only',qs.some(q=>questionRows.some((other,j)=>i!==j && other.includes(q))),i));
+questionRows.forEach((qs,i)=>measure('pair interpretation',qs.some(q=>questionRows.some((other,j)=>i!==j && other.includes(q))),i));
 for(let id=0;id<12;id++){
   const history={};
   for(let j=0;j<28;j++){

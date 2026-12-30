@@ -3,7 +3,6 @@
 import * as E from '../src/engine/index.js';
 import { dayReadingFactors } from '../src/engine/fortune.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
-import { myodWeekText } from '../src/domain/myod-week.js';
 import { createFortuneReport } from '../src/server/fortune-report.js';
 import { calendarOnly, sentences, overlap, sharedFragment } from './reading-overlap.mjs';
 import assert from 'node:assert/strict';
@@ -35,7 +34,7 @@ function annualEdges(chart,year,id) {
   const rows=E.CATS.map(()=>new Map());
   for(let j=0;j<52;j++) {
     const d=E.addDays({y:year,m:1,d:5},7*j);
-    E.week(chart,d,{formatWeek:myodWeekText}).cats.forEach(({text},i)=>{
+    E.week(chart,d,{published:true}).cats.forEach(({text},i)=>{
       const parts=sentences(text);
       const key=parts[0].exact+parts.at(-1).exact;
       const map=rows[i];
@@ -65,8 +64,8 @@ for (const [index,person] of items.entries()) {
       const calc=chart=>{
         const trace=t=>facts.push(t);
         if(kind==='day') return myodDailyReadings(chart,E.day(chart,d));
-        if(kind==='week') return E.week(chart,d,{formatWeek:myodWeekText,trace}).cats;
-        return E.month(chart,year,j+1,{trace}).cats;
+        if(kind==='week') return E.week(chart,d,{published:true,trace}).cats;
+        return E.month(chart,year,j+1,{published:true,trace}).cats;
       };
       const rows=calc(c);
       const daily=kind==='day' && dayReadingFactors(c,d);
@@ -99,7 +98,7 @@ for (const [index,person] of items.entries()) {
         const group=kind+' '+field+' '+j;
         if(!cross.has(group))cross.set(group,[]);
         cross.get(group).push(row);
-        measure(kind+' tone',kind==='month'?/(?:해줘|할게|이야|같아)\./.test(text):/(?:니다|세요)\./.test(text));
+        measure(kind+' tone',kind!=='day'?/(?:해줘|할게|이야|같아)\./.test(text):/(?:니다|세요)\./.test(text));
         log.push([kind,k,j,field,x.score,sig,row.text,x.scene,x.action]);
       }
     }

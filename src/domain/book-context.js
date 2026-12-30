@@ -1,3 +1,5 @@
+import { dividedFields } from './book-decisions.js';
+import { sharedTopic } from './book-bridge.js';
 import { josa } from '../engine/core.js';
 
 // When a ten-god theme returns, connect it to another decision instead of
@@ -71,6 +73,20 @@ const reflection={
   편인:['궁금한 것을 혼자 파고들었던 기억','익숙한 문제를 다르게 풀어 본 일'],
   정인:['누군가의 설명으로 이해했던 순간','조언을 받아 배운 것을 활용했던 경험'],
 };
+// 지나간 때는 사건을 단정하지 않는다. 같은 십신도 수월했을 때와
+// 부담이 따를 때의 관찰점이 다르며, 앞뒤의 흐름은 연도별 점수로만 비교한다.
+const hindsight = {
+  비견:['여럿이 함께해서 혼자 할 때보다 수월했던 부분','서로의 역할을 정하기 어려웠던 부분'],
+  겁재:['경쟁하며 알게 된 나만의 장점','다른 사람의 속도를 따라가느라 놓친 것'],
+  식신:['좋아서 하던 일이 익숙한 솜씨가 된 계기','한 가지에 마음을 쏟느라 뒤로 미룬 약속'],
+  상관:['다른 방법을 시도해 막힌 일이 풀린 순간','좋은 뜻으로 한 말이 뜻밖의 오해를 산 이유'],
+  편재:['낯선 곳에서 알게 된 사람이나 관심사','여러 일을 벌인 뒤 끝까지 남은 것'],
+  정재:['작은 습관이 시간을 아껴 준 대목','정해진 순서를 지키느라 아쉬웠던 점'],
+  편관:['처음에는 어려웠지만 혼자서도 해낸 일','혼자 감당하기 벅찼던 몫'],
+  정관:['약속을 지키며 신뢰를 얻은 과정','정해진 역할 탓에 선택하기 어려웠던 일'],
+  편인:['남들이 보지 못한 단서를 찾아낸 과정','생각이 길어져 시기를 놓쳤던 일'],
+  정인:['나중에야 쓸모를 알게 된 가르침','익숙한 설명에 기대 스스로 판단하기 어려웠던 대목'],
+};
 export function pastWindow(d,from,to,tg,helps,memory) {
   const young=d.age+from-d.startYear<20;
   const topic=reflection[tg][young?0:1];
@@ -80,9 +96,13 @@ export function pastWindow(d,from,to,tg,helps,memory) {
   const key='past/'+topic;
   const times=memory.get(key)??0;
   memory.set(key,times+1);
-  const lens=helps?'힘이 된 조건':'부담을 느낀 이유';
-  const prompt=times===0 ? topic+'이 있다면 그때 '+lens+(helps?'을':'를')+' 떠올려 보세요.' :
-    topic+'이 앞선 시기와 어떻게 달랐는지 당시의 '+lens+(helps?'과':'와')+' 함께 돌아보세요.';
+  const point=hindsight[tg][helps?0:1];
+  const marker=helps ? high : low;
+  const single=years.filter(y=>y.score===marker);
+  const when=single.length===1 ? single[0].y+'년을 전후해 ' : '';
+  const prompt=times===0
+    ? when+josa(topic,'이/가')+' 있다면 '+josa(point,'을/를')+' 떠올려 보세요.'
+    : '앞선 '+tg+' 시기와 견주어 '+when+josa(point,'이/가')+' 달라졌는지 돌아보세요.';
   const comparison=high===low?'매년 '+high+'점':
     '최고 '+dates(high)+'('+high+'점) · 최저 '+dates(low)+'('+low+'점)';
   return {prompt,comparison};
@@ -95,7 +115,10 @@ export function cycleWindow(years, from, to, previous, tg) {
   const when = score => span.filter(x => x.score === score).map(x => x.y + '년').join('·');
   const rise = scores.indexOf(low) < scores.indexOf(high);
   const choices = decisions[tg];
-  const plan = [...(rise ? choices : [...choices].reverse()), ...fallbackPlans].find(x=>!previous.has(x));
+  // 최고점에 한 해만 닿는 구간과 여유가 이어지는 구간을 나눈다.
+  const steady = scores.filter(n=>n>=60).length > scores.length/2;
+  const focus = rise ? (steady ? 2 : 0) : (steady ? 1 : 3);
+  const plan = [choices[focus],...(rise ? choices : [...choices].reverse()), ...fallbackPlans].find(x=>!previous.has(x));
   if (!plan) throw Error('No unused life decision');
   previous.set(plan,true);
   if (high===low) return plan + ' 때는 해마다 ' + high + '점으로 같으니 내 준비가 끝난 시점을 기준으로 삼으세요.';
@@ -183,7 +206,9 @@ const trends = {
   study: ['익숙한 내용일수록 세부 조건을 지나치기 쉽습니다.', '공들여 익힌 내용을 차분히 다지는 때입니다.', '따로 익혀 둔 지식이 이어지면서 막혔던 부분을 이해하기 쉬워집니다.'],
 };
 // 두 풀이가 각각 무엇을 말하는지 한 줄로 묶고, 그 분야의 이달 변화를 덧붙인다.
-export function togetherAdvice(month, tone, lunarTone, used, prior, themes = []) {
+export function togetherAdvice(month, tone, lunarTone, used, prior, themes = [], decisions) {
+  const joint = sharedTopic(month.cats, themes, lunarTone, used);
+  if (joint) return joint;
   const favorable = (tone === 'good' || lunarTone === 'good') && ![tone,lunarTone].includes('low');
   const ranked = [...month.cats].sort((a,b) => b.score - a.score);
   const area = favorable || (tone === 'mid' && lunarTone === 'mid') ? ranked[0] : ranked.at(-1);
@@ -192,6 +217,11 @@ export function togetherAdvice(month, tone, lunarTone, used, prior, themes = [])
   const topics = themes.map(theme => String(theme).replace(/과 /, '·')).join(', ');
   const basis = (flat ? `사주는 일곱 분야가 모두 ${area.score}점으로 같고, ` : `사주는 ${area.name}(${area.score}점)이 가장 ${area === ranked[0] ? '높고' : '낮고'}, `)
     + (topics ? `토정비결은 ${topics} 이야기를 합니다.` : `토정비결은 ${{ good: '밝은', mid: '무난한', low: '조심스러운' }[lunarTone]} 달로 봅니다.`);
+  // 괘에서 직접 연결할 분야를 찾지 못하면 사주의 두 분야로만 설명한다.
+  if (decisions && area===ranked[0] && ranked[1].score<area.score) {
+    const choice=dividedFields(area,ranked,decisions);
+    if (choice) return basis+' 사주에서 '+choice.evidence.name+'은 '+choice.evidence.score+'점입니다. '+choice.action;
+  }
   const trend = trends[area.key][Math.sign(change) + 1];
   if (!prior || used.has(trend)) return basis;
   used.add(trend);

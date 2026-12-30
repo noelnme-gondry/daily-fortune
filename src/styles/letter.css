@@ -71,18 +71,45 @@
 .postmark img{display:block;margin:0 0 3px;object-fit:cover}
 .letter-notes>summary{font-weight:700;color:var(--ink-2);cursor:pointer;font-size:14px;min-height:32px;padding-top:9px}
 .letter-notes>summary:hover{color:var(--accent)}
-#result.letter-day .seven-readings{display:flex;flex-direction:column;gap:10px;align-items:stretch;margin:0}
-#result.letter-day .daily-intro{display:flex;justify-content:space-between;align-items:center;margin:0;padding:0}
-#result.letter-day .daily-intro h2{font-size:22px;margin:0}
+#result.letter-day .letter-date{display:grid;grid-template-columns:1fr auto 1fr}
+#result.letter-day .letter-date select{justify-self:end;max-width:none}
+#result.letter-day .period-switch{display:block}
+#result.letter-day .period-switch a{padding-inline:16px}
+#result.letter-day .seven-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:stretch;margin:0}
+#result.letter-day #reading-summary{display:flex;flex-direction:column;gap:14px;min-width:0}
+#result.letter-day .daily-intro{display:flex;justify-content:space-between;align-items:center;margin:0;padding:16px 0 0;border-top:var(--letter-border)}
+#result.letter-day .daily-intro h2{font-size:18px;margin:0}
+#result.letter-day .daily-intro small{color:var(--ink-2)}
+#result.letter-day .daily-tools{min-width:0;display:grid;align-content:space-between;gap:12px}
+#result.letter-day .seven-picks a{scroll-margin-block:80px}
+#result.letter-day [data-question-area]{display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center;line-height:1.4}
+#result.letter-day [data-question-area] img{grid-column:2;grid-row:1/3;float:none;margin:0;width:56px;height:56px}
+#result.letter-day [data-question-area] p{margin:0;line-height:1.5}
+#result.letter-day [data-question-area] a{grid-column:1/-1;border-top:1px solid var(--line);margin-top:6px;padding:8px 0 0;line-height:1.35}
+#result.letter-day [data-question-area] b{color:var(--ink-2);font-size:14px}
+#result.letter-day [data-question-area] a span{font-size:20px}
+#result.letter-day .daily-reading-body .letter-notes{margin-top:4px}
+#result.letter-day [data-area-status]{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 #result.letter-day .seven-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:7px;padding:0;margin:0;overflow:visible}
-#result.letter-day .seven-picks :is(a,button){display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:78px;background:var(--paper);border:var(--letter-border);color:var(--ink);border-radius:13px;gap:4px;padding:6px 0;margin:0;text-decoration:none;box-shadow:none}
+#result.letter-day .seven-picks a{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:78px;background:var(--paper);border:var(--letter-border);color:var(--ink);border-radius:13px;gap:4px;padding:6px 0;margin:0;text-decoration:none;box-shadow:none}
 #result.letter-day .seven-picks b{font:800 14px/1.4 var(--f-body);color:inherit;white-space:nowrap;letter-spacing:-.04em}
 #result.letter-day .seven-picks strong{font:800 22px/1.2 var(--f-body);color:inherit}
 #result.letter-day .seven-picks a span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 #result.letter-day .seven-picks a[aria-current]{color:white;background:var(--blue);border-color:var(--blue)}
 #result.letter-day .seven-picks a[aria-current] strong{color:var(--lime)}
-#result.letter-day .daily-cat:not([hidden]){display:block;padding:22px;margin:0;scroll-margin-top:96px;border-radius:var(--letter-radius)}
-#result.letter-day .daily-cat .daily-outlook{font-size:22px;line-height:1.36;margin:14px 0}
+#result.letter-day .seven-picks a:hover{border-color:var(--accent)}
+#result.letter-day .seven-picks a[aria-current]::after{content:"";position:absolute;bottom:4px;left:40%;right:40%;border-bottom:2px solid}
+#result.letter-day .seven-readings>article:not([hidden]){display:block;min-width:0;padding:21px;margin:0;scroll-margin-top:96px;background:var(--paper);border:var(--letter-border);border-radius:var(--letter-radius)}
+#result.letter-day .daily-cat-head{align-items:center;margin:0;padding:0 0 10px;border-bottom:var(--letter-border)}
+#result.letter-day .daily-cat-head h3{flex-basis:auto;margin:0 auto 0 0;font-size:22px}
+#result.letter-day .daily-reading-body .daily-outlook{font-size:21px;line-height:1.36;margin:16px 0 2px}
+#result.letter-day .daily-reading-body{line-height:1.7;gap:10px}
+#result.letter-day .overall-basis{margin:0;padding:16px 0 0;border:0}
+#result.letter-day .overall-basis :is(p,h3){margin:0}
+#result.letter-day .daily-overall .score-note{color:var(--ink-2);font-size:14px;line-height:1.6;margin:12px 0 18px}
+#result.letter-day .daily-overall .lucky{grid-template-columns:repeat(2,minmax(0,1fr))}
+#result.letter-day .daily-overall .lucky>div:nth-child(odd){border-left:0}
+#result.letter-day .daily-overall .lucky>div:nth-child(n+3){border-top:var(--letter-border)}
 #result.letter-result.reading-large :is(.daily-cat,.report-text) p{font-size:20px}
 #result.reading-large :is(.mcard,.edition-months,.three-months) p,
 #result.reading-large [data-month-reading]{font-size:19px;line-height:1.85}
@@ -103,14 +130,12 @@
 .strip-controls button{background:var(--sunk);color:var(--ink);border:0;border-radius:9px;width:46px;min-height:44px;font-size:21px}
 .strip-controls output{font-size:15px;font-weight:800}
 @media(min-width:961px){
- :root[data-design=B] body #result.letter-day,:root[data-design=B] body #result.letter-calendar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 30px}
- #result:is(.letter-day,.letter-calendar)>*{grid-column:1/-1}
- #result:is(.letter-day,.letter-calendar)>:is(.letter-date,.reading-navigation,#reading-summary){grid-column:1}
- #result.letter-day .seven-readings{display:contents}
- #result.letter-day .seven-readings>*{grid-column:1}
- #result.letter-day .seven-readings>.daily-cat{grid-column:2;grid-row:1/8}
- #result.letter-day .seven-readings>.m-month-jump{grid-column:1}
- #result.letter-day #month-offer{grid-column:1/-1}
+ #result.letter-day .seven-readings>article{grid-column:2;grid-row:1/3}
+ #result.letter-day #reading-summary{border-bottom:0;border-radius:var(--letter-radius) var(--letter-radius) 0 0;padding-bottom:0}
+ #result.letter-day .daily-tools{grid-column:1;padding:14px 21px 21px;border:var(--letter-border);border-top:0;border-radius:0 0 var(--letter-radius) var(--letter-radius);background:var(--paper)}
+ :root[data-design=B] body #result.letter-calendar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 30px}
+ #result.letter-calendar>*{grid-column:1/-1}
+ #result.letter-calendar>:is(.letter-date,.reading-navigation,#reading-summary){grid-column:1}
  #result.letter-calendar>.box:has([data-reading-date]){grid-column:2;grid-row:1/5}
 }
 @media(max-width:960px){
@@ -122,7 +147,25 @@
  :root[data-design=B] body .m-home{padding-top:14px}
  :root[data-design=B] body .head-row{gap:6px}
  :root[data-design=B] body #result.letter-result{gap:10px}
- #result.letter-day .seven-picks :is(a,button){min-height:70px}
+ #result.letter-day .letter-date{grid-template-columns:1fr auto}
+ #result.letter-day .reading-navigation{grid-row:2;grid-column:1/-1}
+ #result.letter-day .seven-readings{grid-template-columns:minmax(0,1fr);gap:12px}
+ #result.letter-day #reading-summary{gap:10px;padding:16px 12px 12px}
+ #result.letter-day .seven-readings>article:not([hidden]){padding:16px}
+ #result.letter-day .seven-picks{gap:5px}
+ #result.letter-day .seven-picks a{min-height:60px;gap:1px}
+ #result.letter-day .daily-intro{padding-top:0;border:0}
+ #result.letter-day #reading-summary .report-head{order:1;border-top:var(--letter-border);padding-top:14px}
+ #result.letter-day [data-area-selected] #reading-summary .report-head{display:none}
+ #result.letter-day .daily-tools{gap:8px}
+ #result.letter-day [data-question-area]{padding:14px;column-gap:8px}
+ #result.letter-day [data-question-area] img{width:46px;height:46px}
+ #result.letter-day [data-question-area] a{font-size:15px;word-break:keep-all}
+ #result.letter-day .daily-cat-head{margin:0}
+ #result.letter-day .daily-intro h2{font-size:16px}
+ #result.letter-day .letter-date .period-switch a{padding-inline:2px}
+ #result.letter-day .seven-picks b{white-space:normal;word-break:keep-all}
+ #result.letter-day .m-month-jump{padding:10px;font-size:14px}
  #result.letter-day .seven-picks b{font-size:clamp(11px,3.42vw,14px)}
  #result.letter-day .seven-picks strong{font-size:clamp(18px,5vw,23px)}
  #result.letter-period #reading-summary{padding:18px 16px 12px}
@@ -130,6 +173,12 @@
  .letter-date .when span:last-child:not(:first-child){display:none}
  #result.letter-period .period-switch a{font-size:clamp(12px,3.3vw,14px);padding:10px 2px}
  :root[data-design=B] body .month-strip{padding:10px}
+}
+@media(max-width:480px) and (max-height:640px){
+ #result.letter-day .daily-intro{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ #result.letter-day .seven-picks a{min-height:52px}
+ #result.letter-day .seven-readings>article:not([hidden]){padding:12px}
+ #result.letter-day .daily-reading-body .daily-outlook{margin-top:10px;font-size:19px}
 }
 @container month-strip (width < 428px){
  .month-strip .strip-bars{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:8px}

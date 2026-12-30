@@ -76,7 +76,8 @@ test('금전운 · 비슷한 제안보다 다른 행동을 고르고 안정적�
   const idea = money(0);
   assert.equal(idea.score, 64);
   assert.match(idea.headline, /늘 하던 일에서 작은 수입/);
-  assert.match(idea.scene, /나도 그렇게 해 줄 수 있어/);
+  assert.match(idea.scene, /솜씨를 눈여겨본 사람.*비슷한 일을 부탁/);
+  assert.doesNotMatch(idea.scene, /[“”]/);
   assert.match(idea.action, /어디까지 해 줄 수 있는지/);
 });
 

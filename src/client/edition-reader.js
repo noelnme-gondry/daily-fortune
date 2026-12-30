@@ -1,5 +1,5 @@
 import { editions } from '../content/editions.js';
-import { worksheet, compareMonths, monthNotes } from '../domain/editions.js';
+import { worksheet, compareMonths, monthNotes, monthDecision } from '../domain/editions.js';
 import { isoDate, todayKST } from '../engine/core.js';
 
 export function mountWorksheet(doc) {
@@ -35,12 +35,24 @@ export function mountWorksheet(doc) {
         const card = doc.createElement('article'),
           title = doc.createElement('b'),
           note = doc.createElement('p');
-        title.textContent = m.label + ' · ' + m.field + ' ' + m.score + '점';
+        title.textContent = m.label + ' · ' + (m.task || m.field + ' ' + m.score + '점');
         const summary = doc.createElement('p');
         summary.textContent = m.summary;
         note.textContent = m.text;
         card.append(title, summary, note);
+        if (m.review) {
+          const reason = doc.createElement('small');
+          const task = doc.createElement('p');
+          reason.textContent = m.review.label;
+          task.textContent = m.review.reason+' '+m.review.action;
+          card.append(reason, task);
+        }
         output.append(card);
+      }
+      if (area.dataset.decision) {
+        const tip = doc.createElement('blockquote');
+        tip.textContent = monthDecision(rows, first, second, JSON.parse(area.dataset.decision));
+        output.append(tip);
       }
     });
   }
@@ -55,7 +67,16 @@ export function mountWorksheet(doc) {
     ${kind === 'select' ? '' : '<button type="button">내 조건으로 보기</button>'}<output aria-live="polite"></output></form>`;
   const inputs = [...root.querySelectorAll('input,select')];
   const result = root.querySelector('output');
+  // 새 책의 상황별 해석은 저장된 본문을 그대로 쓴다. 인쇄 시에는 세 가지를 모두 남긴다.
+  const examples = kind === 'select' ? [...doc.querySelectorAll('#cases [data-case]')] : [];
   const show = () => {
+    if (examples.length) {
+      const selected = examples[inputs[0].selectedIndex];
+      if (!selected) return;
+      result.textContent = Array.from(selected.children).slice(1).map(node => node.textContent).join('\n\n');
+      root.dataset.interactive = '';
+      return;
+    }
     const lines = worksheet(
       id,
       inputs.map((i) => i.value),

@@ -1,4 +1,8 @@
 import { base, cases, monthCases, passages, perspective } from '../content/reading-editions.js';
+import { groupOf } from '../engine/core.js';
+import { peakTasks } from '../content/book-peak.js';
+import { annualGuidance } from './annual-guidance.js';
+import { readingVoice } from './reading-voice.js';
 import { bandOf } from './score-band.js';
 import { factorTheme } from './reading.js';
 
@@ -18,7 +22,7 @@ export function passageFor(key, id, positive) {
 
 // The factors and their ordering are selected by the engine. No identity, clock
 // or impression history participates in the editorial choice.
-export function publishedReading({ key, score, evidence }, period = 'today') {
+export function publishedReading({ key, score, evidence, practice }, period = 'today') {
   if (!Object.hasOwn(base, key) || !Number.isFinite(score) || score < 0 || score > 100 || !Array.isArray(evidence))
     throw new TypeError('운세 입력을 확인할 수 없습니다.');
   const band = bandOf(score), level = levels.indexOf(band);
@@ -44,6 +48,26 @@ export function publishedReading({ key, score, evidence }, period = 'today') {
     notes.push(origins[source] + id + (value > 0 ? '의 도움' : '의 부담'));
   }
   const headline = periodHeadline(key, level, period);
+  // 전용 해설은 위에서 한 벌로 유지한다. 일반 일간은 이미 근거와 이력을
+  // 대조한 상황·조언을 사용한다. 보조 근거도 요지와 상세 설명을 모두 남긴다.
+  if (practice) {
+    const points = paragraphs.map(text => text.split(/(?<=[.!?])\s+/));
+    // 분야 점수가 같아도 첫째 근거의 전망과 그에 따른 상황은 다르다.
+    const [primary, ...rest] = points;
+    const direct = practice.outlook && /(?:니다|습니다|됩니다|입니다|집니다)\.$/.test(practice.outlook)
+      && !/입니까|[?]|함께 먹|메뉴|끼니|가상 인물/.test(practice.outlook);
+    const outlook = direct ? practice.outlook : primary?.length > 1 ? primary[0] : headline;
+    const body = primary?.length > 1 ? primary.slice(1) : primary ?? [];
+    // 일간의 실제 일진과 반대 근거, 월운·연운과의 관계를 앞에 둔다.
+    // 같은 주제에 속한다는 이유로 서로 다른 사주의 근거를 한 문구로 뭉치지 않는다.
+    const reason = practice.basis ? readingVoice(practice.basis)
+      : [...body, ...rest.map(([lead])=>lead)].join(' ') || perspective[key][level];
+    const detail = (practice.basis ? (direct ? points.flat() : [...body,...rest.flat()]) : rest.flatMap(([, ...tail])=>tail)).join(' ');
+    return {
+      headline:outlook, reason, scene: readingVoice(practice.scene), action: readingVoice(practice.action),
+      why: [notes.join(' · '), detail].filter(Boolean).join(' '),
+    };
+  }
   const reason = paragraphs.shift() || perspective[key][level];
   const scene = paragraphs.join(' ');
   const action = active.length ? perspective[key][level] : '';
@@ -51,26 +75,56 @@ export function publishedReading({ key, score, evidence }, period = 'today') {
   return { headline, reason, scene, action, why };
 }
 
-export function monthPassage(key, score, factors, month, basis) {
+// 유료판의 분야별 최고월과 그 견본. 일정을 나누는 일은 인접한 두 달이 모두
+// 60점 이상이고 차이가 5점 이내일 때만 고른다. 원국이 동률이면 월의 십신으로 좁힌다.
+export function peakAssignment(key,month,{scores,natal,tg,main,counter}) {
+  const peak=Math.max(...scores), i=month-1;
+  if (peak<60 || scores[i]!==peak || scores.indexOf(peak)!==i) return null;
+  // 분야의 실제 가감, 월지와 원국이 함께 잡힌 쪽을 우선한다.
+  const weights=natal.map((n,j)=> n<=0 ? 0 : n/Math.max(...natal)
+    + Number(groupOf(tg)===j)*.5
+    + Number(groupOf(main?.[0])===j)
+    + (counter && groupOf(counter[0])===j ? .75 : 0));
+  const axis=weights.indexOf(Math.max(...weights));
+  if (weights.lastIndexOf(weights[axis])!==axis) return null;
+  const near=j=>scores[j]>=60 && peak-scores[j]<=5;
+  let start=i,end=i;
+  while (near(start-1)) start--;
+  while (near(end+1)) end++;
+  const spread=end>start;
+  const task=peakTasks[key]?.[Number(spread)][axis];
+  if (!task) return null;
+  const period=spread ? (start+1)+'~'+(end+1)+'월은 '+Math.min(...scores.slice(start,end+1))+'점 이상' : month+'월 '+peak+'점';
+  return {task,axis,start:start+1,end:end+1,period};
+
+}
+
+export function monthPassage(key, score, factors, month, basis, used, compare, window) {
   const evidence = factors.filter(Boolean).map(([id,value]) => ({id,value}));
   const signature = [key, score, evidence.map(({id,value})=>id+(value>0?'+':'-')).join(',')].join('|');
   const edition = monthCases[signature];
   if (edition) return [month + '월은 ' + edition[0], basis, ...edition.slice(1)].filter(Boolean).join(' ');
-  const { headline, reason, scene, action } = publishedReading({key,score,evidence}, 'month');
-  return [month + '월은 ' + headline, basis, reason, basis ? '' : scene, action].filter(Boolean).join(' ');
+  const assignment=window && peakAssignment(key,month,window);
+  if (assignment && !used.has(assignment.task)) {
+    used.add(assignment.task);
+    return [assignment.period+' · '+assignment.task,basis].filter(Boolean).join(' ');
+  }
+  const matched = compare?.();
+  if (matched) {
+    const {peer, reading, action} = matched;
+    return [month+'월은 '+peer.name+'('+peer.score+'점)까지 함께 보면 '+reading, basis, action].filter(Boolean).join(' ');
+  }
+  const [main,counter,support] = factors;
+  const action = annualGuidance(key,score,{main,counter,support},used);
+  const headline = periodHeadline(key,levels.indexOf(bandOf(score)),'month');
+  return [month + '월은 ' + headline, basis, action].filter(Boolean).join(' ');
 }
 
 /** Daily scores belong to this field, not to the combined calendar score. */
-export function calendarMonthReading(key, {score, main, counter, support, scores}) {
-  const evidence = [main, counter, support].filter(Boolean).map(([id,value])=>({id,value,source:'month'}));
-  const {headline,reason,scene,action} = publishedReading({key,score,evidence}, 'month');
+export function calendarMonthReading(scores,{conclusion,reason,action}) {
   const high = Math.max(...scores), low = Math.min(...scores);
   const at = value => scores.flatMap((s,i)=>s===value?[i+1+'일']:[]).join('·');
   const dates = high===low ? '이달에는 날짜별 점수가 모두 '+high+'점으로 같습니다.'
     : '이달에는 '+at(high)+'에 '+high+'점으로 가장 높고, '+at(low)+'에 '+low+'점으로 가장 낮습니다.';
-  const positive = evidence.filter(x=>x.value>0).map(x=>x.id).join('·');
-  const negative = evidence.filter(x=>x.value<0).map(x=>x.id).join('·');
-  const basis = positive && negative ? positive+'의 기운이 힘을 보태지만 '+negative+'의 부담도 함께 따릅니다.'
-    : positive ? positive+'의 기운이 힘을 보탭니다.' : negative ? negative+'의 영향으로 부담을 느끼기 쉽습니다.' : '';
-  return [headline, basis, reason, scene, action, dates].filter(Boolean).join(' ');
+  return {text:[conclusion,reason,readingVoice(action)].filter(Boolean).join(' '),dates};
 }

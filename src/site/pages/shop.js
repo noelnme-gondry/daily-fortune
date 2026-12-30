@@ -12,7 +12,7 @@ import { questionCatalog } from '../reading-catalog.js';
 import { editionOptions } from '../questions.js';
 import { orderHeader, receipt, readingDetail } from '../reading-detail.js';
 import { productPath } from '../product-path.js';
-import { portrait } from '../reading-presentation.js';
+import { portrait, stories } from '../reading-presentation.js';
 import { purchasePrivacy } from '../purchase-privacy.js';
 
 
@@ -81,9 +81,10 @@ export function productPage(id, ctx, year) {
   const tojeongYear = year ?? defaultTojeongYear(ctx.today);
   const pagePath = `/shop/${id}/`;
   if (isEnglish() && question) {
-    const text = p.nameEn + ' · A personal 24-month comparison with a practical guide and planning dates.';
+    const detail = stories[id].detailEn;
+    const text = p.nameEn + ' · ' + detail;
     return { ...englishShop(pagePath, p.nameEn, p), description: text,
-      body: `<section class="shop-guide" data-sale-product="${id}"><h1 class="report-topic">${productPortrait(id)}${esc(p.nameEn)}</h1><p>A personal 24-month comparison with a practical guide and planning dates.</p><p>Available in Korean for a single payment of KRW ${p.price}. Includes a free sample.</p><a class="btn" data-set-language="ko" href="${pagePath}">Continue in Korean</a></section>` };
+      body: `<section class="shop-guide" data-sale-product="${id}"><h1 class="report-topic">${productPortrait(id)}${esc(p.nameEn)}</h1><p>${esc(detail)}</p><p>24-month reading and PDF in Korean · KRW ${p.price} once. The sample is free.</p><a class="btn" data-set-language="ko" href="${pagePath}">Continue in Korean</a></section>` };
   }
   if (isEnglish()) return englishShop(pagePath, p.nameEn, p, bundle ? annualYear : null, tojeongBookYears(ctx.today));
   const yearField = bundle ? `<details class="order-group" data-year-options><summary>토정비결 볼 해 · <span data-year-label>${tojeongYear}년</span></summary><div class="field"><label for="purchase-year">토정비결을 볼 해</label><select class="input" id="purchase-year">${tojeongBookYears(ctx.today).map(y => `<option value="${y}"${y === tojeongYear ? ' selected' : ''}>${y}년</option>`).join('')}</select></div><p class="hint">토정비결은 고른 해의 음력 열두 달을 풀이하고, 3부 연간 운세는 ${annualYear}년을 봅니다.</p></details>` : '';
@@ -114,7 +115,7 @@ export function productPage(id, ctx, year) {
       ${ctx.cfg.questions ? orderHeader(p) : ''}
       <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
       ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 화면에서 원하는 강화판을 한 권당 ${EDITION_EXTRA}원에 추가할 수 있어요.</p>` : ''}
-      ${question ? '<p class="hint score-privacy">첫 점수는 이 브라우저에서 계산해요.</p>' : ''}
+      ${question ? '<p class="hint score-privacy">두 기간의 점수를 이 브라우저에서 무료로 비교해요.</p>' : ''}
       <button class="btn" type="submit" data-purchase-submit>${question ? '내 풀이 미리보기 · 무료' : p.price + '원 · 주문 내용 확인'}</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
