@@ -573,13 +573,17 @@ export function month(c,y,m,{trace, published=false, today}={}) {
     intro: introFor(c, mEv, tr(`이번 달은 ${pillarLabel(mp)}월입니다.`, `This is a ${pillarLabel(mp)} month.`)),
   });
   r.pillar = {...mp}; r.pillarText = tr(`${pillarLabel(mp)}월`, `${pillarLabel(mp)} month`); r.days = days;
+  const remaining = today && today.y === y && today.m === m ? days.slice(today.d - 1) : [];
+  const byScore = (a, b) => b.score - a.score || a.date.d - b.date.d;
+  // 일곱 날을 채울 수 없는 월말에는 월 전체 순위를 유지하고, 남은 일정은 별도로 비교한다.
+  if (remaining.length && remaining.length < 7) r.remainingDays = remaining.sort(byScore);
   const left = days.length-from>=7 ? days.slice(from) : days;
   r.upcoming = left.length<days.length;
   // 월주 표본은 정오 기준이라 오후에 든 절기는 다음 날에야 반영된다.
   const boundary = solarTerms(y).find(t => t.name === JEOL[m - 1]);
   r.termDay = boundary?.date.d;
   r.termTime = boundary?.time;
-  const sorted = left.slice().sort((a, b) => b.score - a.score || a.date.d - b.date.d);
+  const sorted = left.slice().sort(byScore);
   r.goodDays = sorted.slice(0, 4).sort((a, b) => a.date.d - b.date.d);
   r.badDays = sorted.slice(-3).sort((a, b) => a.date.d - b.date.d);
   return r;

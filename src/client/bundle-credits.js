@@ -1,6 +1,6 @@
 // 선택권 묶음 결제 이후: 한 사람씩 입력하거나 명단 파일을 올려 선택권을 쓰고 PDF를 받는다.
 import { readForm, wireBirthForm, syncTime, check, inputErrorField } from './birth-form.js';
-import { rosterTextRows, parseRosterRows } from '../domain/bundle-roster.js';
+import { duplicateMemberPositions, rosterTextRows, parseRosterRows } from '../domain/bundle-roster.js';
 import { readRosterFile } from '../domain/roster-file.js';
 import { setLunarOptions } from './lunar-choice.js';
 import { bookOrderTerms } from './bundle-purchase.js';
@@ -158,7 +158,38 @@ export function mountCredits(order, { api, error, viewing }) {
     alert.remove();
     inputIssue = null;
   }
+  // 기존 등록과 겹친 명단의 재확인은 입력·순번을 바꾸거나 페이지를 떠나면 폐기한다.
+  const repeats = new Map();
+  function needsRepeat(section) {
+    const repeat = repeats.get(section);
+    return repeat && !repeat.input.checked;
+  }
+  function confirmRepeat(section, people, notice) {
+    const { positions, confirmation } = notice;
+    if (!Array.isArray(positions) || !positions.length || !positions.every(n => Number.isInteger(n) && n > 0 && n <= people.length) ||
+        !/^[0-9a-f]{64}$/.test(confirmation)) return false;
+    repeats.get(section)?.label.remove();
+    const rows = positions.map(n => section === batch ? `${parsed.sourceLines[n - 1]}행` : people[n - 1].name);
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type = 'checkbox';
+    input.autocomplete = 'off';
+    input.dataset.creditRepeat = '';
+    const text = document.createElement('span');
+    const reason = notice.withinBatch ? '명단 안에서 중복되거나 이미 등록한 사람이 있어요' : '같은 연도의 선택권에 이미 등록한 사람과 일치해요';
+    text.textContent = `${reason} (${rows.join(', ')}). 다시 등록하고 이번에 선택권 총 ${people.length}개를 사용하겠습니다.`;
+    label.append(input, text);
+    section.append(label);
+    repeats.set(section, { label, input, confirmation });
+    input.addEventListener('change', () => setBusy(false));
+    status.textContent = '';
+    setBusy(false);
+    focus(input);
+    return true;
+  }
   function resetConsent(section) {
+    repeats.get(section)?.label.remove();
+    repeats.delete(section);
+    if (section === single) $('[data-credit-submit]', root).disabled = busy || !!uncertain;
     consent(section).checked = false;
     if (!uncertain) {
       const alert = $('.form-error', section);
@@ -166,6 +197,16 @@ export function mountCredits(order, { api, error, viewing }) {
       alert.textContent = '';
     }
   }
+  function clearPageConsents() {
+    confirmDuplicates.checked = false;
+    resetConsent(single);
+    resetConsent(batch);
+    renderUpload();
+  }
+  window.addEventListener('pagehide', clearPageConsents);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) clearPageConsents();
+  });
   function focus(el) {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -277,13 +318,15 @@ export function mountCredits(order, { api, error, viewing }) {
       $('[data-credit-file-status]', root).textContent += ` · 중복된 정보 ${duplicates.length}건 ${confirmDuplicates.checked ? '확인함' : '확인 필요'}`;
     }
     consent(batch).disabled = blocked || (duplicates.length > 0 && !confirmDuplicates.checked);
-    upload.disabled = consent(batch).disabled || !consent(batch).checked;
+    upload.disabled = consent(batch).disabled || !consent(batch).checked || !!needsRepeat(batch);
     upload.textContent = !blocked ? `${people.length}명 등록하고 PDF 만들기 (선택권 ${people.length}개 사용)` : '명단 등록하고 PDF 만들기';
   }
   function setBusy(value) {
     busy = value;
     form.inert = value;
-    $('[data-credit-submit]', root).disabled = consent(single).disabled = value || !!uncertain;
+    consent(single).disabled = value || !!uncertain;
+    $('[data-credit-submit]', root).disabled = consent(single).disabled || !!needsRepeat(single);
+    for (const { input } of repeats.values()) input.disabled = value || !!uncertain;
     file.disabled = value;
     monthFields.disabled = value;
     renderUpload();
@@ -351,6 +394,12 @@ export function mountCredits(order, { api, error, viewing }) {
       focus(consent(section));
       return null;
     }
+    if (needsRepeat(section)) {
+      focus(repeats.get(section).input);
+      return null;
+    }
+    const repeatConfirmation = repeats.get(section)?.confirmation;
+    const confirmedDuplicates = section === batch && confirmDuplicates.checked ? duplicateMemberPositions(people) : undefined;
     const firstIndex = state.members.length + 1;
     let submitted = false;
     setBusy(true);
@@ -363,7 +412,7 @@ export function mountCredits(order, { api, error, viewing }) {
       }
       submitted = true;
       status.textContent = `${people.length}명의 운세를 만드는 중입니다.`;
-      const result = await api(path + '/members', { people, privacyConsent, firstIndex }, AbortSignal.timeout(120000));
+      const result = await api(path + '/members', { people, privacyConsent, firstIndex, repeatConfirmation, confirmedDuplicates }, AbortSignal.timeout(120000));
       if (result.added?.length !== people.length || result.added.some((m,i) => m.index !== firstIndex + i || !m.name) ||
           result.remaining !== latest.remaining - people.length) throw new Error('Registration not confirmed');
       state = { ...latest, remaining: result.remaining, members: [...latest.members, ...result.added] };
@@ -371,7 +420,15 @@ export function mountCredits(order, { api, error, viewing }) {
       resetConsent(single);
       setBusy(false);
       return result;
-    } catch {
+    } catch (e) {
+      if (submitted && e.repeatMembers && confirmRepeat(section, people, e.repeatMembers)) return null;
+      if (submitted && [400, 402].includes(e.status)) {
+        status.textContent = '';
+        resetConsent(section);
+        setBusy(false);
+        warn(section, e.message);
+        return null;
+      }
       await recover(section, submitted);
       return null;
     }

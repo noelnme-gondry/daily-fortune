@@ -2,7 +2,7 @@ import { buildChart } from '../engine/chart.js';
 import { ttiDay } from '../engine/tti.js';
 import { animalName } from '../i18n/terms.js';
 import { day, yearMonths } from '../engine/fortune.js';
-import { todayKST, pillarKo, STEM_H } from '../engine/core.js';
+import { addDays, isoDate, todayKST, pillarKo, STEM_H } from '../engine/core.js';
 import { esc } from '../site/util.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { toEngine, sessionLoad, load } from './profile.js';
@@ -56,23 +56,46 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier } =
 
 export async function personalizedYear(root) {
   let revision = 0;
+  let guide, timer;
+  // 날짜만 바뀌면 링크와 키보드 초점은 유지하고 두 점수만 함께 바꾼다.
+  function refreshScores() {
+    window.clearTimeout(timer);
+    if (!guide || !root.isConnected || document.hidden) return;
+    const time = Date.now(), today = todayKST(time);
+    const midnight = Date.parse(isoDate(addDays(today, 1)) + 'T00:00:00+09:00');
+    timer = window.setTimeout(refreshScores, midnight - time);
+    if (guide.date === isoDate(today)) return;
+    guide.personal.textContent = day(guide.chart, today).overall.score;
+    guide.common.textContent = ttiDay(guide.chart.pillars.year.b, today).score;
+    guide.date = isoDate(today);
+  }
+  if (root.hasAttribute('data-score-guide')) {
+    window.addEventListener('focus', refreshScores);
+    window.addEventListener('pageshow', refreshScores);
+    document.addEventListener('visibilitychange', refreshScores);
+    window.addEventListener('pagehide', () => window.clearTimeout(timer));
+  }
   async function draw(selected) {
     const ticket = ++revision;
+    guide = null;
+    window.clearTimeout(timer);
     root.replaceChildren();
     root.hidden = true;
     const person = selected || sessionLoad('a') || await load('a').catch(()=>null);
     if (ticket !== revision || !person || check(person)) return;
     const chart = buildChart(toEngine(person));
     if (root.hasAttribute('data-score-guide')) {
-      const now = todayKST();
       const sign = chart.pillars.year.b;
       const who = esc(person.name || tr('나','Me'));
       const animal = esc(animalName(sign));
       root.innerHTML = `<h2>${tr('오늘의 두 점수는 어떻게 계산할까요?','How today’s scores work')}</h2>
         <div class="score-example">
-        <a href="${tr('','/en')}/today/">${who} · ${tr('개인 총운','Personal')}<strong>${day(chart,now).overall.score}</strong></a>
-        <a href="${tr('','/en')}/tti/today/">${animal}${tr('띠 공통',' sign')}<strong>${ttiDay(sign,now).score}</strong></a></div>
+        <a href="${tr('','/en')}/today/">${who} · ${tr('개인 총운','Personal')}<strong></strong></a>
+        <a href="${tr('','/en')}/tti/today/">${animal}${tr('띠 공통',' sign')}<strong></strong></a></div>
         <p>${tr('띠별 점수는 같은 띠라면 모두 같아요. 개인 총운은 태어난 연월일과 알고 있는 출생 시각까지 반영해요. 두 점수 모두 100점 기준이며 일이 일어날 확률을 뜻하지 않아요.', 'Everyone with the same sign shares one score. Your own chart uses the birth date and, when known, time. Both scores are out of 100. Neither is a probability.')}</p>`;
+      const [personal, common] = root.querySelectorAll('.score-example strong');
+      guide = { chart, personal, common };
+      refreshScores();
       root.hidden = false;
       return;
     }

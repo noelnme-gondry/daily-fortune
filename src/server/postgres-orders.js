@@ -60,6 +60,7 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
           SELECT id, status, mode, client_id AS "clientId", fingerprint, created_at AS "createdAt",
             tid IS NOT NULL AS tid, record->'scope' AS scope, record->'targetYear' AS "targetYear",
             record->'tojeongYear' AS "tojeongYear", record->'pairKeys' AS "pairKeys", record->>'productId' AS "productId",
+            record->'calendarChecked' AS "calendarChecked", record->'quantity' AS quantity, record->'credits' AS credits,
             CASE WHEN status = 'PAID' AND record->'credits' = 'true' THEN
               (SELECT jsonb_agg(jsonb_build_object('index', position, 'namedKey', named_key) ORDER BY position)
                FROM fortune_commerce.order_members m WHERE m.order_id = o.id AND named_key IS NOT NULL)
@@ -79,10 +80,20 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
       // 구판 미결제 궁합은 같은 입력을 다시 받았을 때만 이전 입력 방식의 지문을 보완한다.
       async bindPairKeys(order, pairKeys) {
         const result = await executor.query(`UPDATE fortune_commerce.orders
-          SET record = jsonb_set(record, '{pairKeys}', $2::jsonb)
+          SET record = record || jsonb_build_object('pairKeys', $2::jsonb, 'calendarChecked', true)
           WHERE id = $1 AND status = 'PENDING' AND tid IS NULL AND record = $3::jsonb
-            AND record->>'productId' = 'compatibility' AND NOT (record ? 'pairKeys') AND $2::jsonb ? fingerprint
+            AND record->>'productId' = 'compatibility' AND NOT (record ? 'calendarChecked') AND $2::jsonb ? fingerprint
+            AND $2::jsonb @> COALESCE(record->'pairKeys', '[]'::jsonb)
           RETURNING id`, [order.id, JSON.stringify(pairKeys), JSON.stringify(order)]);
+        if (!result.rows.length) throw new PurchaseError('주문 상태가 바뀌었습니다. 구매 보관함에서 다시 확인해 주세요.', 409);
+      },
+      // 원래 인물·상품·원문은 그대로 두고 다른 달력의 지문만 보완한다.
+      async bindCalendarAlias(order, alias) {
+        const result = await executor.query(`UPDATE fortune_commerce.orders
+          SET record = jsonb_set(record, '{scope,alias}', $2::jsonb)
+          WHERE id = $1 AND status = 'PENDING' AND tid IS NULL AND record = $3::jsonb
+            AND record ? 'scope' AND NOT (record->'scope' ? 'alias')
+          RETURNING id`, [order.id, JSON.stringify(alias), JSON.stringify(order)]);
         if (!result.rows.length) throw new PurchaseError('주문 상태가 바뀌었습니다. 구매 보관함에서 다시 확인해 주세요.', 409);
       },
       async put(order) {

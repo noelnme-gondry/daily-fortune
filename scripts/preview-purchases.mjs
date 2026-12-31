@@ -25,6 +25,11 @@ const store = {
   },
   put(order) { orders.set(order.id, globalThis.structuredClone(order)); },
   own(owner) { return [...orders.values()].filter(o => o.owner === owner).sort((a,b) => b.createdAt - a.createdAt); },
+  purchaseKeys(owner) {
+    return this.own(owner).map(order => ({ ...order,
+      memberKeys: (members.get(order.id) || []).map(({ index, namedKey }) => ({ index, namedKey })),
+    }));
+  },
   members(id) { return (members.get(id) || []).map(({ index, name, createdAt }) => ({ index, name, createdAt })); },
   member(id, index) {
     const entry = members.get(id)?.[index - 1];

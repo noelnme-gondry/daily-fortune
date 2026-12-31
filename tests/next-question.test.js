@@ -599,3 +599,110 @@ test('출생 정보가 같아도 다른 사람으로 확인했다면 먼저 산 
   assert.deepEqual(restored.reports, fresh.reports);
   assert.equal((await service.payment(restored.id, owner)).amount, 1490);
 });
+
+test('선택권 승인 응답과 망취소가 유실되면 기존 거래부터 확인하고 별도 주문 승인도 막는다', async t => {
+  const { service, second, owner, approve, gateway, store } = await fixture(t);
+  const buy = { productId:'bundle', quantity:2, targetYear:2027, tojeongYear:2027, purchaseConsent:true };
+  const first = await service.create(buy, owner);
+  const other = { ...first, id:'fortune_' + '9'.repeat(36) };
+  await store.put(other);
+  await second.payment(other.id, owner);
+  const lookup = gateway.lookup;
+  let approvals = 0;
+  gateway.approve = async () => { approvals++; throw Error('승인 응답 유실'); };
+  gateway.lookup = gateway.netCancel = async () => { throw Error('조회 지연'); };
+  await assert.rejects(approve(first), /승인 응답 유실/);
+  assert.equal((await store.get(first.id)).status, 'REVIEW');
+  const prior = { status:409, creditOrder:first.id };
+  await assert.rejects(second.payment(first.id, owner), prior);
+  await assert.rejects(second.create(buy, owner), prior);
+  await assert.rejects(second.payment(other.id, owner), prior);
+  await assert.rejects(approve(other, second), prior);
+  assert.equal(approvals, 1);
+  assert.equal((await store.get(other.id)).tid, undefined);
+  assert.equal((await second.create({ ...buy, quantity:3 }, owner)).amount, 2970);
+  assert.equal((await second.create({ ...buy, tojeongYear:2026 }, owner)).amount, 1980);
+  gateway.lookup = lookup;
+  await assert.rejects(second.create(buy, owner), prior);
+  assert.equal((await store.get(first.id)).status, 'PAID');
+  await assert.rejects(second.payment(first.id, owner), prior);
+  assert.equal(approvals, 1);
+  assert.equal((await second.create(buy, owner)).id, other.id);
+  assert.equal((await second.payment(other.id, owner)).amount, 1980);
+  gateway.lookup = async tid => ({ ...await lookup(tid), status:'cancelled', balanceAmt:0 });
+  assert.equal((await second.get(first.id, owner)).status, 'CANCELLED');
+  await assert.rejects(second.payment(first.id, owner), { ...prior, creditCancelled: true });
+  assert.equal(approvals, 1);
+});
+
+test('같은 양력·음력 생일은 구판과 대기 중에도 한 번만 승인하고 이름·시각 차이는 유지한다', async t => {
+  const { service, second, owner, store, approve } = await fixture(t);
+  const solar = { ...person, y:1990, m:5, d:17 };
+  const lunar = { ...solar, calendar:'lunar', m:4, d:23, leap:false };
+  const love = { ...input('love', 990), people:[solar] };
+  const first = await service.create(love, owner);
+  const alternate = { ...input('bundle_love', 1490), people:[lunar] };
+  const competing = await second.create(alternate, owner);
+  await second.payment(competing.id, owner);
+  delete first.scope.alias;
+  await store.put(first);
+  await approve(first);
+  await assert.rejects(approve(competing, second), {status:409});
+  assert.equal((await second.create({ ...love, people:[lunar] }, owner)).id, first.id);
+  const rename = { ...love, people:[{ ...lunar, name:'다른이' }] };
+  await assert.rejects(second.create(rename, owner), e => e.ownership?.kind === 'similar');
+  const distinct = await second.create({ ...rename, differentPerson:true }, owner);
+  assert.equal((await second.payment(distinct.id, owner)).amount, 990);
+  const known = await second.create({ ...love, people:[{ ...lunar, noTime:false, time:'15:31' }] }, owner);
+  assert.notEqual(known.id, first.id);
+  const book = { ...input('bundle',990), people:[lunar] };
+  const purchased = await second.create(book, owner);
+  assert.ok(purchased.adviceHistory);
+  await approve(purchased, second);
+  assert.equal((await service.create({ ...book, people:[solar] }, owner)).id, purchased.id);
+  const pair = { ...input('compatibility',990), people:[lunar,person] };
+  const pairOrder = await service.create(pair, owner);
+  await approve(pairOrder);
+  assert.equal((await second.create({ ...pair, people:[solar,person] }, owner)).id, pairOrder.id);
+});
+
+test('새해에 지난 토정비결 연도를 담은 운세책과 선택권은 새로 승인하지 않고 이미 산 선택권은 유지한다', async t => {
+  const { service, owner, approve, advance } = await fixture(t, '2026-12-31T23:59:55+09:00');
+  const request = { ...input('bundle',990), tojeongYear:2026 };
+  const paid = await service.create({ ...request, quantity:2 }, owner);
+  await approve(paid);
+  const pending = await Promise.all([1,2].map(quantity => service.create({ ...request, quantity }, owner)));
+  for (const o of pending) await service.payment(o.id, owner);
+  advance(6 / 86400);
+  for (const o of pending) {
+    assert.equal((await service.get(o.id,owner)).canPay, false);
+    await assert.rejects(service.payment(o.id,owner), {status:409,refreshReading:true});
+    await assert.rejects(approve(o), {status:409,refreshReading:true});
+  }
+  const added = await service.addMembers(paid.id, owner, {people:[person], firstIndex:1, privacyConsent:true});
+  assert.equal(added.remaining, 1);
+  assert.equal((await service.member(paid,1)).tojeongYear, 2026);
+});
+
+test('판매 중단 중 선택권은 결제 조회가 유효할 때만 차감하고 이전 음력 등록을 다시 확인한다', async t => {
+  const { service, config, owner, gateway, approve, store } = await fixture(t);
+  const request = { productId:'bundle', quantity:3, targetYear:2027, purchaseConsent:true };
+  const order = await service.create(request,owner);
+  await approve(order);
+  config.enabled = false;
+  config.canRead = true;
+  const single = { firstIndex:1, privacyConsent:true, people:[{ ...person, y:1990, m:4, d:23, calendar:'lunar', leap:false }] };
+  await assert.rejects(service.create(request, owner),{status:503});
+  assert.equal((await service.addMembers(order.id,owner,single)).remaining,2);
+  const repeat = { ...single, firstIndex:2, people:[{ ...person, y:1990, m:5, d:17 }] };
+  await assert.rejects(service.addMembers(order.id,owner,repeat), e => e.status === 409 && e.repeatMembers.positions[0] === 1);
+  config.canRead = false;
+  await assert.rejects(service.addMembers(order.id,owner,repeat),{status:503});
+  config.canRead = true;
+  const lookup = gateway.lookup;
+  gateway.lookup = async () => { throw Error('조회 실패'); };
+  await assert.rejects(service.addMembers(order.id,owner,repeat),/조회 실패/);
+  gateway.lookup = async tid => ({ ...await lookup(tid), status:'cancelled', balanceAmt:0 });
+  await assert.rejects(service.addMembers(order.id,owner,repeat),{status:402});
+  assert.equal((await store.members(order.id)).length,1);
+});

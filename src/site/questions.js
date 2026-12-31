@@ -1,3 +1,5 @@
+import { studentEdition } from '../content/student-editions.js';
+import { studentCareerSample } from '../server/student-career.js';
 import { EDITION_EXTRA } from '../domain/fortune-products.js';
 import { editions, editionIds } from '../content/editions.js';
 import { laterLabel } from '../domain/later-voice.js';
@@ -19,9 +21,17 @@ function passage(tip, fallback) {
   return tip ? `<small>${esc(tip.label)}</small><p class="sample-reason">${esc(tip.reason)}</p><p class="sample-action">${esc(tip.action)}</p>` : `<p>${esc(fallback)}</p>`;
 }
 
-function careerSample(chart, today) {
+function careerSample(chart, today, student) {
   const reading = careerDeep(chart, today);
   const { main, days, yong } = reading;
+  if (student) {
+    const { spec, tip, questions } = studentCareerSample(chart, reading);
+    return [
+      ['새 활동', `<h3>${isoDate(main.start)} ~ ${isoDate(main.end)}</h3>${scoreBars([[spec.pair[0], main.move], [spec.pair[1], main.rise]])}${passage(tip)}`],
+      ['물어볼 것', `<h3>${spec.tool}</h3><ol>${questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`],
+      ['일정', `<h3>단계별 첫 후보일</h3>${Object.values(days).map((rows,i)=>`<div class="q-date"><span>${spec.stages[i][0]}</span><b>${isoDate(rows[0].d)}</b></div>`).join('')}`],
+    ];
+  }
   return [
     ['이직과 평가', `<h3>${main.start.y}년 ${md(main.start)} ~ ${main.end.y !== main.start.y ? main.end.y + '년 ' : ''}${md(main.end)}</h3>
     ${scoreBars([['옮기기',main.move], ['인정받기',main.rise]])}
@@ -31,33 +41,36 @@ function careerSample(chart, today) {
   ];
 }
 
-function editionSample(id, chart, today) {
-  const spec = editions[id];
+function editionSample(id, chart, today, student) {
+  const spec = student ? studentEdition(id) : editions[id];
   const plan = editionPlan(id, chart, today);
   const { months, steps } = plan;
-  const { current, cases, natal } = editionPassages(id, chart, plan);
+  const { current, cases, natal, judgment } = editionPassages(id, chart, plan, undefined, spec);
+  if (student && judgment) current.reason = '이번 달 ' + judgment.text;
   const { title, m, situation, example, response } = cases[stories[id].example ?? 0];
   return [
     ['이달 비교', `<h3>${months[0].label}</h3>${scoreBars(spec.pair.map((name,i)=>[name,months[0].scores[i]]))}${passage(current, natal.action)}`],
-    [stories[id].tab, `<h3>${esc(title)}</h3><small>${esc(m.label)}</small><p>${esc(situation)}</p><blockquote>${esc(example)}</blockquote><p>${esc(response)}</p>`],
-    ['4주 일정', `<h3>매주 먼저 살펴볼 날</h3>${steps.map(step=>`<div class="q-date"><span>${step.name}</span><b>${step.picks[0].date}</b></div>`).join('')}`],
+    [student ? '활동 예시' : stories[id].tab, `<h3>${esc(title)}</h3><small>${esc(m.label)}</small><p>${esc(situation)}</p><blockquote>${esc(example)}</blockquote><p>${esc(response)}</p>`],
+    ['4주 일정', `<h3>매주 먼저 살펴볼 날</h3>${steps.map((step,i)=>`<div class="q-date"><span>${spec.stages[i][0]}</span><b>${step.picks[0].date}</b></div>`).join('')}`],
   ];
 }
 
 export const editionSampleLabel = '가상 인물 예시 · 양력 1991.4.22 남성, 시간 모름';
 
-export function editionSheets(id, today) {
-  return id === 'career' ? careerSample(sample(), today) : editionSample(id, sample(), today);
+export function editionSheets(id, today, student = false) {
+  const chart = student ? buildChart({ calendar: 'solar', y: today.y - 12, m: 4, d: 22, gender: 'M', time: null }) : sample();
+  return id === 'career' ? careerSample(chart, today, student) : editionSample(id, chart, today, student);
 }
 
 export function questionSamples(p, today) {
   const career = p.id === 'career';
-  const samples = editionSheets(p.id, today);
-  return `<div class="q-example rd-excerpt">
-      <span>${editionSampleLabel}</span>
+  const example = (samples, label) => `<div class="q-example rd-excerpt">
+      <span>${label}</span>
       <div role="group" aria-label="견본 선택">${samples.map(([title],i) => `<button type="button" aria-pressed="${!i}" aria-controls="sheet-${p.id}-${i}" data-sample-index="${i}">${title}</button>`).join('')}</div>
       <div aria-live="polite">${samples.map(([, html], i) => `<section id="sheet-${p.id}-${i}" data-sample-sheet${i ? ' hidden' : ''}>${html}</section>`).join('')}</div>
-    </div>
+    </div>`;
+  return example(editionSheets(p.id, today), editionSampleLabel) + `
+    <template data-student-samples>${example(editionSheets(p.id, today, true), `학생 가상 인물 예시 · 양력 ${today.y - 12}.4.22 남성, 시간 모름`)}</template>
     <p class="q-fine">${career ? '운세책의 연간 직장운과 별도로, 이번 절기부터 24개 구간을 봅니다. 점수는 합격이나 승진을 보장하지 않아요.' : 'PDF에는 24개월 풀이와 실전 노트, 준비 일정이 담겨요. 직접 입력은 웹에서만 가능해요.'}</p>`;
 }
 
@@ -65,7 +78,8 @@ export function questionSamples(p, today) {
 export function ageQuestion(id) {
   const { title } = editions[id];
   const question = laterLabel(id, title);
-  return question === title ? '' : `<small>만 65세부터는 ‘${esc(question)}’로 풀어 드려요.</small>`;
+  return `<small>만 20세 미만은 ‘${esc(studentEdition(id).title)}’로 풀어 드려요.</small>` +
+    (question === title ? '' : `<small>만 65세부터는 ‘${esc(question)}’로 풀어 드려요.</small>`);
 }
 
 export function editionOptions() {

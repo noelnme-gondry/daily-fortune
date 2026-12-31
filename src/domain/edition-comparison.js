@@ -1,3 +1,5 @@
+import { studentEdition } from '../content/student-editions.js';
+import { lifeStage } from './life-stage.js';
 import { editions } from '../content/editions.js';
 import { editionAdvice } from '../content/edition-advice.js';
 import { josa } from '../engine/core.js';
@@ -11,8 +13,7 @@ function compare([a, b]) {
   return Math.abs(a-b) < closeGap ? 'close' : a > b ? 'left' : 'right';
 }
 
-export function compareEditionScores(id, now, next) {
-  const pair = editions[id].pair;
+export function compareEditionScores(id, now, next, { pair } = editions[id]) {
   const advice = editionAdvice[id];
   const first = compare(now), second = compare(next);
   const change = next.map((score,i) => score - now[i]);
@@ -49,10 +50,13 @@ export function editionComparison(id, chart, today) {
   const dates = periods.map(p => label(p.start)+(career?'부터':''));
   const period = (career ? label(b.start)+'부터' : label(b.start)+'에는');
   const years = a.start.y===b.start.y ? a.start.y+'년' : a.start.y+'년 → '+b.start.y+'년';
-  const {outlook,advice}=compareEditionScores(id,a.scores,b.scores);
+  const spec = lifeStage(chart.birth, today) === 'student' ? studentEdition(id) : editions[id];
+  const {outlook,advice}=compareEditionScores(id,a.scores,b.scores,spec);
   // 유료판 첫 장도 같은 판단으로 같은 쪽을 먼저 읽는다.
-  const judgment = editionJudgment(id,chart,months[0]);
+  const judgment = editionJudgment(id,chart,months[0],spec);
   const cause = judgment && (career ? '지금 절기에 ' : '이번 달 ')+judgment.text;
-  return {periods,dates,years,summary:period+' '+outlook,cause,advice,
+  const axis = judgment?.axis ?? 0;
+  const action = spec.student ? spec.advice[axis][Number(judgment?.burden || a.scores[axis] < 60)] : advice;
+  return {periods,dates,years,summary:period+' '+outlook,cause,advice:action,
     tg:editionGod(chart,months[0]), up:a.scores[judgment?.axis ?? 0]>=60};
 }

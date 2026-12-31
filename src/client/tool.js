@@ -221,8 +221,9 @@ export async function mount(root) {
   }
 
   function render(a, b, source) {
-    const comparison = hasComparison && source === 'date_refresh' ? comparisonDraft(out) : null;
-    const hideNames = source === 'date_refresh' && $('.share-anonymous input', out)?.checked;
+    const refreshing = source === 'date_refresh' || source === 'profile_edit';
+    const comparison = hasComparison && refreshing ? comparisonDraft(out) : null;
+    const hideNames = refreshing && $('.share-anonymous input', out)?.checked;
     // 궁합에서 저장된 상대는 개인 풀이의 검증·요약·재계산에 포함하지 않는다.
     b = pair ? b : null;
     const fresh = todayKST();
@@ -327,7 +328,7 @@ export async function mount(root) {
     if (mode === 'rank') rankTool.mountRankLeaders($('.rank-leaders', out), leaderRank);
     if (pair) stopMatches = compatTool.mountCompatMatches($('.compat-matches', out), { a: toEngine(a), b: toEngine(b) }, { a: ca, b: cb }, today);
     root.classList.add('has-result');
-    if (publicReading && source !== 'date_refresh') publicReading.open = publicReading.contains(document.getElementById(location.hash.slice(1)));
+    if (publicReading && !refreshing) publicReading.open = publicReading.contains(document.getElementById(location.hash.slice(1)));
     // 계산에 적용한 정보만 요약하고, 편집은 모든 화면에서 명시적으로 연다.
     editing = false;
     syncFormVisibility();
@@ -425,6 +426,13 @@ export async function mount(root) {
       }
       if (selected && change.edited === selected) {
         const person = people.find(person => person.id === selected);
+        const original = slot === 'a' ? a0 : b0;
+        if (myodEnabled() && editing && !sameProfile(readForm(form, slot), original)) {
+          // 저장본과 달라진 초안은 직접 입력으로 남긴다.
+          select.value = '';
+          if (slot === 'a') a0 = null; else b0 = null;
+          continue;
+        }
         if (person) applyPerson({ ...person.profile, profileId: selected }, slot);
       }
     }
@@ -482,6 +490,14 @@ export async function mount(root) {
     $('#a-y', form).focus({ preventScroll: true });
   });
   document.addEventListener('profiles-changed', ({ detail: change }) => {
+    // 목록에서 현재 풀이의 사람을 고쳤다면 숨겨진 입력란과 화면을 함께 갱신한다.
+    if (change.edited && myodEnabled() && !editing && slots.some(slot => currentInputs?.[slot]?.profileId === change.edited)) {
+      const updated = p => p?.profileId === change.edited ? { ...change.updated, profileId: change.edited } : p;
+      const date = selectedDateButton?.getAttribute('aria-pressed') === 'true' && selectedDateButton.dataset.readingDate;
+      if (render(updated(currentInputs.a), updated(currentInputs.b), 'profile_edit') && date) {
+        out.querySelector(`[data-reading-date="${date}"]`)?.click();
+      }
+    }
     if (change.remote) {
       const edited = slots.some(slot => revisedProfile(change, currentInputs?.[slot]));
       const dropResult = edited || slots.some(slot => removedProfile(change, currentInputs?.[slot]));

@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { createSite } from '../../src/site/render.js';
 import { POPUP_KEYS } from '../../src/domain/book-popup.js';
+import { buildChart, day } from '../../src/engine/index.js';
+import { ttiDay } from '../../src/engine/tti.js';
 
 // 여러 페이지를 새로 불러오거나 두 탭의 저장소 동기화를 확인한다.
 test.describe.configure({ timeout: 120000 });
@@ -107,6 +109,11 @@ test('토정비결과 자동 선택된 띠 출생 연도는 다른 탭에서 수
   await tj.goto('/tojeong/2027/');
   await tj.locator('#tj-saved-person').selectOption(id);
   await expect(tj.locator('.tojeong-code')).toHaveText('731');
+  await tj.locator('#tojeong-tool form [type=submit]').click();
+  await expect(tj.locator('#tj-storage-status')).toContainText('현재 탭');
+  await tj.reload();
+  await expect(tj.locator('#tj-saved-person')).toHaveValue(id);
+  await expect(tj.locator('.tojeong-code')).toHaveText('731');
   await zodiac.goto('/tti/2027/monkey/');
   const cohort = zodiac.locator('[data-cohort]');
   await expect(cohort).toHaveValue('1992');
@@ -124,6 +131,76 @@ test('토정비결과 자동 선택된 띠 출생 연도는 다른 탭에서 수
   await revise(1992);
   await expect(zodiac.locator('[data-active-reader]')).toContainText('원숭이띠');
   await expect(cohort).toHaveValue('1980');
+  await expect(tj.locator('#tj-y')).toHaveValue('1992');
+  await tj.locator('#tj-y').selectOption('1991');
+  await tj.locator('#tojeong-tool form [type=submit]').click();
+  await expect(tj.locator('#tj-storage-status')).toContainText('현재 탭');
+  await revise(1993);
+  await expect(tj.locator('#tj-saved-person option[value="' + id + '"]')).toContainText('1993');
+  await expect(tj.locator('#tj-saved-person')).toHaveValue('');
+  await expect(tj.locator('#tj-y')).toHaveValue('1991');
+});
+
+test('같은 탭의 저장 인물 수정이 열린 풀이와 자동 선택된 띠에 함께 반영된다', async ({ page, context, baseURL }) => {
+  const id = await prepare({ page, context, baseURL }, { paid: false });
+  const changeYear = async (opener, year) => {
+    await opener.click();
+    const edit = page.locator('[data-edit-person="' + id + '"]');
+    await edit.click();
+    await page.locator('#person-y').fill(year);
+    await page.locator('#person-editor [type=submit]').click();
+    await expect(edit).toBeVisible();
+    await page.keyboard.press('Escape');
+  };
+  await page.goto('/today/');
+  await ready(page);
+  const applied = page.locator('.applied-profile');
+  await expect(applied).toContainText('1992.6.20');
+  await changeYear(applied.locator('[data-manage-profiles]'), '1993');
+  await expect(applied).toContainText('1993.6.20');
+  await expect(page.locator('[data-active-reader]')).toContainText('닭띠');
+  await expect(page.locator('#a-y')).toHaveValue('1993');
+  const chart = buildChart({ ...first, y: 1993, time: null });
+  const score = day(chart, { y: 2026, m: 12, d: 29 }).overall.score;
+  await expect(page.locator('#daily-overall .num').first()).toHaveText(score + '점');
+  await page.goto('/tti/2027/rooster/');
+  await expect(page.locator('[data-cohort]')).toHaveValue('1993');
+  await changeYear(page.locator('[data-active-reader]'), '1992');
+  await expect(page.locator('[data-active-reader]')).toContainText('원숭이띠');
+  await expect(page.locator('[data-cohort]')).toHaveValue('');
+});
+
+test('점수 안내는 한국 날짜 변경 후 탭 복귀 시 개인·띠 점수를 함께 바꾸고 초점을 보존한다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL }, { paid: false });
+  const chart = buildChart({ ...first, time: null });
+  const scores = d => {
+    const date = { y: 2026, m: 12, d };
+    return [day(chart, date).overall.score, ttiDay(chart.pillars.year.b, date).score].map(String);
+  };
+  await page.goto('/guides/fortune-scores/');
+  const guide = page.locator('[data-score-guide]');
+  const values = guide.locator('.score-example strong');
+  await expect(values).toHaveText(scores(29));
+  const active = guide.locator('a').first();
+  await active.focus();
+  await page.clock.setFixedTime(new Date('2026-12-30T15:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new window.Event('visibilitychange')));
+  await expect(values).toHaveText(scores(31));
+  await expect(active).toBeFocused();
+});
+
+test('월말에는 오늘부터 남은 모든 날짜를 월 전체 순위와 별도로 보여 준다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL }, { paid: false });
+  await page.goto('/month/');
+  await ready(page);
+  const remaining = page.locator('#result [data-remaining-days]');
+  await expect(remaining.locator('.chip')).toHaveCount(3);
+  for (const date of [29, 30, 31]) await expect(remaining).toContainText('12/' + date);
+  await page.clock.setFixedTime(new Date('2026-12-31T03:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new window.Event('visibilitychange')));
+  await expect(remaining.locator('.chip')).toHaveCount(1);
+  await expect(remaining).toContainText('12/31');
+  await expect(remaining).toContainText('이달의 마지막 날');
 });
 
 test('주간·월간 상세에 선택일의 연령 풀이를 적용하고 과거 날짜를 오늘로 부르지 않는다', async ({ page, context, baseURL }) => {

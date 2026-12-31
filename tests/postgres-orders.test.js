@@ -3,6 +3,7 @@ import test from 'node:test';
 import { todayKST, isoDate } from '../src/engine/core.js';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
+import { readingScope } from '../src/server/reading-ownership.js';
 import { createPostgresOrderStore } from '../src/server/postgres-orders.js';
 import { createCommerceService } from '../src/server/fortune-commerce.js';
 import { nicepayConfig, sha256 } from '../src/server/nicepay.js';
@@ -106,8 +107,8 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     await assert.rejects(one.payment(pending.id, owner), { status: 409, refreshReading: true });
     const restored = await two.create(request, owner);
     assert.equal(restored.id, pending.id);
-    assert.equal(restored.pairKeys.length, 4);
-    assert.deepEqual(await store.get(pending.id), { ...pending, pairKeys: restored.pairKeys });
+    assert.equal(restored.pairKeys.length, 16);
+    assert.deepEqual(await store.get(pending.id), { ...pending, pairKeys: restored.pairKeys, calendarChecked: true });
     assert.deepEqual(await store.get(paid.id), paid);
     assert.equal((await one.payment(pending.id, owner)).orderId, pending.id);
     await assert.rejects(store.withLock('owner:' + owner, db => db.bindPairKeys(paid, [paid.fingerprint])), { status: 409 });
@@ -115,9 +116,15 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
   await t.test('기존 990원 DB에서 선택권 주문으로 전환하고 사람별 풀이를 별도 표에 원자적으로 저장한다', async () => {
     await db.exec('ALTER TABLE fortune_commerce.orders DROP CONSTRAINT orders_amount_positive, ADD CONSTRAINT orders_amount_check CHECK (amount = 990)');
     const migrated = createPostgresOrderStore('', { pool });
-    const groups = createCommerceService({ config, store:migrated, gateway:{} });
+    let group;
+    const creditGateway = { lookup: async tid => {
+      const p = { ...payment(group, 'paid'), tid, amount: group.amount, balanceAmt: group.amount };
+      p.signature = sha256(`${tid}${p.amount}${p.ediDate}${config.secretKey}`);
+      return p;
+    } };
+    const groups = createCommerceService({ config, store:migrated, gateway: creditGateway });
     const payload = { productId:'bundle', targetYear:input.targetYear, quantity:20, purchaseConsent:true };
-    const group = await groups.create(payload, 'group-owner');
+    group = await groups.create(payload, 'group-owner');
     assert.equal((await migrated.get(order.id)).amount, 990);
     assert.equal(group.amount,15840);
     assert.equal((await groups.payment(group.id,'group-owner')).amount,15840);
@@ -126,6 +133,11 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     await assert.rejects(groups.get(group.id,'other-owner',true),e=>e.status===404);
     await migrated.put({ ...group, status:'PAID', tid:'PG_GROUP_TID' });
     const people = [1, 2].map(i => ({ ...input.people[0], name:'참여자'+i }));
+    const solar = { name:'구름', calendar:'solar', y:1990, m:5, d:17, gender:'F', noTime:true };
+    const lunar = { ...solar, calendar:'lunar', m:4, d:23, leap:false };
+    await assert.rejects(groups.addMembers(group.id, 'group-owner', { people:[lunar, solar], privacyConsent:true, firstIndex:1 }),
+      e => e.status === 409 && e.repeatMembers.withinBatch);
+    assert.deepEqual(await second.members(group.id), []);
     assert.deepEqual((await groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 })).remaining, 18);
     await assert.rejects(groups.addMembers(group.id, 'group-owner', { people, privacyConsent:true, firstIndex:1 }), e => e.status === 409);
     assert.deepEqual((await second.members(group.id)).map(m => [m.index, m.name]), [[1,'참여자1'],[2,'참여자2']]);
@@ -154,6 +166,17 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     assert.equal(edition.adviceHistory, sha256(JSON.stringify([group.id + ':2'])));
     assert.equal(pool.log.slice(start).filter(e => e.sql?.includes('SELECT position, name, content')).length, 1);
     assert.equal((await next.payment(edition.id, 'group-owner')).amount, 990);
+    const maintenance = createCommerceService({ config: { ...config, enabled:false, canRead:true }, store:second, gateway:creditGateway });
+    const repeat = { people: [people[0]], privacyConsent: true, firstIndex: 3 };
+    const warning = await maintenance.addMembers(group.id, 'group-owner', repeat).catch(e => e);
+    assert.deepEqual(warning.repeatMembers.positions, [1]);
+    assert.equal((await maintenance.addMembers(group.id, 'group-owner', { ...repeat, repeatConfirmation: warning.repeatMembers.confirmation })).remaining, 17);
+    const other = await groups.create(payload, 'group-owner');
+    await migrated.put({ ...other, status:'REVIEW', tid:'REVIEW_GROUP' });
+    const retry = createCommerceService({ config, store:second, gateway: { lookup: async () => { throw Error('timeout'); } } });
+    await assert.rejects(retry.create(payload, 'group-owner'), { status:409, creditOrder: other.id });
+    await assert.rejects(retry.payment(other.id, 'group-owner'), { status:409, creditOrder: other.id });
+    await assert.rejects(retry.payment(group.id, 'group-owner'), { status:409, creditOrder: group.id });
   });
   await t.test('선택권 20건 목록의 사용 수와 미사용 수를 본문과 이름 없이 한 번에 읽는다', async () => {
     const owner = 'summary-owner', rows = 20;
@@ -189,6 +212,21 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     auth.signature = sha256(`${auth.authToken}${auth.clientId}${auth.amount}${config.secretKey}`);
     await Promise.all([one.callback(auth, order.state), two.callback(auth, order.state)]);
     assert.equal(approvals, 1); assert.equal((await two.get(order.id, 'owner-db', true)).reports.book, order.reports.book);
+  });
+  await t.test('구판의 달력 지문은 결제 전에만 같은 입력으로 보완하며 양력과 음력은 한 번 청구한다', async () => {
+    const owner = 'legacy-calendar';
+    const scope = readingScope(normalizeReading(input, todayKST()), owner);
+    delete scope.alias;
+    const legacy = { ...order, id:'fortune_' + '8'.repeat(36), owner, scope, status:'PENDING', tid:undefined };
+    await store.put(legacy);
+    const bound = await one.create(input, owner);
+    assert.equal(bound.id, legacy.id);
+    assert.ok(bound.scope.alias?.book);
+    assert.equal(bound.scope.subject, legacy.scope.subject);
+    await store.put({ ...bound, status:'PAID', tid:'CALENDAR_OLD' });
+    const lunar = { ...input.people[0], calendar:'lunar', m:4, d:23, leap:false };
+    assert.equal((await two.create({ ...input, people:[lunar] }, owner)).id, legacy.id);
+    await assert.rejects(store.withLock('owner:' + owner, db => db.bindCalendarAlias(legacy, null)), { status:409 });
   });
   await t.test('소유자·보고서 원문 변경 및 같은 상점의 거래번호 중복을 거절한다', async () => {
     const paid = await store.get(order.id);

@@ -136,10 +136,15 @@ export function monthView(r, today) {
     r.days.map((d) => { const s = Math.max(0, Math.round((d.score - 30) * 1.25)); return `<button type="button" data-reading-date="${isoDate(d.date)}" aria-controls="calendar-day-detail" aria-pressed="false" class="c${s > 52 ? ' hot' : ''}${same(d.date, today) ? ' today' : ''}" style="--s:${Math.min(85, s)}" title="${d.date.m}/${d.date.d} ${d.score}${tr("점 상세", " points, details")}"><span class="dn">${d.date.d}</span><span class="ps">${hz(d.pillar)}</span><b class="day-score" aria-label="${tr("종합", "Overall")} ${d.score}${tr("점", " pts")}">${d.score}${tr("점", " pts")}</b></button>`; }).join('');
   const dl = (arr) => arr.map((d) => `<span class="chip"><b class="num">${d.date.m}/${d.date.d}</b> ${hz(d.pillar)} · ${d.score}${tr("점", " pts")}</span>`).join('');
   const scores = r.days.map(d => d.score);
+  const remaining = r.remainingDays;
+  const schedule = remaining?.length ? `<div data-remaining-days>
+    <h4>${remaining.length === 1 ? tr('이달의 마지막 날 · 오늘', 'Today · last day of the month')
+      : tr('오늘부터 월말까지 · 점수가 높은 순', 'Today through month end · highest scores first')}</h4>
+    <div class="chips">${dl(remaining)}</div></div>` : '';
   const range = tr(`이달의 일별 점수는 ${Math.min(...scores)}~${Math.max(...scores)}점입니다. 아래에는 ${r.upcoming ? '남은 날 중 ' : ''}점수가 높은 쪽에서 네 날, 낮은 쪽에서 세 날을 골랐습니다. 같은 점수의 다른 날은 달력에서 확인할 수 있어요.`,
     `Daily scores this month range from ${Math.min(...scores)} to ${Math.max(...scores)}. The lists show four dates from the upper end and three from the lower end. Other dates may have the same score; select a calendar day for its reading.`);
   return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}月</span>`) +
-    `<section class="box card"><div class="box-head"><h3>${tr("날짜별 기운", "Daily scores")}</h3><span class="legend">${tr("낮음", "Low")} <i style="background:var(--paper)"></i><i style="background:color-mix(in srgb, var(--accent) calc(45 * var(--calendar-tint)), var(--paper))"></i><i style="background:color-mix(in srgb, var(--accent) calc(85 * var(--calendar-tint)), var(--paper))"></i> ${tr("높음", "High")}</span></div><div class="cal">${cells}</div><p class="hint">${range}</p>
+    `<section class="box card"><div class="box-head"><h3>${tr("날짜별 기운", "Daily scores")}</h3><span class="legend">${tr("낮음", "Low")} <i style="background:var(--paper)"></i><i style="background:color-mix(in srgb, var(--accent) calc(45 * var(--calendar-tint)), var(--paper))"></i><i style="background:color-mix(in srgb, var(--accent) calc(85 * var(--calendar-tint)), var(--paper))"></i> ${tr("높음", "High")}</span></div><div class="cal">${cells}</div>${schedule}<p class="hint">${range}</p>
       ${!isEnglish() && r.termDay > 1 ? `<p class="hint">${r.termDay}일 ${r.termTime}(한국 시각)에 절기가 바뀝니다. 그 전까지는 지난달 기운에 가깝습니다. 이달 점수는 15일의 월주와 연주를 기준으로 계산했습니다.</p>` : ''}
       <div class="split"><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 높은 날" : "이달 안에서 점수가 높은 날", "Higher-scoring dates this month")}</h4><div class="chips">${dl(r.goodDays)}</div></div><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 낮은 날" : "이달 안에서 점수가 낮은 날", "Lower-scoring dates this month")}</h4><div class="chips">${dl(r.badDays)}</div></div></div></section>` +
     calendarDetail() + catList(r.cats, true, 'reading');

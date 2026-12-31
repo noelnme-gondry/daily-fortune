@@ -170,10 +170,13 @@ export async function mountTojeong(root) {
     const token = latest;
     const current = () => revision === tojeongRevision() && token === latest;
     if (!(await pending) || !current()) return;
-    const temporary = sessionSave('tojeong', p);
+    // 직접 입력으로 바꾸지 않고 다시 조회한 사람은 새로고침 후에도 목록의 수정 사항을 따른다.
+    const selected = people.find(person => person.id === selectedId);
+    const linked = sameBirth(p, selected?.profile) ? { ...p, profileId: selected.id } : p;
+    const temporary = sessionSave('tojeong', linked);
     if (remember && persist.checked && choice === savingChoice) {
       try {
-        if (!await save('tojeong', p, revision) || !current()) return;
+        if (!await save('tojeong', linked, revision) || !current()) return;
         status.textContent = tr('토정비결 생일을 이 기기에 저장했습니다.', 'Your Tojeong birth date has been saved on this device.');
       } catch {
         if (!current()) return;

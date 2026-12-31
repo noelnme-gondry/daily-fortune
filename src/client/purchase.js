@@ -11,7 +11,7 @@ import { prepareBookReader, wireCurrentMonth } from './book-reader.js';
 import { mountSamples, personalSample, putReaderFirst, nextQuestion } from './questions.js';
 import { mountReadingCatalog } from './reading-catalog.js';
 import { mountWorksheet } from './edition-reader.js';
-import { LEGACY_BUNDLE_READINGS, fortuneProduct, bundleExtras, isQuestionProduct, matchesNewOrder, matchesPayment } from '../domain/fortune-products.js';
+import { validOrderId, LEGACY_BUNDLE_READINGS, fortuneProduct, bundleExtras, isQuestionProduct, matchesNewOrder, matchesPayment } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
 import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference,
@@ -35,7 +35,10 @@ async function api(path, body, signal) {
     const message = typeof data?.message === 'string' && data.message ? data.message : fallback;
     const ownership = response.status === 409 && ['similar','partial'].includes(data?.ownership?.kind) ? data.ownership : null;
     const refreshReading = response.status === 409 && data?.refreshReading === true;
-    throw Object.assign(new Error(message), { status: response.status, ownership, refreshReading });
+    const creditOrder = response.status === 409 && validOrderId(data?.creditOrder) ? data.creditOrder : null;
+    const creditCancelled = !!creditOrder && data.creditCancelled === true;
+    const repeatMembers = response.status === 409 ? data?.repeatMembers : null;
+    throw Object.assign(new Error(message), { status: response.status, ownership, refreshReading, creditOrder, creditCancelled, repeatMembers });
   }
   return data;
 }
@@ -74,6 +77,13 @@ function fillPaymentMethods(select, config) {
   select.disabled = !config.enabled || !methods.length;
 }
 class OrderMismatch extends Error {}
+function explainCreditOrder(issue) {
+  error(issue.message);
+  const link = document.createElement('a');
+  link.href = `/shop/result/?orderId=${encodeURIComponent(issue.creditOrder)}`;
+  link.textContent = '기존 선택권 주문 확인하기';
+  $('[data-purchase-error]').append(' ', link);
+}
 function explainRefresh(message, order) {
   error(message);
   const link = document.createElement('a');
@@ -415,6 +425,10 @@ async function mountProduct(root) {
     } catch (e) {
       if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e));
       if (e instanceof OrderMismatch) explainMismatch(quote.total);
+      else if (e.creditOrder) {
+        if (e.creditCancelled && creditRetry?.order.id === e.creditOrder) creditRetry = null;
+        explainCreditOrder(e);
+      }
       else if (e.refreshReading) {
         creditRetry = null;
         explainRefresh(e.message, { productId: id });
@@ -972,8 +986,9 @@ async function mountResult() {
       trackCommerceStep('payment_attempt', order.productId, selectedMethod, order.quantity);
       try { await payOrder(id, selectedMethod, order.productId, order.amount, order.quantity); }
       catch (e) {
-        if (e.refreshReading) {
-          explainRefresh(e.message, order);
+        if (e.refreshReading || e.creditOrder) {
+          if (e.creditOrder) explainCreditOrder(e);
+          else explainRefresh(e.message, order);
           retry.after(issue);
           field.remove();
           retry.remove();
@@ -1143,7 +1158,7 @@ async function showPaidOrder(order, details) {
     track('purchased_report_open', { product_id: order.productId });
     if (book) prepareBookReader(main);
     if (isEdition(order.productId) || isEdition(edition)) mountWorksheet(doc);
-    if (document.body.hasAttribute('data-questions') && !order.members) nextQuestion(next, order);
+    if (document.body.hasAttribute('data-questions') && !order.members) nextQuestion(next, order, main);
     const resize = () => { frame.style.height = `${Math.ceil(main.getBoundingClientRect().height) + 8}px`; };
     const observer = new window.ResizeObserver(resize);
     observer.observe(main);

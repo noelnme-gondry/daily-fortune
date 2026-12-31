@@ -54,14 +54,14 @@ const balance = [
   '잠시 자리를 떠났다가 처음 이 일을 시작한 이유를 떠올려 보세요',
 ];
 
-export function natalPortrait(profile) {
+export function natalPortrait(profile, student = false) {
   const { dm, share, roles } = profile;
   const [first, next] = share.map((_,i)=>i).sort((a,b)=>share[b]-share[a]);
   const shared = DAY_MASTER[dm].core.split('. ')[0]+'.';
   // A tie supplies no grounds for privileging one group. A group below
   // the even five-way share is not treated as a second dominant trait.
   if (Math.abs(share[first]-share[next])<1e-8) return DAY_MASTER[dm].core;
-  const opening = scenes[first]+' '+nature[dm]+'.';
+  const opening = (student && first === 0 ? '친구들 사이에서 의견이 갈릴 때' : scenes[first])+' '+nature[dm]+'.';
   const detail = share[next]>=1/share.length ? style[first]+' '+complement[next]+' '+example[dm]+'.'
     : example[dm]+'.';
   return shared+' '+opening+' '+detail+' '+watch[dm]+' '+balance[roles.yong]+'.';

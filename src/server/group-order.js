@@ -32,21 +32,23 @@ export function withMemberYears(member, order) {
   return { ...member, targetYear: order.targetYear, tojeongYear: order.tojeongYear };
 }
 
-export async function buildMemberReports(order, people, today, earlierFor = async () => []) {
+export async function buildMemberReports(order, people, today, earlierFor = async () => [], review) {
   if (!Array.isArray(people) || people.length < 1) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');
   const day = redemptionDay(order, today);
-  const members = [];
-  for (const [index, person] of people.entries()) {
-    let report, scope;
+  const prepared = people.map((person, index) => {
     try {
       if (typeof person?.name !== 'string' || !person.name.trim() || person.name.trim().length > 12) throw new PurchaseError('이름은 1~12자로 입력해 주세요.');
       const normalized = normalizeReading({ productId: 'bundle', people: [person], targetYear: order.targetYear, tojeongYear: order.tojeongYear, privacyConsent: true }, day);
-      scope = order.owner ? readingScope(normalized, order.owner) : null;
-      report = renderReading(normalized, day, undefined, false, await earlierFor(normalized, scope));
+      return { normalized, scope: order.owner ? readingScope(normalized, order.owner) : null };
     } catch (error) {
       if (error instanceof PurchaseError) throw new PurchaseError(people.length > 1 ? `${index + 1}번째 사람 · ${error.message}` : error.message, error.status);
       throw error;
     }
+  });
+  review?.(prepared);
+  const members = [];
+  for (const { normalized, scope } of prepared) {
+    const report = renderReading(normalized, day, undefined, false, await earlierFor(normalized, scope));
     members.push(withMemberYears({
       name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64'),
       ...(scope ? { namedKey: scope.named } : {}),
