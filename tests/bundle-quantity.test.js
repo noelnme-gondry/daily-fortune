@@ -317,10 +317,41 @@ test('같은 주문의 등록 시작 순번은 한 번만 소비하고 새로 �
   await assert.rejects(add(first), e => e.status === 409);
   assert.equal((await service.get(order.id, 'buyer')).remaining, 4);
   const batch = { ...first, people: [p, { ...p, y: 1992 }], firstIndex: 2 };
-  await add(batch);
-  await assert.rejects(add(batch), e => e.status === 409);
+  const warning = await add(batch).catch(e => e);
+  assert.equal(warning.status, 409);
+  assert.deepEqual(warning.repeatMembers.positions, [1]);
+  const repeatConfirmation = warning.repeatMembers.confirmation;
+  assert.equal((await service.get(order.id, 'buyer')).remaining, 4);
+  await assert.rejects(add({ ...batch, people:[p], repeatConfirmation }), e => e.repeatMembers?.positions[0] === 1);
+  await add({ ...batch, repeatConfirmation });
+  await assert.rejects(add({ ...batch, repeatConfirmation }), e => e.status === 409);
   assert.equal((await service.get(order.id, 'buyer')).remaining, 2);
-  assert.equal((await add({ ...first, firstIndex: 4 })).remaining, 1);
+  const next = { ...first, firstIndex:4 };
+  const again = await add({ ...next, repeatConfirmation }).catch(e => e);
+  assert.notEqual(again.repeatMembers.confirmation, repeatConfirmation);
+  assert.equal((await add({ ...next, repeatConfirmation: again.repeatMembers.confirmation })).remaining, 1);
+});
+
+test('같은 명단의 양력·음력 중복은 원본 행으로 알리고 직접 API에서도 확인 전에는 차감하지 않는다', async t => {
+  const { service, pay } = await creditFixture(t);
+  const order = await service.create({ productId:'bundle', quantity:4, targetYear:bundleYear(todayKST()), purchaseConsent:true }, 'buyer');
+  await pay(order, 'CREDIT_SAME_BATCH');
+  const parsed = parseRoster(['이름,생년월일,양력/음력,윤달,성별,태어난 시각',
+    '가람,1990-05-17,양력,,여,모름', '', '가람,1990-04-23,음력,평달,여,모름',
+    '가람,1990-04-23,음력,평달,여,12:00', '구름,1990-04-23,음력,평달,여,모름'].join('\n'));
+  assert.deepEqual(parsed.duplicates, [[2, 4]]);
+  const post = body => service.addMembers(order.id, 'buyer', { firstIndex:1, privacyConsent:true, people:parsed.people.slice(0,2), ...body });
+  const warning = await post({}).catch(e => e);
+  assert.equal(warning.status, 409);
+  assert.deepEqual(warning.repeatMembers.positions, [1, 2]);
+  assert.equal(warning.repeatMembers.withinBatch, true);
+  await assert.rejects(post({ confirmedDuplicates:[[2, 4]] }), { status:409 });
+  await assert.rejects(post({ people:parsed.people.slice(0,3), repeatConfirmation:warning.repeatMembers.confirmation }), { status:409 });
+  assert.equal((await service.get(order.id, 'buyer')).remaining, 4);
+  assert.equal((await post({ confirmedDuplicates:[[1, 2]] })).remaining, 2);
+  await assert.rejects(post({ firstIndex:3, confirmedDuplicates:[[1, 2]] }), e => e.status === 409 && !e.repeatMembers.withinBatch);
+  const mixed = await post({ firstIndex:3 }).catch(e => e);
+  assert.equal((await post({ firstIndex:3, repeatConfirmation:mixed.repeatMembers.confirmation })).remaining, 0);
 });
 
 test('명단 등록 API는 최대 인원 명단을 한 번에 받고, 템플릿은 쿠키 없이 내려받는다', async t => {

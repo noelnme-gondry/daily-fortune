@@ -316,3 +316,124 @@ test('구매 보관함은 선택권 주문의 남은 수량과 등록 화면을 
   await expect(page.locator('.purchase-order')).toContainText('남은 선택권 17개 · 20개 중 3개 사용');
   await expect(page.getByRole('link', { name: '사람 등록·PDF 받기' })).toHaveAttribute('href', `/shop/result/?orderId=${orderId}`);
 });
+
+test('확인 중인 선택권은 새 결제창 대신 기존 주문을 안내한다', async ({ page }) => {
+  await mockCheckout(page);
+  await page.route('**/api/commerce/orders', route => route.fulfill({status:409, json:{
+    message:'기존 주문을 확인해 주세요.', creditOrder:orderId,
+  }}));
+  await page.goto('/shop/bundle/');
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '수량 늘리기' }).click();
+  await page.getByRole('button', {name:'동의하고 1,980원 결제하기'}).click();
+  await expect(page.getByRole('link', {name:'기존 선택권 주문 확인하기'})).toHaveAttribute('href', '/shop/result/?orderId=' + orderId);
+  expect(await page.evaluate(() => window.__nicepayRequested)).toBeUndefined();
+});
+
+test('다른 탭의 선택권 결제는 기존 주문을 안내하고 취소가 확인된 뒤에만 새 주문을 만든다', async ({page}) => {
+  await mockCheckout(page);
+  let created = 0, prepared = 0;
+  const nextId = orderId.replace(/1$/, '2');
+  await page.route('**/api/commerce/orders', route => route.fulfill({json:{
+    id: ++created === 1 ? orderId : nextId, status:'PENDING', amount:1980,
+  }}));
+  await page.route('**/api/commerce/orders/*/payment', route => {
+    if (++prepared === 1) return route.fulfill({status:503, json:{}});
+    return route.fulfill({status:409, json:{creditOrder: prepared === 4 ? nextId : orderId,
+      message:['', '', '기존 결제 확인 중', '기존 주문 취소됨', '새 주문 확인 중'][prepared], creditCancelled:prepared === 3}});
+  });
+  await page.goto('/shop/bundle/');
+  await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name:'수량 늘리기' }).click();
+  const submit = page.getByRole('button', {name:'동의하고 1,980원 결제하기'});
+  for (const message of ['결제를 준비하지 못했어요', '기존 결제 확인 중', '기존 주문 취소됨', '새 주문 확인 중']) {
+    await submit.click();
+    await expect(page.locator('[data-purchase-error]')).toContainText(message);
+    expect(created).toBe(prepared === 4 ? 2 : 1);
+    if (prepared > 1) await expect(page.getByRole('link', {name:'기존 선택권 주문 확인하기'}))
+      .toHaveAttribute('href', '/shop/result/?orderId=' + (prepared === 4 ? nextId : orderId));
+  }
+  expect(await page.evaluate(() => window.__nicepayRequested)).toBeUndefined();
+});
+
+test('파일의 양력과 음력 중복은 원본 행을 확인하고 복귀 후 동의를 다시 받는다', async ({page}) => {
+  const order = { id:orderId, productId:'bundle', credits:true, status:'PAID', title:'내 운세책', amount:2970,
+    targetYear:2027, tojeongYear:2027, quantity:3, remaining:3, members:[] };
+  const posts = [];
+  await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({json:order}));
+  await page.route(`**/api/commerce/orders/${orderId}/members`, route => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({status:409,json:{message:'중복 확인', repeatMembers:{positions:[1,2], confirmation:'b'.repeat(64)}}});
+  });
+  await page.goto('/shop/result/?orderId=' + orderId);
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('3');
+  await page.locator('#credit-file').setInputFiles({ name:'test.csv', mimeType:'text/csv',
+    buffer:Buffer.from('이름,생년월일,양력/음력,윤달,성별,태어난 시각\n가람,1990-05-17,양력,,여,모름\n\n가람,1990-04-23,음력,평달,여,모름') });
+  const duplicate = page.locator('[data-credit-duplicates] input');
+  const consent = page.locator('[data-consent=file] input').first();
+  const upload = page.locator('[data-credit-upload]');
+  await expect(page.locator('#credit-duplicate-lines')).toContainText('2행, 4행');
+  await expect(consent).toBeDisabled();
+  await expect(upload).toBeDisabled();
+  await duplicate.check();
+  await consent.check();
+  await upload.click();
+  const repeat = page.locator('[data-credit-repeat]');
+  await repeat.check();
+  await expect(upload).toBeEnabled();
+  expect(posts[0].confirmedDuplicates).toEqual([[1, 2]]);
+  await page.evaluate(() => {
+    window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted:true }));
+    window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted:true }));
+  });
+  await expect(duplicate).not.toBeChecked();
+  await expect(consent).not.toBeChecked();
+  await expect(repeat).toHaveCount(0);
+  await expect(upload).toBeDisabled();
+  expect(posts).toHaveLength(1);
+});
+
+for (const batch of [false, true]) test(`등록된 사람 추가 차감은 다시 확인한다 · ${batch ? '파일' : '한 명'}`, async ({page}) => {
+  const order = { id:orderId, productId:'bundle', credits:true, status:'PAID', title:'내 운세책', amount:2970,
+    targetYear:2027, tojeongYear:2027, quantity:3, remaining:2, members:[{index:1,name:'가람'}] };
+  const confirmation = 'd'.repeat(64), posts = [];
+  await page.route(`**/api/commerce/orders/${orderId}`, route => route.fulfill({json:order}));
+  await page.route(`**/api/commerce/orders/${orderId}/members`, route => {
+    const data = route.request().postDataJSON();
+    posts.push(data);
+    if (!data.repeatConfirmation) return route.fulfill({status:409,json:{
+      message:'추가 차감 확인', repeatMembers:{positions:[1], confirmation},
+    }});
+    return route.fulfill({status:201,json:{added:[{index:2,name:'가람'}], remaining:1}});
+  });
+  await page.goto('/shop/result/?orderId=' + orderId);
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('2');
+  const section = page.locator(batch ? '[data-consent=file]' : '[data-consent=person]');
+  const button = page.locator(batch ? '[data-credit-upload]' : '[data-credit-submit]');
+  if (batch) {
+    await page.locator('#credit-file').setInputFiles({ name:'test.csv', mimeType:'text/csv',
+      buffer:Buffer.from('이름,생년월일,달력,성별,태어난 시각\n가람,1990-05-17,양력,여,모름') });
+  } else {
+    await fillPerson(page, 'r');
+    await page.locator('#r-name').fill('가람');
+  }
+  await section.locator('input').first().check();
+  await button.click();
+  const check = section.locator('[data-credit-repeat]');
+  await expect(check).toBeFocused();
+  await expect(section).toContainText(batch ? '2행' : '가람');
+  await expect(button).toBeDisabled();
+  await expect(page.locator('[data-credits-remaining]')).toHaveText('2');
+  if (!batch) {
+    await page.locator('#r-name').fill('다른사람');
+    await expect(check).toHaveCount(0);
+    await page.locator('#r-name').fill('가람');
+    await section.locator('input').first().check();
+    await button.click();
+    await expect(check).not.toBeChecked();
+  }
+  await check.check();
+  await button.click();
+  await expect.poll(() => posts.at(-1)?.repeatConfirmation).toBe(confirmation);
+  expect(posts[0].repeatConfirmation).toBeUndefined();
+});

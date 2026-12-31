@@ -4,7 +4,7 @@ import { createFortuneReport } from '../src/server/fortune-report.js';
 import { buildChart } from '../src/engine/chart.js';
 import { yearBook } from '../src/engine/book.js';
 import { monthPillar } from '../src/engine/calendar.js';
-import { bestDays } from '../src/domain/book-edit.js';
+import { bestDays, monthDays } from '../src/domain/book-edit.js';
 import { careerMonths } from '../src/domain/career-score.js';
 import { stageNote } from '../src/domain/life-stage.js';
 import { editionComparison } from '../src/domain/edition-comparison.js';
@@ -103,7 +103,7 @@ test('올해 책의 추천은 발행일부터 고르고 지나간 달은 회고�
     assert.match(march, /지나온 달/);
     assert.doesNotMatch(march, /잘 맞는 날|쉬어 갈 날|3월 \d+일/);
     const current = clean(html.split('id="solar-month-6"')[1].split('</article>')[0]);
-    assert.ok(current.includes('잘 맞는 날'));
+    assert.ok(current.includes(d === 30 ? '남은 하루' : '잘 맞는 날'));
     for (const match of current.matchAll(/(\d+)일/g)) assert.ok(+match[1] >= d, current);
     const areas = html.split('id="year-areas"')[1].split('</section>')[0];
     for (const [i, text] of areas.split('<article class="book-area">').slice(1).entries()) {
@@ -124,5 +124,18 @@ test('강화판 판매 안내와 묶음 추가 화면에 연령에 따라 달라
     assert.ok(options.includes(ageQuestion(id)));
     assert.ok(book(id, birth).includes(question));
   }
-  assert.equal(ageQuestion('health'), '');
+  assert.match(ageQuestion('health'), /만 20세 미만/);
+  assert.doesNotMatch(ageQuestion('health'), /65세/);
+});
+
+test('월말의 마지막 하루는 점수로만 표시하고 두 날 이상은 일별 점수로 권한다', () => {
+  const days = [36, 44, 45, 59, 60, 77].map((score, i) => ({ d: i + 1, dow: i, cats: { health: score } }));
+  assert.equal(monthDays(days, 'health').text, '5일(목) · 6일(금)');
+  assert.equal(monthDays(days, 'health', true).text, '1일(일) · 2일(월)');
+  assert.equal(monthDays(days.slice(0, 3), 'health'), null);
+  assert.equal(monthDays(days.slice(-2), 'health', true), null);
+  const html = book('bundle', { ...birth, y: 1999, d: 2 }, { y: 2027, m: 3, d: 31 });
+  const march = clean(html.split('id="solar-month-3"')[1].split('</article>')[0]);
+  assert.match(march, /건강운 76점.*남은 하루 31일\(수\) · 36점/);
+  assert.doesNotMatch(march, /잘 맞는 날|쉬어 갈 날/);
 });

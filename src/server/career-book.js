@@ -1,3 +1,5 @@
+import { lifeStage } from '../domain/life-stage.js';
+import { studentCareer } from './student-career.js';
 import { editions } from '../content/editions.js';
 import { selectReading } from '../domain/reading-plan.js';
 import { editionChoice } from '../domain/edition-choice.js';
@@ -428,6 +430,12 @@ export function careerBook(c, person, today, earlier) {
     used = new Set(),
     tasks = taskLedger('career', earlier),
     actUsed = {};
+  if (lifeStage(c.birth, today) === 'student') {
+    const [now] = r.months;
+    const stage = stageLine('career', c, today, Math.max(now.move, now.rise), now.mid);
+    const { body, verdict } = studentCareer(c, person, today, r, portrait('career'), stage);
+    return { html: bookDocument('나의 진로와 활동', body, STYLE), r, verdict };
+  }
   const profile = {g:r.g, gi:r.gi, yong:r.yong, secondary:secondaryBasis(c)};
   const G = GROUP[r.g],
     act = (m, want, signals) => {

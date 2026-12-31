@@ -1,4 +1,5 @@
 import { lifeStage } from './life-stage.js';
+import { studentPractice } from './student-voice.js';
 import { laterDayPractice } from './later-voice.js';
 import { guardFor } from '../content/counter-guards.js';
 import { orderPractice } from './judgment.js';
@@ -409,7 +410,7 @@ function selectedDay(chart, cycle) {
     const exposure = [...block.days.slice(-practiceDays), ...following];
     const date = fromUTC(n * DAY_MS);
     const factors = dayReadingFactors(chart, date);
-    const older = lifeStage(chart.birth, date) === 'later';
+    const age = lifeStage(chart.birth, date);
     const entries = factors.map(({ key, score, main, counter, support, stage, elW, background }, i) => {
       const evidence = [];
       if (main) evidence.push({ id: main[0], value: main[1], slot: 'main' });
@@ -448,10 +449,11 @@ function selectedDay(chart, cycle) {
       // 둘째 근거가 다르면 챙길 것도 다르다. 같은 문장은 두 주 안에 다시 붙이지 않는다.
       const second=guardFor(key,counter ?? support);
       const guard=second && !neighbors.some(entry=>entry.guard===second) ? second : '';
-      const later = older ? laterDayPractice(key, input, neighbors, chart.key) : undefined;
-      recent.push({ cycle: n, story, example, guard, later, ...reading });
+      const student = age === 'student' ? studentPractice(input, neighbors, chart.key) : undefined;
+      const later = age === 'later' ? laterDayPractice(key, input, neighbors, chart.key) : undefined;
+      recent.push({ cycle: n, story, example, guard, student, later, ...reading });
       if (recent.length > historyDays) recent.shift();
-      return { ...input, story, example, practice, guard, later, plan, ...reading };
+      return { ...input, story, example, practice, guard, student, later, plan, ...reading };
     });
     block.days.push(entries);
     block.next++;
@@ -764,7 +766,7 @@ export function myodDailyReadings(chart, report, dayType = 'today', trace) {
   const dates = relativeDates[dayType];
   const atDate = text => dates ? text.replace(/오늘|내일|어제/g, word => dates[word]) : text;
   const raw=trace && dayReadingFactors(chart,report.date,true);
-  return selectedDay(chart, cycle).map(({ key, score, band, evidence, story:base, example, practice, guard, later, plan, referenced, clauses, reason }, i) => {
+  return selectedDay(chart, cycle).map(({ key, score, band, evidence, story:base, example, practice, guard, student, later, plan, referenced, clauses, reason }, i) => {
     const story=example ? {
       ...base,id:example.id,topic:example.topic??example.id,advice:example.advice??example.id,
       headline:example.headline,scene:example.scene,action:example.action,
@@ -780,7 +782,7 @@ export function myodDailyReadings(chart, report, dayType = 'today', trace) {
     }
     const change = cat.reading.change.replace(/점입니다\.$/, '점이야.');
     return {
-      ...story, score, band, clauses, reason, change, evidence, later,
+      ...story, score, band, clauses, reason, change, evidence, student, later,
       practice: {outlook:practice.headline && atDate(practice.headline), scene:atDate(practice.scene), action:[atDate(practice.action),guard && atDate(guard)].filter(Boolean).join(' '), basis:atDate(reason)},
       headline: atDate(story.headline), scene: atDate(story.scene), action: atDate(story.action),
     };

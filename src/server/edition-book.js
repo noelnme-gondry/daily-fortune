@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { studentEdition } from '../content/student-editions.js';
+import { studentAction, studentDay, studentNatal, studentNotes, studentTip } from './student-guidance.js';
 import { editions } from '../content/editions.js';
 import { editionGod, editionPlan, compareMonths, monthNotes, monthDecision, worksheet } from '../domain/editions.js';
 import { reconsider } from '../content/edition-guidance.js';
@@ -8,7 +10,7 @@ import { closeGap, editionJudgment, leadingAxis } from '../domain/edition-judgme
 import { fieldPassage, peakPlan, caseGuide, changeGuide, chartQuestion, dayGuide, monthGuide } from './edition-guidance.js';
 import { jointChoices } from '../content/edition-crosschecks.js';
 import { workbooks } from '../content/edition-workbook.js';
-import { addDays, isoDate, josa, daysIn, parseISO, dow, DOW_K } from '../engine/core.js';
+import { addDays, groupOf, isoDate, josa, daysIn, parseISO, dow, DOW_K } from '../engine/core.js';
 import { monthScene } from '../domain/decision-scene.js';
 import { dayReadingFactors, yearMonths } from '../engine/fortune.js';
 import T from '../content/text.js';
@@ -31,8 +33,9 @@ export function portrait(id) {
 }
 
 const heading = (n, label) => `<header><em>M.Y.O.D &nbsp; / &nbsp; ${n}</em><h2>${label}</h2></header>`;
-export function editionSummary(id, now, later = false) {
-  const [left, right] = editions[id].pair.map(label => later ? laterLabel(id, label) : label);
+export function editionSummary(id, now, stage) {
+  const spec = stage === 'student' ? studentEdition(id) : editions[id];
+  const [left, right] = spec.pair.map(label => stage === 'later' ? laterLabel(id, label) : label);
   return `${now.label} · ${left} ${now.scores[0]}점, ${right} ${now.scores[1]}점`;
 }
 
@@ -44,32 +47,32 @@ function paperPractice(id, spec, notes, today, group) {
     fields = notes.prompts.map(label=>label+' __________________________');
   } else if (spec.offsets) {
     const date = isoDate(addDays(today,28));
-    const rows = worksheet(id,[date],isoDate(today));
+    const rows = worksheet(id,[date],isoDate(today),spec);
     example = `<b>예시 · 시험일이 ${date}이라면</b><div class="ed-calc">${rows.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`;
     fields.push(...spec.offsets.map((n,i)=>`${n}일 전 · ${spec.stages[i][0]} ________`));
   } else {
-    const samples = id==='money' ? notes.example : [notes.example];
+    const samples = id==='money' && !spec.student ? notes.example : [notes.example];
     const results = samples.map(row=>{
-      const answers = worksheet(id,row,isoDate(today));
-      return id==='money' ? row[2]+'시간 · '+answers[1] : answers.join(' / ');
+      const answers = worksheet(id,row,isoDate(today),spec);
+      return id==='money' && !spec.student ? row[2]+'시간 · '+answers[1] : answers.join(' / ');
     });
     const legend = notes.legend.replace(/\{(\d+)\}/g, (_, index) => samples[0][index].toLocaleString('ko-KR'));
     example = `<b>${esc(legend)}</b><div class="ed-calc">${results.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`;
     fields.push(spec.result+' __________________');
   }
-  return `<aside class="ed-practice">${example}<p>${esc(reconsider[id][group] ?? notes.result)}</p></aside>
-    <div class="ed-print"><b>${spec.result}</b>${notes.prompts?'':`<p>${spec.guide}</p>`}
+  return `<aside class="ed-practice">${example}<p>${esc(spec.student ? spec.guide : reconsider[id][group] ?? notes.result)}</p></aside>
+    <div class="ed-print"><b>${spec.result}</b>${notes.prompts || spec.student ? '' :`<p>${spec.guide}</p>`}
     <div class="ed-lines">${fields.map(line=>`<span>${esc(line)}</span>`).join('')}</div></div>`;
 }
 
 function weeklyPlan(id, chart, notes, { name, action, key, picks }, index, used) {
   const weekdays = picks.map(({ date }) => dow(parseISO(date)));
   const candidates = picks.map(p=>({d:parseISO(p.date),score:p.score}));
-  const hint = dayGuide(id, chart, key, index, candidates, used, notes);
+  const hint = !notes.student && dayGuide(id, chart, key, index, candidates, used, notes);
   // 두 번째 날도 그날의 일진으로 읽는다. 후보 순위는 유지하고 이미 쓴 과제는 재사용하지 않는다.
-  const alternate = dayGuide(id, chart, key, index, candidates.slice(1), used, notes, candidates[0]);
+  const alternate = !notes.student && dayGuide(id, chart, key, index, candidates.slice(1), used, notes, candidates[0]);
   const dates = picks.map(({ score, date }, i) => {
-    const cue = i ? alternate : hint;
+    const cue = notes.student ? studentDay(chart, candidates[i].d, key, notes.weeks[index][i]) : i ? alternate : hint;
     const basis = cue ? [cue.label,cue.reason].filter(Boolean).join(' · ') : '';
     const fallback = [0,6].includes(weekdays[i]) ? notes.weekend : notes.outcomes;
     return `<div>${i ? '다른 날' : '첫 후보'} · ${score}점<strong>${date} (${DOW_K[weekdays[i]]})</strong>
@@ -137,17 +140,17 @@ function sharedWindow(spec, peaks, shared) {
   return `${when}에는 ${scores}으로, 각 최고점보다 ${cost} 낮습니다.`;
 }
 
-function turningPoint(id, chart, months, notes, chosen) {
+function turningPoint(id, chart, months, notes, chosen, spec) {
   const [now,...rest] = months;
   const better = rest.find(m=>m.scores.every((v,i)=>v>now.scores[i]));
   const label = better ? `${better.label} · 두 항목이 처음으로 이번 달을 함께 앞서요`
     : '남은 23개월에는 두 항목 모두 이번 달보다 높은 달이 없어요';
   const later = better ?? rest.reduce((a,b)=>Math.min(...a.scores)>=Math.min(...b.scores)?a:b);
   const axis = Number(later.scores[1]-now.scores[1] > later.scores[0]-now.scores[0]);
-  const hint = better && changeGuide(id,chart,now,later,axis,chosen);
+  const hint = better && !spec.student && changeGuide(id,chart,now,later,axis,chosen);
   const change = later.scores.map((v,i)=>{
     const d = v-now.scores[i];
-    return editions[id].pair[i]+' '+(d===0?'동점':Math.abs(d)+'점 '+(d>0?'상승':'하락'));
+    return spec.pair[i]+' '+(d===0?'동점':Math.abs(d)+'점 '+(d>0?'상승':'하락'));
   });
   const compare = better ? '이번 달과 비교' : later.label+' · 두 점수 중 낮은 쪽이 가장 높은 후보';
   return `<div class="ed-turn"><b>${label}</b><small>${compare} · ${change.join(' / ')}</small>
@@ -163,39 +166,42 @@ export function stageLine(id, chart, today, score, midpoint = { ...today, d: 15 
   return note ? `<p><b>${esc(note.label)}</b> ${esc(note.text)}</p>` : '';
 }
 
-export function editionPassages(id, chart, { months, peaks }, previous) {
-  const spec = editions[id], notes = workbooks[id], now = months[0];
-  const natal = chartQuestion(id,chart);
+export function editionPassages(id, chart, { months, peaks }, previous, spec = editions[id]) {
+  const notes = spec.student ? studentNotes(id, spec) : workbooks[id], now = months[0];
   const chosen = taskLedger(id, previous);
+  const natal = spec.student ? studentNatal(id, chart, axis(now), chosen) : chartQuestion(id,chart);
   chosen.add(natal.action);
   // 무료 미리보기와 같은 쪽을 먼저 읽는다.
-  const judgment = editionJudgment(id,chart,now);
-  const current = monthGuide(id,chart,now,axis(now),chosen,undefined,judgment);
+  const judgment = editionJudgment(id,chart,now,spec);
+  const current = spec.student ? studentTip(id,spec,chart,now,judgment?.axis ?? axis(now),judgment?.cause) : monthGuide(id,chart,now,axis(now),chosen,undefined,judgment);
   const runners = peaks.map((peak,n)=>months.filter(m=>m!==peak)
     .reduce((a,b)=>b.scores[n]>a.scores[n]?b:a));
-  const peakNotes = peaks.map((m,n)=>monthGuide(id,chart,m,n,chosen,peakPlan(id,months,m,n,runners[n])));
-  const turning = turningPoint(id,chart,months,notes,chosen);
+  const peakNotes = peaks.map((m,n)=>spec.student ? studentTip(id,spec,chart,m,n,null,chosen) : monthGuide(id,chart,m,n,chosen,peakPlan(id,months,m,n,runners[n])));
+  const turning = turningPoint(id,chart,months,notes,chosen,spec);
   const group = natalBasis(chart).index;
-  chosen.add(reconsider[id][group] ?? notes.result);
+  if (!spec.student) chosen.add(reconsider[id][group] ?? notes.result);
   const cases = spec.cases.map(([title], i) => {
     const m = months[i];
     const variant = side(m.scores);
-    const { chosen:[situation,example,response], label } = caseGuide(id,chart,m,i,variant,notes,chosen,months[i+1]);
+    const { chosen:[situation,example,response], label } = spec.student
+      ? { chosen: notes.cases[i], label: studentTip(id,spec,chart,m,axis(m)).label }
+      : caseGuide(id,chart,m,i,variant,notes,chosen,months[i+1]);
     const context = variant === 2 ? '두 점수가 비슷할 때' : josa(spec.pair[variant], '이/가')+' 앞설 때';
     return { title, m, context, label, situation, example, response };
   });
-  return { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases };
+  return { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases, notes };
 }
 
 export function editionBook(id, chart, person, today, previous) {
-  const spec = editions[id], notes = workbooks[id];
+  const stage = lifeStage(chart.birth, today), student = stage === 'student';
+  const spec = student ? studentEdition(id) : editions[id];
   const { months, peaks, steps } = editionPlan(id, chart, today);
   const [first, second] = peaks, now = months[0], last = months.at(-1);
   const [left, right] = spec.pair;
-  const later = lifeStage(chart.birth, today) === 'later';
-  const summary = editionSummary(id, now, later);
+  const later = stage === 'later';
+  const summary = editionSummary(id, now, stage);
   const focus = side(now.scores);
-  const { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases: rows } = editionPassages(id, chart, { months, peaks }, previous);
+  const { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases: rows, notes } = editionPassages(id, chart, { months, peaks }, previous, spec);
   const cases = rows.map(({ title, m, context, label, situation, example, response }, i) =>
     `<article data-case><b>0${i + 1} &nbsp; ${esc(title)}</b><small>${m.label} · ${context}${label ? ' · '+esc(label) : ''}</small><p>${esc(situation)}</p>
       <p class="ed-example">${esc(example)}</p><p>${esc(response)}</p></article>`);
@@ -203,7 +209,7 @@ export function editionBook(id, chart, person, today, previous) {
   const onset = order===2 ? '두 항목의 첫 최고점이 겹쳐요' : (order ? right : left)+' 쪽 최고점이 먼저 와요';
   const shared = months.find(m=>m.scores.every((v,i)=>peaks[i].scores[i]-v<closeGap));
   const priority = order === 2 ? jointPriority(first, runners) : null;
-  const overlap = priority !== null ? jointChoices[id][priority]
+  const overlap = !student && priority !== null ? jointChoices[id][priority]
     : shared && first !== second ? sharedWindow(spec,peaks,shared) : notes.peak[order];
   chosen.add(overlap);
   const { split, together, equal } = notes;
@@ -223,8 +229,9 @@ export function editionBook(id, chart, person, today, previous) {
     // 독립적인 두 지표를 쓰는 책에는 원래 월운 점수도 구분해서 실어 둔다.
     const task = notes.choice[side(m.scores)];
     const ledger = m === now || m === bestSoon ? chosen : taskLedger(id,chosen);
-    const review = monthGuide(id,chart,m,1-axis(m),ledger);
-    const reading = fieldPassage(id,chart,m,field,ledger,review);
+    const review = student ? studentTip(id,spec,chart,m,1-axis(m),null,ledger) : monthGuide(id,chart,m,1-axis(m),ledger);
+    const lead = student && studentTip(id,spec,chart,m,axis(m),null,ledger);
+    const reading = student ? lead.label+' — '+lead.reason+' '+lead.action : fieldPassage(id,chart,m,field,ledger,review);
     return { label:m.label, scores:m.scores, reading,
       review:review && { label:review.label, action:review.action, reason:review.reason }, field:field.name, score:field.score,
       task: spec.axes ? task : `${task} · ${field.name} ${field.score}점` };
@@ -244,13 +251,13 @@ export function editionBook(id, chart, person, today, previous) {
     const {day,peer,scene,action}=plan;
     const tag=day.main[0]+(day.main[1]<0?' 부담':' 도움');
     const constraint=peer ? ' · '+T.catName[peer.key]+' '+peer.score+'점에 같은 '+peer.main[0]+(peer.main[1]<0?' 부담':' 도움') : '';
-    const advice=bestSoon.label+' '+day.d+'일 · '+rightMonth.field+' 일진 '+day.score+'점 · '+tag+constraint+' — '+scene+' '+action;
+    const advice=bestSoon.label+' '+day.d+'일 · '+rightMonth.field+' 일진 '+day.score+'점 · '+tag+constraint+' — '+(student ? studentAction(id, axis(bestSoon), groupOf(editionGod(chart,bestSoon)), chosen) : scene+' '+action);
     decision.comparison = { first:leftMonth.label, second:rightMonth.label, advice };
   } else {
     const changes = bestSoon.scores.map((v,i)=>v-now.scores[i]);
     const delta = Math.max(...changes.map(Math.abs));
     const changed = changes.findIndex(d=>Math.abs(d)===delta);
-    if (delta>=closeGap && Math.abs(changes[1-changed])!==delta) {
+    if (!student && delta>=closeGap && Math.abs(changes[1-changed])!==delta) {
       const [weaker,stronger] = changes[changed]>0 ? [now,bestSoon] : [bestSoon,now];
       const detail = changeGuide(id,chart,weaker,stronger,changed,chosen);
       if (detail) {
@@ -268,13 +275,15 @@ export function editionBook(id, chart, person, today, previous) {
     const next = runners[n];
     const other = 1-n, diff = peak.scores[other]-next.scores[other];
     const hint = peakNotes[n];
-    const action = hint ? hint.reason+' '+hint.action : (diff < 0 ? notes.tradeoff[n] : spec.actions[n]);
+    // 기본 비교에서 같은 달의 근거를 읽게 되면 최고점 카드에서는 그때 할 일만 먼저 싣는다.
+    const duplicate = student && (peak === now || peak === bestSoon);
+    const action = hint ? (duplicate ? hint.action : hint.reason+' '+hint.action) : (diff < 0 ? notes.tradeoff[n] : spec.actions[n]);
     const trade = diff<0 ? `${josa(spec.pair[other],'은/는')} 오히려 이때 ${-diff}점 더 높아요.`
       : diff>0 ? `이때는 ${spec.pair[other]} 점수도 ${diff}점 낮아요.`
         : `${spec.pair[other]} 점수는 두 달이 같아요.`;
     return `<article><b>${spec.pair[n]} · ${peak.label} · ${peak.scores[n]}점</b><small>${next.scores[n] === peak.scores[n] ? '공동 최고' : '다른 후보'} &nbsp; ${next.label} · ${next.scores[n]}점 &nbsp; ${trade}</small>${hint ? `<small>${esc(hint.window ?? '살필 조건')} · ${esc(hint.label)}</small>` : ''}<p>${esc(action)}</p></article>`;
   });
-  const body = `<main class="fortune-book ed-book" data-book-version="edition-1" data-edition="${id}"${later ? ' data-later' : ''}>
+  const body = `<main class="fortune-book ed-book" data-book-version="edition-1" data-edition="${id}"${later ? ' data-later' : student ? ' data-student' : ''}>
     <nav>${[
       ['answer', '한눈에'],
       ['map', '24개월'],
@@ -288,7 +297,7 @@ export function editionBook(id, chart, person, today, previous) {
     <div class="ed-cover"><div><b>M.Y.O.D &nbsp; / &nbsp; ${spec.name}</b><h1>${spec.title}</h1><small data-reader>${esc(person.name || '나')} · ${now.label}부터</small></div><img alt="" src="${portrait(id)}"></div>
     <h2>${now.label} · ${notes.choice[focus]}</h2>${bars(now)}
     <div class="ed-reason"><small>${esc(natal.label)}</small><p>${esc(natal.action)}</p>
-    ${hourNotes(chart).slice(-1).map(line => `<small>${esc(line)}</small>`).join('')}${stageLine(id, chart, today, Math.max(...now.scores))}${judgment ? `<p data-judgment>이번 달 ${esc(judgment.text)}</p>` : ''}${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
+    ${hourNotes(chart).slice(-1).map(line => `<small>${esc(line)}</small>`).join('')}${stageLine(id, chart, today, Math.max(...now.scores))}${judgment ? `<p data-judgment>이번 달 ${esc(judgment.text)}</p>` : ''}${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(student ? current.action : current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
     <h2>${onset}</h2><p>${overlap}</p>
     ${alternatives.join('')}
     <p class="ed-note">${spec.caution}</p></section>
@@ -296,7 +305,7 @@ export function editionBook(id, chart, person, today, previous) {
     <p>${now.label} ~ ${last.label} · 양력 24개월</p>
     <div class="ed-grid">${months.map((m) => `<div class="ed-period${peaks.includes(m) ? ' peak' : ''}"><b>${m.label}</b>${bars(m)}</div>`).join('')}</div>
     ${turning}
-    <p class="ed-note">${spec.basis} 점수는 매달 15일의 절기로 계산했고, 절기가 바뀌는 4~8일쯤 전까지는 앞 달의 흐름에 가까워요. ${closeGap}점 미만 차이는 비슷하게 읽고, 각 항목의 첫 최고점은 연두색으로 표시했어요. 사건이 일어날 확률은 아니에요.</p></section>
+    <p class="ed-note">${student ? notes.basis : spec.basis} 점수는 매달 15일의 절기로 계산했고, 절기가 바뀌는 4~8일쯤 전까지는 앞 달의 흐름에 가까워요. ${closeGap}점 미만 차이는 비슷하게 읽고, 각 항목의 첫 최고점은 연두색으로 표시했어요. 사건이 일어날 확률은 아니에요.</p></section>
     <section id="windows">${heading('03', '두 달을 나란히 보면')}
     <p class="ed-note">기본 비교 · 이번 달과 다음 석 달 중 두 항목을 통틀어 최고점이 나온 첫 달<br>순위 · 항목별 24개월 기준, 동점은 공동 순위</p>
     <div data-windows="${esc(JSON.stringify(windows))}" data-second="${selected[1]}" data-decision="${esc(JSON.stringify(decision))}"></div>
@@ -307,7 +316,7 @@ export function editionBook(id, chart, person, today, previous) {
       ${monthNotes(comparison, windows, leftMonth, rightMonth).map((w) => `<article><b>${w.label} · ${esc(w.task)}</b><p><strong>${esc(w.summary)}</strong></p><p>${esc(w.text)}</p>${w.review ? `<small>${esc(w.review.label)}</small><p>${esc(w.review.reason)} ${esc(w.review.action)}</p>` : ''}</article>`).join('')}
       <p class="ed-example">${esc(monthDecision(windows,leftMonth,rightMonth,decision))}</p>
     </div>
-    <p class="ed-note">${spec.axes ? `해설은 두 점수 중 ${leftMonth.field}의 월운을 풀었어요.` : `${josa(leftMonth.field,'은/는')} 연간 운세의 월별 점수로, 이 책의 두 항목과 계산 기준이 달라요.`}</p>
+    <p class="ed-note">${student ? `각 달의 ${josa(left,'과/와')} ${right} 점수에 영향을 준 근거를 살펴보세요.` : spec.axes ? `해설은 두 점수 중 ${leftMonth.field}의 월운을 풀었어요.` : `${josa(leftMonth.field,'은/는')} 연간 운세의 월별 점수로, 이 책의 두 항목과 계산 기준이 달라요.`}</p>
     </section>
     <section id="cases">${heading('04', spec.tool)}
     <div data-worksheet></div>
@@ -316,8 +325,8 @@ export function editionBook(id, chart, person, today, previous) {
     ${paperPractice(id,spec,notes,today,group)}
     <small class="ed-online">입력값은 전송하지 않으며 PDF에도 남지 않아요.</small></section>
     <section id="days">${heading('05', '네 주 동안 직접 해 볼 일')}
-    <p class="ed-note">${isoDate(addDays(today,1))} ~ ${isoDate(addDays(today,28))} · 매주 해당 분야의 일간 점수가 높은 두 날<br>동점은 이른 날짜부터 표시해요. 첫 후보의 일진을 참고하되 휴무나 마감이 겹치면 다른 날을 쓰세요.</p>
-    ${steps.map((step, i) => weeklyPlan(id, chart, notes, step, i, chosen)).join('')}</section>
+    <p class="ed-note">${isoDate(addDays(today,1))} ~ ${isoDate(addDays(today,28))} · 매주 해당 분야의 일간 점수가 높은 두 날<br>동점은 이른 날짜부터 표시해요. ${student ? notes.date : '첫 후보의 일진을 참고하되 휴무나 마감이 겹치면 다른 날을 쓰세요.'}</p>
+    ${steps.map((step, i) => weeklyPlan(id, chart, notes, { ...step, name: spec.stages[i][0] }, i, chosen)).join('')}</section>
   </main>`;
   return { html: bookDocument(spec.name, body, style), summary, through: last.through, tg: editionGod(chart, now) };
 }

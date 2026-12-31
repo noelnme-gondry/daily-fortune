@@ -185,13 +185,12 @@ export function compat(a, b, today) {
   const dScore = (c, p) => {
     let s = 0;
     const rd = branchRels(p.b, c.pillars.day.b), ry = branchRels(p.b, c.pillars.year.b);
+    if (rd.includes('충') || ry.includes('충')) return -Infinity;
     if (rd.includes('합')) s += 3; else if (rd.includes('삼합')) s += 2;
-    if (rd.includes('충')) s -= 6;
     if (rd.includes('형')) s -= 3;
     if (rd.includes('원진')) s -= 3;
     if (rd.includes('해')) s -= 1.5;
     if (rd.includes('파')) s -= 1;
-    if (ry.includes('충')) s -= 3;
     if (ry.includes('합')) s += 1;
     if (c.ss.gwiin.has(p.b)) s += 2;
     return s + 0.5 * (c.fav[STEM_EL[p.s]] + c.fav[BR_EL[p.b]]);
@@ -203,7 +202,8 @@ export function compat(a, b, today) {
     const w = dow(o);
     if (w !== 0 && w !== 6) continue;
     const p = dayPillar(o);
-    dates.push({ date: o, p, s: dScore(a, p) + dScore(b, p) });
+    const s = dScore(a, p) + dScore(b, p);
+    if (Number.isFinite(s)) dates.push({ date: o, p, s });
   }
   const weddingDates = dates.sort((x, y) => y.s - x.s || toUTC(x.date) - toUTC(y.date)).slice(0, 6)
     .sort((x, y) => toUTC(x.date) - toUTC(y.date))

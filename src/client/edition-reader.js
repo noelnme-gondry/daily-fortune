@@ -1,3 +1,4 @@
+import { studentEdition } from '../content/student-editions.js';
 import { editions } from '../content/editions.js';
 import { laterLabel } from '../domain/later-voice.js';
 import { worksheet, compareMonths, monthNotes, monthDecision } from '../domain/editions.js';
@@ -9,7 +10,7 @@ export function mountWorksheet(doc) {
   const id = book?.dataset.edition;
   if (!root || !Object.hasOwn(editions, id)) return;
   const name = text => book.hasAttribute('data-later') ? laterLabel(id, text) : text;
-  const spec = editions[id];
+  const spec = book.hasAttribute('data-student') ? studentEdition(id) : editions[id];
   const area = doc.querySelector('[data-windows]');
   if (area) {
     const rows = JSON.parse(area.dataset.windows);
@@ -85,7 +86,7 @@ export function mountWorksheet(doc) {
     const lines = worksheet(
       id,
       inputs.map((i) => i.value),
-      isoDate(todayKST()),
+      isoDate(todayKST()), spec,
     );
     result.textContent = lines?.map(name).join('\n') || '입력한 값과 단위를 확인해 주세요.';
   };

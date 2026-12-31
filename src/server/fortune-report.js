@@ -124,15 +124,16 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const name = people[0].name || '나';
       if (product.id !== 'career') {
         const title = `${name}의 ${product.name}`;
-        if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0], lifeStage(chart.birth, today) === 'later') };
+        if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0], lifeStage(chart.birth, today)) };
         const { html, summary, through, tg } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
         const steady = steadyEdition(html, chart.strong);
         return { product, normalized, title, summary, through, reports: { book: forAge(steady, product.id, chart, today, tg) } };
       }
-      const title = `${name}의 직장운 · 옮길까, 남을까`;
+      const student = lifeStage(chart.birth, today) === 'student';
+      const title = `${name}의 직장운 · ${student ? '진로와 활동' : '옮길까, 남을까'}`;
       const book = previewOnly ? null : careerBook(chart, people[0], today, spokenIn(earlier));
       const now = (book?.r.months ?? careerMonths(chart, today, 1))[0];
-      const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
+      const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. ${student ? '새 활동' : '옮기기'} ${now.move}점, 인정받기 ${now.rise}점입니다.`;
       if (previewOnly) return { product, normalized, title, summary };
       const through = isoDate(book.r.months.at(-1).end);
       return { product, normalized, title, summary, through, reports: { book: forAge(steadyEdition(book.html, chart.strong), 'career', chart, today, editionGod(chart, now)) } };

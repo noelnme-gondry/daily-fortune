@@ -1,3 +1,4 @@
+import { studentEdition } from '../content/student-editions.js';
 import { editions, editionIds } from '../content/editions.js';
 import { editionComparison } from '../domain/edition-comparison.js';
 import { fortuneProduct, hasBook, bundleExtras } from '../domain/fortune-products.js';
@@ -17,7 +18,7 @@ export function dailyQuestions(root, chart, today) {
   for (const key of editionIds) {
     const article = root.querySelector('#reading-' + key);
     if (!article) continue;
-    const e = editions[key];
+    const e = lifeStage(chart.birth, today) === 'student' ? studentEdition(key) : editions[key];
     const { summary } = editionComparison(key,chart,today);
     const later = lifeStage(chart.birth, today) === 'later', name = text => later ? laterLabel(key, text) : text;
     article.insertAdjacentHTML('beforeend', `<aside class="q-next" data-question-area="${key}">
@@ -27,7 +28,39 @@ export function dailyQuestions(root, chart, today) {
   }
 }
 
+// 견본은 실제 판본의 가상 인물이다. 대상을 다시 고를 때는 기존 탭과 선택 상태를 복원한다.
+const examples = new WeakMap();
+function selectSamples(root, spec) {
+  const states = examples.get(root);
+  if (!states) return;
+  const next = spec.student ? states.student : states.adult;
+  if (states.current === next) return;
+  states.current.replaceWith(next);
+  states.current = next;
+  if (states.title) states.title.textContent = spec.title;
+  if (states.intro) {
+    if (spec.student) states.intro.textContent = '학생판은 ' + spec.pair.join(' · ') + ' 두 항목을 24개월 동안 비교해요. ' + (spec.guide ?? '함께 활동할 친구나 선생님에게 무엇을 물어볼지 살펴보세요.');
+    else states.intro.replaceChildren(...states.original);
+  }
+  if (states.fine) states.fine.textContent = spec.student
+    ? '이번 절기부터 24개 구간을 봐요. 활동을 고를 때는 학교 일정과 준비할 시간을 먼저 확인하세요.' : states.note;
+}
+
 export function mountSamples(root, id) {
+  const student = root.querySelector('[data-student-samples]')?.content.firstElementChild;
+  if (student) {
+    const adult = root.querySelector('.q-example');
+    const intro = root.querySelector('.rd-intro > p');
+    const fine = id === 'career' && root.querySelector('.rd-sample .q-fine');
+    examples.set(root, { adult, student, current: adult, title: root.querySelector('[data-question-title]'),
+      intro, original: intro && [...intro.childNodes], fine, note: fine?.textContent });
+    root.querySelector('#purchase-form')?.addEventListener('preview-refresh', () => selectSamples(root, editions[id]));
+    bindSamples(student, id);
+  }
+  bindSamples(root, id);
+}
+
+function bindSamples(root, id) {
   const buttons = [...root.querySelectorAll('[data-sample-index]')];
   const sheets = [...root.querySelectorAll('[data-sample-sheet]')];
   function show(i) {
@@ -64,9 +97,10 @@ export function personalSample(root, id, person) {
   const advice = later ? laterText(name(compared.advice), {
     key: id, tg: compared.tg, up: compared.up, seed: chart.key, used: new Set([cause]),
   }) : compared.advice;
-  const spec = editions[id];
+  const spec = lifeStage(chart.birth, today) === 'student' ? studentEdition(id) : editions[id];
+  selectSamples(root, spec);
   const scope = id === 'career' ? '절기별' : '월별';
-  const contents = id === 'career' ? '지원·면접 후보일' : spec.tool;
+  const contents = id === 'career' && !spec.student ? '지원·면접 후보일' : spec.tool;
   target.innerHTML = `<strong class="q-outlook">${esc(summary)}</strong>
     <table class="q-periods">
       <caption>${years} · ${scope} 비교</caption>
@@ -79,7 +113,7 @@ export function personalSample(root, id, person) {
   track('question_preview', { product_id: id });
 }
 
-export function nextQuestion(next, order) {
+export function nextQuestion(next, order, reading) {
   const id = order.productId;
   const owned = bundleExtras(id);
   const target = hasBook(id) ? editionIds.find(key => !owned.includes(key)) : editions[id]?.next || 'love';
@@ -87,7 +121,8 @@ export function nextQuestion(next, order) {
   const panel = document.createElement('div');
   panel.className = 'q-next';
   if (target === 'compatibility') next.querySelector('[data-after=compatibility]')?.remove();
-  panel.innerHTML = link(target,editions[target]?.title || '우리 둘의 대화 방식은 얼마나 닮았을까?',target==='compatibility'?'#report-start':'');
+  const question = editions[target] && reading?.hasAttribute('data-student') ? studentEdition(target).title : editions[target]?.title;
+  panel.innerHTML = link(target,question || '우리 둘의 대화 방식은 얼마나 닮았을까?',target==='compatibility'?'#report-start':'');
   next.querySelector('h2').after(panel);
   panel.addEventListener('click', event => {
     const target = event.target.closest('[data-question-link]');

@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import { birthDateError, lunarBirthOptions } from './birth-input.js';
 import { birthTimeOptions } from './birth-time.js';
 import { birthTimesFor } from '../engine/chart.js';
+import { solarOfLunar } from '../engine/calendar.js';
 import { EXAMPLE_PREFIX, rosterHeaderWidth } from './roster-file.js';
 
 const genderCodes = new Map([['남','M'], ['남자','M'], ['남성','M'], ['M','M'], ['여','F'], ['여자','F'], ['여성','F'], ['F','F']]);
@@ -50,10 +51,23 @@ function parsePerson(fields, chooseMonth) {
   return { person:{ ...p, timeMode:'branch', timeBranch:selected.value }, timeLabel:selected.label };
 }
 
+// 검증을 마친 사람만 비교한다. 파일 원본과 달력 표기는 유지하고, 제출 명단 안의 순번만 반환한다.
+export function duplicateMemberPositions(people) {
+  const groups = new Map();
+  people.forEach((person, index) => {
+    const { name, calendar, leap, gender, timeMode, time, timeBranch } = person;
+    const { y, m, d } = calendar === 'lunar' ? solarOfLunar(person.y, person.m, person.d, leap) : person;
+    const clock = person.noTime ? null : [timeMode, time, timeBranch];
+    const key = JSON.stringify([name.normalize('NFC'), y, m, d, gender, clock]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(index + 1);
+  });
+  return [...groups.values()].filter(positions => positions.length > 1);
+}
+
 // rows: [{ line, fields, error? }]. 머리글과 예시 줄은 건너뛰고 원본 행 번호로 오류를 알려 준다.
 export function parseRosterRows(rows, choices = new Map()) {
   const people = [], sourceLines = [], timeLabels = [], errors = [], ambiguous = [];
-  const linesByPerson = new Map();
   let count = 0, examples = 0, first = true, headerWidth;
   for (const { line, fields: raw, error } of rows) {
     const fields = raw.map(v => String(v ?? '').trim());
@@ -82,15 +96,10 @@ export function parseRosterRows(rows, choices = new Map()) {
         people.push(person);
         sourceLines.push(line);
         timeLabels.push(timeLabel);
-        // 비교 키는 이 파일을 읽을 때만 사용한다. 등록 자료에는 행 번호나 비교 정보를 넣지 않는다.
-        const { name, y, m, d, calendar, leap, gender, timeMode, time, timeBranch } = person;
-        const key = JSON.stringify([name.normalize('NFC'), calendar, y, m, d, leap, gender, timeMode, time, timeBranch]);
-        if (!linesByPerson.has(key)) linesByPerson.set(key, []);
-        linesByPerson.get(key).push(line);
       }
     } catch (e) { errors.push(`${line}행 · ${e.message}`); }
   }
-  const duplicates = [...linesByPerson.values()].filter(lines => lines.length > 1);
+  const duplicates = duplicateMemberPositions(people).map(group => group.map(position => sourceLines[position - 1]));
   return { count, people, sourceLines, timeLabels, errors, examples, ambiguous, duplicates };
 }
 

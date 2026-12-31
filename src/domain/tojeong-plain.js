@@ -8,6 +8,9 @@ import { READINGS } from '../content/tojeong-readings.js';
 const RELIEF = /(근심|재앙|액운|액|우환|흉|화|막힘|막히는 일|병|고생|어렵게 된 일)[이가은는도들]?\s?(이\s)?(다\s)?(사라|물러|없|흩어|가고|그치|풀리)|(근심|걱정)[가-힣]*\s?생기[가-힣]*\s?(저절로|곧)\s?해결/g;
 // 좋은 말이 부정되는 표현 (얻지 못하니, 이루어지기 힘들고, 어찌 이루어지겠는가)
 const DENIED = /길하지\s*(?:못|않)|편안치 못|복락은 아니|얻는 것은 아니|(?:얻|이루|이롭|성사|성취|구하|모으)[가-힣]{0,4}(지 못|지 않|기[가도는]?\s*(?:힘|어렵)|수 없|기를 바라지)|어찌\s?[가-힣\s]{0,8}(이루어지겠|얻겠|되겠)/g;
+// 이익을 부정할 때 재물이라는 주제는 남긴다. 뒤따르는 반대 조건은 따로 평가한다.
+const NO_GAIN = /(?:이익|이득|소득|수익|실속)(?:[이가도은는]|과 (?:덕이|공로가)|\s*될(?: 일이|게))?\s*없(?!지\s*않|으면)/;
+const noGainAll = new RegExp(NO_GAIN, 'g');
 // '만일 이같지 않으면 …' 뒤는 대안으로 덧붙인 풀이라 절반만 반영한다.
 const ALTERNATIVE = /(만일|만약)?\s?(이같지|그렇지|이와 같지)\s?않으면/;
 const POS = /길(?!을)|복[이을]|큰복|만복|다복|여의|웃음|윤택|풍족|넉넉|기쁠|도움|활기|흥성|늘고|늘겠|늘어|순탄|살길|우러러|해결되|번영|성공|이롭|이로움|이익|이득|얻|성취|성사|기쁨|기쁜|기쁘|경사|형통|영화|복락|복록|수복|안락|평안|편안|태평|순조|왕성|번창|흥왕|이루|대통|화평|화목|발전|도우|돕|귀인|부귀|횡재|명랑|화기/g;
@@ -97,7 +100,7 @@ const ADVICE = {
 const TURN = { up: '처음에는 고생스러워도 뒤로 갈수록 좋아집니다.', down: '처음에는 좋아도 끝에 방심하지 마세요.' };
 
 function analyzeText(text) {
-  const relieved = text.replace(RELIEF, ' 편안 ').replace(DENIED, ' 불리 ');
+  const relieved = text.replace(RELIEF, ' 편안 ').replace(noGainAll, ' 재물 불리 ').replace(DENIED, ' 불리 ');
   const cut = relieved.search(ALTERNATIVE);
   const main = cut < 0 ? relieved : relieved.slice(0, cut), alt = cut < 0 ? '' : relieved.slice(cut);
   const score = count(POS, main) - count(NEG, main) + (count(POS, alt) - count(NEG, alt)) / 2;
@@ -160,8 +163,23 @@ export function sourceSlots(text,a=analyzeText(text)) {
   const windfall=/횡재/.test(good) && !/횡재.{0,10}(없|못|않)/.test(good);
   // 큰돈은 어렵지만 작은 몫은 얻는다는 조건도 보존한다.
   const limit=/(?:재물|금전|돈)[^.,!?]{0,32}(얻|모으|구하)기[가도는]?\s*(?:어렵|힘들)/.exec(text);
+  const denied = NO_GAIN.exec(text);
+  let scope = null;
+  if (denied) {
+    const before = text.slice(0, denied.index).split(/[.!?]/).slice(-2).join(' ');
+    const after = text.slice(denied.index + denied[0].length);
+    if (/집에/.test(before) && /출행|나가면|나서서|활동을 해야/.test(after)) scope = 'outside';
+    else if (/작은 이익을 얻/.test(after)) scope = 'modest';
+    else if (/손해도 없/.test(before)) scope = 'even';
+    else if (/믿|다른 말|감언이설|말을 들어|말은/.test(before)) scope = 'hearsay';
+    else if (/밖|출행|집을 나서|나가|서쪽에 가지/.test(before)) scope = 'travel';
+    else if (/다투|시비|송사/.test(before)) scope = 'conflict';
+    else if (/욕|탐하|새 일|다른 일|벌여/.test(before)) scope = 'expand';
+    else if (/재물을 얻|재물은 얻/.test(before) || /재물을 얻|재물이 생/.test(after)) scope = 'net';
+    else scope = 'effort';
+  }
   return Object.freeze({
-    funds:!limit?null:limit[1]==='모으'?'saving':/작은 재물을 얻/.test(text)?'small':'short',
+    funds:!limit?scope:limit[1]==='모으'?'saving':/작은 재물을 얻/.test(text)?'small':'short',
     helper:/여러 사람.{0,12}도와/.test(good)?'group':/귀인.{0,20}횡재/.test(good) && windfall?'benefactor':null,
     news:/먼 곳.{0,10}편지/.test(good), windfall,
     condition:/참고 견디면/.test(text)?'endure':/과욕.{0,15}(않|흉|해)/.test(text)?'restraint':null,
@@ -175,8 +193,20 @@ const windfalls = [
   ['우연한 기회로 재물이 붙을 수 있다고 봅니다.','갑자기 생긴 이익일수록 세금과 나눌 몫부터 셈해 보세요.'],
   ['애쓰지 않은 데서 덤이 따라온다는 뜻이 담겨 있습니다.','한 번 생긴 행운을 다시 기대하고 돈을 더 넣지는 마세요.'],
 ];
+const limitedGains = {
+  outside: ['집에만 머물면 소득이 적지만 밖에서 기회를 찾아볼 수 있다는 뜻입니다.', '직접 나가서 알아볼 일과 집에서도 확인할 수 있는 일을 구분하세요.'],
+  modest: ['밖에서 큰 이익을 찾기 어렵지만 작은 성과는 기대할 수 있습니다.', '지금 하는 일에서 조금씩 남길 수 있는 몫을 살펴보세요.'],
+  even: ['이득도 손해도 크지 않은 흐름입니다.', '평소 지출을 기준으로 이번 달 쓸 돈을 정하세요.'],
+  hearsay: ['남의 말만 믿고 움직이면 실속을 얻기 어렵다는 경고입니다.', '제안을 받아도 비용과 조건을 직접 확인한 뒤 답하세요.'],
+  travel: ['무리하게 밖에서 일을 벌여도 실속을 얻기 어렵다는 뜻입니다.', '멀리 가기 전에 들이는 비용과 시간을 먼저 따져 보세요.'],
+  conflict: ['다툼에 끼어들어도 얻는 것이 적은 때입니다.', '남의 일로 비용이나 책임을 떠안게 되지 않는지 살펴보세요.'],
+  expand: ['욕심을 내서 일을 키워도 돌아올 몫이 적다는 뜻입니다.', '새로 시작할 일에 들일 시간과 돈의 한도를 정하세요.'],
+  net: ['돈이 들어와도 실제로 남는 몫은 적을 수 있습니다.', '들어올 금액에서 꼭 나갈 돈을 빼고 계획을 잡으세요.'],
+  effort: ['애쓴 만큼 실속을 얻기 어렵다는 뜻입니다.', '시간을 많이 들이는 일부터 무엇이 남는지 따져 보세요.'],
+};
 export function sourceDetail(text,a=analyzeText(text),slots=sourceSlots(text,a)) {
   const favorable=toneOf(a.score)==='good';
+  if (limitedGains[slots.funds]) return [...limitedGains[slots.funds], 'money'];
   if (slots.funds==='saving') return ['돈을 모으기는 쉽지 않은 때로 풀이합니다.',
     '이번 달에 꼭 필요한 지출을 뺀 뒤 얼마를 저축할 수 있는지 살펴보세요.','money'];
   if (slots.funds==='small') return ['큰돈을 얻기는 어렵지만 작은 수입은 기대할 수 있다는 뜻입니다.',
@@ -357,12 +387,19 @@ export function tojeongPlain(r, reading) {
   const half = rows => {
     const good = rows.filter(m => m.tone === 'good').length;
     const low = rows.filter(m => m.tone === 'low').length;
-    return { balance: good - low, text: `좋은 달이 ${good}달, 조심할 달이 ${low}달` };
+    return { good, balance: good - low, text: `좋은 달이 ${good}달, 조심할 달이 ${low}달` };
   };
   const first = half(months.slice(0, 6)), second = half(months.slice(6));
   const change = second.balance - first.balance;
   const split = `상반기에는 ${first.text}이고 하반기에는 ${second.text}입니다. `;
-  const flow = split + (change >= 2 ? '뒤로 갈수록 운이 좋아집니다.' : change <= -2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.' : '어느 한쪽으로 크게 기울지 않습니다.');
+  // 같은 차이라도 좋은 달과 조심할 달이 함께 늘었다면 굴곡이 큰 반기를 알려 준다.
+  const flow = split + (change >= 2 ? '뒤로 갈수록 운이 좋아집니다.'
+    : change <= -2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.'
+    : change === 1 ? '두 시기의 차이는 작지만 하반기가 조금 더 수월합니다.'
+    : change === -1 ? '두 시기의 차이는 작지만 상반기가 조금 더 수월합니다.'
+    : first.good === second.good ? '좋은 달과 조심할 달의 수가 두 시기에 각각 같습니다.'
+    : first.good > second.good ? '상반기에 좋은 달과 조심할 달이 모두 더 많아 달마다 흐름이 다릅니다.'
+    : '하반기에 좋은 달과 조심할 달이 모두 더 많아 달마다 흐름이 다릅니다.');
   const summary = [plainGloss(reading.interpretation), `${outline} 음력 열두 달 가운데 좋은 달이 ${good}달, 조심할 달이 ${low}달로, 종합하면 ${label}입니다. ${flow}`];
   const themes = known ? yearThemes.get(String(r.code)).map(row => ({ ...row })) : themesOf(reading, months);
   const fmt = d => `${d.y}.${d.m}.${d.d}`;

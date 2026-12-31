@@ -13,8 +13,8 @@ export function refreshReader() {
 export function initProfileNavigation() {
   refreshReader();
   document.addEventListener('profiles-changed', ({ detail }) => {
+    if (detail.edited || detail.remote) refreshReader();
     if (!detail.remote) return;
-    refreshReader();
     const dialog = document.getElementById('profile-manager');
     if (dialog?.open && !dialog.querySelector('#person-editor')) dialog.close();
     const guide = document.querySelector('[data-profile-coach]');

@@ -25,7 +25,7 @@ export function chooseAxis(facts, scores, requested) {
 
 export const leadingAxis = ([a,b]) => b>a ? 1 : 0;
 
-export function editionJudgment(id, chart, month) {
+export function editionJudgment(id, chart, month, { pair } = editions[id]) {
   const scores=month.scores ?? [month.move,month.rise];
   const facts=monthEvidence(id,chart,month).map((signals,i)=>issue(id,signals,scores[i]));
   const lead=leadingAxis(scores);
@@ -33,7 +33,6 @@ export function editionJudgment(id, chart, month) {
   if (axis===null) return null;
   const burden=constraint(facts[axis]);
   const cause=burden || facts[axis].first;
-  const {pair}=editions[id];
   const trailing=axis!==lead && Math.abs(scores[0]-scores[1])>=closeGap;
   const reason=pair[axis]+'에는 '+causes[theme(cause.key)][Number(cause.value<0)]+'.';
   return { axis, lead, cause, burden:Boolean(burden), trailing,

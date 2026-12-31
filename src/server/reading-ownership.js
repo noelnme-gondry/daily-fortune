@@ -1,7 +1,21 @@
+import { lunarOf, solarOfLunar } from '../engine/calendar.js';
 import { isEdition } from '../content/editions.js';
 import { bundleExtras, fortuneProduct, hasBook } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
 import { sha256 } from './nicepay.js';
+
+// 출생일만 다른 달력으로 바꾼다. 이름·성별·시각 입력 방식은 그대로 두고 윤달은 왕복 변환으로 확인한다.
+function otherCalendar(person) {
+  const { y, m, d, leap } = person;
+  if (person.calendar === 'lunar') {
+    const date = solarOfLunar(y, m, d, leap);
+    return date && { ...person, ...date, calendar: 'solar', leap: false };
+  }
+  const date = lunarOf(person);
+  if (!date) return null;
+  const back = solarOfLunar(date.y, date.m, date.d, date.leap);
+  return back?.y === y && back.m === m && back.d === d ? { ...person, ...date, calendar: 'lunar' } : null;
+}
 
 // 구판 궁합은 '시간 모름'을 선택해도 직전 입력 모드가 남았다. 실제 시각·시진은 바꾸지 않는다.
 export function readingFingerprints(normalized) {
@@ -9,7 +23,8 @@ export function readingFingerprints(normalized) {
   if (normalized.productId !== 'compatibility') return [fingerprint(normalized)];
   let pairs = [[]];
   for (const person of normalized.people) {
-    const choices = person.noTime ? [person, { ...person, timeMode: 'branch' }] : [person];
+    const choices = [person, otherCalendar(person)].filter(Boolean)
+      .flatMap(p => p.noTime ? [p, { ...p, timeMode: 'branch' }] : [p]);
     pairs = pairs.flatMap(pair => choices.map(choice => [...pair, choice]));
   }
   return pairs.map(people => fingerprint({ ...normalized, people }));
@@ -20,22 +35,32 @@ export function readingFingerprints(normalized) {
 export function readingScope(normalized, owner, differentPerson = false) {
   const { productId, people, targetYear, tojeongYear } = normalized;
   if (!people || (!hasBook(productId) && !isEdition(productId))) return null;
-  const { name, ...subject } = people[0];
-  if (subject.noTime) delete subject.timeMode;
-  const key = sha256(JSON.stringify([owner, subject]));
-  const scope = { subject: key, named: sha256(JSON.stringify([key, name])) };
-  if (differentPerson) scope.separate = true;
-  if (hasBook(productId)) {
-    const bookKey = people => sha256(JSON.stringify({ productId: 'bundle', people, targetYear, tojeongYear }));
-    scope.book = bookKey(people);
-    if (subject.noTime) scope.previousBook = bookKey([{ ...people[0], timeMode: 'branch' }]);
-    scope.targetYear = targetYear;
-    scope.tojeongYear = tojeongYear;
+  function identity(person) {
+    const { name, ...subject } = person;
+    if (subject.noTime) delete subject.timeMode;
+    const key = sha256(JSON.stringify([owner, subject]));
+    const result = { subject: key, named: sha256(JSON.stringify([key, name])) };
+    if (hasBook(productId)) {
+      const bookKey = p => sha256(JSON.stringify({ productId: 'bundle', people: [p], targetYear, tojeongYear }));
+      result.book = bookKey(person);
+      if (person.noTime) result.previousBook = bookKey({ ...person, timeMode: 'branch' });
+    }
+    return result;
   }
+  const alternative = otherCalendar(people[0]);
+  const scope = { ...identity(people[0]), alias: alternative ? identity(alternative) : null };
+  if (differentPerson) scope.separate = true;
+  if (scope.book) Object.assign(scope, { targetYear, tojeongYear });
   const extras = isEdition(productId) ? [productId] : bundleExtras(productId);
   if (extras.length) scope.editions = Object.fromEntries(extras.map(id => [id, null]));
   return scope;
 }
+
+export const namedMatch = (scope, key) => !!key && (scope.named === key || scope.alias?.named === key);
+export const sameName = (scope, prior) => namedMatch(scope, prior?.named) || namedMatch(scope, prior?.alias?.named);
+export const sameBirth = (scope, prior) => !!prior?.subject &&
+  (scope.subject === prior.subject || scope.alias?.subject === prior.subject || prior.alias?.subject === scope.subject);
+const books = scope => [scope?.book, scope?.previousBook, scope?.alias?.book, scope?.alias?.previousBook].filter(Boolean);
 
 export function withExpiry(scope, report) {
   if (!scope?.editions) return scope;
@@ -45,6 +70,14 @@ export function withExpiry(scope, report) {
 function validThrough(prior, key) {
   return prior?.editions?.[key] ?? (key === 'career' ? prior?.career :
     prior?.edition?.id === key ? prior.edition.through : null);
+}
+
+// 두 주문에 모두 환산 지문이 없고 판본이 겹칠 때에만 재입력으로 확인한다.
+export function needsCalendarCheck(order, prior, date) {
+  const scope = order.scope;
+  if (!scope || Object.hasOwn(scope, 'alias') || prior.credits || (prior.scope && Object.hasOwn(prior.scope, 'alias'))) return false;
+  if (scope.book && hasBook(prior.productId) && order.targetYear === prior.targetYear && order.tojeongYear === prior.tojeongYear) return true;
+  return Object.keys(scope.editions ?? {}).some(key => validThrough(prior.scope, key) >= date);
 }
 
 function conflict(message, kind, missing = []) {
@@ -64,13 +97,13 @@ export function matchingPurchase(orders, scope, config, date, { includeInFlight 
     if (order.mode !== config.mode || order.clientId !== config.clientId) continue;
     if (order.status !== 'PAID' && !(includeInFlight && awaitingApproval(order))) continue;
     const prior = order.scope;
-    const same = prior?.subject === scope.subject;
-    const book = scope.book && [scope.book, scope.previousBook].some(id => id && (prior?.book === id || order.fingerprint === id));
+    const same = sameBirth(scope, prior);
+    const book = scope.book && books(scope).some(id => order.fingerprint === id || books(prior).includes(id));
     const sameYear = same && scope.book && prior.book && scope.targetYear && order.targetYear === scope.targetYear &&
       order.tojeongYear === scope.tojeongYear;
     const matches = requested.filter(id => id === 'bundle' ? book || sameYear : same && validThrough(prior, id) >= date);
     if (!matches.length) continue;
-    const otherName = same && ((prior.named && scope.named && prior.named !== scope.named) || (sameYear && !book));
+    const otherName = same && ((prior.named && scope.named && !sameName(scope, prior)) || (sameYear && !book));
     if (otherName) {
       if (!scope.separate) similar = true;
       continue;

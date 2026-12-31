@@ -77,8 +77,7 @@ export function compareMonths(spec, a, b) {
 
 const num = (n) => Math.round(n).toLocaleString('ko-KR');
 const diff = (n, unit) => (n === 0 ? '변화 없음' : num(Math.abs(n)) + unit + (n > 0 ? ' 늘어요' : ' 줄어요'));
-export function worksheet(id, values, today) {
-  const spec = editions[id];
+export function worksheet(id, values, today, spec = editions[id]) {
   if (
     !spec ||
     !spec.fields ||
@@ -101,10 +100,15 @@ export function worksheet(id, values, today) {
     return spec.cases[a].slice(1);
   }
   if (values.some((v) => !Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1e11)) return null;
+  if (id === 'money' && spec.student) {
+    if (![a,b,c].every(Number.isInteger) || !c) return null;
+    return b > a ? ['따로 둘 돈이 ' + num(b - a) + '원 부족해요.']
+      : ['쓸 수 있는 돈 ' + num(a - b) + '원', '하루에 ' + num(Math.floor((a - b) / c)) + '원까지 쓸 수 있어요.'];
+  }
   if (id === 'money' && c >= 0.01)
     return ['한 건에 남는 금액 ' + num(a - b) + '원', '시간당 ' + num((a - b) / c) + '원'];
   if (id === 'move' && Number.isInteger(e) && e <= 31 && c <= 1440 && d <= 1440)
-    return ['월비용이 ' + diff(b - a, '원'), '월 통근 시간이 ' + diff((d - c) * e, '분')];
+    return [(spec.student ? '한 달 차비가 ' : '월비용이 ') + diff(b - a, '원'), (spec.student ? '한 달 이동 시간이 ' : '월 통근 시간이 ') + diff((d - c) * e, '분')];
   if (id === 'health' && Number.isInteger(a) && a <= 7 && b <= 1440 && c <= 10080) {
     const minutes = a * b - c;
     return [
