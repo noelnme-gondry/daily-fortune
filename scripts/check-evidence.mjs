@@ -110,9 +110,9 @@ for (const [index,person] of items.entries()) {
   chunks.forEach((row,i)=>checks('book',row,chunks.filter((_,n)=>i!==n)));
   const people=[person,items[(index+5)%items.length]];
   const pair=createFortuneReport({productId:'compatibility',people,privacyConsent:true},today).html.split('id="reading-practice"')[1].split('class="reading-chapter"')[0];
-  const prompts=[...pair.matchAll(/<p[^>]*>((?:나|상대) · [^<]+)<\/p>/g)].map(m=>m[1]);
-  assert.equal(prompts.length,2);
-  measure('pair internal',prompts[0].split('— ').at(-1)===prompts[1].split('— ').at(-1));
+  const prompts=[...pair.matchAll(/<p[^>]*>((?:나|상대|두 사람) · [^<]+)<\/p>/g)].map(m=>m[1]);
+  assert.equal(prompts.length, prompts[0]?.startsWith('두 사람 · ') ? 1 : 2);
+  measure('pair internal',prompts.length === 2 && prompts[0].split('— ').at(-1)===prompts[1].split('— ').at(-1));
   log.push(['pair',k,0,'pair',null,null,prompts.join(' ')]);
 }
 for (const [group,rows] of cross) {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { editions } from '../content/editions.js';
-import { editionPlan, compareMonths, monthNotes, monthDecision, worksheet } from '../domain/editions.js';
+import { editionGod, editionPlan, compareMonths, monthNotes, monthDecision, worksheet } from '../domain/editions.js';
 import { reconsider } from '../content/edition-guidance.js';
 import { taskLedger } from '../domain/edition-actions.js';
 import { natalBasis } from '../domain/edition-evidence.js';
@@ -14,7 +14,9 @@ import { dayReadingFactors, yearMonths } from '../engine/fortune.js';
 import T from '../content/text.js';
 import { esc } from '../site/util.js';
 import { monthPillar } from '../engine/calendar.js';
-import { stageNote } from '../domain/life-stage.js';
+import { laterWindows } from '../domain/later-edition.js';
+import { laterLabel } from '../domain/later-voice.js';
+import { lifeStage, stageNote } from '../domain/life-stage.js';
 import { hourNotes } from '../engine/hour-check.js';
 import { bookDocument } from './bundle-book.js';
 
@@ -29,8 +31,8 @@ export function portrait(id) {
 }
 
 const heading = (n, label) => `<header><em>M.Y.O.D &nbsp; / &nbsp; ${n}</em><h2>${label}</h2></header>`;
-export function editionSummary(id, now) {
-  const [left, right] = editions[id].pair;
+export function editionSummary(id, now, later = false) {
+  const [left, right] = editions[id].pair.map(label => later ? laterLabel(id, label) : label);
   return `${now.label} · ${left} ${now.scores[0]}점, ${right} ${now.scores[1]}점`;
 }
 
@@ -156,8 +158,8 @@ const side = ([a, b]) => (Math.abs(a - b) < closeGap ? 2 : a > b ? 0 : 1);
 const axis = m => leadingAxis(m.scores);
 
 // 견본도 앞에서 사용한 조언을 제외한 뒤 같은 달의 실제 노트를 고른다.
-export function stageLine(id, chart, today, score) {
-  const note = stageNote(chart, today, monthPillar({ ...today, d: 15 }), id, score);
+export function stageLine(id, chart, today, score, midpoint = { ...today, d: 15 }) {
+  const note = stageNote(chart, today, monthPillar(midpoint), id, score);
   return note ? `<p><b>${esc(note.label)}</b> ${esc(note.text)}</p>` : '';
 }
 
@@ -190,7 +192,8 @@ export function editionBook(id, chart, person, today, previous) {
   const { months, peaks, steps } = editionPlan(id, chart, today);
   const [first, second] = peaks, now = months[0], last = months.at(-1);
   const [left, right] = spec.pair;
-  const summary = editionSummary(id, now);
+  const later = lifeStage(chart.birth, today) === 'later';
+  const summary = editionSummary(id, now, later);
   const focus = side(now.scores);
   const { natal, chosen, judgment, current, runners, peakNotes, turning, group, cases: rows } = editionPassages(id, chart, { months, peaks }, previous);
   const cases = rows.map(({ title, m, context, label, situation, example, response }, i) =>
@@ -221,9 +224,7 @@ export function editionBook(id, chart, person, today, previous) {
     const task = notes.choice[side(m.scores)];
     const ledger = m === now || m === bestSoon ? chosen : taskLedger(id,chosen);
     const review = monthGuide(id,chart,m,1-axis(m),ledger);
-    const lines = [fieldPassage(id,chart,m,field,ledger,review)];
-    if (m === bestSoon) lines.push(nextWindow(spec,months,m));
-    const reading = lines.join(' ').trim();
+    const reading = fieldPassage(id,chart,m,field,ledger,review);
     return { label:m.label, scores:m.scores, reading,
       review:review && { label:review.label, action:review.action, reason:review.reason }, field:field.name, score:field.score,
       task: spec.axes ? task : `${task} · ${field.name} ${field.score}점` };
@@ -258,6 +259,11 @@ export function editionBook(id, chart, person, today, previous) {
       }
     }
   }
+  // 화면·인쇄·다시 선택한 달 모두 같은 원고와 같은 항목 이름을 사용한다.
+  if (later) laterWindows(id, chart, months, windows, decision, selected[1]);
+  const comparison = { ...spec, pair: decision.pair };
+  // 이 문장은 조언이 아니라 다음 후보와 실제 점수 차이다.
+  rightMonth.reading = [rightMonth.reading, nextWindow(comparison, months, bestSoon)].join(' ').trim();
   const alternatives = peaks.map((peak, n) => {
     const next = runners[n];
     const other = 1-n, diff = peak.scores[other]-next.scores[other];
@@ -268,7 +274,7 @@ export function editionBook(id, chart, person, today, previous) {
         : `${spec.pair[other]} 점수는 두 달이 같아요.`;
     return `<article><b>${spec.pair[n]} · ${peak.label} · ${peak.scores[n]}점</b><small>${next.scores[n] === peak.scores[n] ? '공동 최고' : '다른 후보'} &nbsp; ${next.label} · ${next.scores[n]}점 &nbsp; ${trade}</small>${hint ? `<small>${esc(hint.window ?? '살필 조건')} · ${esc(hint.label)}</small>` : ''}<p>${esc(action)}</p></article>`;
   });
-  const body = `<main class="fortune-book ed-book" data-book-version="edition-1" data-edition="${id}">
+  const body = `<main class="fortune-book ed-book" data-book-version="edition-1" data-edition="${id}"${later ? ' data-later' : ''}>
     <nav>${[
       ['answer', '한눈에'],
       ['map', '24개월'],
@@ -279,10 +285,10 @@ export function editionBook(id, chart, person, today, previous) {
       .map(([anchor, title]) => `<a href="#${anchor}">${title}</a>`)
       .join('')}</nav>
     <section id="answer">
-    <div class="ed-cover"><div><b>M.Y.O.D &nbsp; / &nbsp; ${spec.name}</b><h1>${spec.title}</h1><small>${esc(person.name || '나')} · ${now.label}부터</small></div><img alt="" src="${portrait(id)}"></div>
+    <div class="ed-cover"><div><b>M.Y.O.D &nbsp; / &nbsp; ${spec.name}</b><h1>${spec.title}</h1><small data-reader>${esc(person.name || '나')} · ${now.label}부터</small></div><img alt="" src="${portrait(id)}"></div>
     <h2>${now.label} · ${notes.choice[focus]}</h2>${bars(now)}
     <div class="ed-reason"><small>${esc(natal.label)}</small><p>${esc(natal.action)}</p>
-    ${hourNotes(chart).slice(-1).map(line => `<small>${esc(line)}</small>`).join('')}${stageLine(id, chart, today, Math.max(...now.scores))}${judgment ? `<p>이번 달 ${esc(judgment.text)}</p>` : ''}${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
+    ${hourNotes(chart).slice(-1).map(line => `<small>${esc(line)}</small>`).join('')}${stageLine(id, chart, today, Math.max(...now.scores))}${judgment ? `<p data-judgment>이번 달 ${esc(judgment.text)}</p>` : ''}${current ? `<small>${esc(current.label)}</small>` : ''}<p>${esc(current ? current.reason+' '+current.action : (focus === 2 ? notes.close : spec.focus[focus]))}</p></div>
     <h2>${onset}</h2><p>${overlap}</p>
     ${alternatives.join('')}
     <p class="ed-note">${spec.caution}</p></section>
@@ -295,10 +301,10 @@ export function editionBook(id, chart, person, today, previous) {
     <p class="ed-note">기본 비교 · 이번 달과 다음 석 달 중 두 항목을 통틀어 최고점이 나온 첫 달<br>순위 · 항목별 24개월 기준, 동점은 공동 순위</p>
     <div data-windows="${esc(JSON.stringify(windows))}" data-second="${selected[1]}" data-decision="${esc(JSON.stringify(decision))}"></div>
     <div class="ed-comparison">
-      <div class="ed-dates">${compareMonths(spec, leftMonth, rightMonth)
+      <div class="ed-dates">${compareMonths(comparison, leftMonth, rightMonth)
         .map((t) => `<div>${esc(t)}</div>`)
         .join('')}</div>
-      ${monthNotes(spec, windows, leftMonth, rightMonth).map((w) => `<article><b>${w.label} · ${esc(w.task)}</b><p><strong>${esc(w.summary)}</strong></p><p>${esc(w.text)}</p>${w.review ? `<small>${esc(w.review.label)}</small><p>${esc(w.review.reason)} ${esc(w.review.action)}</p>` : ''}</article>`).join('')}
+      ${monthNotes(comparison, windows, leftMonth, rightMonth).map((w) => `<article><b>${w.label} · ${esc(w.task)}</b><p><strong>${esc(w.summary)}</strong></p><p>${esc(w.text)}</p>${w.review ? `<small>${esc(w.review.label)}</small><p>${esc(w.review.reason)} ${esc(w.review.action)}</p>` : ''}</article>`).join('')}
       <p class="ed-example">${esc(monthDecision(windows,leftMonth,rightMonth,decision))}</p>
     </div>
     <p class="ed-note">${spec.axes ? `해설은 두 점수 중 ${leftMonth.field}의 월운을 풀었어요.` : `${josa(leftMonth.field,'은/는')} 연간 운세의 월별 점수로, 이 책의 두 항목과 계산 기준이 달라요.`}</p>
@@ -313,5 +319,5 @@ export function editionBook(id, chart, person, today, previous) {
     <p class="ed-note">${isoDate(addDays(today,1))} ~ ${isoDate(addDays(today,28))} · 매주 해당 분야의 일간 점수가 높은 두 날<br>동점은 이른 날짜부터 표시해요. 첫 후보의 일진을 참고하되 휴무나 마감이 겹치면 다른 날을 쓰세요.</p>
     ${steps.map((step, i) => weeklyPlan(id, chart, notes, step, i, chosen)).join('')}</section>
   </main>`;
-  return { html: bookDocument(spec.name, body, style), summary, through: last.through };
+  return { html: bookDocument(spec.name, body, style), summary, through: last.through, tg: editionGod(chart, now) };
 }

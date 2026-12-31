@@ -9,10 +9,11 @@ import { timedRoster } from './roster-times.js';
 import { parseRoster, parseRosterRows } from '../src/domain/bundle-roster.js';
 import { readRosterFile, rosterTemplateCsv, rosterTemplateXlsx, ROSTER_EXAMPLES } from '../src/domain/roster-file.js';
 import { purchasePrice, fortuneProduct, BUNDLE_MAX_QUANTITY } from '../src/domain/fortune-products.js';
-import { todayKST } from '../src/engine/core.js';
+import { isoDate, todayKST } from '../src/engine/core.js';
 import { buildOrderReport, buildMemberReports, memberReports } from '../src/server/group-order.js';
 import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
 import { sha256 } from '../src/server/nicepay.js';
+import { normalizeReading, renderReading } from '../src/server/fortune-report.js';
 
 test('수량별 가격은 묶음 전체에 20명부터 할인을 적용하고 최대 인원을 넘기지 않는다', () => {
   const bundle = fortuneProduct('bundle');
@@ -264,6 +265,10 @@ test('선택권 주문: 결제 후 한 명씩·명단으로 등록할 때마다 
   await pay(order, 'CREDIT_TID_1');
   await assert.rejects(service.addMembers(order.id, 'other', { people: people.slice(0, 1), privacyConsent: true }), e => e.status === 404);
   await assert.rejects(service.addMembers(order.id, 'buyer', { people: people.slice(0, 1) }), /동의/);
+  assert.match(parseRoster('첫째,1929-01-01,양력,여,모름').errors[0], /1930년/);
+  assert.equal(parseRoster('첫째,1930-01-01,양력,여,모름').people.length, 1);
+  await assert.rejects(service.addMembers(order.id, 'buyer', { people: [{ ...people[0], y: 1929 }], privacyConsent: true, firstIndex: 1 }),
+    e => e.status === 400 && /1930년/.test(e.message));
   const first = await service.addMembers(order.id, 'buyer', { people: people.slice(0, 1), privacyConsent: true, firstIndex: 1 });
   assert.deepEqual(first, { added: [{ index: 1, name: '하나' }], quantity: 3, remaining: 2 });
   await assert.rejects(service.addMembers(order.id, 'buyer', { people: [...people, people[0]].slice(0, 3), privacyConsent: true, firstIndex: 2 }), e => e.status === 409 && /남은 선택권은 2개/.test(e.message));
@@ -342,4 +347,37 @@ test('명단 등록 API는 최대 인원 명단을 한 번에 받고, 템플릿�
   const bad = await fetch(`${url}/orders/${order.id}/pdf-zip?from=3&to=101`, { headers: { ...headers, accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } });
   assert.equal(bad.status, 404);
   assert.match(await bad.text(), /<!doctype html>.*PDF로 받을 사람/s);
+});
+
+test('선택권 조언 이력은 새로 등록한 동일인만 대조하고 대기 강화판의 원고를 갱신한다', async t => {
+  const { service, store, config, pay } = await creditFixture(t);
+  config.questions = true;
+  const owner = 'family-buyer', today = todayKST();
+  const person = { name:'가람', calendar:'solar', gender:'M', noTime:true, y:1990, m:5, d:17 };
+  const request = { productId:'love', people:[person], privacyConsent:true, purchaseConsent:true, confirmedAmount:990, start:isoDate(today) };
+  const pending = await service.create(request, owner);
+  const group = await service.create({ productId:'bundle', quantity:3, targetYear:bundleYear(today), purchaseConsent:true }, owner);
+  await pay(group, 'FAMILY');
+  // 지문 없는 구판은 이름이 같아도 원고를 읽거나 대조에 넣지 않는다.
+  await store.addMembers(group.id, 0, [{ name:person.name, content:'legacy' }], Date.now());
+  assert.equal((await service.payment(pending.id, owner)).amount, 990);
+  const added = await service.addMembers(group.id, owner, { firstIndex:2, privacyConsent:true, people:[{ ...person, name:'다름' }, person] });
+  const visible = [added, await service.get(group.id, owner), await service.list(owner), await service.members(group)];
+  assert.doesNotMatch(JSON.stringify(visible), /namedKey|memberKeys|adviceHistory/);
+  await assert.rejects(service.payment(pending.id, owner), { status:409, refreshReading:true });
+  const actual = store.member, reads = [];
+  store.member = (id, index) => { reads.push(index); return actual(id, index); };
+  const refreshed = await service.create(request, owner);
+  assert.deepEqual(reads, [3]);
+  assert.equal(refreshed.id, pending.id);
+  assert.equal(refreshed.adviceHistory, sha256(JSON.stringify([group.id + ':3'])));
+  const member = await actual(group.id, 3);
+  assert.ok(!('namedKey' in member));
+  const expected = renderReading(normalizeReading(request, today), today, undefined, false, [memberReports(member).book]);
+  assert.equal(sha256(refreshed.reports.book), sha256(expected.reports.book));
+  assert.equal((await service.payment(refreshed.id, owner)).amount, 990);
+  const single = await service.create({ ...request, productId:'bundle', targetYear:bundleYear(today) }, owner);
+  assert.equal(single.status, 'PENDING', '선택권은 개별 구매 권리를 바꾸지 않는다');
+  assert.notEqual(single.id, group.id);
+  assert.deepEqual(reads, [3, 3]);
 });

@@ -236,7 +236,7 @@ function paidPairs(inputs, today) {
     for (const [k, rows] of Object.entries(chapters)) {
       const part = html.split('id="reading-' + k + '"')[1].split('class="reading-chapter"')[0];
       const text = matches(part, /<p[^>]*>([^<]+)<\/p>/g).filter(t=>t.length>=18).join(' ');
-      if (k==='practice') sampleQuestions.push(matches(part,/<p[^>]*>((?:나|상대) · [^<]+)<\/p>/g).join(' '));
+      if (k==='practice') sampleQuestions.push(matches(part,/<p[^>]*>((?:나|상대|두 사람) · [^<]+)<\/p>/g).join(' '));
       rows.push(text);
     }
   }

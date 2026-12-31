@@ -34,3 +34,6 @@ CREATE TABLE IF NOT EXISTS fortune_commerce.order_members (
   created_at BIGINT NOT NULL,
   PRIMARY KEY (order_id, position)
 );
+
+-- 선택권 등록 이후 조언 이력 대조 전용. 구판은 지문을 추정하거나 채우지 않는다.
+ALTER TABLE fortune_commerce.order_members ADD COLUMN IF NOT EXISTS named_key TEXT;

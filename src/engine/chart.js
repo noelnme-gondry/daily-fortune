@@ -14,6 +14,21 @@ const PILLAR_KO = { year: '년주', month: '월주', day: '일주', hour: '시�
 
 export class ChartInputError extends Error {}
 
+// 입력 시각과 시간 미상 검사가 같은 표준시·절입·야자시 규칙을 쓴다.
+export function birthPillars(birth, off, minute, hasTime = true) {
+  const base = Date.UTC(birth.y, birth.m - 1, birth.d, 0, minute);
+  const at = (shift) => {
+    const t = new Date(base + shift * 60000);
+    return Solar.fromYmdHms(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), 0);
+  };
+  const solA = hasTime ? at(480 - off) : at(0);
+  const solB = hasTime ? at(510 - off) : at(0);
+  const ecA = solA.getLunar().getEightChar(); ecA.setSect(1);
+  const ecB = solB.getLunar().getEightChar(); ecB.setSect(1);
+  const pillars = { year: gz(ecA.getYear()), month: gz(ecA.getMonth()), day: gz(ecB.getDay()), hour: hasTime ? gz(ecB.getTime()) : null };
+  return { pillars, ecA };
+}
+
 export function buildChart(input) {
   let birth = { y: +input.y, m: +input.m, d: +input.d };
   if (input.calendar === 'lunar') {
@@ -30,16 +45,7 @@ export function buildChart(input) {
   const time = selected ? selected.time : input.time;
   const hasTime = typeof time === 'string' && /^\d{1,2}:\d{2}$/.test(time);
   const [hh, mi] = hasTime ? time.split(':').map(Number) : [12, 0];
-  const base = Date.UTC(birth.y, birth.m - 1, birth.d, hh, mi);
-  const at = (shift) => {
-    const t = new Date(base + shift * 60000);
-    return Solar.fromYmdHms(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), 0);
-  };
-  const solA = hasTime ? at(480 - off) : at(0);
-  const solB = hasTime ? at(510 - off) : at(0);
-  const ecA = solA.getLunar().getEightChar(); ecA.setSect(1);
-  const ecB = solB.getLunar().getEightChar(); ecB.setSect(1);
-  const pillars = { year: gz(ecA.getYear()), month: gz(ecA.getMonth()), day: gz(ecB.getDay()), hour: hasTime ? gz(ecB.getTime()) : null };
+  const { pillars, ecA } = birthPillars(birth, off, hh * 60 + mi, hasTime);
   const gender = input.gender === 'F' ? 'F' : 'M';
   const a = analyze(pillars, gender);
   // 대운은 시작 연도로 전환한다. 표시 나이는 시작 연도 - 출생 연도이며 생일 기준 만 나이가 아니다.

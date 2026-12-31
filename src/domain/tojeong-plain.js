@@ -7,7 +7,7 @@ import { READINGS } from '../content/tojeong-readings.js';
 // 부정어가 붙어 오히려 좋은 뜻이 되는 표현 (근심이 사라지고, 재앙이 물러가고 …)
 const RELIEF = /(근심|재앙|액운|액|우환|흉|화|막힘|막히는 일|병|고생|어렵게 된 일)[이가은는도들]?\s?(이\s)?(다\s)?(사라|물러|없|흩어|가고|그치|풀리)|(근심|걱정)[가-힣]*\s?생기[가-힣]*\s?(저절로|곧)\s?해결/g;
 // 좋은 말이 부정되는 표현 (얻지 못하니, 이루어지기 힘들고, 어찌 이루어지겠는가)
-const DENIED = /(얻|이루|이롭|성사|성취|구하)[가-힣]{0,4}(지 못|지 않|기 힘|기 어렵|수 없|기를 바라지)|어찌\s?[가-힣\s]{0,8}(이루어지겠|얻겠|되겠)/g;
+const DENIED = /길하지\s*(?:못|않)|편안치 못|복락은 아니|얻는 것은 아니|(?:얻|이루|이롭|성사|성취|구하|모으)[가-힣]{0,4}(지 못|지 않|기[가도는]?\s*(?:힘|어렵)|수 없|기를 바라지)|어찌\s?[가-힣\s]{0,8}(이루어지겠|얻겠|되겠)/g;
 // '만일 이같지 않으면 …' 뒤는 대안으로 덧붙인 풀이라 절반만 반영한다.
 const ALTERNATIVE = /(만일|만약)?\s?(이같지|그렇지|이와 같지)\s?않으면/;
 const POS = /길(?!을)|복[이을]|큰복|만복|다복|여의|웃음|윤택|풍족|넉넉|기쁠|도움|활기|흥성|늘고|늘겠|늘어|순탄|살길|우러러|해결되|번영|성공|이롭|이로움|이익|이득|얻|성취|성사|기쁨|기쁜|기쁘|경사|형통|영화|복락|복록|수복|안락|평안|편안|태평|순조|왕성|번창|흥왕|이루|대통|화평|화목|발전|도우|돕|귀인|부귀|횡재|명랑|화기/g;
@@ -20,7 +20,7 @@ const THEMES = {
   money: /재물|재수|재록|재성|이익|이득|횡재|가산|부귀|금전|돈|토지|전답/,
   career: /관록|출세|승진|벼슬|공명|이름|명예|사업|경영|일터|성사|성취|꾀하|계획|소망|소원|목적/,
   dispute: /구설|시비|관재|송사|다툼|싸움|언쟁|말조심|모함/,
-  health: /질병|병(?!사)|신액|건강|몸이|횡액|사고|다칠|상처|약/,
+  health: /질병|병(?!사)|신액|건강|몸이|횡액|사고|다칠|상처|(?:^|\s)약(?:을|이|으로|도)?(?=\s|[.,]|$)/,
   family: /혼인|결혼|배필|가정|집안|부부|자손|자녀|생남|득남|식구|슬하|경사|가운/,
   move: /이사|원행|여행|출행|이동|떠나|객지|먼 길|나그네|외방|타향/,
   helper: /귀인|도움|돕|후원|길인/,
@@ -158,11 +158,14 @@ function chooseTip(pool, source, allowed, whole = source, load) {
 export function sourceSlots(text,a=analyzeText(text)) {
   const good=a.clauses.good.join(' '),low=a.clauses.low.join(' ');
   const windfall=/횡재/.test(good) && !/횡재.{0,10}(없|못|않)/.test(good);
+  // 큰돈은 어렵지만 작은 몫은 얻는다는 조건도 보존한다.
+  const limit=/(?:재물|금전|돈)[^.,!?]{0,32}(얻|모으|구하)기[가도는]?\s*(?:어렵|힘들)/.exec(text);
   return Object.freeze({
+    funds:!limit?null:limit[1]==='모으'?'saving':/작은 재물을 얻/.test(text)?'small':'short',
     helper:/여러 사람.{0,12}도와/.test(good)?'group':/귀인.{0,20}횡재/.test(good) && windfall?'benefactor':null,
     news:/먼 곳.{0,10}편지/.test(good), windfall,
     condition:/참고 견디면/.test(text)?'endure':/과욕.{0,15}(않|흉|해)/.test(text)?'restraint':null,
-    loss:/도둑|도적|도난/.test(low)?'theft':/손재.{0,30}(사귀|해로운|가까이)/.test(low)?'trust':null,
+    loss:/도둑|도적|도난/.test(low)?'theft':/손재.{0,30}(사귀|해로운|가까이)|사귀면.{0,8}손재/.test(low)?'trust':null,
     dispute:/구설|시비/.test(low) && /말|언행|입을/.test(low), turn:a.turn,
   });
 }
@@ -174,6 +177,12 @@ const windfalls = [
 ];
 export function sourceDetail(text,a=analyzeText(text),slots=sourceSlots(text,a)) {
   const favorable=toneOf(a.score)==='good';
+  if (slots.funds==='saving') return ['돈을 모으기는 쉽지 않은 때로 풀이합니다.',
+    '이번 달에 꼭 필요한 지출을 뺀 뒤 얼마를 저축할 수 있는지 살펴보세요.','money'];
+  if (slots.funds==='small') return ['큰돈을 얻기는 어렵지만 작은 수입은 기대할 수 있다는 뜻입니다.',
+    '예상보다 적게 들어와도 감당할 수 있게 지출을 정해 두세요.','money'];
+  if (slots.funds==='short') return ['애를 써도 기대한 만큼 돈을 마련하기는 어렵다는 뜻입니다.',
+    '들어올 돈을 미리 쓰지 말고 지금 가진 돈으로 가능한 일부터 정하세요.','money'];
   if (favorable) {
     if (slots.helper==='group')
       return [slots.news ?
@@ -193,6 +202,9 @@ export function sourceDetail(text,a=analyzeText(text),slots=sourceSlots(text,a))
     if (slots.loss==='theft')
       return ['재물을 잃을 수 있다는 경고 중에서도 물건을 도난당하지 않도록 주의하라는 대목입니다.',
         '외출할 때 귀중품을 둘 곳을 정하고 자리를 뜨기 전에 챙기세요.','loss'];
+    if (slots.loss==='trust' && /사귀면/.test(text))
+      return ['누구와 어울리는지에 따라 돈을 잃을 수도 있다는 경고입니다.',
+        '새로 알게 된 사람이 돈을 부탁하면 그 자리에서 약속하지 마세요.','loss'];
     if (slots.loss==='trust')
       return ['사람을 사귈 때의 판단이 금전 부담으로 이어질 수 있다는 경고입니다.',
         '친분만 믿고 비용을 대신 내기보다 누가 얼마를 낼지 먼저 확인하세요.','loss'];
@@ -250,9 +262,11 @@ export function monthExcerpts(code) {
 
 function monthLine(m, text, usedAdvice, otherReadings = new Set(), load) {
   const a = analyzeText(text), tone = toneOf(a.score);
-  const goodThemes = a.themes.filter(t => t.pos > t.neg && t.key !== 'loss' && t.key !== 'dispute').sort((x, y) => (y.pos - y.neg) - (x.pos - x.neg));
-  const badThemes = a.themes.filter(t => t.neg > t.pos || t.key === 'loss' || t.key === 'dispute' && t.neg >= t.pos).sort((x, y) => (y.neg - y.pos) - (x.neg - x.pos));
   const slots=sourceSlots(text,a);
+  const mainThemes=slots.funds ? a.themes.filter(t=>t.key!=='money') : a.themes;
+  const goodThemes = mainThemes.filter(t => t.pos > t.neg && t.key !== 'loss' && t.key !== 'dispute').sort((x, y) => (y.pos - y.neg) - (x.pos - x.neg));
+  const badThemes = mainThemes.filter(t => t.neg > t.pos || t.key === 'loss' || t.key === 'dispute' && t.neg >= t.pos).sort((x, y) => (y.neg - y.pos) - (x.neg - x.pos));
+  if (slots.funds) badThemes.unshift(a.themes.find(t=>t.key==='money'));
   let [detail,practice,topic]=sourceDetail(text,a,slots);
   // 횡재를 말하는 괘가 많다. 같은 뜻의 문장 가운데 덜 쓴 것을 고른다.
   if (load && detail?.startsWith('뜻밖의 재물')) {
@@ -340,11 +354,15 @@ export function tojeongPlain(r, reading) {
   const lead = chongun.themes.filter(t => yearTone === 'mid' || (yearTone === 'good') === (t.pos > t.neg)).sort((a, b) => b.hits - a.hits)[0];
   const about = lead ? `${THEME_NAME[lead.key]} 이야기가 가장 많고, ` : '';
   const outline = '한 해의 큰 운(총운)은 ' + about + { good: '밝은 편입니다.', mid: '좋고 나쁨이 섞여 있습니다.', low: '어두운 편이라 지키는 데 힘써야 합니다.' }[yearTone];
-  const half = (from, to) => months.slice(from, to).reduce((s, m) => s + (m.tone === 'good' ? 1 : m.tone === 'low' ? -1 : 0), 0);
-  const first = half(0, 6), second = half(6, 12);
-  const goodIn = (from, to) => months.slice(from, to).filter(m => m.tone === 'good').length;
-  const split = `좋은 달은 상반기에 ${goodIn(0, 6)}번, 하반기에 ${goodIn(6, 12)}번이라 `;
-  const flow = split + (second - first >= 2 ? '뒤로 갈수록 운이 좋아집니다.' : first - second >= 2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.' : '어느 한쪽으로 크게 기울지 않습니다.');
+  const half = rows => {
+    const good = rows.filter(m => m.tone === 'good').length;
+    const low = rows.filter(m => m.tone === 'low').length;
+    return { balance: good - low, text: `좋은 달이 ${good}달, 조심할 달이 ${low}달` };
+  };
+  const first = half(months.slice(0, 6)), second = half(months.slice(6));
+  const change = second.balance - first.balance;
+  const split = `상반기에는 ${first.text}이고 하반기에는 ${second.text}입니다. `;
+  const flow = split + (change >= 2 ? '뒤로 갈수록 운이 좋아집니다.' : change <= -2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.' : '어느 한쪽으로 크게 기울지 않습니다.');
   const summary = [plainGloss(reading.interpretation), `${outline} 음력 열두 달 가운데 좋은 달이 ${good}달, 조심할 달이 ${low}달로, 종합하면 ${label}입니다. ${flow}`];
   const themes = known ? yearThemes.get(String(r.code)).map(row => ({ ...row })) : themesOf(reading, months);
   const fmt = d => `${d.y}.${d.m}.${d.d}`;

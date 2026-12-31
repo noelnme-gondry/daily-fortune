@@ -3,7 +3,8 @@ import { laterEditions, laterPlaces, laterSlots } from '../content/later-edition
 import { ASK, GROUP, INTRO } from '../content/career.js';
 import { careerTerms, interviewTopics, jobEnvironment, relocationTerms, workExamples, workPair } from '../content/career-choices.js';
 import { stageLines } from '../content/life-stages.js';
-import { laterLabel, laterSoft, workWords } from './later-voice.js';
+import { editionGod } from './editions.js';
+import { laterLabel, laterSoft, laterText, workWords } from './later-voice.js';
 
 // 직장·시험 낱말 말고도 그 상품에서만 쓰는 말까지 살핀다.
 const trade = {
@@ -22,13 +23,15 @@ const items = new Set(phrases([GROUP, ASK, interviewTopics, workExamples, reloca
 const listed = line => items.has(line) || workWords(line);
 // 점수의 뜻과 계산 기준을 알리는 말은 조언이 아니므로 언제나 남긴다.
 const note = /\d점|\d{4}-\d{2}|\d월 \d+일(?! ·)|확률은 아니에요|보장하지|등을 반영해요|날짜 순위는|날짜가 우선|지난 날짜로 표시|점수는 매달/;
-const names = /비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인/g;
 const wants = /(?:세요|둡니다|해요|두어요)[.]?$/;
 
-// 책 한 권의 글을 앞에서부터 읽으며 바꾼다. 바로 앞에 적힌 십신으로 갈래를 정하고 한 번 쓴 풀이는 다시 쓰지 않는다.
-export function laterEdition(html, id, seed) {
+// 십신은 점수를 구한 기간의 계산값을 받는다. 표지 이름이나 원고에 적힌 낱말로 추측하지 않는다.
+function laterEditor(id, seed, tg, reserved = '') {
   const bank = laterEditions[id], used = new Set(), memo = new Map();
-  let group = hash(seed + id) % 5, turn = 0, open = null, list = 'ask', slot = null;
+  bank?.forEach((rows, g) => rows.forEach((pair, i) => pair.forEach((line, p) => {
+    if (reserved.includes(line)) used.add(`${g}${i}${p}`);
+  })));
+  let group = tg ? groupOf(tg) : hash(seed + id) % 5, turn = 0, open = null, list = 'ask', slot = null;
   // 제목이 붙은 칸의 글은 모두 그 상품의 상황을 전제하므로 낱말과 상관없이 바꾼다.
   const hit = line => !steady.has(line) && !note.test(line) && (slot || workWords(line) || trade[id]?.test(line));
   const place = () => {
@@ -70,22 +73,60 @@ export function laterEdition(html, id, seed) {
     const row = next(rest > 1 ? 2 : wants.test(lines.at(-1)) ? 1 : 0);
     return row ? lead + [...kept, row].join(' ') : null;
   };
-  const from = Math.max(0, html.indexOf('<body'));
-  return laterLabel(id, html.slice(0, from)) + html.slice(from).replace(/>([^<>]+)(?=<)/g, (all, raw) => {
-    const text = laterSoft(laterLabel(id, raw)), body = text.trim(), named = body.match(names);
-    if (named) group = groupOf(named[0]);
+  return (raw, index) => {
+    if (index !== undefined) group = index;
+    if (!raw) return raw;
+    const text = laterSoft(laterLabel(id, raw)), body = text.trim();
     if (/^(?:M\.Y\.O\.D|예시 ·|나는 어떤 자리|이번을 놓치면|이번 달과 비교)/.test(body)) slot = null;
     else if (!/[.?!]$/.test(body) && (id === 'career' || /^(?:\d{2} |\d주차)/.test(body))) slot = (laterSlots[id] ?? []).find(([name]) => body.includes(name)) ?? slot;
     if (id === 'career') {
-      if (body === '면접') return '>나의 자리';
+      if (body === '면접') return '나의 자리';
       if (body === '오래 가는 곳') list = 'good';
       else if (body === '빨리 지치는 곳') list = 'bad';
       else if (body.startsWith('용신으로 본')) list = 'ask';
-      else if (!slot && body.length > 7 && !/[.?!]$|·/.test(body) && listed(body)) return '>' + (place() ?? text);
+      else if (!slot && body.length > 7 && !/[.?!]$|·/.test(body) && listed(body)) return place() ?? text;
     }
     // 문장으로 끝나는 글만 바꾼다. 항목 이름은 위의 이름표에서 정한다.
-    if (!bank || !/[.?!]$/.test(body) || !body.split(/(?<=[.!?])\s+/).some(hit)) return '>' + text;
+    if (!bank || !/[.?!]$/.test(body) || !body.split(/(?<=[.!?])\s+/).some(hit)) return text;
     if (!memo.has(body)) memo.set(body, rewrite(body));
-    return '>' + (memo.get(body) ?? text);
+    return memo.get(body) ?? text;
+  };
+}
+
+// 인쇄본의 비교 칸과 다시 고른 두 달이 같은 데이터에서 나온다. 근거와 순위, 다음 기회 문장은 그대로 둔다.
+export function laterWindows(id, chart, months, windows, decision, second) {
+  const name = text => laterLabel(id, text);
+  const edit = laterEditor(id, chart.key + '/windows', editionGod(chart, months[0]));
+  const used = new Set();
+  const adapt = (text, i) => {
+    const tg = editionGod(chart, months[i]);
+    if (laterEditions[id]) return edit(text, groupOf(tg));
+    return laterText(name(text), { key: id, tg, up: windows[i].score >= 60, seed: chart.key + i, used });
+  };
+  decision.pair = decision.pair.map(name);
+  if (decision.comparison) decision.comparison.advice = adapt(decision.comparison.advice, second);
+  decision.split = decision.split.map(text => adapt(text, 0));
+  decision.together = adapt(decision.together, 0);
+  decision.equal = adapt(decision.equal, 0);
+  for (const [i, row] of windows.entries()) {
+    row.task = name(row.task);
+    row.reading = adapt(row.reading, i);
+    if (row.review) {
+      row.review.label = name(row.review.label);
+      row.review.reason = adapt(row.review.reason, i);
+      row.review.action = adapt(row.review.action, i);
+    }
+  }
+}
+
+export function laterEdition(html, id, seed, tg) {
+  const from = Math.max(0, html.indexOf('<body'));
+  const comparison = html.match(/<div class="ed-comparison">[\s\S]*?<\/section>/)?.[0] ?? '';
+  const edit = laterEditor(id, seed, tg, comparison);
+  return html.slice(0, from) + html.slice(from).replace(/<div class="ed-comparison">[\s\S]*?<\/section>|(<[^>]+>)([^<>]*)/g, (all, tag, raw) => {
+    if (!tag || tag.includes('data-reader')) return all;
+    if (tag.includes('data-judgment')) return tag + laterLabel(id, raw);
+    const group = tag.match(/data-group="([0-4])"/);
+    return tag + edit(raw, group ? Number(group[1]) : undefined);
   });
 }

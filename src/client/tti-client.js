@@ -4,7 +4,7 @@ import { myodEnabled } from '../domain/design-experiment.js';
 import { tr } from '../i18n/runtime.js';
 import { ttiMonthCards } from '../site/tti-months.js';
 import { peekSession, load, readingVisit } from './profile.js';
-import { birthYearOf } from './reader-sign.js';
+import { birthYearOf, readerYear } from './reader-sign.js';
 import { focusMonthLink, rememberMonth, returnMonth } from './month-visit.js';
 
 export async function mountTti() {
@@ -19,6 +19,7 @@ export async function mountTti() {
   cycle.dataset.cohortCycle = '';
   text.after(cycle);
   let touched = false;
+  let manual = false;
   let active = 1;
   const flow = document.querySelector('[data-monthly-flow]');
   const controls = document.createElement('div');
@@ -83,12 +84,18 @@ export async function mountTti() {
     text.textContent = cohort ? tr(`${select.value}년생 · 연간 ${cohort.score}점. ${cohort.text}`, `Born ${select.value} · Annual score ${cohort.score}. ${cohort.text}`) : tr("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.", "Choose a birth year to see its reading and monthly scores.");
   }
   select.addEventListener('reader-changed', e => {
+    // 사용자가 직접 고른 출생 연도는 유지하고 자동 선택된 연도만 저장 정보에 맞춘다.
+    const { birth, selected } = e.detail;
+    if (manual && !selected) return;
+    manual = false;
     touched = true;
+    const value = data.cohorts[birth] ? String(birth) : '';
+    if (select.value === value && !selected) return;
     active = 1;
-    select.value = data.cohorts[e.detail] ? String(e.detail) : '';
+    select.value = value;
     update();
   });
-  select.addEventListener('change', () => { touched = true; update(); });
+  select.addEventListener('change', () => { manual = touched = true; update(); });
   function restore() {
     const state = myodEnabled() && returnMonth('zodiac');
     if (!state || !select.options[state.option]) return;
@@ -96,6 +103,7 @@ export async function mountTti() {
     const sameReader = state.visit ? state.visit === readingVisit()
       : !now || !state.option || Number(select.options[state.option].value) === now;
     touched = true;
+    manual = sameReader && Number(select.options[state.option].value) !== now;
     if (sameReader) select.selectedIndex = state.option;
     else select.value = data.cohorts[now] ? String(now) : '';
     active = sameReader ? state.month : 1;
@@ -105,11 +113,13 @@ export async function mountTti() {
   select.addEventListener('restore-zodiac-month', restore);
   restore();
   // 모듈을 불러오는 동안 이미 선택한 값도 반영한다.
-  if (!touched && select.value) { touched = true; update(); }
+  if (!touched && select.value) { manual = touched = true; update(); }
   if (!touched && myodEnabled()) update();
   select.dataset.ready = 'true';
   try {
-    const birth = birthYearOf(peekSession('a') || await load('a'));
+    const person = peekSession('a') || await load('a');
+    if (!person || touched) return;
+    const { birth } = await readerYear(person);
     if (touched || !select.isConnected || !data.cohorts[birth]) return;
     select.value = String(birth);
     update();

@@ -1,5 +1,6 @@
 import { addDays, dow, DOW_K, isoDate } from '../engine/core.js';
 import { day } from '../engine/fortune.js';
+import { publishedDay } from './published-day.js';
 import T from '../content/text.js';
 import { TIMING_DAYS } from './timing-window.js';
 
@@ -20,9 +21,10 @@ export const timingDate = d => `${d.m}월 ${d.d}일 (${DOW_K[dow(d)]})`;
 export function timingDays(chart, start, length = TIMING_DAYS) {
   return Array.from({ length }, (_, i) => {
     const date = addDays(start, i);
-    const { cats } = day(chart, date, 'dated');
-    const areas = Object.fromEntries(cats.map(({ key, score, reading }) => [key, {
-      score, reason: reading.reason, outlook: reading.outlook,
+    const report = day(chart, date, 'dated');
+    const stories = publishedDay(chart, report, 'dated');
+    const areas = Object.fromEntries(report.cats.map(({ key, score }, index) => [key, {
+      score, reason: stories[index].reason, outlook: stories[index].scene,
     }]));
     return { date: isoDate(date), label: timingDate(date), areas };
   });

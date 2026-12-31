@@ -1,5 +1,6 @@
 import { EDITION_EXTRA } from '../domain/fortune-products.js';
 import { editions, editionIds } from '../content/editions.js';
+import { laterLabel } from '../domain/later-voice.js';
 import { editionPlan } from '../domain/editions.js';
 import { isoDate } from '../engine/core.js';
 import { buildChart } from '../engine/chart.js';
@@ -60,6 +61,13 @@ export function questionSamples(p, today) {
     <p class="q-fine">${career ? '운세책의 연간 직장운과 별도로, 이번 절기부터 24개 구간을 봅니다. 점수는 합격이나 승진을 보장하지 않아요.' : 'PDF에는 24개월 풀이와 실전 노트, 준비 일정이 담겨요. 직접 입력은 웹에서만 가능해요.'}</p>`;
 }
 
+// 생일을 입력하기 전에도 실제 책에서 달라지는 질문을 함께 보여 준다.
+export function ageQuestion(id) {
+  const { title } = editions[id];
+  const question = laterLabel(id, title);
+  return question === title ? '' : `<small>만 65세부터는 ‘${esc(question)}’로 풀어 드려요.</small>`;
+}
+
 export function editionOptions() {
   return `<fieldset class="q-extra" data-edition-options>
     <legend>강화판도 함께 볼까요?</legend>
@@ -70,7 +78,7 @@ export function editionOptions() {
       return `<div class="q-extra-row"><label>
         <input type="checkbox" data-edition-extra="${id}" value="${id}"${id === 'career' ? ' data-career-extra' : ''}>
         <img src="/myod/${portrait(id)}.webp" width="42" height="50" alt="">
-        <span><b>${esc(name)}</b><small>${esc(tool)}</small>${basis ? `<small>${esc(basis)}</small>` : ''}</span>
+        <span><b>${esc(name)}</b><small>${esc(tool)}</small>${ageQuestion(id)}${basis ? `<small>${esc(basis)}</small>` : ''}</span>
         <strong>+${EDITION_EXTRA}원</strong></label>
         <a href="${productPath(id,true)}" target="_blank" rel="noopener" aria-label="${esc(name)} 견본 보기 (새 창)">견본 ↗</a></div>`;
     }).join('')}</div>

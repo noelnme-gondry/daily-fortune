@@ -140,7 +140,7 @@ export function monthView(r, today) {
     `Daily scores this month range from ${Math.min(...scores)} to ${Math.max(...scores)}. The lists show four dates from the upper end and three from the lower end. Other dates may have the same score; select a calendar day for its reading.`);
   return periodOverview(r, `<span>${r.label}</span><span class="hz">${hz(r.pillar)}月</span>`) +
     `<section class="box card"><div class="box-head"><h3>${tr("날짜별 기운", "Daily scores")}</h3><span class="legend">${tr("낮음", "Low")} <i style="background:var(--paper)"></i><i style="background:color-mix(in srgb, var(--accent) calc(45 * var(--calendar-tint)), var(--paper))"></i><i style="background:color-mix(in srgb, var(--accent) calc(85 * var(--calendar-tint)), var(--paper))"></i> ${tr("높음", "High")}</span></div><div class="cal">${cells}</div><p class="hint">${range}</p>
-      ${!isEnglish() && r.termDay > 1 ? `<p class="hint">${r.termDay}일에 절기가 바뀝니다. 1~${r.termDay - 1}일은 아직 지난달 기운에 가깝고, 이달 점수는 ${r.termDay}일부터의 기운으로 봤습니다.</p>` : ''}
+      ${!isEnglish() && r.termDay > 1 ? `<p class="hint">${r.termDay}일 ${r.termTime}(한국 시각)에 절기가 바뀝니다. 그 전까지는 지난달 기운에 가깝습니다. 이달 점수는 15일의 월주와 연주를 기준으로 계산했습니다.</p>` : ''}
       <div class="split"><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 높은 날" : "이달 안에서 점수가 높은 날", "Higher-scoring dates this month")}</h4><div class="chips">${dl(r.goodDays)}</div></div><div><h4>${tr(r.upcoming ? "남은 날 중 점수가 낮은 날" : "이달 안에서 점수가 낮은 날", "Lower-scoring dates this month")}</h4><div class="chips">${dl(r.badDays)}</div></div></div></section>` +
     calendarDetail() + catList(r.cats, true, 'reading');
 }

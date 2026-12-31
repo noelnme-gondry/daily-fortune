@@ -112,8 +112,8 @@ for (const [id,person] of profiles.entries()) {
   rows.push({kind:'book',id,text});
   const people=[person,profiles[(id+7)%20]];
   const pair=createFortuneReport({productId:'compatibility',people,privacyConsent:true},start).html.split('id="reading-practice"')[1].split('class="reading-chapter"')[0];
-  const qs=[...pair.matchAll(/<p[^>]*>((?:나|상대) · [^<]+)<\/p>/g)].map(m=>m[1]);
-  assert.equal(qs.length,2);
+  const qs=[...pair.matchAll(/<p[^>]*>((?:나|상대|두 사람) · [^<]+)<\/p>/g)].map(m=>m[1]);
+  assert.equal(qs.length, qs[0]?.startsWith('두 사람 · ') ? 1 : 2);
   questionRows.push(qs.map(q=>q.split(' — ').at(-1)));
   rows.push({kind:'pair',id,text:qs.join(' ')});
 }

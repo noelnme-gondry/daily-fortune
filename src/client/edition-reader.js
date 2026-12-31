@@ -1,15 +1,20 @@
 import { editions } from '../content/editions.js';
+import { laterLabel } from '../domain/later-voice.js';
 import { worksheet, compareMonths, monthNotes, monthDecision } from '../domain/editions.js';
 import { isoDate, todayKST } from '../engine/core.js';
 
 export function mountWorksheet(doc) {
   const root = doc.querySelector('[data-worksheet]');
-  const id = doc.querySelector('[data-edition]')?.dataset.edition;
+  const book = doc.querySelector('[data-edition]');
+  const id = book?.dataset.edition;
   if (!root || !Object.hasOwn(editions, id)) return;
+  const name = text => book.hasAttribute('data-later') ? laterLabel(id, text) : text;
   const spec = editions[id];
   const area = doc.querySelector('[data-windows]');
   if (area) {
     const rows = JSON.parse(area.dataset.windows);
+    const decision = area.dataset.decision && JSON.parse(area.dataset.decision);
+    const comparison = decision?.pair ? { ...spec, pair: decision.pair } : spec;
     const output = doc.querySelector('.ed-comparison');
     const names = rows.map((m, i) => `<option value="${i}">${m.label}</option>`).join('');
     area.innerHTML = `<label>첫 번째 달<select>${names}</select></label><label>두 번째 달<select>${names}</select></label>`;
@@ -25,13 +30,13 @@ export function mountWorksheet(doc) {
         second = rows[b.value];
       const diff = doc.createElement('div');
       diff.className = 'ed-dates';
-      for (const s of compareMonths(spec, first, second)) {
+      for (const s of compareMonths(comparison, first, second)) {
         const el = doc.createElement('div');
         el.textContent = s;
         diff.append(el);
       }
       output.replaceChildren(diff);
-      for (const m of monthNotes(spec, rows, first, second)) {
+      for (const m of monthNotes(comparison, rows, first, second)) {
         const card = doc.createElement('article'),
           title = doc.createElement('b'),
           note = doc.createElement('p');
@@ -49,19 +54,19 @@ export function mountWorksheet(doc) {
         }
         output.append(card);
       }
-      if (area.dataset.decision) {
+      if (decision) {
         const tip = doc.createElement('blockquote');
-        tip.textContent = monthDecision(rows, first, second, JSON.parse(area.dataset.decision));
+        tip.textContent = monthDecision(rows, first, second, decision);
         output.append(tip);
       }
     });
   }
   const kind = spec.offsets ? 'date' : spec.units ? 'number' : 'select';
-  root.innerHTML = `<form><b>${spec.result}</b><p>${spec.guide}</p>
+  root.innerHTML = `<form><b>${name(spec.result)}</b><p>${name(spec.guide)}</p>
     ${spec.fields
       .map(
-        (label, i) => `<label>${label}${spec.units ? ' (' + spec.units[i] + ')' : ''}
-    ${kind === 'select' ? `<select>${spec.cases.map(([title], j) => `<option value="${j}">${title}</option>`).join('')}</select>` : `<input type="${kind}" required ${kind === 'number' ? 'min="0" step="any" inputmode="decimal"' : ''}>`}</label>`,
+        (label, i) => `<label>${name(label)}${spec.units ? ' (' + spec.units[i] + ')' : ''}
+    ${kind === 'select' ? `<select>${spec.cases.map(([title], j) => `<option value="${j}">${name(title)}</option>`).join('')}</select>` : `<input type="${kind}" required ${kind === 'number' ? 'min="0" step="any" inputmode="decimal"' : ''}>`}</label>`,
       )
       .join('')}
     ${kind === 'select' ? '' : '<button type="button">내 조건으로 보기</button>'}<output aria-live="polite"></output></form>`;
@@ -82,7 +87,7 @@ export function mountWorksheet(doc) {
       inputs.map((i) => i.value),
       isoDate(todayKST()),
     );
-    result.textContent = lines?.join('\n') || '입력한 값과 단위를 확인해 주세요.';
+    result.textContent = lines?.map(name).join('\n') || '입력한 값과 단위를 확인해 주세요.';
   };
   root.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();

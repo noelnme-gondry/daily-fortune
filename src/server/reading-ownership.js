@@ -3,6 +3,18 @@ import { bundleExtras, fortuneProduct, hasBook } from '../domain/fortune-product
 import { PurchaseError } from './fortune-report.js';
 import { sha256 } from './nicepay.js';
 
+// 구판 궁합은 '시간 모름'을 선택해도 직전 입력 모드가 남았다. 실제 시각·시진은 바꾸지 않는다.
+export function readingFingerprints(normalized) {
+  const fingerprint = reading => sha256(JSON.stringify(reading));
+  if (normalized.productId !== 'compatibility') return [fingerprint(normalized)];
+  let pairs = [[]];
+  for (const person of normalized.people) {
+    const choices = person.noTime ? [person, { ...person, timeMode: 'branch' }] : [person];
+    pairs = pairs.flatMap(pair => choices.map(choice => [...pair, choice]));
+  }
+  return pairs.map(people => fingerprint({ ...normalized, people }));
+}
+
 // 기존 subject와 book 식별자는 그대로 읽는다. 표시 이름은 동일 생일의 다른 사람을
 // 자동으로 합치지 않기 위한 신호이며 공개 주문과 오류 응답에 내보내지 않는다.
 export function readingScope(normalized, owner, differentPerson = false) {
@@ -41,13 +53,16 @@ function conflict(message, kind, missing = []) {
   throw error;
 }
 
-export function matchingPurchase(orders, scope, config, date) {
+export const awaitingApproval = order => order.tid && ['PENDING', 'REVIEW'].includes(order.status);
+
+export function matchingPurchase(orders, scope, config, date, { includeInFlight = false } = {}) {
   if (!scope) return;
   const requested = [...(scope.book ? ['bundle'] : []), ...Object.keys(scope.editions || {})];
   const owned = new Set();
   let similar = false;
   for (const order of orders) {
-    if (order.status !== 'PAID' || order.mode !== config.mode || order.clientId !== config.clientId) continue;
+    if (order.mode !== config.mode || order.clientId !== config.clientId) continue;
+    if (order.status !== 'PAID' && !(includeInFlight && awaitingApproval(order))) continue;
     const prior = order.scope;
     const same = prior?.subject === scope.subject;
     const book = scope.book && [scope.book, scope.previousBook].some(id => id && (prior?.book === id || order.fingerprint === id));
@@ -60,6 +75,7 @@ export function matchingPurchase(orders, scope, config, date) {
       if (!scope.separate) similar = true;
       continue;
     }
+    if (awaitingApproval(order)) throw new PurchaseError('겹치는 상품의 결제를 확인하고 있어요. 구매 보관함에서 주문 상태를 확인해 주세요.', 409);
     if (matches.length === requested.length) return order;
     matches.forEach(id => owned.add(id));
   }

@@ -40,7 +40,8 @@ export function dayDecision(book, field, used, month, low = false, chart) {
   const days=book.days.filter(d=>d.m===focus.m);
   const candidates=[];
   const ordered=[...days].sort((a,b)=>(low?-1:1)*(b.cats[key]-a.cats[key]) || a.d-b.d);
-  const limit=ordered[low?1:2].cats[key];
+  if (!ordered.length) return null;
+  const limit=ordered[Math.min(low?1:2,ordered.length-1)].cats[key];
   for (const day of ordered) {
     const score=day.cats[key];
     if (low ? score>limit : score<limit) break;
@@ -120,7 +121,8 @@ export function annualRange(book,field) {
   const rows=book.months.map(m=>({m:m.m,score:byKey(m,field.key)}));
   const sorted=rows.sort((a,b)=>b.score-a.score);
   const [a]=sorted,b=sorted.at(-1);
-  if (a.score===b.score) return field.name+'은 열두 달 모두 '+a.score+'점으로 같습니다. 월별 점수만으로 유리한 때를 가리기 어려우니 아래 일별 점수와 실제 일정을 함께 살펴보세요.';
+  if (sorted.length===1) return field.name+'은 '+a.m+'월 '+a.score+'점입니다.';
+  if (a.score===b.score) return field.name+'은 '+(sorted.length===12?'열두 달':'남은 달')+' 모두 '+a.score+'점으로 같습니다. 월별 점수만으로 유리한 때를 가리기 어려우니 아래 일별 점수와 실제 일정을 함께 살펴보세요.';
   return field.name+'은 '+a.m+'월 '+a.score+'점부터 '+b.m+'월 '+b.score+'점까지 '+(a.score-b.score)+'점 차이가 납니다. '+a.m+'월을 놓치면 '+sorted[1].m+'월도 '+sorted[1].score+'점으로 다음 후보에 듭니다.';
 }
 
@@ -133,7 +135,7 @@ export function datedScene(book,field,chart,used,month,low) {
   const score=byKey(m,key);
   if (!month && ((low?score>=60:score<60) || book.months.every(x=>Math.abs(byKey(x,key)-score)<10))) return '';
   const days=book.days.filter(d=>d.m===m.m).sort((a,b)=>a.cats[key]-b.cats[key]);
-  if (days.at(-1).cats[key]-days[0].cats[key]<10) return '';
+  if (days.length<2 || days.at(-1).cats[key]-days[0].cats[key]<10) return '';
   const focus=low ? days.slice(0,2) : days.reverse().slice(0,3);
   for (const day of focus) {
     const value=day.cats[key];

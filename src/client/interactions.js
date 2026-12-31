@@ -85,6 +85,13 @@ export function initInteractions() {
     if (event.target.matches('[data-job-family]')) document.querySelectorAll('[data-job-panel]').forEach((panel) => { panel.hidden = panel.dataset.jobPanel !== event.target.value; });
   });
   const openers = new WeakMap();
+  const trackOpen = (dialog, trigger) => {
+    if (dialog.dataset.zodiacPeriod) {
+      track('zodiac_quick_view', { tool: 'zodiac', entry_point: `zodiac_${dialog.dataset.zodiacPeriod}` });
+    } else if (dialog.matches('.explanation-dialog') && trigger.closest('#result')) {
+      track('reading_detail_open', { tool: trigger.closest('[data-tool]')?.dataset.tool || 'content', detail_type: trigger.closest('.daily-cat') ? 'area_detail' : trigger.closest('.chart-basis') ? 'chart_detail' : 'basis' });
+    }
+  };
   const restoreFocus = opener => {
     const remaining = [...document.querySelectorAll('dialog[open]')];
     if (opener?.isConnected && remaining.every(open => open.contains(opener))) opener.focus({ preventScroll: true });
@@ -118,11 +125,7 @@ export function initInteractions() {
         openers.set(dialog, trigger);
         dialog.showModal();
         if (dialog.matches('.fortune-menu,.print-preview')) dialog.scrollTop = 0;
-        if (dialog.dataset.zodiacPeriod) {
-          track('zodiac_quick_view', { tool: 'zodiac', entry_point: `zodiac_${dialog.dataset.zodiacPeriod}` });
-        } else if (dialog.matches('.explanation-dialog') && trigger.closest('#result')) {
-          track('reading_detail_open', { tool: trigger.closest('[data-tool]')?.dataset.tool || 'content', detail_type: trigger.closest('.daily-cat') ? 'area_detail' : trigger.closest('.chart-basis') ? 'chart_detail' : 'basis' });
-        }
+        trackOpen(dialog, trigger);
       }
     }
     const close = event.target.closest('[data-close-dialog]');
@@ -154,4 +157,9 @@ export function initInteractions() {
     // 외부 코드로 닫힌 경우에도 이미 이동한 초점은 빼앗지 않는다.
     if (document.activeElement === document.body || event.target.contains(document.activeElement)) restoreFocus(opener);
   }, true);
+  // 이 코드가 도착하기 전에 연 창을 이어받고, 기다리던 클릭은 나머지 준비가 끝난 뒤 실행한다.
+  const early = window.takeEarlyClicks?.();
+  if (!early) return;
+  for (const [dialog, trigger] of early.openers) if (dialog.open) { openers.set(dialog, trigger); trackOpen(dialog, trigger); }
+  if (early.pending) Promise.resolve().then(() => { if (early.pending.isConnected) early.pending.click(); });
 }

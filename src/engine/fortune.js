@@ -14,7 +14,7 @@ import {
   fromUTC, DAY_MS, pick, fill, josa, clamp, hash, addDays, dow, daysIn, fmtDate, fmtShort,
   tenGod, stageOf, branchRels, stemHe, stemChung, pillarLabel, brHours,
 } from './core.js';
-import { dayPillar, monthPillar, yearPillar, yearPillarOfDate, lunarText } from './calendar.js';
+import { dayPillar, monthPillar, solarTerms, JEOL, yearPillar, yearPillarOfDate, lunarText } from './calendar.js';
 import { daeunAt } from './chart.js';
 import { readingAction, readingCycle, readingHeadline, dayChangeText, weekRhythm } from '../domain/reading.js';
 import { periodTrace } from '../domain/reading-decision.js';
@@ -398,7 +398,7 @@ function buildReport(c, comb, kind, ctx) {
   else if (kind === 'day') overall.outlook = `${dailyOverview(bandOf(sc.overall))} ${lines.at(-1)}`;
   return {
     kind, key: ctx.key, label: ctx.label,
-    overall,
+    overall, focusKey: focus.key,
     cats, lucky: lucky(c, key),
   };
 }
@@ -575,9 +575,10 @@ export function month(c,y,m,{trace, published=false, today}={}) {
   r.pillar = {...mp}; r.pillarText = tr(`${pillarLabel(mp)}월`, `${pillarLabel(mp)} month`); r.days = days;
   const left = days.length-from>=7 ? days.slice(from) : days;
   r.upcoming = left.length<days.length;
-  // 절기 월주가 바뀌는 날. 그 앞의 며칠은 이달 점수의 기준과 다르다.
-  const first = monthPillar({y,m,d:1});
-  r.termDay = 1+days.findIndex(({date})=>{ const p=monthPillar(date); return p.s!==first.s || p.b!==first.b; });
+  // 월주 표본은 정오 기준이라 오후에 든 절기는 다음 날에야 반영된다.
+  const boundary = solarTerms(y).find(t => t.name === JEOL[m - 1]);
+  r.termDay = boundary?.date.d;
+  r.termTime = boundary?.time;
   const sorted = left.slice().sort((a, b) => b.score - a.score || a.date.d - b.date.d);
   r.goodDays = sorted.slice(0, 4).sort((a, b) => a.date.d - b.date.d);
   r.badDays = sorted.slice(-3).sort((a, b) => a.date.d - b.date.d);

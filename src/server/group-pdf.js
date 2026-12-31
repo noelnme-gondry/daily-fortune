@@ -29,14 +29,18 @@ const printStyle = `
   .chart-body .meta { margin:14px 0; break-inside:avoid; } .download-report .box:has(>.chart-svg) { break-inside:avoid; }
 `;
 
-async function openBrowser() {
-  if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH });
+class MissingPdfFonts extends PurchaseError {}
+
+async function openBrowser(retryFonts) {
+  const custom = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+  if (custom && (!retryFonts || process.platform !== 'linux')) return chromium.launch({ executablePath:custom });
   if (process.platform !== 'linux') return chromium.launch();
   const { default: binary } = await import('@sparticuz/chromium');
-  const executablePath = await binary.executablePath();
+  // Linux에서 지정한 브라우저도 글꼴 로딩 실패로 재시도할 때는 내장 글꼴 설정만 빌린다.
+  const bundled = await binary.executablePath();
   // 배포 서버(Railway)에는 시스템 글꼴이 없다. 글꼴 설정이 비면 Chromium이 웹 글꼴까지 쓰지 못해
   // 글자가 하나도 없는 PDF가 나오므로, 내장 Chromium이 함께 푼 글꼴 설정을 항상 쓰게 한다.
-  return chromium.launch({ args:binary.args, executablePath, env:{ ...process.env, FONTCONFIG_FILE:join(tmpdir(), 'fonts', 'fonts.conf') } });
+  return chromium.launch({ args:custom ? [] : binary.args, executablePath:custom || bundled, env:{ ...process.env, FONTCONFIG_FILE:join(tmpdir(), 'fonts', 'fonts.conf') } });
 }
 
 // Chromium 안에서 멈춘 단계는 스스로 끝나지 않는다(글꼴 대기·PDF 출력에는 시간 제한이 없다).
@@ -54,8 +58,8 @@ function within(promise, ms, stage) {
 }
 
 // 늦게라도 뜬 브라우저는 닫아, 시간 제한에 걸린 실행이 메모리를 붙잡고 남지 않게 한다.
-async function launchBrowser() {
-  const launching = openBrowser();
+async function launchBrowser(retryFonts) {
+  const launching = openBrowser(retryFonts);
   try { return await within(launching, 90000, 'launch'); }
   catch (err) { launching.then(browser => browser.close()).catch(() => {}); throw err; }
 }
@@ -81,7 +85,7 @@ async function fontsReady(page, family = /Gowun/) {
     await document.fonts.ready;
     return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
   }), 30000, 'fonts');
-  if (!loaded.some(name => family.test(name))) throw new PurchaseError('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
+  if (!loaded.some(name => family.test(name))) throw new MissingPdfFonts('PDF 글꼴을 불러오지 못했습니다. 잠시 후 다시 다운로드해 주세요.', 503);
 }
 
 // 고운 글꼴에는 한자가 없다. 한자 범위만 같은 글꼴 이름에 이어 붙여 壬·水 같은 글자가 빈칸으로 나오지 않게 한다.
@@ -175,14 +179,16 @@ async function withPrinter(res, task) {
     return page;
   }
   async function print(render) {
+    let retryFonts = false;
     for (let attempt = 1; ; attempt++) {
       let browser, page;
       try {
-        browser = await launchBrowser();
+        browser = await launchBrowser(retryFonts);
         page = await within(whileConnected(browser, openPage(browser)), 30000, 'page');
         return await whileConnected(browser, render(page));
       } catch (err) {
         if (attempt >= 2) throw err;
+        retryFonts = err instanceof MissingPdfFonts;
       } finally {
         if (browser?.isConnected()) await closeQuietly(page);
         await closeQuietly(browser);

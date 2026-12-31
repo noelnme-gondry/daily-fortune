@@ -1,6 +1,6 @@
 // 강화판 계산: 한 분야를 두 질문으로 나눠 24개의 사주 달과 날짜를 다시 채점한다. 재료는 책과 같은 evalPillar다.
 import { evalPillar, combine, CATS } from '../engine/fortune.js';
-import { dayPillar, monthPillar, yearPillarOfDate, yearPillar, solarTerms, lunarOf } from '../engine/calendar.js';
+import { dayPillar, monthPillar, yearPillarOfDate, yearPillar, solarTerms, lunarOf, JEOL } from '../engine/calendar.js';
 import { addDays, dow } from '../engine/core.js';
 import { daeunAt } from '../engine/chart.js';
 // mix: 일곱 분야 원점수 비중, sig: 그 질문에서만 더 보는 신호
@@ -51,7 +51,7 @@ export const yearParts = (c, y) => {
       ]
     : [[e, 1]];
 };
-export const JEOL = ['소한', '입춘', '경칩', '청명', '입하', '망종', '소서', '입추', '백로', '한로', '입동', '대설'];
+export { JEOL };
 export function sajuMonths(from, n = 24) {
   const all = [from.y - 1, from.y, from.y + 1, from.y + 2, from.y + 3].flatMap((y) =>
     solarTerms(y).filter((t) => JEOL.includes(t.name)),

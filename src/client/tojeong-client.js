@@ -50,6 +50,8 @@ export async function mountTojeong(root) {
   function read() {
     return { name: field('name').value.trim().slice(0, 12), ...syncBirthDate(form, 'tj') };
   }
+  const sameBirth = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d &&
+    a.calendar === b.calendar && !!a.leap === !!b.leap && (a.name || '') === (b.name || '');
   // 해설은 자기 괘 하나만 받는다(vite.config.js의 tojeongData). 같은 괘는 다시 받지 않는다.
   const readings = new Map();
   const reading = (code) => {
@@ -94,6 +96,7 @@ export async function mountTojeong(root) {
     if (!submitted || event.target === persist || event.target === picker) return;
     const draft = read();
     if (Object.keys(draft).every(key => draft[key] === submitted[key])) return;
+    selectedId = picker.value = '';
     invalidate({ recalculating: true });
     status.textContent = storageHint;
     announce(tr('입력이 바뀌었습니다. 위 버튼을 다시 눌러 새 풀이를 확인하세요.', 'Your details changed. Press the button above again to see your new reading.'));
@@ -208,17 +211,30 @@ export async function mountTojeong(root) {
   try { const preference = sessionStorage.getItem('ohaeng:tojeong-save'); if (preference !== null) persist.checked = preference === 'true'; } catch { /* 접근 제한 */ }
   const own = sessionLoad('tojeong') || stored;
   const p = own || sessionLoad('a') || shared;
-  selectedId = own?.profileId || '';
-  async function refreshPeople(change = {}) {
+  selectedId = p?.profileId || '';
+  async function refreshPeople() {
     const revision = tojeongRevision();
     people = await listPeople();
     picker.closest('.profile-picker').hidden = people.length === 0;
     picker.innerHTML = `<option value="">${tr('직접 입력 · 새 사람', 'Enter details · new person')}</option>${people.map(person => `<option value="${esc(person.id)}">${esc(profileLabel(person.profile))} · ${person.profile.y}.${person.profile.m}.${person.profile.d}</option>`).join('')}`;
     picker.value = selectedId;
     if (revision !== tojeongRevision() || deleting) return;
-    if (change.deleted === selectedId && selectedId) { selectedId = ''; sessionSave('tojeong', read()); }
-    const edited = people.find(person => person.id === change.edited && person.id === selectedId);
-    if (edited) await choose({ ...edited.profile, profileId: edited.id });
+    if (!selectedId) return;
+    // 다른 탭에서는 수정된 ID 대신 남은 사람 목록을 알린다. 직접 고쳐 쓰는 중인 초안은 덮어쓰지 않는다.
+    const selected = people.find(person => person.id === selectedId);
+    if (!selected) {
+      selectedId = picker.value = '';
+      const previous = sessionLoad('tojeong');
+      if (previous?.profileId) {
+        const birth = { ...previous };
+        delete birth.profileId;
+        sessionSave('tojeong', birth);
+      }
+      return;
+    }
+    if (!sameBirth(selected.profile, submitted || p)) {
+      await choose({ ...selected.profile, profileId: selected.id });
+    }
   }
   async function choose(profile) {
     if (deleting) return;
@@ -233,7 +249,7 @@ export async function mountTojeong(root) {
     else { selectedId = ''; fill({}); invalidate(); }
   });
   document.addEventListener('profile-selected', event => { choose(event.detail.profile); });
-  document.addEventListener('profiles-changed', event => { refreshPeople(event.detail).catch(() => {}); });
+  document.addEventListener('profiles-changed', () => { refreshPeople().catch(() => {}); });
   try { await refreshPeople(); } catch { /* The calculator works without saved people. */ }
   root.dataset.ready = 'true';
   if (initial !== tojeongRevision() || latest) return;

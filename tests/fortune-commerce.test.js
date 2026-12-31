@@ -17,7 +17,7 @@ import { createSite } from '../src/site/render.js';
 
 const person = { name: '테스트', calendar: 'solar', y: 1990, m: 5, d: 17, gender: 'M', noTime: true, timeMode: 'exact' };
 const input = (productId = 'bundle') => ({ productId, people: productId === 'compatibility' ? [person, { ...person, name: '상대', gender: 'F', y: 1991 }] : [person], targetYear: productId === 'bundle' ? bundleYear(todayKST()) : 2026, privacyConsent: true, purchaseConsent: true, amount: 1 });
-async function fixture(t) {
+async function fixture(t, owner = 'owner-a') {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fortune-commerce-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const config = { enabled: true, mode: 'sandbox', origin: 'https://fortune.example', clientId: 'S2_test_only', secretKey: 'unit-test-key', directory: dir, methods: NICEPAY_PAYMENT_METHODS.map(m => m.id) };
@@ -30,7 +30,7 @@ async function fixture(t) {
     async netCancel() { cancellations++; if (failCancel) throw new Error('timeout'); return {}; },
   };
   const service = createCommerceService({ config, store, gateway });
-  const order = await service.create(input(), 'owner-a');
+  const order = await service.create(input(), owner);
   payments.set('TEST_TID', payment(order));
   const auth = { orderId: order.id, tid: 'TEST_TID', amount: '990', clientId: config.clientId, authToken: 'unit-auth', authResultCode: '0000' };
   auth.signature = sha256(`${auth.authToken}${auth.clientId}${auth.amount}${config.secretKey}`);
@@ -415,4 +415,56 @@ test('강화판을 먼저 사면 나중에 사는 운세책과 미결제 주문�
   // 결제를 시작한 주문의 원고는 그대로 둔다.
   await f.store.put({ ...await f.store.get(f.order.id), tid: 'STARTED', reports: { book: first } });
   assert.equal((await f.service.create(input(), 'owner-a')).reports.book, first);
+});
+
+test('구판 궁합의 두 사람 중 어느 쪽이 시간 모름을 시진으로 저장했어도 결제한 원본을 먼저 연다', async t => {
+  const { service, store } = await fixture(t);
+  const request = input('compatibility'), normalized = normalizeReading(request, todayKST());
+  const pending = await service.create(request, 'pair');
+  for (const mask of [1, 2, 3]) {
+    const people = normalized.people.map((p, i) => mask & (1 << i) ? { ...p, timeMode: 'branch' } : p);
+    const old = { ...pending, id: 'fortune_' + String(mask).padStart(36, '0'), createdAt: pending.createdAt - 1,
+      status: 'PAID', tid: 'OLD-' + mask, fingerprint: sha256(JSON.stringify({ ...normalized, people })), html: '구판' };
+    delete old.pairKeys;
+    await store.put(old);
+    const result = await service.create(request, 'pair');
+    assert.equal(result.id, old.id);
+    assert.equal(result.html, '구판');
+    await assert.rejects(service.payment(pending.id, 'pair'), { status: 409 });
+    await store.put({ ...old, status: 'CANCELLED' });
+  }
+  const known = await service.create({ ...request, people: [{ ...request.people[0], noTime: false, time: '13:30' }, request.people[1]] }, 'pair');
+  assert.notEqual(known.id, pending.id);
+});
+
+test('운세책은 1930년생부터 견본과 주문에 같은 출생 연도 범위를 적용하고 궁합 범위는 유지한다', async t => {
+  const { config, store } = await fixture(t);
+  const app = createCommerceRouter({ config: { ...config, questions: true }, store, gateway: {} });
+  for (const productId of ['bundle', 'bundle_love']) {
+    const body = { ...input(), productId, people: [{ ...person, y: 1929, m: 1, d: 1 }] };
+    for (const path of ['/preview', '/orders']) {
+      const result = await request(app, path, { method: 'POST', body });
+      assert.equal(result.status, 400);
+      assert.match(result.json().message, /1930년/);
+    }
+  }
+  const body = { ...input(), people: [{ ...person, y: 1930, m: 1, d: 1 }] };
+  assert.equal((await request(app, '/preview', { method: 'POST', body })).status, 200);
+  assert.doesNotThrow(() => normalizeReading({ ...input('compatibility'), people: [{ ...person, y: 1929 }, person] }, todayKST()));
+});
+
+test('실제 API: 구매 이력이 바뀌면 결제 준비와 외부 콜백이 모두 재입력을 안내한다', async t => {
+  const token = 'b'.repeat(64), owner = sha256(token), cookie = 'fortune_buyer=' + token;
+  const { config, store, service, order, auth } = await fixture(t, owner);
+  config.questions = true;
+  const app = createCommerceRouter({ config, store, gateway: {}, reportPaymentError: () => {} });
+  const love = await service.create({ ...input('love'), start: isoDate(todayKST()), confirmedAmount: 990 }, owner);
+  await store.put({ ...love, status: 'PAID', tid: 'LOVE' });
+  const payment = await request(app, `/orders/${order.id}/payment`, { method: 'POST', cookie, body: { method: 'card' } });
+  assert.equal(payment.status, 409);
+  assert.equal(payment.json().refreshReading, true);
+  const callback = await request(app, `/nicepay/return?state=${order.state}`, { method: 'POST', external: true, form: true, body: auth });
+  assert.equal(callback.status, 303);
+  assert.equal(callback.headers.location, '/shop/orders/?payment=refresh');
+  assert.equal((await store.get(order.id)).tid, undefined);
 });

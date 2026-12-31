@@ -59,8 +59,11 @@ export function personalSample(root, id, person) {
   const later = lifeStage(chart.birth, today) === 'later';
   const name = text => later && text ? laterLabel(id, text) : text;
   // 만 65세부터는 비교 화면도 책과 같은 항목 이름을 쓰고, 직장·시험을 전제한 조언을 바꾼다.
-  const say = text => later && text ? laterText(name(text), { key: id, up: periods[0].scores[0] >= 60, seed: chart.key }) : text;
-  const summary = name(compared.summary), cause = say(compared.cause), advice = say(compared.advice);
+  // 원인은 유료판의 첫 장과 같은 계산 결과다. 항목 이름만 바꾸고 조언만 생활에 맞게 고친다.
+  const summary = name(compared.summary), cause = name(compared.cause);
+  const advice = later ? laterText(name(compared.advice), {
+    key: id, tg: compared.tg, up: compared.up, seed: chart.key, used: new Set([cause]),
+  }) : compared.advice;
   const spec = editions[id];
   const scope = id === 'career' ? '절기별' : '월별';
   const contents = id === 'career' ? '지원·면접 후보일' : spec.tool;

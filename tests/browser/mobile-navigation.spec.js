@@ -113,3 +113,67 @@ test('데스크톱 메뉴는 기존 위치를 유지하고 모바일 전환 상�
   await expect(page.locator('#result .chart-card')).toBeAttached();
   await expect(page.getByRole('navigation', { name: '다른 운세 보기', includeHidden: true })).toBeHidden();
 });
+
+// main.js가 늦게 와도 먼저 보이는 버튼을 누를 수 있어야 한다.
+async function openBeforeScript(page, path) {
+  let release;
+  const held = new Promise(done => { release = done; });
+  await page.route('**/src/client/main.js*', async route => { await held; await route.continue(); });
+  await page.goto(path, { waitUntil: 'commit' });
+  await page.locator('footer').waitFor({ state: 'attached' });
+  return async () => {
+    release();
+    // 클릭 처리는 모듈이 모두 도착한 뒤 확인한다. 다운로드 시간은 동작 대기에 포함하지 않는다.
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForFunction(() => !('takeEarlyClicks' in window));
+  };
+}
+
+for (const path of ['/shop/', '/en/today/']) {
+  test(`${path} 스크립트가 도착하기 전에도 전체 메뉴를 열고 닫고 화면 밝기를 고른다`, async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await openBeforeScript(page, path);
+    const open = page.locator('button[data-dialog="site-menu"]');
+    const menu = page.locator('#site-menu');
+    await open.click();
+    await expect(menu).toBeVisible();
+    await menu.locator('[data-close-dialog]').click();
+    await expect(menu).toBeHidden();
+    await expect(open).toBeFocused();
+    await open.click();
+    await menu.locator('[data-set-theme=dark]').click();
+    await release();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(menu).toBeVisible();
+    // 넘겨받은 뒤에는 클릭 한 번이 한 번만 처리된다.
+    expect(await page.evaluate(() => 'takeEarlyClicks' in window)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(open).toBeFocused();
+    await open.click();
+    await expect(menu).toBeVisible();
+    await menu.locator('[data-close-dialog]').click();
+    await expect(menu).toBeHidden();
+  });
+}
+
+test('스크립트가 도착하기 전에 누른 저장한 사람은 준비된 뒤 열리고, 다른 곳을 누르면 열리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  test.setTimeout(60000);
+  const people = page.locator('.site-head [data-manage-profiles]:visible').first();
+  const dialog = page.locator('#profile-manager');
+  let release = await openBeforeScript(page, '/today/');
+  await people.click();
+  await expect(dialog).toBeHidden();
+  await release();
+  await expect(dialog).toBeVisible({ timeout: 30000 });
+
+  await page.unroute('**/src/client/main.js*');
+  release = await openBeforeScript(page, '/month/');
+  await people.click();
+  await page.locator('h1').first().click();
+  await release();
+  await expect.poll(() => page.evaluate(() => 'takeEarlyClicks' in window)).toBe(false);
+  await expect(dialog).toBeHidden();
+});
