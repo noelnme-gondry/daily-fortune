@@ -125,12 +125,16 @@ test('KR/EN 월별 비교는 JS 없이 모바일에서 읽고 실제 백과로 �
   } finally { await context.close(); }
 });
 
-test('KR/EN 월별 공개 해설은 직접 계산·재계산·저장 복원 결과와 같다', async ({ page }) => {
+for (const prefix of ['', '/en']) test(`${prefix ? 'EN' : 'KR'} 월별 공개 해설은 직접 계산·재계산·저장 복원 결과와 같다`, async ({ page }) => {
   const currentYear = todayKST().y;
-  for (const prefix of ['', '/en']) for (const y of [...new Set([2026, currentYear])]) {
+  await page.clock.setFixedTime(new Date());
+  for (const y of new Set([2026, currentYear])) {
     const lang = prefix ? 'en' : 'ko', points = prefix ? ' points' : '점';
     const months = withLanguage(lang, () => yearMonths(buildChart({ ...EXAMPLE_INPUT }), y));
     await page.goto(`${prefix}/year/${y}/`);
+    // 무료 모드에서는 올해와 보관 연도 모두 열두 달 해설을 제공한다.
+    await expect(page.locator('#tool')).toHaveAttribute('data-annual-tier', 'full');
+    if (y < currentYear) await expect(page.locator('.archive-note a')).toHaveAttribute('href', `${prefix}/year/${currentYear}/`);
     expect((await events(page)).filter((e) => e[1] === 'calc_result')).toHaveLength(0);
     await page.locator('[data-ga-cta="public_example"]').click();
     await enter(page);
@@ -144,8 +148,7 @@ test('KR/EN 월별 공개 해설은 직접 계산·재계산·저장 복원 결�
         await expect(example.locator('[data-month-best]')).toHaveText(`${m.best.name} ${m.best.score}${points}`);
         await expect(example.locator('[data-month-explanation]')).toHaveText(m.text);
         const result = page.locator('#result .mcard').nth(m.m - 1);
-        if (y === currentYear) await expect(result.locator('p')).toHaveText(m.text);
-        else await expect(result.locator('p')).toHaveCount(0);
+        await expect(result.locator('p')).toHaveText(m.text);
         await expect(result.locator('.chip').first()).toContainText(`${m.best.name} ${m.best.score}`);
       }
     }
@@ -168,7 +171,8 @@ test('자바스크립트 없이 가상 예시와 연간 기능 이동을 읽고 
   await context.route('https://**/*', (route) => route.abort());
   const page = await context.newPage();
   try {
-    for (const path of ['/today/', '/tomorrow/', '/manseryeok/', '/year/2026/']) {
+    const currentYear = todayKST().y;
+    for (const path of ['/today/', '/tomorrow/', '/manseryeok/', `/year/${currentYear}/`]) {
       await page.goto(`http://127.0.0.1:4176${path}`);
       if (['/today/', '/tomorrow/'].includes(path)) {
         await page.getByRole('link', { name: '결과 예시와 읽는 법', exact: true }).click();
@@ -179,7 +183,10 @@ test('자바스크립트 없이 가상 예시와 연간 기능 이동을 읽고 
       await page.getByRole('link', { name: '내 정보로 직접 이용하기' }).click();
       await expect(page).toHaveURL(/#tool$/);
     }
-    await page.locator('section[aria-labelledby="year-guide-title"] a[href="/tojeong/"]').click();
+    const guide = page.locator('section[aria-labelledby="year-guide-title"]');
+    await expect(guide.locator('#year-guide-title')).toContainText(`${currentYear}년`);
+    await guide.locator('a[href="/tojeong/"]').click();
+    await expect(page).toHaveURL(/\/tojeong\/$/);
     await expect(page.getByRole('heading', { name: /토정비결/, level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   } finally { await context.close(); }
