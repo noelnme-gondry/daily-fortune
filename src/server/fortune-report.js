@@ -1,4 +1,5 @@
 import { spokenIn } from '../domain/edition-actions.js';
+import { laterEdition } from '../domain/later-edition.js';
 import { laterHtml } from '../domain/later-voice.js';
 import { lifeStage } from '../domain/life-stage.js';
 import { steadyEdition } from '../content/edition-steady.js';
@@ -79,6 +80,12 @@ export function createFortuneReport(input, today = todayKST()) {
   return renderReading(normalizeReading(input, today), today, input.previewArea);
 }
 
+// 만 65세부터는 강화판도 이 나이의 생활로 바꾼다. 직장·금전·학업은 구직·납품·시험을 전제한 원고라 따로 쓴 풀이를 넣는다.
+function forAge(html, id, chart, today) {
+  if (lifeStage(chart.birth, today) !== 'later') return html;
+  return ['health', 'social'].includes(id) ? laterHtml(html, '비견', id) : laterEdition(html, id, chart.key);
+}
+
 // earlier: 같은 사람이 이미 결제한 책의 원고. 나중에 만드는 책은 거기서 읽은 조언을 다시 싣지 않는다.
 export function renderReading(normalized, today, area, previewOnly = false, earlier = []) {
   return withLanguage('ko', () => {
@@ -107,9 +114,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
         if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0]) };
         const { html, summary, through } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
         const steady = steadyEdition(html, chart.strong);
-        // 건강·대인은 직장을 다루는 책이 아니다. 만 65세부터는 회의·퇴근 같은 장면을 이 나이의 생활로 바꾼다.
-        const elder = ['health', 'social'].includes(product.id) && lifeStage(chart.birth, today) === 'later';
-        return { product, normalized, title, summary, through, reports: { book: elder ? laterHtml(steady, '비견', product.id) : steady } };
+        return { product, normalized, title, summary, through, reports: { book: forAge(steady, product.id, chart, today) } };
       }
       const title = `${name}의 직장운 · 옮길까, 남을까`;
       const book = previewOnly ? null : careerBook(chart, people[0], today, spokenIn(earlier));
@@ -117,7 +122,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
       if (previewOnly) return { product, normalized, title, summary };
       const through = isoDate(book.r.months.at(-1).end);
-      return { product, normalized, title, summary, through, reports: { book: steadyEdition(book.html, chart.strong) } };
+      return { product, normalized, title, summary, through, reports: { book: forAge(steadyEdition(book.html, chart.strong), 'career', chart, today) } };
     }
     if (hasBook(product.id)) {
       const { targetYear, tojeongYear } = normalized;

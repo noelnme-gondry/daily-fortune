@@ -1,6 +1,7 @@
 import { groupOf, hash, josa } from '../engine/core.js';
 import { laterLimits, laterScenes } from '../content/later-life.js';
 import { laterSharpLimits, laterSharpScenes } from '../content/later-life-sharp.js';
+import { laterLabels } from '../content/later-edition-labels.js';
 import { laterDay, laterEffect, laterSpare } from '../content/later-day.js';
 
 const sharp = /겁재|상관|편재|편관|편인/;
@@ -8,8 +9,11 @@ const sharp = /겁재|상관|편재|편관|편인/;
 const words = { 윗사람: '믿는 사람', 선배: '먼저 겪어 본 사람', '새 동료': '새로 만난 사람', 동료: '곁의 사람', '시험 운': '배움의 운', '좋은 평가': '좋은 말', '성과를 정리': '해 온 일을 정리', '성과': '결실', '직장·사회 자리': '바깥 활동 자리' };
 const particles = { 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
 const soften = text => Object.entries(words).reduce((line, [from, to]) =>
-  line.replace(new RegExp('(?<!\\(|예전 )' + from + '([을를이가은는과와](?=[\\s,.]))?', 'g'), (_, p) => p ? josa(to, particles[p]) : to), text)
+  line.replace(new RegExp('(?<![가-힣(]|예전 )' + from + '([을를이가은는과와](?=[\\s,.]))?', 'g'), (_, p) => p ? josa(to, particles[p]) : to), text)
   .replaceAll('믿는 사람과 먼저 겪어 본 사람', '먼저 겪어 본 사람');
+export const laterSoft = soften;
+// 강화판의 제목과 항목 이름. 무료 비교 화면과 책이 같은 이름을 쓴다.
+export const laterLabel = (id, text) => (laterLabels[id] ?? []).reduce((line, [from, to]) => line.replaceAll(from, to), text);
 // 바꿔 말할 수 없는 장면. 문장째 다른 생활의 문장으로 옮긴다.
 const work = /업무|회의|시험|상사|회사|부서|실적|결재|승진|이직|면접|이력서|취업|입사|출근|퇴근|야근|보고서|보고할|보고받|보고하|거래처|고객|납품|견적|프로젝트|인수인계|인계|직책|직급|발표|수험|성적|합격|학교|과제|교재|단원|예제|초안|실무|연봉|월급|급여|팀원|팀의|팀에|소개팅|첫 만남|마감|담당자|문제를 (?:풀|틀)|틀린 문제|풀이 (?:과정|방법|순서)|직장(?!운)|근무|연습 문제|문제에 적용|문제의 조건|더 큰 역할|역할을 제안|시험지|일자리|협업|다음 작업|현장에서|안건/;
 const sentences = text => text.split(/(?<=[.!?])\s+/);

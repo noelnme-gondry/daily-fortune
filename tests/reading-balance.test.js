@@ -10,8 +10,11 @@ import { calendarMonthReading } from '../src/domain/published-reading.js';
 import { classify } from '../src/domain/judgment.js';
 import { adviceTags } from '../src/content/advice-tags.js';
 import { AdviceLedger, spokenIn } from '../src/domain/edition-actions.js';
+import { laterEdition } from '../src/domain/later-edition.js';
+import { laterEditions, laterPlaces, laterSlots } from '../src/content/later-editions.js';
+import { laterLabels } from '../src/content/later-edition-labels.js';
 import { lifeStage } from '../src/domain/life-stage.js';
-import { laterHtml, laterText, workWorded, workWords } from '../src/domain/later-voice.js';
+import { laterLabel, laterHtml, laterText, workWorded, workWords } from '../src/domain/later-voice.js';
 import { laterDay, laterSpare } from '../src/content/later-day.js';
 import { counterGuards, guardFor } from '../src/content/counter-guards.js';
 import { basisText } from '../src/content/book-text.js';
@@ -173,4 +176,38 @@ test('둘째 근거가 다르면 덧붙이는 조언도 다르다', () => {
     assert.ok(all.every(line => /[.]$/.test(line)));
   }
   assert.equal(guardFor('career', null), '');
+});
+
+test('만 65세부터는 강화판의 제목·단계·할 일도 구직·납품·시험을 전제하지 않는다', () => {
+  const ids = ['career', 'money', 'study', 'move'], today = { y: 2027, m: 1, d: 1 };
+  const make = y => createFortuneReport({ productId: 'bundle_' + ids.join('_'), people: [{ ...person, y, time: '14:30', timeMode: 'exact', noTime: false, name: '' }],
+    privacyConsent: true, targetYear: 2027, tojeongYear: 2027, start: '2027-01-01' }, today).reports;
+  const text = html => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, '\n');
+  const words = /이력서|면접|지원서|퇴사|입사|단가|거래처|납품|의뢰|시험|답안|모의|출근|퇴근|통근|undefined/;
+  const older = make(1955), younger = make(1990);
+  for (const id of ids) {
+    assert.doesNotMatch(text(older[id]), words, id);
+    assert.match(text(younger[id]), words, id);
+    // 점수와 날짜, 문서 구조는 그대로 둔다.
+    const tags = html => html.replace(/>[^<]*</g, '><');
+    assert.equal(tags(laterEdition(younger[id], id, 'k')), tags(younger[id]), id);
+    const numbers = html => text(html).match(/\d+점|\d{4}-\d{2}-\d{2}/g);
+    assert.deepEqual(numbers(laterEdition(younger[id], id, 'k')), numbers(younger[id]), id);
+  }
+  // 확률이 아니라는 고지와 계산 기준은 조언으로 바꾸지 않는다.
+  for (const id of ['money', 'study']) assert.match(text(older[id]), /확률은 아니에요/), assert.match(text(older[id]), /등을 반영해요/);
+  assert.match(text(older.career), /날짜 순위는 각 단계의 평일 기준/);
+  assert.match(text(older.career), /보장하지 않습니다/);
+  assert.equal(laterLabel('study', '시험·발표'), '실습·발표');
+});
+
+test('65세 이상 강화판 원고는 문장마다 다르고 직장·시험을 전제하지 않는다', () => {
+  const rows = [laterEditions, laterPlaces, laterSlots].flatMap(bank => Object.values(bank).flat(5)).filter(line => /[.]$/.test(line));
+  assert.ok(rows.length > 280);
+  assert.equal(new Set(rows).size, rows.length);
+  for (const line of rows) {
+    assert.match(line, /(?:세요|니다)[.]$/, line);
+    assert.doesNotMatch(line, /업무|회사|상사|부서|이직|면접|시험|납품|거래처|퇴근|출근|메뉴|골라 보세요|산책/, line);
+  }
+  for (const pairs of Object.values(laterLabels)) for (const [, to] of pairs) assert.doesNotMatch(to, /시험|이직|면접|출근|통근|단가/, to);
 });

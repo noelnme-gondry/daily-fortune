@@ -20,7 +20,7 @@ export const limits = {
   '책 안 같은 문장(1권당)': 1, '절반 넘는 사람에게 같은 해설(문장 수)': 0, '열에 넷 넘는 사람에게 같은 해설(문장 수)': 2, '상품 사이 같은 해설(1인당)': 2,
   '강화판을 먼저 산 뒤 책에 되풀이되는 조언(1인당)': 1,
   '반대 근거가 달라도 같은 하루 조언': 0.05,
-  '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01,
+  '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01, '만 65세부터 직장·시험을 전제한 강화판 문장': 0.002,
 };
 const found = {};
 const share = (hits, n) => n ? hits / n : 0;
@@ -137,7 +137,9 @@ function advice() {
 const workLife = /업무|회의|상사|회사|부서|실적|결재|승진|이직|면접|이력서|취업|출근|퇴근|야근|거래처|고객|납품|견적|직책|직급|성적|과제|예제|근무|윗사람|직장(?!운)/;
 function later() {
   const today = { y: 2027, m: 3, d: 9 }, elders = sampleCharts(200, 63).filter(c => lifeStage(c.birth, today) === 'later').slice(0, 24);
-  let n = 0, hits = 0, lines = 0, worded = 0;
+  let n = 0, hits = 0, lines = 0, worded = 0, editionLines = 0, editionHits = 0;
+  // 이사 강화판의 '견적'과 '열쇠 인계'는 이사에 쓰는 말이다.
+  const examLife = /시험|모의|답안|오답|채점|이력서|면접|지원서|단가|의뢰|거래처/, moving = /견적|열쇠 인계/;
   elders.forEach((c, i) => {
     const texts = publishedDay(c, day(c, today)).map(x => [x.headline, x.reason, x.scene, x.action].join(' '));
     for (const r of [week(c, today, { published: true, today }), month(c, 2027, 3, { published: true, today }), year(c, 2027, 'this', { today })]) {
@@ -146,13 +148,19 @@ function later() {
     }
     n += texts.length; hits += texts.filter(t => workLife.test(t)).length;
     if (i % 4) return;
-    const { reports } = createFortuneReport({ productId: 'bundle', people: [{ ...c.input, name: '', timeMode: 'exact', noTime: false }],
-      privacyConsent: true, targetYear: 2027, tojeongYear: 2027 }, today);
+    const { reports } = createFortuneReport({ productId: 'bundle_career_money_study_love_move_social_health', people: [{ ...c.input, name: '', timeMode: 'exact', noTime: false }],
+      privacyConsent: true, targetYear: 2027, tojeongYear: 2027, start: '2027-03-09' }, today);
+    for (const [id, html] of Object.entries(reports)) if (id !== 'book') {
+      const read = sentencesOf(html);
+      editionLines += read.length;
+      editionHits += read.filter(line => (workLife.test(line) || examLife.test(line)) && !(id === 'move' && moving.test(line))).length;
+    }
     const read = sentencesOf(reports.book);
     lines += read.length; worded += read.filter(line => workLife.test(line)).length;
   });
   found['만 65세부터 직장·시험을 전제한 무료 풀이'] = share(hits, n);
   found['만 65세부터 직장·시험을 전제한 책 문장'] = share(worded, lines);
+  found['만 65세부터 직장·시험을 전제한 강화판 문장'] = share(editionHits, editionLines);
 }
 
 const parts = { fields, dates, books, advice, later };
