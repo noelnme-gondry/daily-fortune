@@ -34,7 +34,14 @@ export async function showReader(selected) {
   button.textContent = '';
   marker?.replaceChildren();
   for (const row of document.querySelectorAll('[data-animal]')) row.classList.remove('my-sign-row');
-  if (!person) return;
+  const picker = document.querySelector('[data-cohort]');
+  const updateYear = birth => picker?.dispatchEvent(new globalThis.CustomEvent('reader-changed', {
+    detail: { birth, selected: !!selected },
+  }));
+  if (!person) {
+    updateYear(null);
+    return;
+  }
   const result = await readerYear(person).catch(() => null);
   if (!result || ticket !== revision) return;
   const { sign, birth } = result;
@@ -53,8 +60,5 @@ export async function showReader(selected) {
     link.append(document.createTextNode(' · ' + name + tr('님의 띠 바로 보기', ' · Read my sign')));
     marker.append(link);
   }
-  const picker = document.querySelector('[data-cohort]');
-  if (picker && (selected || !picker.value)) {
-    picker.dispatchEvent(new globalThis.CustomEvent('reader-changed', {detail:birth}));
-  }
+  updateYear(birth);
 }

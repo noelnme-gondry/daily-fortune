@@ -4,10 +4,10 @@ import { laterHtml } from '../domain/later-voice.js';
 import { lifeStage } from '../domain/life-stage.js';
 import { steadyEdition } from '../content/edition-steady.js';
 import { isEdition } from '../content/editions.js';
-import { bookYearLabel, bundleYear } from '../domain/book-edition.js';
+import { bookBirthError, bookYearLabel, bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { CATS, buildChart, year, yearMonths, lifetime, compat, todayKST, isoDate, josa } from '../engine/index.js';
-import { calculateTojeong } from '../domain/tojeong.js';
+import { calculateTojeong, TOJEONG_RANGE, TojeongInputError } from '../domain/tojeong.js';
 import { yearView } from '../client/views.js';
 import { birthDateError, lunarBirthOptions } from '../domain/birth-input.js';
 import { resolveBirthTime } from '../domain/birth-time.js';
@@ -15,7 +15,7 @@ import { birthTimesFor } from '../engine/chart.js';
 import { careerBook } from './career-book.js';
 import { editionBook, editionSummary } from './edition-book.js';
 import { careerMonths } from '../domain/career-score.js';
-import { editionMonths } from '../domain/editions.js';
+import { editionGod, editionMonths } from '../domain/editions.js';
 import { LABEL } from '../content/career.js';
 import { fortuneProduct, hasBook, bundleExtras } from '../domain/fortune-products.js';
 import { bundleBook, bookExcerpt, previewChapter } from './bundle-book.js';
@@ -63,7 +63,11 @@ export function normalizeReading(input, today) {
   if (!Array.isArray(input.people) || input.people.length !== product.people) throw new PurchaseError('상품에 필요한 출생 정보를 모두 입력해 주세요.');
   const people = input.people.map(p => person(p, product.id === 'tojeong', today));
   const normalized = { productId: product.id, people, targetYear: null };
-  if (hasBook(product.id)) Object.assign(normalized, bookYears(input, today));
+  if (hasBook(product.id)) {
+    const error = bookBirthError(people[0]);
+    if (error) throw new PurchaseError(error);
+    Object.assign(normalized, bookYears(input, today));
+  }
   if (isEdition(product.id) || bundleExtras(product.id).length) normalized.start = isoDate(today);
   if (['annual', 'tojeong'].includes(product.id)) normalized.targetYear = input.targetYear;
   return normalized;
@@ -73,7 +77,16 @@ export function bookYears(input, today) {
   const { targetYear, tojeongYear = targetYear } = input;
   if (targetYear !== bundleYear(today)) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 상품 페이지를 새로 열어 주세요.', 409);
   if (![today.y, today.y + 1].includes(tojeongYear)) throw new PurchaseError('토정비결은 올해 또는 내년을 선택해 주세요.');
+  if (tojeongYear < TOJEONG_RANGE.min || tojeongYear > TOJEONG_RANGE.max) throw new PurchaseError('해당 연도의 토정비결은 아직 지원하지 않습니다.');
   return { targetYear, tojeongYear };
+}
+
+function checkedTojeong(person, year) {
+  try { return calculateTojeong(person, year); }
+  catch (error) {
+    if (error instanceof TojeongInputError) throw new PurchaseError(error.message);
+    throw error;
+  }
 }
 
 export function createFortuneReport(input, today = todayKST()) {
@@ -81,9 +94,9 @@ export function createFortuneReport(input, today = todayKST()) {
 }
 
 // 만 65세부터는 강화판도 이 나이의 생활로 바꾼다. 직장·금전·학업은 구직·납품·시험을 전제한 원고라 따로 쓴 풀이를 넣는다.
-function forAge(html, id, chart, today) {
+function forAge(html, id, chart, today, tg) {
   if (lifeStage(chart.birth, today) !== 'later') return html;
-  return ['health', 'social'].includes(id) ? laterHtml(html, '비견', id) : laterEdition(html, id, chart.key);
+  return ['health', 'social'].includes(id) ? laterHtml(html, tg, id) : laterEdition(html, id, chart.key, tg);
 }
 
 // earlier: 같은 사람이 이미 결제한 책의 원고. 나중에 만드는 책은 거기서 읽은 조언을 다시 싣지 않는다.
@@ -111,10 +124,10 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const name = people[0].name || '나';
       if (product.id !== 'career') {
         const title = `${name}의 ${product.name}`;
-        if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0]) };
-        const { html, summary, through } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
+        if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0], lifeStage(chart.birth, today) === 'later') };
+        const { html, summary, through, tg } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
         const steady = steadyEdition(html, chart.strong);
-        return { product, normalized, title, summary, through, reports: { book: forAge(steady, product.id, chart, today) } };
+        return { product, normalized, title, summary, through, reports: { book: forAge(steady, product.id, chart, today, tg) } };
       }
       const title = `${name}의 직장운 · 옮길까, 남을까`;
       const book = previewOnly ? null : careerBook(chart, people[0], today, spokenIn(earlier));
@@ -122,13 +135,13 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
       if (previewOnly) return { product, normalized, title, summary };
       const through = isoDate(book.r.months.at(-1).end);
-      return { product, normalized, title, summary, through, reports: { book: forAge(steadyEdition(book.html, chart.strong), 'career', chart, today) } };
+      return { product, normalized, title, summary, through, reports: { book: forAge(steadyEdition(book.html, chart.strong), 'career', chart, today, editionGod(chart, now)) } };
     }
     if (hasBook(product.id)) {
       const { targetYear, tojeongYear } = normalized;
       const chart = buildChart(engineInput(people[0]));
       const previewArea = CATS.includes(area) ? area : undefined;
-      const tj = !previewOnly && calculateTojeong(people[0], tojeongYear);
+      const tj = checkedTojeong(people[0], tojeongYear);
       const book = previewOnly
         ? previewChapter(chart, targetYear, previewArea, people[0].name)
         : bundleBook({ previewArea, chart, person: people[0], today, targetYear, spoken: spokenIn(earlier),
@@ -142,7 +155,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
     let title, summary, body, passages;
     if (product.id === 'tojeong') {
       if (![today.y, today.y + 1].includes(targetYear)) throw new PurchaseError('올해 또는 내년을 선택해 주세요.');
-      const r = calculateTojeong(people[0], targetYear), reading = readings[r.code];
+      const r = checkedTojeong(people[0], targetYear), reading = readings[r.code];
       title = `${people[0].name || '나'}의 ${targetYear}년 토정비결`;
       summary = reading.interpretation || reading.chongun.split(/(?<=[.!?])\s+/)[0];
       passages = tojeongPassages(r, reading);

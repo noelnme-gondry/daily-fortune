@@ -3,6 +3,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { setImmediate as yieldToServer } from 'node:timers/promises';
 import { todayKST } from '../engine/core.js';
 import { BUNDLE_MAX_QUANTITY, fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
+import { readingScope } from './reading-ownership.js';
 import { PurchaseError, normalizeReading, renderReading, bookYears } from './fortune-report.js';
 
 // 2명 이상 묶음은 결제 시점에 대상 없이 선택권만 만든다. 풀이는 결제 후 사람을 등록할 때 생성한다.
@@ -36,16 +37,20 @@ export async function buildMemberReports(order, people, today, earlierFor = asyn
   const day = redemptionDay(order, today);
   const members = [];
   for (const [index, person] of people.entries()) {
-    let report;
+    let report, scope;
     try {
       if (typeof person?.name !== 'string' || !person.name.trim() || person.name.trim().length > 12) throw new PurchaseError('이름은 1~12자로 입력해 주세요.');
       const normalized = normalizeReading({ productId: 'bundle', people: [person], targetYear: order.targetYear, tojeongYear: order.tojeongYear, privacyConsent: true }, day);
-      report = renderReading(normalized, day, undefined, false, await earlierFor(normalized));
+      scope = order.owner ? readingScope(normalized, order.owner) : null;
+      report = renderReading(normalized, day, undefined, false, await earlierFor(normalized, scope));
     } catch (error) {
       if (error instanceof PurchaseError) throw new PurchaseError(people.length > 1 ? `${index + 1}번째 사람 · ${error.message}` : error.message, error.status);
       throw error;
     }
-    members.push(withMemberYears({ name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64') }, order));
+    members.push(withMemberYears({
+      name: report.normalized.people[0].name, content: gzipSync(JSON.stringify(report.reports)).toString('base64'),
+      ...(scope ? { namedKey: scope.named } : {}),
+    }, order));
     await yieldToServer();
   }
   return members;

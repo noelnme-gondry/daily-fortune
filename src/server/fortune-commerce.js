@@ -7,7 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createOrderStore } from './file-orders.js';
 import { createFortuneReport, PurchaseError, normalizeReading, renderReading } from './fortune-report.js';
 import { presentStoredReport, REPORT_CSP } from './premium-report.js';
-import { readingScope, withExpiry, matchingPurchase } from './reading-ownership.js';
+import { awaitingApproval, readingFingerprints, readingScope, withExpiry, matchingPurchase } from './reading-ownership.js';
 import { prepareOrder, buildMemberReports, memberReports, withMemberYears } from './group-order.js';
 import { nicepayConfig, createNicepayGateway, sha256, matchesSignature, verifyNicepayPayment } from './nicepay.js';
 import { createPostgresOrderStore } from './postgres-orders.js';
@@ -51,6 +51,15 @@ async function orderList(store, owner) {
 
 const purchaseKeys = (db, owner) => db.purchaseKeys ? db.purchaseKeys(owner) : db.own(owner);
 
+function requestRefresh(message) {
+  const error = new PurchaseError(message, 409);
+  error.refreshReading = true;
+  throw error;
+}
+
+// 앞서 읽은 원고의 주문 번호와 선택권 등록 순번만 대조한다. 재생성을 위해 이름·생년월일을 별도로 저장하지 않는다.
+const adviceKey = earlier => earlier.length ? sha256(JSON.stringify(earlier.map(o => o.memberIndex ? `${o.id}:${o.memberIndex}` : o.id).sort())) : null;
+
 export function createCommerceService({ config, store, gateway, now = Date.now }) {
   const locks = new Map();
   async function lock(key, fn) {
@@ -66,19 +75,79 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     }
   };
   const owned = async (id, owner, db) => { const o = await db.get(id); if (o.owner !== owner) throw new PurchaseError('이 브라우저의 주문이 아닙니다.', 404); return o; };
-  // 같은 출생 정보로 이미 결제한 책의 원고.
-  async function earlierBooks(orders, scope, db) {
-    const earlier = [];
+  const sameShop = o => o.mode === config.mode && o.clientId === config.clientId;
+  // 생일만 같은 다른 사람(별도 구매로 확인한 경우 포함)의 조언은 섞지 않는다.
+  function earlierOrders(orders, scope) {
+    if (!scope?.named) return { history: [] };
+    const history = [];
+    let needsLegacyCheck = false;
     for (const o of orders) {
-      if (o.status !== 'PAID' || o.mode !== config.mode || o.clientId !== config.clientId || o.scope?.subject !== scope.subject) continue;
+      if (o.status !== 'PAID' || !sameShop(o)) continue;
+      if (o.scope?.subject === scope.subject) {
+        if (o.scope.named === scope.named) history.push(o);
+        // 구판은 이름이 달라도 같은 생일의 원고를 참조했다.
+        else needsLegacyCheck = true;
+      }
+      // 선택권은 조언 이력에만 사용한다. 권리 판정용 scope에는 넣지 않는다.
+      for (const member of o.memberKeys ?? []) {
+        if (member.namedKey === scope.named) history.push({ id: o.id, memberIndex: member.index });
+      }
+    }
+    return { history, needsLegacyCheck };
+  }
+  async function earlierBooks(history, db) {
+    const earlier = [];
+    for (const o of history) {
+      if (o.memberIndex) {
+        const reports = memberReports(await db.member(o.id, o.memberIndex));
+        earlier.push(reports.book);
+        continue;
+      }
       const saved = o.reports || !db.purchaseKeys ? o : await db.get(o.id);
       earlier.push(...Object.values(saved?.reports ?? {}).filter(html => typeof html === 'string'));
     }
     return earlier;
   }
-  const sameShop = o => { if (o.mode !== config.mode || o.clientId !== config.clientId) throw new PurchaseError('이 주문의 결제 상점 설정을 확인해야 합니다. 운영자에게 문의해 주세요.', 409); };
+  async function currentReports(order, { history, needsLegacyCheck }, db, build) {
+    if (order.status !== 'PENDING' || order.tid || !order.reports?.book || !order.scope?.named) return order;
+    const adviceHistory = adviceKey(history);
+    const legacy = needsLegacyCheck && !Object.hasOwn(order, 'adviceHistory');
+    if (!legacy && (order.adviceHistory ?? null) === adviceHistory) return order;
+    if (!build) requestRefresh('이전 구매 내역을 반영하려면 상품 페이지에서 같은 출생 정보를 다시 입력해 주세요. 기존 주문의 풀이를 갱신할 수 있어요.');
+    const { reports } = build(await earlierBooks(history, db));
+    const updated = { ...order, reports, adviceHistory };
+    if (db.updatePendingReports) await db.updatePendingReports(order, reports, adviceHistory);
+    else await db.put(updated);
+    return updated;
+  }
+  const requireSameShop = o => { if (!sameShop(o)) throw new PurchaseError('이 주문의 결제 상점 설정을 확인해야 합니다. 운영자에게 문의해 주세요.', 409); };
+  // 결제창을 띄운 뒤에도 다른 주문이 먼저 승인되거나 한국 날짜가 바뀔 수 있다.
+  async function checkPayable(o, db) {
+    requireSameShop(o);
+    const orders = o.credits ? [] : await purchaseKeys(db, o.owner);
+    const time = now();
+    if (isQuestionProduct(o.productId)) {
+      if (!config.questions) throw new PurchaseError('판매 상태가 바뀌었습니다. 상품에서 다시 확인해 주세요.', 409);
+      if (staleQuestion(o, time)) requestRefresh('기준일이 바뀌었습니다. 상품에서 다시 확인해 주세요.');
+    }
+    if (expiredBundle(o, time)) requestRefresh('신년운세 연도가 바뀌었습니다. 새 묶음을 선택해 주세요.');
+    if (retiredAnnual(o, time)) throw new PurchaseError('해당 연도의 상세 운세는 이제 무료입니다.', 409);
+    if (o.status !== 'PENDING' || o.tid || time - o.createdAt >= 86400000) throw new PurchaseError('구매 보관함에서 주문 상태를 확인해 주세요.', 409);
+    const keys = o.pairKeys || [o.fingerprint];
+    const reserved = orders.filter(prior => sameShop(prior) && (prior.status === 'PAID' || awaitingApproval(prior)));
+    const duplicate = reserved.find(prior => keys.includes(prior.fingerprint) || prior.pairKeys?.includes(o.fingerprint));
+    if (duplicate && awaitingApproval(duplicate)) throw new PurchaseError('겹치는 상품의 결제를 확인하고 있어요. 구매 보관함에서 주문 상태를 확인해 주세요.', 409);
+    if (duplicate || matchingPurchase(orders, o.scope, config, isoDate(todayKST(time)), { includeInFlight: true })) {
+      throw new PurchaseError('이미 구매한 풀이입니다. 구매 보관함에서 열어 주세요.', 409);
+    }
+    // 양쪽 모두 구판이면 지문 하나로는 시간 모름의 입력 방식이 달랐는지 알 수 없다.
+    if (o.productId === 'compatibility' && !o.pairKeys && reserved.some(prior => prior.productId === 'compatibility' && !prior.pairKeys)) {
+      requestRefresh('기존 궁합 구매와 대조하려면 상품 페이지에서 두 사람의 출생 정보를 다시 입력해 주세요.');
+    }
+    await currentReports(o, earlierOrders(orders, o.scope), db);
+  }
   async function refresh(o, db) {
-    sameShop(o);
+    requireSameShop(o);
     if (!o.tid) {
       if (o.status === 'PAID' && config.mode === 'live') throw new PurchaseError('결제 승인 정보를 다시 확인해 주세요.', 402);
       return o;
@@ -94,49 +163,48 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       ready();
       if (input.purchaseConsent !== true) throw new PurchaseError('상품과 단건 결제 금액을 확인해 주세요.');
       requireSaleProduct(input, config);
-      const today = todayKST(now());
-      const { normalized, price, build } = prepareOrder(input, today);
-      const date = isoDate(today);
-      if (isQuestionProduct(input.productId) && (input.start !== date || input.confirmedAmount !== price.total)) {
-        throw new PurchaseError('기준일이나 결제 금액이 바뀌었습니다. 새로고침하고 다시 확인해 주세요.', 409);
-      }
-      const credits = price.quantity > 1;
-      const fingerprint = sha256(JSON.stringify(normalized));
-      const scope = !credits ? readingScope(normalized, owner, input.differentPerson === true) : null;
-      const fresh = o => o.status === 'PENDING' && now() - o.createdAt < 24 * 60 * 60 * 1000;
       return lock(`owner:${owner}`, async db => {
+        const createdAt = now(), today = todayKST(createdAt);
+        const { normalized, price, build } = prepareOrder(input, today);
+        const date = isoDate(today);
+        if (isQuestionProduct(input.productId) && (input.start !== date || input.confirmedAmount !== price.total)) {
+          throw new PurchaseError('기준일이나 결제 금액이 바뀌었습니다. 새로고침하고 다시 확인해 주세요.', 409);
+        }
+        const credits = price.quantity > 1;
+        const fingerprints = readingFingerprints(normalized);
+        const scope = !credits ? readingScope(normalized, owner, input.differentPerson === true) : null;
+        const fresh = o => o.status === 'PENDING' && now() - o.createdAt < 24 * 60 * 60 * 1000;
         // 같은 대상의 단건은 결제한 주문도 다시 연다. 선택권은 매번 새로 사므로 아직 결제하지 않은 주문만 이어 쓴다.
         const orders = await purchaseKeys(db, owner);
         if (scope) {
           const owned = matchingPurchase(orders, scope, config, date);
           if (owned) return db.purchaseKeys ? db.get(owned.id) : owned;
         }
-        const existing = orders.find(o => {
-          if (o.fingerprint !== fingerprint || o.mode !== config.mode || o.clientId !== config.clientId) return false;
-          if (credits) return fresh(o) && !o.tid;
-          if (o.status === 'PAID') return true;
-          return fresh(o) && (!scope?.separate || o.scope?.separate);
-        });
-        const state = randomBytes(32).toString('hex');
-        // 잠금 안에서 이미 열 수 있는 주문과 재시도를 먼저 판정한다.
-        // 운세책과 강화판 가운데 무엇을 먼저 샀든 같은 사람이 이미 산 책의 조언을 되풀이하지 않는다.
-        const earlier = scope && existing?.status !== 'PAID' ? await earlierBooks(orders, scope, db) : [];
+        const matching = orders.filter(o => sameShop(o) && fingerprints.includes(o.fingerprint));
+        const paid = !credits && matching.find(o => o.status === 'PAID');
+        if (paid) return db.purchaseKeys ? db.get(paid.id) : paid;
+        const existing = matching.find(o => fresh(o) && (credits ? !o.tid : !scope?.separate || o.scope?.separate));
+        const earlier = earlierOrders(orders, scope);
         if (existing) {
           const saved = db.purchaseKeys ? await db.get(existing.id) : existing;
-          // 결제 전에 다른 책을 먼저 샀다면 저장해 둔 원고를 그 책에 맞춰 다시 쓴다. 결제를 시작한 주문은 그대로 둔다.
-          if (existing.status === 'PAID' || saved.tid || !saved.reports || !earlier.length) return saved;
-          const report = build(earlier);
-          Object.assign(saved, { reports: report.reports, scope: { ...saved.scope, ...withExpiry(scope, report) } });
-          await db.put(saved);
-          return saved;
+          if (saved.productId === 'compatibility' && !saved.pairKeys && !saved.tid) {
+            const updated = { ...saved, pairKeys: fingerprints };
+            if (db.bindPairKeys) await db.bindPairKeys(saved, fingerprints);
+            else await db.put(updated);
+            return updated;
+          }
+          return currentReports(saved, earlier, db, build);
         }
-        const report = build(earlier);
+        const state = randomBytes(32).toString('hex');
+        const report = build(await earlierBooks(earlier.history, db));
         const order = {
           id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear,
           ...(hasBook(report.product.id) ? { tojeongYear: report.normalized.tojeongYear } : {}),
           amount: price.total, title: report.title, ...(scope ? { scope: withExpiry(scope, report) } : {}),
           ...(credits ? { credits: true, quantity: price.quantity } : report.reports ? { reports: report.reports } : { html: report.html }),
-          fingerprint, state, status: 'PENDING', createdAt: now(), mode: config.mode, clientId: config.clientId,
+          ...(scope ? { adviceHistory: adviceKey(earlier.history) } : {}),
+          ...(normalized.productId === 'compatibility' ? { pairKeys: fingerprints } : {}),
+          fingerprint: fingerprints[0], state, status: 'PENDING', createdAt, mode: config.mode, clientId: config.clientId,
           consentVersion: ['2026-12-01', '2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16',
         };
         await db.put(order);
@@ -145,24 +213,24 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     },
     async callback(body, state) {
       ready();
-      return lock(body.orderId, async db => {
-        const o = await db.get(body.orderId);
-        sameShop(o);
+      const { owner } = await store.get(body.orderId);
+      return lock(`owner:${owner}`, async db => {
+        const o = await owned(body.orderId, owner, db);
+        requireSameShop(o);
         if (typeof state !== 'string' || !matchesSignature(sha256(state), sha256(o.state))) throw new PurchaseError('결제 요청을 확인할 수 없습니다.', 403);
         if (body.authResultCode !== '0000') throw new PurchaseError('결제가 완료되지 않았습니다. 구매 보관함에서 다시 시도해 주세요.');
         if (body.clientId !== config.clientId || String(body.amount) !== String(o.amount) || typeof body.authToken !== 'string' || !matchesSignature(body.signature, sha256(`${body.authToken}${body.clientId}${body.amount}${config.secretKey}`))) throw new PurchaseError('결제 인증 정보가 일치하지 않습니다.', 409);
         if (typeof body.tid !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(body.tid) || (o.tid && o.tid !== body.tid)) throw new PurchaseError('결제 거래번호를 확인해 주세요.', 409);
         if (o.status === 'CANCELLED') throw new PurchaseError('취소된 주문입니다. 상품을 다시 선택해 주세요.', 409);
-        if (!o.tid && now() - o.createdAt > 24 * 60 * 60 * 1000) throw new PurchaseError('주문 시간이 지났습니다. 상품을 다시 선택해 주세요.', 409);
-        const resuming = !!o.tid;
-        o.tid = body.tid;
-        await db.put(o); // 승인 전에 거래번호를 보존: 응답 유실·재시작 시 조회로 복구한다.
         let payment;
-        if (resuming) {
+        if (o.tid) {
           // 이미 승인 요청을 보냈을 수 있는 거래는 조회로만 복구하며 재청구하지 않는다.
           payment = await gateway.lookup(o.tid);
           if (!verifyNicepayPayment(payment, o, config)) throw new PurchaseError('결제 승인 여부를 확인해야 합니다. 주문 상태를 확인해 주세요.', 409);
         } else {
+          await checkPayable(o, db);
+          o.tid = body.tid;
+          await db.put(o); // 승인 전에 거래번호를 보존: 응답 유실·재시작 시 조회로 복구한다.
           // Server 승인 모델은 인증 검증 → 승인 순서다. 승인 전에는 조회할 거래가 없을 수 있다.
           try {
             payment = await gateway.approve(o.tid, o.amount);
@@ -196,7 +264,7 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     },
     async get(id, owner, full = false) {
       requireLibrary();
-      return lock(id, async db => {
+      return lock(`owner:${owner}`, async db => {
         const order = await refresh(await owned(id, owner, db), db);
         if (full && order.status !== 'PAID') throw new PurchaseError('결제 승인 후 상세 풀이와 다운로드를 이용할 수 있습니다.', 402);
         if (full) return order;
@@ -212,7 +280,7 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       const people = body.people;
       if (!Array.isArray(people) || !people.length) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');
       if (people.length > BUNDLE_MAX_QUANTITY) throw new PurchaseError(`한 번에 ${BUNDLE_MAX_QUANTITY}명까지 등록할 수 있습니다.`);
-      return lock(id, async db => {
+      return lock(`owner:${owner}`, async db => {
         let o = await owned(id, owner, db);
         if (!o.credits) throw new PurchaseError('사람을 추가로 등록할 수 있는 주문이 아닙니다.', 409);
         if (o.status !== 'PAID') o = await refresh(o, db);
@@ -226,7 +294,7 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         }
         if (people.length > remaining) throw new PurchaseError(`남은 선택권은 ${remaining}개입니다. 명단을 ${remaining}명 이하로 줄여 주세요.`, 409);
         const orders = await purchaseKeys(db, owner);
-        const built = await buildMemberReports(o, people, todayKST(now()), normalized => earlierBooks(orders, readingScope(normalized, owner), db));
+        const built = await buildMemberReports(o, people, todayKST(now()), (_, scope) => earlierBooks(earlierOrders(orders, scope).history, db));
         await db.addMembers(o.id, current.length, built, now());
         return { added: built.map((m, i) => ({ index: current.length + i + 1, name: m.name })), quantity: o.quantity, remaining: remaining - built.length };
       });
@@ -245,13 +313,11 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     async payment(id, owner, method = 'card') {
       ready();
       if (typeof method !== 'string' || !(config.methods || ['card']).includes(method)) throw new PurchaseError('이용할 수 없는 결제수단입니다. 결제수단을 다시 선택해 주세요.');
-      const o = await owned(id, owner, store); sameShop(o);
-      if (isQuestionProduct(o.productId) && (!config.questions || staleQuestion(o, now()))) throw new PurchaseError('판매 상태나 기준일이 바뀌었습니다. 상품에서 다시 확인해 주세요.', 409);
-      if (o.scope && matchingPurchase(await purchaseKeys(store, owner), o.scope, config, isoDate(todayKST(now())))) throw new PurchaseError('이미 구매한 풀이입니다. 구매 보관함에서 열어 주세요.', 409);
-      if (expiredBundle(o, now())) throw new PurchaseError('신년운세 연도가 바뀌었습니다. 새 묶음을 선택해 주세요.', 409);
-      if (retiredAnnual(o, now())) throw new PurchaseError('해당 연도의 상세 운세는 이제 무료입니다.', 409);
-      if (o.status !== 'PENDING' || o.tid || now() - o.createdAt > 24 * 60 * 60 * 1000) throw new PurchaseError('구매 보관함에서 주문 상태를 확인해 주세요.', 409);
-      return { clientId: config.clientId, method, orderId: o.id, amount: o.amount, goodsName: o.members || o.credits ? o.title : productEdition(fortuneProduct(o.productId), o.targetYear).name, returnUrl: `${config.origin}/api/commerce/nicepay/return?state=${o.state}` };
+      return lock(`owner:${owner}`, async db => {
+        const o = await owned(id, owner, db);
+        await checkPayable(o, db);
+        return { clientId: config.clientId, method, orderId: o.id, amount: o.amount, goodsName: o.members || o.credits ? o.title : productEdition(fortuneProduct(o.productId), o.targetYear).name, returnUrl: `${config.origin}/api/commerce/nicepay/return?state=${o.state}` };
+      });
     },
   };
 }
@@ -285,7 +351,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       if (typeof e.resultCode === 'string' && /^[A-Za-z0-9]{4}$/.test(e.resultCode)) event.resultCode = e.resultCode;
       if (Number.isInteger(e.httpStatus)) event.httpStatus = e.httpStatus;
       reportPaymentError(event);
-      res.redirect(303, '/shop/orders/?payment=check');
+      res.redirect(303, e.refreshReading ? '/shop/orders/?payment=refresh' : '/shop/orders/?payment=check');
     }
   });
   // 명단 템플릿은 주문과 무관한 공개 파일이다.
@@ -393,7 +459,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       const html = message.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       return res.status(err.status || 500).type('html').send(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF를 만들지 못했습니다</title><body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 16px;line-height:1.6"><h1 style="font-size:1.3rem">PDF를 만들지 못했습니다</h1><p>${html}</p><p>브라우저의 뒤로 가기로 돌아가 다시 시도하거나 <a href="/shop/orders/">구매 보관함</a>에서 주문을 열어 주세요.</p></body></html>`);
     }
-    res.status(err.status || 500).json({ message, ...(err instanceof PurchaseError && err.ownership ? { ownership: err.ownership } : {}) });
+    res.status(err.status || 500).json({ message, ...(err instanceof PurchaseError && err.refreshReading ? { refreshReading: true } : {}), ...(err instanceof PurchaseError && err.ownership ? { ownership: err.ownership } : {}) });
   });
   return router;
 }

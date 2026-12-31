@@ -1,4 +1,4 @@
-import { bundleYear, tojeongBookYears } from '../../domain/book-edition.js';
+import { BOOK_BIRTH_HINT, bundleYear, tojeongBookYears } from '../../domain/book-edition.js';
 import { bookPromotion } from '../book-promotion.js';
 import { BUNDLE_DISCOUNT_FROM, BUNDLE_DISCOUNT_PERCENT, BUNDLE_MAX_QUANTITY, FORTUNE_PRODUCTS, EDITION_EXTRA, fortuneProduct, productEdition } from '../../domain/fortune-products.js';
 import { personFields } from '../birth-form.js';
@@ -96,6 +96,7 @@ export function productPage(id, ctx, year) {
   const privacyLink = '<a href="/privacy/#fortune-purchase" data-dialog="purchase-privacy" aria-controls="purchase-privacy" aria-haspopup="dialog">개인정보 처리 안내</a>';
   const bulkCheckout = bundle ? `<div class="bundle-checkout" data-bundle-checkout hidden>
     <p data-bundle-credits-note>결제하면 선택권이 생겨요. 한 사람을 등록할 때마다 선택권이 1개씩 줄어듭니다.</p>
+    <p class="hint">${esc(BOOK_BIRTH_HINT)}</p>
     <ul class="bundle-checkout-steps"><li>한 사람씩 출생 정보를 입력하면 바로 그 사람의 운세책이 열려요.</li><li>엑셀 명단 템플릿을 채워 올리면 사람마다 PDF를 만들어 한 번에 내려받아요.</li></ul>
     <div class="field purchase-method"><label for="bundle-method">결제수단</label><select class="input" id="bundle-method" disabled></select></div>
     <p class="hint">결제에 동의하면 주문을 보관합니다. 출생 정보는 결제 후 사람을 등록할 때 서버에서 처리합니다. 사용하지 않은 선택권은 구매 보관함에 남아 있습니다. ${privacyLink}</p>

@@ -191,25 +191,28 @@ function outlook(conclusion, context, published) {
     return a===b?label(a):label(a)+'부터 '+label(b)+'까지';
   };
   if (context.manuscript?.scope && ['love','health'].includes(context.decision.domain)) {
+    const remaining = scores.slice(from);
+    if (!remaining.length) return short;
+    const minimum = Math.min(...remaining), maximum = Math.max(...remaining);
     const days=limit=>scores.flatMap((x,i)=>i>=from && limit(x)?['월화수목금토일'[i]+'요일']:[]);
     const quiet=days(x=>x<45);
     const open=days(x=>x>=60);
     if (quiet.length===1 && open.length && main[1]<0) {
-      return base+'인데 '+quiet[0]+'엔 여유가 적고 '+days(x=>x===Math.max(...scores)).join('·')+'엔 한결 여유가 있어.';
+      return base+'인데 '+quiet[0]+'엔 여유가 적고 '+days(x=>x===maximum).join('·')+'엔 한결 여유가 있어.';
     }
     if (quiet.length && quiet.length<=3) return base+'인데 '+quiet.join('·')+'엔 평소보다 여유를 둬.';
     if (main[1]<0 && context.peak) {
       const peak=context.peak.split('·');
       const overlap=peak.filter(t=>open.includes(t));
-      if (overlap.length && Math.min(...scores)<60 && context.manuscript.scope==='space') {
-        const rest=days(x=>x===Math.min(...scores)).join('·');
+      if (overlap.length && minimum<60 && context.manuscript.scope==='space') {
+        const rest=days(x=>x===minimum).join('·');
         return base+'인데 '+rest+'은 물론 흐름이 좋은 '+overlap.join('·')+'에도 마음이 지치면 쉬어 가.';
       }
       if (overlap.length) return base+'인데 '+overlap.join('·')+'은 전체 흐름이 좋아도 이 점은 조심해.';
     }
     if (main[1]>0 && open.length && open.length<=3) return base+'인데 '+open.join('·')+'에 특히 여유가 있어.';
-    const top=days(x=>x===Math.max(...scores)).join('·');
-    const bottom=days(x=>x===Math.min(...scores)).join('·');
+    const top=days(x=>x===maximum).join('·');
+    const bottom=days(x=>x===minimum).join('·');
     if (quiet.length>=4) return base+'라 '+bottom+'엔 특히 무리하지 않는 게 좋아.';
     if (main[1]<0 || !open.length) return base+'인데 '+bottom+'엔 한층 더 신경 써 봐.';
     const run=windows(x=>x>=60);

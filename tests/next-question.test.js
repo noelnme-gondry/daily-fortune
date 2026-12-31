@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addDays, dow, isoDate, todayKST } from '../src/engine/core.js';
+import { addDays, dow, isoDate, parseISO, todayKST } from '../src/engine/core.js';
 import { buildChart } from '../src/engine/chart.js';
 import { day, CATS } from '../src/engine/fortune.js';
 import { editions, editionIds, otherEditions } from '../src/content/editions.js';
@@ -11,6 +11,7 @@ import { editionPlan, worksheet, monthNotes } from '../src/domain/editions.js';
 import { yearMonths } from '../src/engine/fortune.js';
 import { careerBook, laterMoveSummary } from '../src/server/career-book.js';
 import { timingDays, topDates, compareDates } from '../src/domain/timing.js';
+import { publishedDay } from '../src/domain/published-day.js';
 import { comparisonThrough } from '../src/domain/timing-window.js';
 import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
 import { nicepayConfig, sha256 } from '../src/server/nicepay.js';
@@ -68,6 +69,20 @@ test('두 날은 저장일과 이른 날짜를 모두 포함해 30일 이내에�
   assert.equal(comparisonThrough('2027-01-31','2027-02-01','2027-03-01'), '2027-03-01');
   for (const d of ['2027-03-02','2027-02-29','2027-02-01','']) {
     assert.equal(comparisonThrough('2027-01-31','2027-02-01',d), null);
+  }
+});
+
+test('날짜 비교의 장면과 이유는 선택일의 나이를 반영한 일간 발행본과 같다', () => {
+  const start = { y: 2026, m: 12, d: 31 };
+  const chart = buildChart({ ...person, y: 1950, m: 3, d: 14, gender: 'F', time: null });
+  const picks = topDates(timingDays(chart, start), 'study');
+  for (const pick of picks) {
+    const date = parseISO(pick.date);
+    const report = day(chart, date, 'dated');
+    const story = publishedDay(chart, report, 'dated')[CATS.indexOf('study')];
+    assert.equal(pick.areas.study.reason, story.reason);
+    assert.equal(pick.areas.study.outlook, story.scene);
+    assert.doesNotMatch(pick.areas.study.reason, /시험 운도 따릅니다/);
   }
 });
 
@@ -309,7 +324,7 @@ test('운세책 연도 보관 · 단권과 추가판의 토정비결 연도는 �
   assert.ok(!('tojeongYear' in await service.get(single.id,owner)));
 });
 
-async function fixture(t) {
+async function fixture(t, initial = '2026-12-26T12:00:00+09:00') {
   const dir = await mkdtemp(join(tmpdir(), 'fortune-questions-'));
   const store = createOrderStore(dir);
   const config = {
@@ -321,14 +336,15 @@ async function fixture(t) {
     secretKey: 'test-only',
   };
   const owner = sha256('a'.repeat(64));
-  let now = Date.parse('2026-12-26T12:00:00+09:00');
+  let now = Date.parse(initial);
   const payments = new Map();
   const gateway = {
     lookup: async (tid) => payments.get(tid),
     approve: async (tid) => payments.get(tid),
   };
   const service = createCommerceService({ store, config, gateway, now: () => now });
-  async function approve(order) {
+  const second = createCommerceService({ store: createOrderStore(dir), config, gateway, now: () => now });
+  async function approve(order, server = service) {
     const tid = 'T' + payments.size,
       amount = order.amount,
       ediDate = 'test-date';
@@ -342,7 +358,7 @@ async function fixture(t) {
       orderId: order.id,
       signature: sha256(tid + amount + ediDate + config.secretKey),
     });
-    await service.callback(
+    await server.callback(
       {
         orderId: order.id,
         authToken: 'test',
@@ -363,6 +379,7 @@ async function fixture(t) {
     owner,
     gateway,
     approve,
+    second,
     advance(days) {
       now += days * 86400000;
       return todayKST(now);
@@ -507,4 +524,78 @@ test('판매 중단에서도 승인 확인 정보가 없거나 검증에 실패�
   config.canRead = true;
   gateway.lookup = async () => ({});
   await assert.rejects(service.get(paid.id,owner,true),{status:409});
+});
+
+test('독립된 두 서버에서 이미 열린 단품과 묶음 결제창을 동시에 승인해도 겹치는 권리는 한 번만 청구한다', async t => {
+  const { service, second, owner, approve, gateway, store } = await fixture(t);
+  const single = await service.create(input('love', 990), owner);
+  const pack = await second.create(input('bundle_love', 1490), owner);
+  await service.payment(single.id, owner);
+  await second.payment(pack.id, owner);
+  let charges = 0;
+  const pay = gateway.approve;
+  gateway.approve = tid => { charges++; return pay(tid); };
+  const attempts = await Promise.allSettled([approve(single), approve(pack, second)]);
+  assert.equal(charges, 1);
+  assert.deepEqual(attempts.filter(a => a.status === 'rejected').map(a => a.reason.status), [409]);
+  const orders = await store.own(owner);
+  assert.equal(orders.filter(o => o.status === 'PAID').length, 1);
+  assert.equal(orders.filter(o => o.tid).length, 1);
+});
+
+test('승인 응답이 불확실할 때도 같은 권리는 다시 청구하지 않고 거래 조회를 기다린다', async t => {
+  const { service, owner, approve, store } = await fixture(t);
+  const single = await service.create(input('study', 990), owner);
+  const pack = await service.create(input('bundle_study', 1490), owner);
+  for (const status of ['PENDING', 'REVIEW']) {
+    await store.put({ ...single, status, tid: 'FIRST' });
+    await assert.rejects(service.payment(pack.id, owner), { status: 409 });
+    await assert.rejects(approve(pack), { status: 409 });
+    assert.ok(!(await store.get(pack.id)).tid);
+  }
+  await store.put({ ...single, status: 'CANCELLED', tid: 'FIRST' });
+  await approve(pack);
+  assert.equal((await store.get(pack.id)).status, 'PAID');
+});
+
+test('한국 자정을 넘긴 강화판은 결제창을 먼저 열었어도 승인을 중단하고 기존 거래는 조회로 복구한다', async t => {
+  const { service, owner, store, approve, gateway, advance } = await fixture(t, '2026-12-31T23:59:55+09:00');
+  const today = { y: 2026, m: 12, d: 31 };
+  const original = await service.create(input('money', 990, today), owner);
+  const started = await service.create(input('study', 990, today), owner);
+  await service.payment(original.id, owner);
+  await store.put({ ...started, tid: 'T1' });
+  advance(6 / 86400);
+  let charges = 0;
+  gateway.approve = () => { charges++; };
+  await assert.rejects(service.payment(original.id, owner), { status: 409, refreshReading: true });
+  await assert.rejects(approve(original), { status: 409, refreshReading: true });
+  assert.ok(!(await store.get(original.id)).tid);
+  await approve(started);
+  assert.equal((await store.get(started.id)).status, 'PAID');
+  assert.equal(charges, 0);
+});
+
+test('출생 정보가 같아도 다른 사람으로 확인했다면 먼저 산 사람의 조언으로 원고를 바꾸지 않는다', async t => {
+  const { service, owner, approve, store } = await fixture(t, '2026-12-31T12:00:00+09:00');
+  const today = { y: 2026, m: 12, d: 31 };
+  const a = { ...person, y: 1990, m: 5, d: 17, name: '가' };
+  const b = { ...a, name: '나' };
+  const first = await service.create({ ...input('love', 990, today), people: [a] }, owner);
+  await approve(first);
+  const next = { ...input('bundle_love', 1490, today), people: [b] };
+  await assert.rejects(service.create(next, owner), e => e.ownership?.kind === 'similar');
+  const separate = await service.create({ ...next, differentPerson: true }, owner);
+  const fresh = await service.create(next, 'other-browser');
+  assert.deepEqual(separate.reports, fresh.reports);
+  assert.equal(separate.adviceHistory, fresh.adviceHistory);
+  assert.equal((await service.payment(separate.id, owner)).amount, 1490);
+  const legacy = { ...separate, reports: { book: '구판' } };
+  delete legacy.adviceHistory;
+  await store.put(legacy);
+  await assert.rejects(service.payment(legacy.id, owner), { status: 409, refreshReading: true });
+  const restored = await service.create({ ...next, differentPerson: true }, owner);
+  assert.equal(restored.id, separate.id);
+  assert.deepEqual(restored.reports, fresh.reports);
+  assert.equal((await service.payment(restored.id, owner)).amount, 1490);
 });

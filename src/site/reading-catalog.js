@@ -2,7 +2,7 @@ import { editionIds, isEdition } from '../content/editions.js';
 import { bundleId, fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { publicSamplePassages, sampleBirths } from './product-samples.js';
-import { editionSheets, editionSampleLabel } from './questions.js';
+import { ageQuestion, editionSheets, editionSampleLabel } from './questions.js';
 import { productPath } from './product-path.js';
 import { uiIcon } from './icons.js';
 import { esc } from './util.js';
@@ -13,7 +13,7 @@ function excerpt(id, today) {
   if (isEdition(id)) {
     const [flow, note] = editionSheets(id, today);
     return `<small>${editionSampleLabel}</small><section class="print-flow">${flow[1]}</section>
-      ${note[1]}`;
+      ${note[1]}${ageQuestion(id)}`;
   }
   const product = id === 'bundle' ? 'annual' : id;
   const passage = publicSamplePassages(product, today)[0];

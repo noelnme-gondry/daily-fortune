@@ -58,7 +58,7 @@ export function lifeCycles(c, today) {
 }
 
 // 내년 운세: 한 해 점수와 분야별 첫 문장, 열두 달
-export function yearBook(c, y) {
+export function yearBook(c, y, today) {
   const r = year(c, y);
   const yp = yearPillar(y);
   const tgS = tenGod(c.dm, yp.s), tgB = tenGod(c.dm, BR_MAIN[yp.b]);
@@ -70,11 +70,16 @@ export function yearBook(c, y) {
     roleB: roleOf(c, BR_EL[m.pillar.b]),
   }));
   const days = yearDays(c, y);
-  const ranked = [...months].sort((a, b) => b.score - a.score || a.m - b.m);
+  // 열두 달 점수는 보존하고, 권하는 달만 구매일이 속한 달부터 고른다.
+  const from = today?.y === y ? today : { y, m: 1, d: 1 };
+  const ranked = months.filter(m => m.m >= from.m).sort((a, b) => b.score - a.score || a.m - b.m);
+  const ordered = list => list.map(m => m.m).sort((a, b) => a - b);
+  const bestMonths = ordered(ranked.filter(m => m.score >= 60).slice(0, 3));
+  const lowMonths = ordered(ranked.filter(m => m.score < 60).slice(-2));
   return {
     y, weak: !c.strong, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
     overall: r.overall.score, headline: r.overall.headline, outlook: r.overall.outlook, daeun: r.daeun,
     cats: r.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
-    palace, months, days, bestMonths: ranked.slice(0, 3).map(m => m.m).sort((a, b) => a - b), lowMonths: ranked.slice(-2).map(m => m.m).sort((a, b) => a - b),
+    palace, months, days, from, bestMonths, lowMonths,
   };
 }

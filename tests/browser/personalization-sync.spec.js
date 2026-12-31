@@ -1,0 +1,181 @@
+import { test, expect } from '@playwright/test';
+import { createSite } from '../../src/site/render.js';
+import { POPUP_KEYS } from '../../src/domain/book-popup.js';
+
+// 여러 페이지를 새로 불러오거나 두 탭의 저장소 동기화를 확인한다.
+test.describe.configure({ timeout: 120000 });
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const first = { name: '가람', y: 1992, m: 6, d: 20, gender: 'M', calendar: 'solar', noTime: true };
+const second = { ...first, name: '나래', y: 1950, m: 3, d: 14, gender: 'F' };
+const ready = page => expect(page.locator('#tool')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
+const checkout = page => expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
+
+async function prepare({ page, context, baseURL }, { paid = true, date = '2026-12-29', profile = first } = {}) {
+  const now = Date.parse(date + 'T03:00:00Z');
+  await page.clock.setFixedTime(new Date(now));
+  const flags = { FORTUNE_QUESTION_PRODUCTS: paid ? '1' : '0', FORTUNE_PAID_READINGS: paid ? '1' : '0', ADSENSE_CLIENT: 'off' };
+  const previous = { ...process.env };
+  let site;
+  try {
+    Object.assign(process.env, flags);
+    site = createSite({ site: baseURL, now, assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } });
+  } finally {
+    for (const key of Object.keys(flags)) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+  await context.route('https://**/*', route => route.abort());
+  await context.route('**/api/commerce/**', route => route.abort());
+  await context.route('**/api/commerce/config', route => route.fulfill({ json: { enabled: true, methods: ['card'] } }));
+  await context.route(url => url.origin === baseURL && url.pathname.endsWith('/'), route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ contentType: 'text/html', body: path === '/about/' ? '<!doctype html><title>setup</title>' : site.render(path) });
+  });
+  await page.goto('/about/');
+  return page.evaluate(async ({ profile, popup }) => {
+    localStorage.setItem(popup, 'control');
+    const m = await import('/src/client/profile.js');
+    const saved = await m.save('a', profile);
+    await m.consumeProfileGuide();
+    sessionStorage.setItem('ohaeng:save-device', 'false');
+    return saved.profileId;
+  }, { profile, popup: POPUP_KEYS.group });
+}
+
+test('다른 사람 즉시 선택은 이 탭에만 적용되고 기간 이동과 주문서에서도 유지된다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL });
+  const id = await page.evaluate(async p => (await (await import('/src/client/profile.js')).savePerson(p)).id, second);
+  await page.goto('/today/');
+  await ready(page);
+  await page.locator('.applied-profile [data-manage-profiles]').click();
+  await page.locator('[data-use-person="' + id + '"]').click();
+  const applied = page.locator('.applied-profile p');
+  await expect(applied).toContainText(second.name);
+  await page.locator('.seven-picks a[href="#reading-study"]').click();
+  await page.locator('#reading-study [data-question-link="study"]').click();
+  await checkout(page);
+  await expect(page.locator('#a-y')).toHaveValue('1950');
+  for (const path of ['/week/', '/month/']) {
+    await page.goto(path);
+    await ready(page);
+    await expect(applied).toContainText(second.name);
+  }
+  await page.reload();
+  await ready(page);
+  await expect(applied).toContainText(second.name);
+  await expect(page.locator('#save-device')).not.toBeChecked();
+  expect(await page.evaluate(async () => (await (await import('/src/client/profile.js')).load('a')).name)).toBe(first.name);
+});
+
+test('주문 요청 중 다른 탭에서 모두 삭제하면 실패한 주문의 대상과 동의는 다시 쓰지 않는다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL });
+  const other = await context.newPage();
+  await other.goto('/about/');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const requests = [];
+  await page.route('**/api/commerce/orders', async route => {
+    requests.push(route.request().postDataJSON());
+    await held;
+    return route.fulfill({ status: 503, json: { message: '이전 요청' } });
+  });
+  await page.goto('/shop/bundle/');
+  await checkout(page);
+  const submit = page.locator('[data-purchase-submit]'), pay = page.locator('[data-purchase-pay]');
+  await submit.click();
+  await pay.click();
+  try {
+    await expect.poll(() => requests.length).toBe(1);
+    await other.evaluate(async () => (await import('/src/client/profile.js')).removeSaved());
+    await expect(page.locator('[data-purchase-review]')).toBeHidden();
+    await expect(page.locator('[data-purchase-details]')).toBeEmpty();
+    await expect(page.locator('#a-name')).toHaveValue('');
+  } finally { release(); }
+  await expect(submit).toBeEnabled();
+  await expect(pay).toBeDisabled();
+  await pay.dispatchEvent('click');
+  await submit.click();
+  await expect(page.locator('#a-y')).toHaveAttribute('aria-invalid', 'true');
+  expect(requests).toHaveLength(1);
+});
+
+test('토정비결과 자동 선택된 띠 출생 연도는 다른 탭에서 수정한 생일을 따른다', async ({ page, context, baseURL }) => {
+  const id = await prepare({ page, context, baseURL }, { paid: false });
+  const tj = await context.newPage(), zodiac = await context.newPage();
+  await tj.goto('/tojeong/2027/');
+  await tj.locator('#tj-saved-person').selectOption(id);
+  await expect(tj.locator('.tojeong-code')).toHaveText('731');
+  await zodiac.goto('/tti/2027/monkey/');
+  const cohort = zodiac.locator('[data-cohort]');
+  await expect(cohort).toHaveValue('1992');
+  const revise = y => page.evaluate(async ({ id, profile }) => {
+    await (await import('/src/client/profile.js')).savePerson(profile, id);
+  }, { id, profile: { ...first, y } });
+  await revise(1993);
+  await expect(tj.locator('#tj-saved-person option:checked')).toContainText('1993');
+  await expect(tj.locator('#tj-y')).toHaveValue('1993');
+  await expect(tj.locator('.tojeong-code')).toHaveText('632');
+  expect(await tj.evaluate(() => JSON.parse(sessionStorage.getItem('ohaeng:tojeong')).y)).toBe(1993);
+  await expect(zodiac.locator('[data-active-reader]')).toContainText('닭띠');
+  await expect(cohort).toHaveValue('');
+  await cohort.selectOption('1980');
+  await revise(1992);
+  await expect(zodiac.locator('[data-active-reader]')).toContainText('원숭이띠');
+  await expect(cohort).toHaveValue('1980');
+});
+
+test('주간·월간 상세에 선택일의 연령 풀이를 적용하고 과거 날짜를 오늘로 부르지 않는다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL }, { profile: second });
+  for (const path of ['/week/', '/month/']) {
+    await page.goto(path);
+    await ready(page);
+    await page.locator('[data-reading-date="2026-12-29"]').click();
+    const detail = page.locator('#calendar-day-detail');
+    await expect(detail.locator('[data-life-stage]')).toHaveCount(2);
+    await expect(detail.locator('.report-head')).not.toContainText('공부와 시험');
+    await page.locator('[data-reading-date="2026-12-28"]').click();
+    await expect(detail.locator('[data-overall-basis]')).not.toContainText('오늘은');
+  }
+});
+
+for (const paid of [false, true]) test('월별 리더는 안내와 판매 설정에 맞게 표시한다 · ' + (paid ? '판매' : '무료'), async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL }, { paid, date: '2027-01-15' });
+  await page.goto('/year/2027/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-annual-tier', paid ? 'locked' : 'full');
+  const reader = page.locator('.personal-edition');
+  await expect(reader).toContainText('월운 65%와 세운 35%');
+  await reader.locator('[data-month][aria-pressed=false]').first().click();
+  await expect(reader.locator('.month-lock')).toHaveCount(paid ? 1 : 0);
+});
+
+test('1930년 이전 생일은 운세책 확인 단계 전에 거부하고 선택권의 범위를 결제 전에 알린다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL }, { profile: { ...first, y: 1929 } });
+  await page.goto('/shop/bundle/');
+  await checkout(page);
+  await page.locator('[data-purchase-submit]').click();
+  await expect(page.locator('#a-y')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('[data-purchase-error]')).toContainText('1930');
+  await expect(page.locator('[data-purchase-review]')).toBeHidden();
+  await page.locator('#purchase-quantity').evaluate(el => { el.value = '2'; el.dispatchEvent(new window.Event('input', { bubbles:true })); });
+  await expect(page.locator('[data-bundle-checkout]')).toContainText('1930');
+});
+
+test('결제 재개 시 풀이 갱신이 필요하면 대상 입력으로 연결하고 복귀 안내도 표시한다', async ({ page, context, baseURL }) => {
+  await prepare({ page, context, baseURL });
+  const order = { id: 'test-study', title: '학업운', productId: 'study', amount: 990, status: 'PENDING', canPay: true };
+  await page.addInitScript(() => { window.AUTHNICE = {}; });
+  await page.route('**/api/commerce/orders', route => route.fulfill({ json: [order] }));
+  await page.route('**/api/commerce/orders/test-study', route => route.fulfill({ json: order }));
+  await page.route('**/api/commerce/orders/test-study/payment', route => route.fulfill({
+    status: 409, json: { refreshReading: true, message: '풀이 기준이 바뀌었어요.' },
+  }));
+  await page.goto('/shop/result/?orderId=test-study');
+  const retry = page.getByRole('button', { name: /결제 다시 시도/ });
+  await retry.click();
+  await expect(page.locator('[data-purchase-error] a')).toHaveAttribute('href', '/shop/study/?fresh=1#report-start');
+  await expect(retry).toHaveCount(0);
+  await page.goto('/shop/orders/?payment=refresh');
+  await expect(page.locator('[data-payment-check]')).toContainText('미결제라면');
+});

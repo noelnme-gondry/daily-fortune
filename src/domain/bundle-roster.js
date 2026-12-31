@@ -1,3 +1,4 @@
+import { bookBirthError } from './book-edition.js';
 import Papa from 'papaparse';
 import { birthDateError, lunarBirthOptions } from './birth-input.js';
 import { birthTimeOptions } from './birth-time.js';
@@ -24,7 +25,7 @@ function parsePerson(fields, chooseMonth) {
       if (options.length === 2 && p.leap == null) return null;
     }
   }
-  const error = birthDateError(p);
+  const error = birthDateError(p) || bookBirthError(p);
   if (error) throw Error(error);
   if (!p.gender) throw Error('성별은 남 또는 여로 입력해 주세요.');
   if (!time || ['모름','미상','시간 모름'].includes(time)) return { person:{ ...p, noTime:true }, timeLabel:'시간 모름' };

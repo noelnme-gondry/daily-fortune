@@ -5,7 +5,7 @@ import { track } from './analytics.js';
 import { wireProductSamples } from './product-samples.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { bookOrderTerms, linkEditionOffer, wireBundlePurchase, won } from './bundle-purchase.js';
-import { knownOrderYear } from '../domain/book-edition.js';
+import { bookBirthError, knownOrderYear } from '../domain/book-edition.js';
 import { mountCredits } from './bundle-credits.js';
 import { prepareBookReader, wireCurrentMonth } from './book-reader.js';
 import { mountSamples, personalSample, putReaderFirst, nextQuestion } from './questions.js';
@@ -22,6 +22,7 @@ import { trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase
 import { requestWithRecovery } from './payment-window.js';
 import { rememberPurchase } from './book-popup.js';
 import { showOwnership } from './order-recovery.js';
+import { isCheckingPayment } from './language.js';
 import { bookSample, editionChoices, featureEdition } from './book-review.js';
 
 const $ = s => document.querySelector(s);
@@ -33,7 +34,8 @@ async function api(path, body, signal) {
   if (!response.ok || data == null) {
     const message = typeof data?.message === 'string' && data.message ? data.message : fallback;
     const ownership = response.status === 409 && ['similar','partial'].includes(data?.ownership?.kind) ? data.ownership : null;
-    throw Object.assign(new Error(message), { status: response.status, ownership });
+    const refreshReading = response.status === 409 && data?.refreshReading === true;
+    throw Object.assign(new Error(message), { status: response.status, ownership, refreshReading });
   }
   return data;
 }
@@ -72,6 +74,14 @@ function fillPaymentMethods(select, config) {
   select.disabled = !config.enabled || !methods.length;
 }
 class OrderMismatch extends Error {}
+function explainRefresh(message, order) {
+  error(message);
+  const link = document.createElement('a');
+  const extras = bundleExtras(order.productId);
+  link.href = newOrderUrl(order.productId);
+  link.textContent = extras.length ? '상품에서 대상과 강화판 다시 선택하기' : '상품에서 주문 내용 다시 확인하기';
+  $('[data-purchase-error]').append(' ', link);
+}
 function explainMismatch(amount) {
   error(`주문 정보가 달라 결제창을 열지 않았어요. 대상과 동의한 금액(${won(amount)})을 다시 확인해 주세요. `);
   const link = document.createElement('a');
@@ -79,12 +89,14 @@ function explainMismatch(amount) {
   link.textContent = '구매 보관함에서 확인';
   $('[data-purchase-error]').append(link);
 }
-async function payOrder(id, method, productId, expectedAmount, quantity = 1) {
+async function payOrder(id, method, productId, expectedAmount, quantity = 1, stillConfirmed = () => true) {
   let stage = 'sdk_load';
   try {
     const sdk = await nicepaySdk();
+    if (!stillConfirmed()) return;
     stage = 'payment_prepare';
     const payment = await api(`/orders/${encodeURIComponent(id)}/payment`, { method });
+    if (!stillConfirmed()) return;
     if (!matchesPayment(payment, id, expectedAmount)) throw new OrderMismatch();
     stage = 'payment_window';
     trackCommerceStep('add_payment_info', productId, method, quantity);
@@ -222,8 +234,8 @@ async function mountProduct(root) {
       select.value = selected;
     }
   }
-  function edit() {
-    if (busy) return;
+  // 진행 중인 주문이 있어도 다른 탭이 지운 확인 정보와 추가 선택은 즉시 폐기한다.
+  function resetReview() {
     if (review.contains($('[data-purchase-error]'))) placeError();
     showPairNotice(false);
     confirmed = null;
@@ -253,10 +265,10 @@ async function mountProduct(root) {
       bulk.method.disabled = method.disabled;
       bulk.method.closest('.purchase-method').hidden = !config.enabled;
       // 가족 구매는 확인 화면 없이 바로 결제한다. 1인으로 돌아오면 무료 미리보기를 다시 연다.
-      const submit = form.querySelector('[data-purchase-submit]');
-      submit.hidden = bulk.many() && !config.enabled;
-      submit.disabled = busy || submit.hidden;
     }
+    const submit = form.querySelector('[data-purchase-submit]');
+    if (bulk) submit.hidden = bulk.many() && !config.enabled;
+    submit.disabled = busy || submit.hidden;
     preview.disabled = busy;
     if (extra) extra.disabled = busy;
     $('[data-purchase-edit]').disabled = busy;
@@ -310,15 +322,15 @@ async function mountProduct(root) {
       $('[data-question-preview]')?.replaceChildren();
       if (history.state?.readingReview) history.replaceState(orderState(), '', '#report-start');
       if (privacy.open) privacy.close();
-      edit();
-      if (modified) error('저장 정보가 바뀌었어요. 이름과 생년월일을 확인한 뒤 주문 내용을 다시 확인해 주세요.');
+      resetReview();
+      if (modified || busy) error('저장 정보가 바뀌었어요. 이름과 생년월일을 확인한 뒤 주문 내용을 다시 확인해 주세요.');
     }
     refreshPeople().catch(() => {});
   });
   document.addEventListener('profile-selected', event => {
     const { profile, slot } = event.detail;
     if (busy || !slots.includes(slot)) return;
-    edit(); populate(slot, profile, true); inputStarted();
+    resetReview(); populate(slot, profile, true); inputStarted();
   });
   function focusPairEditor() {
     const person = panel('a');
@@ -352,17 +364,18 @@ async function mountProduct(root) {
       return;
     }
     if (history.state?.readingReview) return;
-    edit();
+    resetReview();
     if (pair) return focusPairEditor();
     form.querySelector('summary').focus({ preventScroll: true });
     form.scrollIntoView({ block: 'start' });
   });
   $('[data-purchase-edit]').addEventListener('click', () => {
+    if (busy) return;
     if (reviewHistory && history.state?.readingReview) {
       history.back();
       return;
     }
-    edit(); panel('a').querySelector('summary').focus();
+    resetReview(); panel('a').querySelector('summary').focus();
     if (reviewHistory) form.scrollIntoView({ block: 'start' });
   });
   method.addEventListener('change', () => {
@@ -402,6 +415,10 @@ async function mountProduct(root) {
     } catch (e) {
       if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e));
       if (e instanceof OrderMismatch) explainMismatch(quote.total);
+      else if (e.refreshReading) {
+        creditRetry = null;
+        explainRefresh(e.message, { productId: id });
+      }
       else error(e.status >= 500 || e instanceof TypeError
         ? '결제를 준비하지 못했어요. 결제 내역이 없다면 잠시 후 다시 시도해 주세요.' : e.message);
     } finally {
@@ -460,13 +477,14 @@ async function mountProduct(root) {
     const subjects = [];
     for (const slot of slots) {
       const p = readForm(form, slot);
-      const issue = check(p);
+      const dateIssue = id === 'bundle' && !birthDateError(p) && bookBirthError(p);
+      const issue = dateIssue || check(p);
       if (issue) {
         placeError(panel(slot));
         error(pair ? slotName(slot) + ' · ' + issue : issue);
         trackCheckoutError(id, 'input', 'invalid_input');
         panel(slot).open = true;
-        const field = p.leap === null ? $('#' + slot + '-leap') : birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`);
+        const field = p.leap === null ? $('#' + slot + '-leap') : dateIssue || birthDateError(p) ? $('#' + slot + '-y') : form.querySelector(`[name="${slot}-gender"]`);
         markIssue(field);
         return;
       }
@@ -559,6 +577,7 @@ async function mountProduct(root) {
     const differentPerson = !!root.querySelector('[data-different-person]:checked');
     busy = true; update(); error('');
     const submitted = confirmed;
+    const stillConfirmed = () => submitted === confirmed && !pendingProfileChanges();
     const productId = confirmed.productId;
     const agreedAmount = fortuneProduct(productId).price;
     const terms = isQuestionProduct(productId) ? { start: root.dataset.start, confirmedAmount: agreedAmount } : {};
@@ -567,6 +586,8 @@ async function mountProduct(root) {
     try {
       const order = await api('/orders', { ...confirmed, ...terms, ...(differentPerson && { differentPerson }), privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
       orderCreated = true;
+      if (pendingProfileChanges()) await syncProfileChanges();
+      if (!stillConfirmed()) return;
       if (order.status === 'PAID') {
         track('purchased_reading_reopen', { product_id: productId });
         const reading = bundleExtras(order.productId).includes(productId) ? '&reading=' + productId : '';
@@ -575,12 +596,14 @@ async function mountProduct(root) {
         return;
       }
       if (!matchesNewOrder(order, submitted, agreedAmount)) throw new OrderMismatch();
-      await payOrder(order.id, method.value, productId, agreedAmount);
+      await payOrder(order.id, method.value, productId, agreedAmount, 1, stillConfirmed);
     } catch (e) {
+      if (submitted !== confirmed) return;
       ownership = e.ownership;
       if (ownership) track('checkout_ownership_notice', { product_id: productId, kind: ownership.kind });
       else if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e));
       if (e instanceof OrderMismatch) explainMismatch(agreedAmount);
+      else if (e.refreshReading) explainRefresh(e.message, submitted);
       else error(e.message);
     }
     finally {
@@ -725,7 +748,7 @@ async function pendingPeers(order) {
 }
 
 async function mountOrders(root, retry = false) {
-  if (!retry && $('[data-payment-check]:not([hidden])')) trackCheckoutError(null, 'payment_return', 'provider_check_required');
+  if (!retry && isCheckingPayment()) trackCheckoutError(null, 'payment_return', 'provider_check_required');
   root.textContent = '주문을 불러오는 중입니다.';
   let orders;
   try {
@@ -949,7 +972,13 @@ async function mountResult() {
       trackCommerceStep('payment_attempt', order.productId, selectedMethod, order.quantity);
       try { await payOrder(id, selectedMethod, order.productId, order.amount, order.quantity); }
       catch (e) {
-        if (e instanceof OrderMismatch) {
+        if (e.refreshReading) {
+          explainRefresh(e.message, order);
+          retry.after(issue);
+          field.remove();
+          retry.remove();
+          issue.querySelector('a').focus();
+        } else if (e instanceof OrderMismatch) {
           explainMismatch(order.amount);
           issue.tabIndex = -1;
           issue.focus({ preventScroll: true });
@@ -960,7 +989,7 @@ async function mountResult() {
         method.disabled = false;
         if (confirm) { confirm.disabled = false; confirm.checked = false; }
         retry.disabled = !!confirm;
-        if (!issue.hidden && document.activeElement !== issue) {
+        if (retry.isConnected && !issue.hidden && document.activeElement !== issue) {
           const target = confirm || retry;
           issue.id ||= 'retry-issue';
           const ids = new Set((target.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));

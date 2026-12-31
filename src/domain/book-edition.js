@@ -1,3 +1,10 @@
+import { TOJEONG_RANGE } from './tojeong-range.js';
+
+export const BOOK_BIRTH_HINT = `토정비결이 포함된 운세책은 ${TOJEONG_RANGE.min}년생부터 이용할 수 있어요.`;
+export function bookBirthError(person) {
+  return person.y < TOJEONG_RANGE.min || person.y > TOJEONG_RANGE.max ? BOOK_BIRTH_HINT : '';
+}
+
 // 한국 날짜 기준. 2027년판만 6월 말까지 판매하고 이후 기존 연도 규칙으로 복귀한다.
 export function bundleYear(today) {
   return today.y === 2027 && today.m <= 6 ? today.y : today.y + 1;

@@ -1,5 +1,6 @@
 // 토정비결 작괘. 기존 사주 엔진과 분리하며 생시·성별·절입 시각을 사용하지 않는다.
 // 수표/공식 참고: molpass/mcp-tojeong (MIT). 전거와 판본 정책: docs/tojeong.md.
+import { TOJEONG_RANGE } from './tojeong-range.js';
 import KoreanLunarCalendar from 'korean-lunar-calendar';
 
 const EARLY_STEM = [9, 8, 7, 6, 5, 9, 8, 7, 6, 5];
@@ -7,7 +8,7 @@ const EARLY_BRANCH = [9, 8, 7, 6, 5, 4, 9, 8, 7, 6, 5, 4];
 const MIDDLE_STEM = [11, 10, 9, 8, 7, 11, 10, 9, 8, 7];
 const MIDDLE_BRANCH = [9, 11, 8, 8, 11, 7, 7, 11, 10, 10, 11, 9];
 const STEMS = '甲乙丙丁戊己庚辛壬癸', BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
-export const TOJEONG_RANGE = { min: 1930, max: 2049 };
+export { TOJEONG_RANGE };
 export class TojeongInputError extends Error {}
 const fail = (message) => { throw new TojeongInputError(message); };
 

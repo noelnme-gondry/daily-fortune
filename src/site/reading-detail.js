@@ -2,7 +2,7 @@ import { editions } from '../content/editions.js';
 import { bundleId, EDITION_EXTRA, fortuneProduct } from '../domain/fortune-products.js';
 import { bookPromotion } from './book-promotion.js';
 import { stories, portrait, cover } from './reading-presentation.js';
-import { questionSamples } from './questions.js';
+import { ageQuestion, questionSamples } from './questions.js';
 import { bookContents, compatibilitySamples } from './product-samples.js';
 import { chapterList } from './myod-shop.js';
 import { uiIcon } from './icons.js';
@@ -54,7 +54,7 @@ export function readingDetail(p, ctx, checkout) {
       <div class="rd-intro">
         <div class="print-label"><strong>${esc(name)}</strong> ${book ? `<span data-book-price>${price}원 · PDF 소장</span>` : `${price}원 · PDF 소장`}</div>
         <h1${guide ? ' data-question-title' : ''}>${esc(headline)}</h1>
-        <p>${esc(promise)}</p>
+        <p>${esc(promise)} ${guide ? ageQuestion(id) : ''}</p>
         <div class="rd-actions">
           <a data-head-purchase href="#report-start">${action}<span aria-hidden="true">↓</span></a>
           <a ${book ? 'class="open-edition" href="#book-contents"' : 'href="#reading-sample"'}>${book ? '목차 보기' : '견본 보기'}</a>

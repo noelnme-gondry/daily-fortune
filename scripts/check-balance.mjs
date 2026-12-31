@@ -5,6 +5,7 @@ import { CATS, day, dayReadingFactors, year, yearMonths, week, month } from '../
 import { addDays, dow } from '../src/engine/core.js';
 import { spokenIn } from '../src/domain/edition-actions.js';
 import { addStageNotes, lifeStage } from '../src/domain/life-stage.js';
+import { laterEditions, laterSlots } from '../src/content/later-editions.js';
 import { publishedDay } from '../src/domain/published-day.js';
 import { classify } from '../src/domain/judgment.js';
 import { createFortuneReport, normalizeReading, renderReading } from '../src/server/fortune-report.js';
@@ -20,6 +21,9 @@ export const limits = {
   '책 안 같은 문장(1권당)': 1, '절반 넘는 사람에게 같은 해설(문장 수)': 0, '열에 넷 넘는 사람에게 같은 해설(문장 수)': 2, '상품 사이 같은 해설(1인당)': 2,
   '강화판을 먼저 산 뒤 책에 되풀이되는 조언(1인당)': 1,
   '반대 근거가 달라도 같은 하루 조언': 0.05,
+  '만 65세부터 반대 근거가 달라도 같은 하루 조언': 0.05,
+  '만 65세 미만 반대 근거가 달라도 같은 하루 조언': 0.05,
+  '만 65세부터 절반 넘게 겹치는 직장운 강화판 해설(문장 수)': 0,
   '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01, '만 65세부터 직장·시험을 전제한 강화판 문장': 0.002,
 };
 const found = {};
@@ -119,18 +123,34 @@ function advice() {
   sampleCharts(16, 91).forEach(c => {
     for (let j = 0; j < 21; j++) {
       const d = addDays({ y: 2027, m: 3, d: 1 }, j), factors = dayReadingFactors(c, d);
+      const older = lifeStage(c.birth, d) === 'later';
       publishedDay(c, day(c, d)).forEach(({ action }, i) => {
         const name = f => f && f[0] + (f[1] > 0 ? '+' : '-'), key = CATS[i] + name(factors[i].main);
-        rows.set(key, [...(rows.get(key) ?? []), [name(factors[i].counter), action]]);
+        if (!rows.has(key)) rows.set(key, []);
+        rows.get(key).push({ counter: name(factors[i].counter), action, older });
       });
     }
   });
-  let n = 0, hits = 0;
-  for (const list of rows.values()) list.forEach(([counter, action], i) => list.slice(0, i).forEach(([other, before]) => {
-    if (counter === other) return;
-    n++; hits += Number(action === before);
-  }));
-  found['반대 근거가 달라도 같은 하루 조언'] = share(hits, n);
+  // 연령별 발행 문구가 전체 평균에 가려지지 않도록 같은 연령대끼리도 집계한다.
+  const groups = ['', '만 65세부터 ', '만 65세 미만 '].map(prefix => ({ prefix, n: 0, hits: 0 }));
+  for (const list of rows.values()) list.forEach((row, i) => {
+    for (let j = 0; j < i; j++) {
+      const other = list[j];
+      if (row.counter === other.counter) continue;
+      const repeated = Number(row.action === other.action);
+      groups[0].n++;
+      groups[0].hits += repeated;
+      if (row.older === other.older) {
+        const group = groups[row.older ? 1 : 2];
+        group.n++;
+        group.hits += repeated;
+      }
+    }
+  });
+  for (const { prefix, hits, n } of groups) {
+    if (!n) throw new Error(prefix + '하루 조언 비교 표본이 없습니다.');
+    found[prefix + '반대 근거가 달라도 같은 하루 조언'] = share(hits, n);
+  }
 }
 
 // 나이에 맞춘 문장에도 남는 말(자격증, 예전 동료)은 직장을 전제하지 않으므로 세지 않는다.
@@ -161,6 +181,19 @@ function later() {
   found['만 65세부터 직장·시험을 전제한 무료 풀이'] = share(hits, n);
   found['만 65세부터 직장·시험을 전제한 책 문장'] = share(worded, lines);
   found['만 65세부터 직장·시험을 전제한 강화판 문장'] = share(editionHits, editionLines);
+
+  // 표지·점수 설명은 빼고 이 나이에 맞춘 직장운 원고만 비교한다. 한 문장은 한 사람당 한 번 센다.
+  const readers = sampleCharts(400, 64).filter(c => lifeStage(c.birth, today) === 'later').slice(0, 40);
+  const phrases = new Set([laterEditions.career, laterSlots.career].flat(5).filter(line => /[.]$/.test(line)));
+  const counts = new Map();
+  for (const c of readers) {
+    const { reports } = createFortuneReport({ productId: 'career', people: [{ ...c.input, name: '', timeMode: 'exact', noTime: false }],
+      privacyConsent: true, start: '2027-03-09' }, today);
+    for (const line of phrases) if (reports.book.includes(line)) counts.set(line, (counts.get(line) || 0) + 1);
+  }
+  const common = [...counts].filter(([, count]) => count > readers.length / 2);
+  for (const [line, count] of common) console.log('  같은 직장운 해설', count + '/' + readers.length, line);
+  found['만 65세부터 절반 넘게 겹치는 직장운 강화판 해설(문장 수)'] = common.length;
 }
 
 const parts = { fields, dates, books, advice, later };

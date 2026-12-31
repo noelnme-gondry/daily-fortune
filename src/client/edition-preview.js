@@ -10,10 +10,10 @@ import { check, readForm } from './birth-form.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
-import { bundleYear } from '../domain/book-edition.js';
+import { bookBirthError, bundleYear } from '../domain/book-edition.js';
 import { monthLock } from './month-lock.js';
 
-export function monthReader(chart, year, area, initial, labelPreview) {
+export function monthReader(chart, year, { area, initial, labelPreview, tier } = {}) {
   const months = yearMonths(chart,year,{areaReadings:true});
   const rows = months.map(m => area ? {m:m.m,...m.cats.find(t=>t.key === area)} : m);
   const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
@@ -22,7 +22,8 @@ export function monthReader(chart, year, area, initial, labelPreview) {
   const excerpt = document.createElement('div');
   excerpt.setAttribute('aria-live','polite');
   // 지금 파는 책의 연도는 가장 높은 한 달만 전문을 보여 준다. 지난 연도는 그대로 무료다.
-  const onSale = !isEnglish() && year === bundleYear(todayKST());
+  const onSale = document.body.hasAttribute('data-paid-readings') && !isEnglish() &&
+    tier !== 'full' && year === bundleYear(todayKST());
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const body = text => esc(locked ? lockedLine(text) : text);
@@ -122,7 +123,7 @@ async function renderExcerpt(node,subject,chapter,field,edition,toYear,cache,lab
   const input = toEngine(subject);
   const chart = buildChart(input);
   if (chapter==='year') {
-    node.append(monthReader(chart,edition,field,undefined,labelPreview));
+    node.append(monthReader(chart, edition, { area: field, labelPreview }));
     return;
   }
   if (chapter==='tojeong') return tojeongPreview(node,input,toYear,cache,labelPreview);
@@ -237,6 +238,7 @@ export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
     const selected = book?.querySelector('[data-book-field][aria-pressed=true]');
     const people = slots.map(s=>readForm(form,s));
     const missing = people.some(p=>check(p));
+    const dateIssue = !pair && !missing && bookBirthError(people[0]);
     const blocked = form.inert || form.hidden || bulk?.many();
     const toYear = Number(form.querySelector('#purchase-year')?.value);
     const caption = () => {
@@ -269,7 +271,9 @@ export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
     const label = document.createElement('strong');
     label.className = 'sample-caption';
     label.textContent = caption();
-    if (missing) {
+    if (dateIssue) {
+      node.textContent = dateIssue;
+    } else if (missing) {
       if (pair) {
         host.hidden = true;
         host.replaceChildren();

@@ -1,8 +1,14 @@
 import { editions } from '../content/editions.js';
 import { models } from './edition-models.js';
 import { monthParts, rawOf, scale } from './career-score.js';
-import { addDays, daysIn, isoDate, josa } from '../engine/core.js';
+import { monthPillar } from '../engine/calendar.js';
+import { addDays, BR_MAIN, daysIn, isoDate, josa, tenGod } from '../engine/core.js';
 import { dayReadingFactors, CATS, scoresOf, combine } from '../engine/fortune.js';
+
+// 직장운은 절기 구간의 가운데 날, 나머지는 매달 15일을 점수와 조언의 공통 기준으로 쓴다.
+export function editionGod(chart, month) {
+  return tenGod(chart.dm, BR_MAIN[monthPillar(month.mid ?? { y: month.y, m: month.m, d: 15 }).b]);
+}
 
 export function editionMonths(id, chart, today, length = 24) {
   const spec = editions[id];

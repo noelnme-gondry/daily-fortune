@@ -146,12 +146,15 @@ export function compatibilityPremium(r, a, b, people, today) {
     : `둘이 상대적으로 편한 부분은 ${upper.map(x=>x.name).join('·')}(${strongest}점), 조금 더 대화해 볼 부분은 ${lower.map(x=>x.name).join('·')}(${minimum}점)이에요.`;
   const issue=pairIssue(a,b,r.cats);
   const {first:issueA,second:issueB}=issue;
-  const prompts = '<h3>같은 상황을 다르게 받아들이는 이유</h3>' +
-    [[issueA,r.nameA],[issueB,r.nameB]].map(([part,name])=>{
-      if (!part) return '';
-      const detail = partnerReading(issue.field,part,part===issueA?issueB:issueA);
-      return p(name+' · '+part.key+' — '+detail);
-    }).join('');
+  const reactions = [[issueA, r.nameA], [issueB, r.nameB]].flatMap(([part, name]) => {
+    if (!part) return [];
+    const detail = partnerReading(issue.field, part, part === issueA ? issueB : issueA);
+    return [{ name, key: part.key, detail }];
+  });
+  const prompts = reactions.length === 2 && reactions[0].detail === reactions[1].detail
+    ? '<h3>두 사람이 비슷하게 받아들이는 상황</h3>' + p('두 사람 · ' + reactions[0].key + ' — ' + reactions[0].detail)
+    : '<h3>같은 상황을 다르게 받아들이는 이유</h3>' +
+      reactions.map(({ name, key, detail }) => p(name + ' · ' + key + ' — ' + detail)).join('');
   const moneyYears = r.events.moneyYears.map(x => x.y + '년').join('·');
   const spendingPlan = r.events.moneyYears.map(({y}) => {
     const [left, right] = [a,b].map(c => yearOverview(c,y).cats.find(x => x.key === 'money').score);

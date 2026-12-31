@@ -59,10 +59,31 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
         const { rows } = await executor.query(`
           SELECT id, status, mode, client_id AS "clientId", fingerprint, created_at AS "createdAt",
             tid IS NOT NULL AS tid, record->'scope' AS scope, record->'targetYear' AS "targetYear",
-            record->'tojeongYear' AS "tojeongYear"
-          FROM fortune_commerce.orders WHERE owner_hash = $1 AND status IN ('PENDING', 'PAID')
+            record->'tojeongYear' AS "tojeongYear", record->'pairKeys' AS "pairKeys", record->>'productId' AS "productId",
+            CASE WHEN status = 'PAID' AND record->'credits' = 'true' THEN
+              (SELECT jsonb_agg(jsonb_build_object('index', position, 'namedKey', named_key) ORDER BY position)
+               FROM fortune_commerce.order_members m WHERE m.order_id = o.id AND named_key IS NOT NULL)
+            END AS "memberKeys"
+          FROM fortune_commerce.orders o WHERE owner_hash = $1 AND status IN ('PENDING', 'PAID', 'REVIEW')
           ORDER BY created_at DESC`, [owner]);
         return rows;
+      },
+      // 원고와 이력 지문만 교체한다. 결제 시작 또는 다른 변경이 먼저 저장되면 덮어쓰지 않는다.
+      async updatePendingReports(order, reports, adviceHistory) {
+        const result = await executor.query(`UPDATE fortune_commerce.orders
+          SET record = record || jsonb_build_object('reports', $2::jsonb, 'adviceHistory', $3::text)
+          WHERE id = $1 AND status = 'PENDING' AND tid IS NULL AND record ? 'reports' AND record = $4::jsonb
+          RETURNING id`, [order.id, JSON.stringify(reports), adviceHistory, JSON.stringify(order)]);
+        if (!result.rows.length) throw new PurchaseError('주문 상태가 바뀌었습니다. 구매 보관함에서 다시 확인해 주세요.', 409);
+      },
+      // 구판 미결제 궁합은 같은 입력을 다시 받았을 때만 이전 입력 방식의 지문을 보완한다.
+      async bindPairKeys(order, pairKeys) {
+        const result = await executor.query(`UPDATE fortune_commerce.orders
+          SET record = jsonb_set(record, '{pairKeys}', $2::jsonb)
+          WHERE id = $1 AND status = 'PENDING' AND tid IS NULL AND record = $3::jsonb
+            AND record->>'productId' = 'compatibility' AND NOT (record ? 'pairKeys') AND $2::jsonb ? fingerprint
+          RETURNING id`, [order.id, JSON.stringify(pairKeys), JSON.stringify(order)]);
+        if (!result.rows.length) throw new PurchaseError('주문 상태가 바뀌었습니다. 구매 보관함에서 다시 확인해 주세요.', 409);
       },
       async put(order) {
         if (!validOrderId(order.id)) throw new PurchaseError('주문번호를 확인해 주세요.');
@@ -73,6 +94,7 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
           WHERE existing.owner_hash = EXCLUDED.owner_hash AND existing.fingerprint = EXCLUDED.fingerprint
             AND existing.mode = EXCLUDED.mode AND existing.client_id = EXCLUDED.client_id
             AND existing.amount = EXCLUDED.amount AND existing.created_at = EXCLUDED.created_at
+            AND (existing.tid IS NULL OR existing.tid = EXCLUDED.tid)
             AND (existing.record - 'status' - 'tid') = (EXCLUDED.record - 'status' - 'tid')
           RETURNING id`, [order.id, order.owner, order.fingerprint, order.mode, order.clientId, order.status, order.amount, order.createdAt, order.tid || null, JSON.stringify(order)]);
         if (!result.rows.length) throw new PurchaseError('기존 주문의 구매 대상과 소유권을 변경할 수 없습니다.', 409);
@@ -91,10 +113,10 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
       // 한 문장으로 모두 저장하거나 하나도 저장하지 않는다. 같은 순번의 중복 등록은 기본 키가 막는다.
       async addMembers(id, start, members, createdAt) {
         if (!validOrderId(id)) throw new PurchaseError('주문을 찾을 수 없습니다.', 404);
-        await executor.query(`INSERT INTO fortune_commerce.order_members (order_id, position, name, content, created_at)
-          SELECT $1, start + ordinality, item.name, item.content, $5::bigint
-          FROM (SELECT $2::int AS start) s, unnest($3::text[], $4::text[]) WITH ORDINALITY AS item(name, content, ordinality)`,
-        [id, start, members.map(m => m.name), members.map(m => m.content), createdAt]);
+        await executor.query(`INSERT INTO fortune_commerce.order_members (order_id, position, name, content, created_at, named_key)
+          SELECT $1, start + ordinality, item.name, item.content, $5::bigint, item.named_key
+          FROM (SELECT $2::int AS start) s, unnest($3::text[], $4::text[], $6::text[]) WITH ORDINALITY AS item(name, content, named_key, ordinality)`,
+        [id, start, members.map(m => m.name), members.map(m => m.content), createdAt, members.map(m => m.namedKey ?? null)]);
       },
     };
   }

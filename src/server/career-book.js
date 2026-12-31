@@ -1,3 +1,4 @@
+import { editions } from '../content/editions.js';
 import { selectReading } from '../domain/reading-plan.js';
 import { editionChoice } from '../domain/edition-choice.js';
 import { combinedQuestion } from '../domain/edition-balance.js';
@@ -8,6 +9,7 @@ import { appraisalFindings, cycleOpenings, workPair, jobEnvironment, workExample
 import { chartQuestion, dayGuide, monthGuide } from './edition-guidance.js';
 import { jobChecks, reviewChecks, pauseChecks } from '../content/edition-guidance.js';
 import { contributions, origin, theme } from '../domain/edition-evidence.js';
+import { editionGod } from '../domain/editions.js';
 import { stageLine } from './edition-book.js';
 import { hourNotes } from '../engine/hour-check.js';
 import { portrait } from './edition-book.js';
@@ -557,10 +559,10 @@ export function careerBook(c, person, today, earlier) {
     if (contrast) used.add(contrast);
     const prompt = want === 'avoid' ? '확답하기 전에' : want === 'rise' ? '다음 면담에서' : '확인할 일';
     const comparison = want === 'move' && m !== main ? compareCandidate(main, m) : '';
-    return `<article class="d-month is-${LABEL[m.label].tone}"><header><small>${esc(title)}</small><h4>${when(m)}</h4><em>${LABEL[m.label].name}</em></header>${mini(m)}${comparison ? `<small>${esc(comparison)}</small>` : ''}${basis ? `<small class="d-basis">${esc(cause+assessmentBasis)}</small>` : ''}<p>${esc(reading)}</p><p class="d-do"><b>${prompt}</b> ${esc(task)}</p></article>`;
+    return `<article class="d-month is-${LABEL[m.label].tone}" data-group="${groupOf(editionGod(c, m))}"><header><small>${esc(title)}</small><h4>${when(m)}</h4><em>${LABEL[m.label].name}</em></header>${mini(m)}${comparison ? `<small>${esc(comparison)}</small>` : ''}${basis ? `<small class="d-basis">${esc(cause+assessmentBasis)}</small>` : ''}<p>${esc(reading)}</p><p class="d-do"><b>${prompt}</b> ${esc(task)}</p></article>`;
   };
   const page = (id, no, title, lead, body) =>
-    `<section class="d-page" id="${id}"><header class="d-head"><b>${no}</b><h2>${esc(title)}</h2><p>${esc(lead)}</p></header>${body}</section>`;
+    `<section class="d-page" id="${id}"><header class="d-head"><b>${no}</b><h2>${esc(title)}</h2><p data-judgment>${esc(lead)}</p></header>${body}</section>`;
   const dayRow = ({ d, n }, i) =>
     `<li${i === 0 ? ' class="is-first"' : ''}><b>${String(d.y).slice(2)}.${d.m}.${d.d}</b><span>${DOW_K[dow(d)]}</span><em>${n}일 중 ${i + 1}위</em></li>`;
   const pl = (pos) =>
@@ -633,13 +635,13 @@ export function careerBook(c, person, today, earlier) {
   ][r.yong];
   const body = `<main class="fortune-book d-book" data-book-version="career-1">
 <nav class="book-jump book-nav" aria-label="직장운 목차"><a href="#answer">결론</a><a href="#me">면접</a><a href="#map">24개월</a><a href="#days">날짜</a></nav>
-<header class="book-cover d-cover"><div class="book-cover-frame"><p class="book-brand"><img class="ed-career-bird" src="${portrait('career')}" alt="">M.Y.O.D</p><p class="book-cover-year">옮길까 남을까</p><p class="book-cover-kicker">직장운 강화판 · 앞으로 24개월</p><h1>${esc(name)}의 자리</h1><table class="book-pillars"><tbody><tr>${['hour', 'day', 'month', 'year'].map(pl).join('')}</tr></tbody></table><p class="book-cover-date">${c.birth.y}.${c.birth.m}.${c.birth.d} · ${esc(c.timeLabel)} · ${c.gender === 'M' ? '남성' : '여성'}<br>${ymd(today)} 기준으로 이번 절기부터 24개월을 살폈습니다.</p></div></header>
+<header class="book-cover d-cover"><div class="book-cover-frame"><p class="book-brand"><img class="ed-career-bird" src="${portrait('career')}" alt="">M.Y.O.D</p><p class="book-cover-year">옮길까 남을까</p><p class="book-cover-kicker">직장운 강화판 · 앞으로 24개월</p><h1 data-reader>${esc(name)}의 자리</h1><table class="book-pillars"><tbody><tr>${['hour', 'day', 'month', 'year'].map(pl).join('')}</tr></tbody></table><p class="book-cover-date">${c.birth.y}.${c.birth.m}.${c.birth.d} · ${esc(c.timeLabel)} · ${c.gender === 'M' ? '남성' : '여성'}<br>${ymd(today)} 기준으로 이번 절기부터 24개월을 살폈습니다.</p></div></header>
 ${page(
   'answer',
   1,
   '먼저, 답부터',
-  '지원할 시기와 실제로 옮길 조건을 따로 살폈습니다.',
-  `<div class="d-answer"><small>${weak ? '꼭 옮긴다면' : '가장 권하는 때'}</small><strong>${when(main)}</strong>${lead ? `<small class="d-basis">${esc(lead.label)}</small>` : ''}<p>${esc(verdict)}</p></div>${judgment ? `<p>지금 절기에 ${esc(judgment.text)}</p>` : ''}<p>${esc(sub)}</p>${mini(main)}
+  editions.career.title + ' 지원할 시기와 실제로 옮길 조건을 따로 살폈습니다.',
+  `<div class="d-answer"><small>${weak ? '꼭 옮긴다면' : '가장 권하는 때'}</small><strong>${when(main)}</strong>${lead ? `<small class="d-basis">${esc(lead.label)}</small>` : ''}<p>${esc(verdict)}</p></div>${judgment ? `<p data-judgment>지금 절기에 ${esc(judgment.text)}</p>` : ''}<p>${esc(sub)}</p>${mini(main)}
 <div class="d-three"><div><small>다른 후보</small>${
     r.picks
       .slice(1)
@@ -659,7 +661,7 @@ ${page(
   2,
   '나는 어떤 자리에서 크나',
   '때를 고르기 전에, 어디로 갈지부터 정합니다.',
-  `<div class="d-type"><small>${esc(natal.label)} · 용신으로 본 ${ASK[r.yong].need}</small><strong>${G.type}</strong><p>${esc(working)}</p>${stageLine('career', c, today, Math.max(r.months[0].move, r.months[0].rise))}${hourNotes(c).slice(-1).map((line) => `<small>${esc(line)}</small>`).join('')}</div><div class="d-duo"><div><small>오래 가는 곳</small><p>${esc(fit)}</p></div><div class="is-low"><small>빨리 지치는 곳</small><p>${esc(drain)}</p></div></div>
+  `<div class="d-type"><small>${esc(natal.label)} · 용신으로 본 ${ASK[r.yong].need}</small><strong>${G.type}</strong><p>${esc(working)}</p>${stageLine('career', c, today, Math.max(r.months[0].move, r.months[0].rise), r.months[0].mid)}${hourNotes(c).slice(-1).map((line) => `<small>${esc(line)}</small>`).join('')}</div><div class="d-duo"><div><small>오래 가는 곳</small><p>${esc(fit)}</p></div><div class="is-low"><small>빨리 지치는 곳</small><p>${esc(drain)}</p></div></div>
 <h3>용신으로 본 ${ASK[r.yong].need} · 이직과 평가</h3><p>${esc(natal.action)}</p><ol class="d-ask">${interviewQuestions(r).map((q) => `<li>${esc(q)}</li>`).join('')}</ol>
 <h3>조건이 분명하지 않을 때</h3><p>${esc(follow)}</p><p>${esc(WARN[r.gi])}</p><h3>면접에서 나를 소개할 때</h3><p>${esc(INTRO[c.dm])}</p>`,
 )}

@@ -2,7 +2,7 @@ import { editions } from '../content/editions.js';
 import { editionAdvice } from '../content/edition-advice.js';
 import { josa } from '../engine/core.js';
 import { careerMonths } from './career-score.js';
-import { editionMonths } from './editions.js';
+import { editionGod, editionMonths } from './editions.js';
 import { closeGap, editionJudgment } from './edition-judgment.js';
 
 // 미리보기에서만 쓰는 읽기 기준이다. 월별 점수와 유료판의 등급은 변경하지 않는다.
@@ -53,5 +53,6 @@ export function editionComparison(id, chart, today) {
   // 유료판 첫 장도 같은 판단으로 같은 쪽을 먼저 읽는다.
   const judgment = editionJudgment(id,chart,months[0]);
   const cause = judgment && (career ? '지금 절기에 ' : '이번 달 ')+judgment.text;
-  return {periods,dates,years,summary:period+' '+outlook,cause,advice};
+  return {periods,dates,years,summary:period+' '+outlook,cause,advice,
+    tg:editionGod(chart,months[0]), up:a.scores[judgment?.axis ?? 0]>=60};
 }

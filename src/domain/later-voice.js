@@ -2,7 +2,9 @@ import { groupOf, hash, josa } from '../engine/core.js';
 import { laterLimits, laterScenes } from '../content/later-life.js';
 import { laterSharpLimits, laterSharpScenes } from '../content/later-life-sharp.js';
 import { laterLabels } from '../content/later-edition-labels.js';
-import { laterDay, laterEffect, laterSpare } from '../content/later-day.js';
+import { base } from '../content/reading-editions.js';
+import { bandOf } from './score-band.js';
+import { laterDay, laterEffect, laterSpare, laterPractice } from '../content/later-day.js';
 
 const sharp = /겁재|상관|편재|편관|편인/;
 // 뜻이 그대로 통하는 낱말은 바꾸고, 뒤에 붙은 조사도 새 낱말에 맞춘다.
@@ -67,21 +69,52 @@ export function laterText(text, { key, tg = '비견', up, seed = '', used = new 
   return kept || pool[0] || soften(text);
 }
 
+// 근거가 이끄는 주제 안에서 장면과 행동을 한 쌍으로 고른다. 선택 순서는
+// 사람·날짜·반대 근거에 따라 달라지며, 같은 조언은 앞뒤 14일 동안 비운다.
+export function laterDayPractice(key, { evidence, score, cycle }, neighbors, identity) {
+  if (!laterPractice[key]) return;
+  const [main, counter] = evidence;
+  const up = main ? main.value > 0 : score >= 60;
+  const group = groupFor(main?.id ?? '비견');
+  const rows = laterDay[key][Number(!up)];
+  const seen = new Set(neighbors.map(row => row.later));
+  const choose = (options, seed) => {
+    const start = hash(seed) % options.length;
+    for (let i = 0; i < options.length; i++) {
+      const option = options[(start + i) % options.length];
+      if (!seen.has(option)) return option;
+    }
+  };
+  const seed = [identity, key, cycle, main?.id, counter?.id, score].join('/');
+  const candidates = [...rows[group], ...laterPractice[key][group]];
+  // 반대 근거가 가리키는 생활 영역에서도 해 볼 일을 고른다. 길흉은 주된 근거를 따른다.
+  if (counter && groupFor(counter.id) !== group) candidates.push(...laterPractice[key][groupFor(counter.id)]);
+  return choose(candidates, seed) ?? choose(laterPractice[key].flat(), seed) ?? choose(rows.flat(), seed);
+}
+
 // 하루 풀이. 직장운과 학업운은 장면과 할 일을 모두 이 나이의 생활로 쓴다.
-export function laterStory(key, story, { score, evidence, seed }) {
+export function laterStory(key, story, { score, evidence, seed, later }) {
   const main = evidence?.[0], tg = main?.id ?? '비견', up = main ? main.value > 0 : score >= 60;
   const next = { ...story };
-  const row = laterRow(key, tg, up);
+  const row = later ?? laterRow(key, tg, up);
   if (row) [next.scene, next.action] = row;
-  const opts = { key, tg, up, seed };
+  const used = new Set();
+  const opts = { key, tg, up, seed, used };
   next.reason = soften(story.reason);
   if (workWorded(next.reason)) {
     const about = evidence.slice(0, 2).filter(e => laterEffect[key] && !e.source).map(e =>
       `${e.id}${e.value > 0 ? ' 덕분에' : ' 때문에'} ${effectOf(key, e)}.`);
     next.reason = about.length ? about.join(' ') : sentences(next.reason).filter(line => !workWorded(line)).join(' ') || laterText(next.reason, opts);
   }
-  for (const part of ['headline', 'scene', 'action']) next[part] = laterText(next[part], { ...opts, seed: seed + part });
-  if (!next.headline) next.headline = story.headline;
+  const fallback = base[key][['low', 'mid', 'good', 'high'].indexOf(bandOf(score))];
+  if (workWorded(next.headline) || next.headline === next.scene || next.headline === next.action) next.headline = fallback;
+  for (const part of ['headline', 'reason', 'scene', 'action']) if (!workWorded(next[part])) used.add(next[part]);
+  for (const part of ['scene', 'action']) {
+    if (workWorded(next[part])) next[part] = laterText(next[part], { ...opts, seed: seed + part });
+    if (part === 'action' && next.scene === next.action)
+      next.action = laterSpare[key]?.[Number(!up)].find(line => !used.has(line)) ?? next.action;
+    used.add(next[part]);
+  }
   next.why = story.why && sentences(soften(story.why)).filter(line => !workWorded(line)).join(' ');
   return next;
 }
@@ -92,13 +125,19 @@ const fieldName = new RegExp(Object.keys(fieldOf).sort((a, b) => b.length - a.le
 export function laterHtml(html, tg, field) {
   const from = Math.max(0, html.indexOf('<main'));
   const used = new Set(everyRow.filter(row => html.includes(row)));
+  const name = field && html.includes('data-edition=') ? text => laterLabel(field, text) : text => text;
   let key = field ?? 'career', n = 0;
-  return html.slice(0, from) + html.slice(from).replace(/>([^<>]+)(?=<)/g, (all, text) => {
-    const named = text.match(fieldName);
+  return html.slice(0, from) + html.slice(from).replace(/<div class="ed-comparison">[\s\S]*?<\/section>|(<[^>]+>)([^<>]+)/g, (all, tag, text) => {
+    if (!tag || tag.includes('data-reader')) return all;
+    // 이름·표제·점수·합충의 근거는 보존한다. 분야는 원고의 소제목에서만 읽는다.
+    const named = /^<h[45]\b/.test(tag) && text.match(fieldName);
     if (named && !field) key = fieldOf[named[0]];
-    const soft = soften(text);
-    if (!workWorded(soft) || text.trim().length < 12) return '>' + soft;
-    const next = laterText(text.trim(), { key, tg, up: !/조심|낮|부담|주의|미루|줄이/.test(text), seed: 'b' + n++, used });
-    return next ? '>' + next : all;
+    if (tag.includes('data-judgment')) return tag + laterLabel(field, text);
+    if (!/^<(?:p|li|blockquote|span|\/b)\b/.test(tag) || !/[.?!]$/.test(text.trim()))
+      return tag + name(text);
+    const soft = soften(name(text));
+    if (!workWorded(soft) || text.trim().length < 12) return tag + soft;
+    const next = laterText(soft.trim(), { key, tg, up: !/조심|낮|부담|주의|미루|줄이/.test(text), seed: 'b' + n++, used });
+    return next ? tag + next : all;
   });
 }

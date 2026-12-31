@@ -253,7 +253,7 @@ export async function mount(root) {
       const target = handoff?.date || (mode === 'today' ? today : tomorrow);
       const dayType = isoDate(target) === isoDate(tomorrow) ? 'tomorrow' : isoDate(target) === isoDate(today) ? 'today' : 'dated';
       res = day(ca, target, dayType);
-      addStageNotes(ca, today, res);
+      addStageNotes(ca, target, res);
       html += dayView(res, { scope: 'reading', chart: ca, dayType });
     }
     else if (mode === 'week') {
@@ -468,6 +468,8 @@ export async function mount(root) {
     if (!slots.includes(event.detail.slot)) return;
     applyPerson(event.detail.profile, event.detail.slot);
     if (myodEnabled() && !pair && !editing && render(event.detail.profile, null, 'profile')) {
+      // 즉시 적용한 사람을 이 탭의 다른 기간·주문서에서도 사용한다. 기기 기본값과 저장 동의는 바꾸지 않는다.
+      sessionSave('a', event.detail.profile);
       if (entryPoint === 'home') document.querySelector('.m-home')?.prepend(root);
       const date = selectedDateButton?.dataset.readingDate;
       if (date) out.querySelector(`[data-reading-date="${date}"]`)?.click();
@@ -550,7 +552,10 @@ export async function mount(root) {
       const panel = $('#calendar-day-detail', out);
       selectedDateButton = dateButton;
       out.querySelectorAll('[data-reading-date]').forEach(button => button.setAttribute('aria-pressed', String(button === dateButton)));
-      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(day(currentChart, { y, m, d }), { banner: false, chart: currentChart, dayType: 'dated', scope: `detail-${isoDate({ y, m, d })}` })}`;
+      const date = { y, m, d };
+      const detail = day(currentChart, date, 'dated');
+      addStageNotes(currentChart, date, detail);
+      panel.innerHTML = `<button type="button" class="link-btn" data-close-day>${tr('날짜 상세 닫기', 'Close daily detail')}</button>${dayView(detail, { banner: false, chart: currentChart, dayType: 'dated', scope: `detail-${isoDate(date)}` })}`;
       panel.hidden = false;
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ behavior: scrollBehavior(event), block: 'nearest' });

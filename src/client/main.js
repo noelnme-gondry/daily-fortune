@@ -20,6 +20,16 @@ initTheme();
 initLanguage();
 // 결제사에서 복귀했다는 안내는 목록 조회의 성공·실패와 관계없이 먼저 표시한다.
 const paymentCheck = document.querySelector('[data-payment-check]');
+if (paymentCheck && new URLSearchParams(location.search).get('payment') === 'refresh' && /^\/(en\/)?shop\/orders\/$/.test(location.pathname)) {
+  paymentCheck.hidden = false;
+  paymentCheck.textContent = tr(
+    '주문 후 풀이 조건이 바뀌었어요. 아래에서 결제 상태를 확인하고, 미결제라면 상품 페이지에서 대상과 주문 내용을 다시 입력해 주세요.',
+    'The reading has changed since you ordered. Check the payment status first. If the order is unpaid, re-enter the details on the product page.');
+  const link = document.createElement('a');
+  link.href = tr('/shop/', '/en/shop/');
+  link.textContent = tr('운세 상품 보기', 'Browse reports');
+  paymentCheck.append(' ', link);
+}
 if (paymentCheck && isCheckingPayment()) {
   paymentCheck.hidden = false;
   const nav = document.querySelector('.fortune-shop .shop-nav');

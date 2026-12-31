@@ -4,7 +4,8 @@ import { buildChart } from '../src/engine/chart.js';
 import { CATS, month, week, yearMonths } from '../src/engine/fortune.js';
 import { calibration } from '../src/engine/calibration.js';
 import { hourCertainty, hourNotes } from '../src/engine/hour-check.js';
-import { monthPillar } from '../src/engine/calendar.js';
+import { birthTimeOptions } from '../src/domain/birth-time.js';
+import { JEOL, solarTerms, utcOffset } from '../src/engine/calendar.js';
 import { withoutEcho } from '../src/domain/plain-reading.js';
 import { calendarMonthReading } from '../src/domain/published-reading.js';
 import { classify } from '../src/domain/judgment.js';
@@ -32,14 +33,17 @@ test('분야별 점수 기준은 새 표본에서도 평균 60점 안팎으로 �
   assert.deepEqual(Object.keys(calibrate(sampleCharts(4))).sort(), Object.keys(calibration).sort());
 });
 
-test('태어난 시간을 모르면 열두 시간대가 모두 같을 때만 단정한다', () => {
+test('태어난 시간을 모르면 자시·절기 경계까지 같은 경우에만 단정한다', () => {
   assert.equal(hourCertainty(buildChart({ ...person, time: '14:30' })), null);
   assert.deepEqual(hourNotes(buildChart({ ...person, time: '14:30' })), []);
   for (let i = 0; i < 20; i++) {
     const c = buildChart({ ...person, y: 1970 + i, time: null });
     const sure = Object.values(hourCertainty(c)), notes = hourNotes(c);
     for (const [j, item] of sure.entries()) {
-      assert.equal(item.options.reduce((sum, [, count]) => sum + count, 0), 12);
+      const slots = birthTimeOptions(utcOffset(c.birth).off);
+      const total = item.options.reduce((sum, [, count]) => sum + count, 0);
+      assert.ok(total === slots.length || total === slots.length + 1);
+      assert.equal(item.stable, item.options.length === 1);
       assert.match(notes[j], item.stable ? /태어난 시간과 상관없이/ : /시간에 따라 갈립니다/);
     }
   }
@@ -70,14 +74,27 @@ test('먼저 산 책에서 읽은 문장은 다음 강화판에서 이미 말한
   assert.ok(!said.has('혼자 쓸 돈의 한도를 먼저 정해 두세요.'));
 });
 
-test('절기가 바뀌는 날은 그날부터 월주가 달라지는 날이다', () => {
+test('월간 절기 안내는 정오 이후에도 한국 시각의 절입일을 쓴다', () => {
   const c = buildChart({ ...person, time: '14:30' });
-  for (let m = 1; m <= 12; m++) {
-    const { termDay } = month(c, 2027, m), at = d => JSON.stringify(monthPillar({ y: 2027, m, d }));
-    assert.ok(termDay >= 3 && termDay <= 9, `${m}월 ${termDay}`);
-    assert.notEqual(at(termDay - 1), at(termDay));
-    assert.equal(at(1), at(termDay - 1));
+  for (const y of [2026, 2027]) for (const { name, date, time } of solarTerms(y).filter(t => JEOL.includes(t.name))) {
+    const { termDay, termTime } = month(c, y, date.m);
+    assert.equal(termDay, date.d, name);
+    assert.equal(termTime, time);
   }
+});
+
+test('늦은 자시와 입춘 전후, 과거 표준시의 실제 네 기둥 판정이 시간 미상 결과에 포함된다', () => {
+  for (const birth of [{y:1993,m:1,d:4}, {y:1988,m:6,d:7}, {y:1955,m:6,d:7}, {y:1955,m:1,d:4}, solarTerms(1993).find(t => t.name==='입춘').date]) {
+    const c = buildChart({ ...person, ...birth });
+    const sure = hourCertainty(c);
+    for (let minute=0;minute<1440;minute+=15) {
+      const time = Math.floor(minute / 60) + ':' + String(minute % 60).padStart(2, '0');
+      const actual = buildChart({ ...person, ...birth, time });
+      assert.ok(sure.yong.options.some(([value]) => value === actual.roles.yong), time);
+      assert.ok(sure.strength.options.some(([value]) => value === actual.strengthLabel), time);
+    }
+  }
+  assert.equal(hourCertainty(buildChart({...person,m:1,d:4})).yong.stable, false);
 });
 
 test('강약의 세 근거는 돕는지 여부와 그 자리의 기운을 함께 맞춘다', () => {

@@ -4,6 +4,7 @@ import { rosterTextRows, parseRosterRows } from '../domain/bundle-roster.js';
 import { readRosterFile } from '../domain/roster-file.js';
 import { setLunarOptions } from './lunar-choice.js';
 import { bookOrderTerms } from './bundle-purchase.js';
+import { bookBirthError } from '../domain/book-edition.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const item = (text, cls) => { const li = document.createElement('li'); li.textContent = text; if (cls) li.className = cls; return li; };
@@ -384,7 +385,7 @@ export function mountCredits(order, { api, error, viewing }) {
     clearFieldIssue();
     error('');
     const p = readForm(form, 'r');
-    const issue = !p.name ? '이름을 입력해 주세요. PDF 파일 이름과 풀이 제목에 들어갑니다.' : check(p);
+    const issue = !p.name ? '이름을 입력해 주세요. PDF 파일 이름과 풀이 제목에 들어갑니다.' : check(p) || bookBirthError(p);
     if (issue) {
       const target = { birth_date: p.leap === null ? '#r-leap' : '#r-y', gender: '[name="r-gender"]', birth_time: '#r-time' };
       warn(single, issue, $(!p.name ? '#r-name' : target[inputErrorField(p)], form));

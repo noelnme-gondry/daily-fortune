@@ -21,7 +21,7 @@ function keepNew(text, seen) {
 }
 
 // 분야마다 가장 높은 달의 풀이는 미리보기에서 약속한 그대로 싣는다. 나머지는 앞에 나온 문장을 뺀다.
-export function editYear(yb, used = new Set(), chart) {
+export function editYear(yb, used = new Set(), chart, remaining = yb) {
   const seen = new Map(), openings = new Map();
   const peaks = yb.cats.map(cat => bookPreview(yb.months, cat.key)).filter(Boolean);
   const isPeak = (m, key) => peaks.some(p => p.m === m && p.key === key);
@@ -34,9 +34,9 @@ export function editYear(yb, used = new Set(), chart) {
   const areas = yb.cats.map(cat => {
     // 3부의 연간 비교에서는 한 달의 최고점만 보지 않는다. 가장 높은
     // 달과 낮은 달에서 원국에 실제로 작용하는 일진을 한 번씩 대조한다.
-    const peak=datedScene(yb,cat,chart,used,null,false);
-    const opportunity=peak || dayDecision(yb,cat,used,null,false,chart)?.text || annualRange(yb,cat);
-    const risk=datedScene(yb,cat,chart,used,null,true);
+    const peak=datedScene(remaining,cat,chart,used,null,false);
+    const opportunity=peak || dayDecision(remaining,cat,used,null,false,chart)?.text || annualRange(remaining,cat);
+    const risk=datedScene(remaining,cat,chart,used,null,true);
     const text=joinKept(keepNew([opportunity,risk].filter(Boolean).join(' '),seen));
     return { ...cat, text };
   });
@@ -44,9 +44,11 @@ export function editYear(yb, used = new Set(), chart) {
     const [top, low] = featuredAreas(month);
     const edit = cat => {
       if (isPeak(month.m, cat.key)) return cat;
-      const scene = datedScene(yb,cat,chart,used,month,cat.key===low.key);
+      // 지나온 달에는 이미 지난 일정에 맞춘 할 일을 넣지 않는다.
+      if (month.m < remaining.months[0].m) return { ...cat, text: '' };
+      const scene = datedScene(remaining,cat,chart,used,month,cat.key===low.key);
       if (scene) return { ...cat,text:joinKept(keepNew(scene,seen)) };
-      const decision = dayDecision(yb,cat,used,month,cat.key===low.key,chart);
+      const decision = dayDecision(remaining,cat,used,month,cat.key===low.key,chart);
       if (decision) {
         const text=joinKept(keepNew(decision.text,seen));
         return { ...cat, text };
