@@ -28,7 +28,7 @@ test('상대적으로 높은 금전운이나 낮은 종합 점수를 무조건 �
   const c = buildChart({ ...profile, y: 1979, m: 12, d: 20, time: '12:00' });
   const money = lifeEventDetails(c, lifetime(c, today).events).find((g) => g.key === 'money');
   const mid = money.items.find((i) => i.y === 2033);
-  assert.equal(mid.scores.find((s) => s.key === 'money').score, 56);
+  assert.equal(mid.scores.find((s) => s.key === 'money').score, 59);
   assert.equal(mid.badge, '보통');
   assert.match(mid.selection, /다른 해보다 높다는 뜻/);
   const caution = lifeEventDetails(chart, events).find((g) => g.key === 'caution');

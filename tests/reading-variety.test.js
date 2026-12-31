@@ -14,7 +14,7 @@ const INPUTS = [
   { gender: 'F', calendar: 'solar', y: 2000, m: 2, d: 29, time: null },
 ];
 
-test('해설 개선 전의 개인·띠별 계산 점수를 60일 표본에서 그대로 보존한다', () => {
+test('분야별 기준을 맞춘 개인·띠별 계산 점수를 60일 표본에서 그대로 보존한다', () => {
   const scores = [];
   for (const input of INPUTS) {
     const c = buildChart(input);
@@ -30,8 +30,8 @@ test('해설 개선 전의 개인·띠별 계산 점수를 60일 표본에서 �
       scores.push([r.score, r.cats.map((x) => x.score), r.cohorts.map((x) => x.score), ttiMonths(t, y).map((x) => x.score)]);
     }
   }
-  // 하루 점수에 전날 일진 20%를 더해 변동을 줄인 뒤의 기준값
-  assert.equal(createHash('sha256').update(JSON.stringify(scores)).digest('hex'), 'ebb0934e87eb5e69a32ac854b5e00e16d76872beba9ad2b9ac3bd30edc4fd92b');
+  // 분야별 점수 기준을 맞춘 뒤의 기준값
+  assert.equal(createHash('sha256').update(JSON.stringify(scores)).digest('hex'), '3cc275b9d82f821c9234afd5f341f7da01e53ef281df67f0d3790c90039b7a2a');
 });
 
 test('주간 해설은 주별 실제 요일 흐름을 담고 제목이 같은 분야에 고정되지 않는다', () => {

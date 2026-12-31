@@ -75,7 +75,7 @@ export default {
   "일곱 날의 요인을 평균해 주간 분야별 점수를 냅니다.": "Average factors across seven days for the weekly area scores.",
   "분야마다 점수가 가장 높은 요일을 골라 보여 줍니다.": "Show the highest-scoring day in each area.",
   "그 달 15일의 절기 월주를 대표 월운으로 씁니다.": "Use the solar-term month pillar on the 15th as the representative month cycle.",
-  "월운 60% · 그달 모든 일진 평균 25% · 세운 15%로 합칩니다.": "Combine month 60%, average daily factors 25% and year 15%.",
+  "월운 65% · 세운 35%로 합칩니다. 연간 화면의 같은 달과 점수가 같습니다.": "Combine month 65% and year 35%. The score matches the same month in the annual view.",
   "날짜별 종합 점수로 좋은 날 4개와 조심할 날 3개를 고릅니다.": "Highlight the four highest- and three lowest-scoring dates.",
   "그 해의 년주(세운)를 원국에 대입합니다.": "Compare the annual pillar with the natal chart.",
   "그 해에 지나고 있는 10년 대운을 32% 비중으로 더합니다.": "Include the current ten-year cycle with a 32% weight.",

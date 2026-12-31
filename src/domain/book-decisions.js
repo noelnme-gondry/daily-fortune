@@ -1,27 +1,32 @@
 import { followThrough } from '../content/book-follow-through.js';
 import { topics } from './book-bridge.js';
 import { priorities, taskFit } from './judgment.js';
-import { josa } from '../engine/core.js';
+import { groupOf, josa } from '../engine/core.js';
 import { dayReadingFactors } from '../engine/fortune.js';
 import { decisionScene } from './decision-scene.js';
 import { combinedDays } from '../content/combined-days.js';
+import { combinedSteady } from '../content/combined-days-steady.js';
+import { combinedTerms } from '../content/combined-days-terms.js';
 import { takeDecision } from './reading-plan.js';
 
 const byKey = (month,key) => month.cats.find(c=>c.key===key).score;
-function pairAction(field,peer,helps) {
-  const action=combinedDays[field.key][peer.key][Number(!helps)];
+// 재성·관성이 이끄는 날은 금액과 날짜, 맡은 몫을 정하는 조언을, 나머지는 하는 방법을 바꾸는 조언을 쓴다.
+const termsLead = main => /재|관/.test(main ?? '') && [2,3].includes(groupOf(main));
+function pairAction(field,peer,helps,main,weak=false) {
+  const terms=termsLead(main), steady=helps && weak && [combinedSteady[field.key]?.[peer.key]].flat();
+  const action=(steady && (steady[terms?groupOf(main)-1:0] ?? steady[0])) || (terms?combinedTerms:combinedDays)[field.key][peer.key][Number(!helps)];
   return {intent:[field.key,peer.key,helps].join('/'),action,parts:action.split(/(?<=\.) /)};
 }
 
 // 분야 점수가 분명히 엇갈릴 때만 월 또는 대운의 실천 과제를 선택한다.
 // 같은 쌍의 같은 방향은 먼저 읽은 장에서 이미 다루었으면 제외한다.
-export function dividedFields(field,peers,used) {
+export function dividedFields(field,peers,used,lead) {
   if (field.score<60) return null;
   const risks=peers.filter(peer=>peer.key!==field.key && peer.score<50);
   const lowest=risks.filter(peer=>peer.score===Math.min(...risks.map(x=>x.score)));
   if (lowest.length!==1) return null;
   const [peer]=lowest;
-  return takeDecision([{...pairAction(field,peer,false),evidence:peer,fit:1}],used);
+  return takeDecision([{...pairAction(field,peer,false,lead),evidence:peer,fit:1}],used);
 }
 
 const dated = day => day.m+'월 '+day.d+'일';
@@ -48,7 +53,7 @@ export function dayDecision(book, field, used, month, low = false, chart) {
       // 중간대에 든 상대 분야에는 뚜렷한 도움이나 부담을 붙이지 않는다.
       if (other>=50 && other<60) continue;
       const helps=other>=60;
-      const idea=pairAction(field,peer,helps);
+      const idea=pairAction(field,peer,helps,primary?.main?.[0],book.weak);
       const signal=signals?.find(row=>row.key===peer.key)?.main;
       // 같은 작용이 다른 분야를 함께 돕거나 서로 어긋나면 그 일을 우선한다.
       // 약한 날에는 두 분야 모두 낮은데 확장을 권하는 조합을 피한다.
@@ -89,7 +94,7 @@ export function dayDecision(book, field, used, month, low = false, chart) {
 
 // 음력 원문에 나온 주제와 해당 양력 월의 날짜별 조건을 교차한다.
 // 음력 경계를 넘는 날에 같은 괘의 의미를 붙이지 않는다.
-export function lunarWindow(month,lunar,days,used) {
+export function lunarWindow(month,lunar,days,used,weak) {
   const caution=lunar.tone==='low';
   for (const source of lunar.themes ?? []) {
     const field=month.cats.find(f=>f.key===topics[source.replace(/과 /,'·')]);
@@ -102,7 +107,7 @@ export function lunarWindow(month,lunar,days,used) {
       .sort((a,b)=>most.cats[b.key]-most.cats[a.key]);
     if (!peers.length || most.cats[peers[0].key]===most.cats[peers[1]?.key]) continue;
     const other=peers[0];
-    const choice=warn ? pairAction(other,field,false):pairAction(field,other,true);
+    const choice=warn ? pairAction(other,field,false,month.tgB):pairAction(field,other,true,month.tgB,weak);
     if (!takeDecision([{...choice,fit:1,evidence:most}],used)) continue;
     return '음력 '+lunar.m+'월의 '+source+' · 양력 '+dated(most)+' '+field.name+' '+most.cats[field.key]+'점, '
       +other.name+' '+most.cats[other.key]+'점. '+choice.action;

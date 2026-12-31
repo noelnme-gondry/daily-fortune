@@ -20,7 +20,7 @@
     "test:checkout": "playwright test tests/browser/question-products.spec.js --grep '결제 직전까지|잘못된 생일|유료 운세 아홉 권|결제수단 다시 불러오기|보관함 복구'",
     "test:browser": "playwright test && playwright test --config playwright.premium.config.js",
     "test:chain": "node --test tests/action-editorial.test.js tests/reading-chain.test.js",
-    "test:readings": "npm run test:chain && node scripts/check-readings.mjs && node scripts/check-evidence.mjs && node scripts/check-decisions.mjs --gate && node scripts/check-decisions.mjs --gate --reserve && node scripts/check-decisions.mjs --gate --holdout",
+    "test:readings": "npm run test:chain && node scripts/check-readings.mjs && node scripts/check-evidence.mjs && node scripts/gen-calibration.mjs --check && node scripts/check-balance.mjs && node scripts/check-decisions.mjs --gate && node scripts/check-decisions.mjs --gate --reserve && node scripts/check-decisions.mjs --gate --holdout",
     "test:all": "npm test && npm run test:readings && npm run test:browser",
     "lint": "eslint src scripts tests server.js vite.config.js playwright.config.js playwright.premium.config.js eslint.config.js",
     "generate:leaders": "node scripts/gen-leaders.mjs"

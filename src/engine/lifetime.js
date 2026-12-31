@@ -1,9 +1,11 @@
+import { wealthKeys } from './hour-check.js';
 import { tr, isEnglish } from '../i18n/runtime.js';
 import { term, elementName } from '../i18n/terms.js';
 // 평생 운세: 원국 해석 + 대운 흐름 + 앞으로 15년의 주요 시기.
 import T from '../content/text.js';
 import { workReading, elementReading } from '../domain/natal-context.js';
-import { DAY_MASTER, STRENGTH, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
+import { strengthText } from '../content/natal-causes.js';
+import { DAY_MASTER, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
 import { EL_H, BR_MAIN, tenGod, branchRels, pillarLabel, josa } from './core.js';
 import { yearPillar } from './calendar.js';
 import { daeunAt } from './chart.js';
@@ -55,10 +57,8 @@ export function lifetime(c, today) {
   const domGroup = c.groupW.map((w, g) => [w, g]).sort((a, b) => b[0] - a[0])[0][1];
   const careerG = T.groupCareer[domGroup === 0 ? (c.groupW[1] >= c.groupW[3] ? 1 : 3) : domGroup];
 
-  const jae = c.groupW[2], sik = c.groupW[1], bi = c.groupW[0];
-  const wealth = [jae < 0.3 ? T.wealth.none : jae < 1.2 ? T.wealth.weak : jae < 2.6 ? T.wealth.balanced : T.wealth.strong];
-  if (sik >= 1 && jae >= 1) wealth.push(T.wealth.sikjae);
-  if (bi >= 3 && jae < 1.2) wealth.push(T.wealth.gunjeop);
+  const wealthTypes = wealthKeys(c);
+  const wealth = wealthTypes.filter(key => T.wealth[key]).map(key => T.wealth[key]);
 
   const spouseCount = SPOUSE[c.gender].reduce((n, t) => n + (c.tenGodCount[t] || 0), 0);
   const symbols = SPOUSE[c.gender].map(t => term(t)).join(tr('·', ' / '));
@@ -112,18 +112,17 @@ export function lifetime(c, today) {
   // 한국어는 운세책과 같은 원고(결론을 먼저 말하는 문장)를 쓴다.
   if (!isEnglish()) {
     const dm = DAY_MASTER[c.dm], gender = c.gender === 'M' ? '아내' : '남편';
-    const wealthKeys = [jae < 0.3 ? 'none' : jae < 1.2 ? 'weak' : jae < 2.6 ? 'balanced' : 'strong', ...(sik >= 1 && jae >= 1 ? ['sikjae'] : []), ...(bi >= 3 && jae < 1.2 ? ['gunjeop'] : []), ...(jae >= 2.6 && !c.strong ? ['jaeda'] : [])];
     const loveKo = [SPOUSE_PALACE[tenGod(c.dm, BR_MAIN[c.pillars.day.b])], spouseCount === 0 ? `사주에 ${josa(gender, '을/를')} 뜻하는 글자(${symbols})가 드러나 있지 않아 인연이 늦게 오거나 일에 집중하느라 연애를 미루기 쉽습니다. 운에서 이 글자가 들어오는 해를 놓치지 마세요.` : spouseCount >= 3 ? `${josa(gender, '을/를')} 뜻하는 글자(${symbols})가 ${spouseCount}개로 많아 인연이 자주 찾아오지만, 한 사람을 정하기까지 고민이 깁니다.` : `${josa(gender, '을/를')} 뜻하는 글자(${symbols})가 알맞게 있어 때가 되면 인연이 자연스럽게 찾아옵니다.`];
     if (branchRels(c.pillars.day.b, c.pillars.month.b).includes('충')) loveKo.push('배우자 자리(일지)와 월지가 부딪혀 생활 방식 차이로 다투기 쉽습니다. 각자의 시간과 공간을 인정하는 것이 좋습니다.');
     if (c.natalSS.some(([n]) => n === '도화살')) loveKo.push('도화가 있어 사람을 끄는 매력이 있습니다. 인기가 많은 만큼 오해를 사지 않도록 선을 분명히 하세요.');
     return {
       dayMaster: { title: dm.name, image: dm.image, summary: dm.core, strengths: dm.strengths, weaknesses: dm.weaknesses, advice: dm.advice },
       elements: { counts: c.counts, excess: excess.map((e) => T.element[e].excess), lack: lack.map((e) => T.element[e].lack) },
-      strength: { label: term(c.strengthLabel), ratio: c.ratio, text: STRENGTH[c.strengthLabel].text },
+      strength: { label: term(c.strengthLabel), ratio: c.ratio, text: strengthText(c.strengthLabel, c.groupW) },
       roles: c.roles,
       persona: workReading(c.groupW,T.groupPersona[domGroup]),
       career: { jobs: `${GYEOK[c.structure.gyeok.name].jobs} (${c.structure.gyeok.name}), ${careerG.jobs}`, note: GYEOK[c.structure.gyeok.name].text, industry: T.elementIndustry[c.roles.yong] },
-      wealth: wealthKeys.map(k => WEALTH[k]),
+      wealth: wealthTypes.map(k => WEALTH[k]),
       love: loveKo,
       health: elementReading(elementName(weakEl),elementName(strongEl)),
       daeun, events,

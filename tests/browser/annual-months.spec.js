@@ -53,8 +53,8 @@ for (const prefix of ['', '/en']) {
       await panel.locator('[data-month="12"]').press('Enter');
       await expect(panel.locator('output')).toContainText('79');
       if (birth === 1991) {
-        await expect(panel.locator('meter[aria-label*="연애"],meter[aria-label*="Love"]')).toHaveAttribute('value', '84');
-        await expect(panel.locator('meter[aria-label*="금전"],meter[aria-label*="Money"]')).toHaveAttribute('value', '78');
+        await expect(panel.locator('meter[aria-label*="연애"],meter[aria-label*="Love"]')).toHaveAttribute('value', '79');
+        await expect(panel.locator('meter[aria-label*="금전"],meter[aria-label*="Money"]')).toHaveAttribute('value', '79');
       }
       const rule = page.locator('#result [data-period-basis]');
       const annualText = await rule.allTextContents();
@@ -63,10 +63,11 @@ for (const prefix of ['', '/en']) {
       const april = await panel.locator('[aria-live]').innerText();
       const link = period(page, 'month');
       await link.press('Enter');
-      await expect(page.locator('#reading-summary .recipient')).toContainText(birth === 1991 ? '86' : '83');
+      // 같은 12월은 연간 화면과 월간 화면에서 같은 점수다.
+      await expect(page.locator('#reading-summary .recipient')).toContainText('79');
       if (birth === 1991) {
-        await expect(page.locator('#reading-love .num')).toHaveText('89');
-        await expect(page.locator('#reading-money .num')).toHaveText('84');
+        await expect(page.locator('#reading-love .num')).toHaveText('79');
+        await expect(page.locator('#reading-money .num')).toHaveText('79');
       }
       const monthlyText = await rule.allTextContents();
       const guide = await rule.locator('a').first().getAttribute('href');
@@ -86,7 +87,9 @@ for (const prefix of ['', '/en']) {
       expect.soft(await zodiac.innerText()).toBe(december);
       await expect.soft(cta).toBeFocused({ timeout: 500 });
       for (const text of [annualText, monthlyText]) {
-        for (const rate of [65, 35, 60, 25, 15]) expect.soft(text.join(' ')).toContain(rate + '%');
+        for (const rate of [65, 35]) expect.soft(text.join(' ')).toContain(rate + '%');
+        // 월간만 다른 비율로 계산하던 때의 설명이 남지 않아야 한다.
+        expect.soft(text.join(' ')).not.toMatch(/60%|25%|15%/);
       }
       expect.soft(guide).toBe(prefix + '/guides/fortune-scores/#periods');
       await widthCheck(page);
@@ -98,7 +101,7 @@ for (const prefix of ['', '/en']) {
       await expect(fresh).toHaveAttribute('data-month', peak);
       await rule.locator('a').press('Enter');
       await expect(page.locator('#periods')).toBeVisible();
-      await expect(page.locator('#periods')).toContainText('25%');
+      await expect(page.locator('#periods')).toContainText('65%');
     });
   }
   test(`연간에서 나간 뒤 입력을 바꾸면 이전 사람의 월을 복원하지 않는다 ${path}`, async ({ page }) => {

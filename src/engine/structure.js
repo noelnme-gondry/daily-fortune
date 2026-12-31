@@ -21,11 +21,16 @@ export function chartBasis(pillars, positions) {
     if (pos !== 'day' && pos !== 'month') others.push(BR_MAIN[pillars[pos].b]);
   }
   const helping = others.filter(s => supports(groupOfStem(s))).length;
+  // 각 자리에 실제로 놓인 십신 그룹. 나머지 글자는 가장 많은 그룹을 쓰고, 같으면 null이다.
+  const tally = [0, 0, 0, 0, 0];
+  for (const s of others) tally[groupOfStem(s)]++;
+  const most = Math.max(...tally);
+  const at = { month: groupOfStem(monthMain), day: groupOfStem(dayMain), others: tally.filter(n => n === most).length === 1 ? tally.indexOf(most) : null };
   const deukse = helping * 2 > others.length;
   // 통근: 지지 속(지장간)에 일간과 같은 오행이 있는 자리
   const roots = positions.filter(pos => HIDDEN[pillars[pos].b].some(([h]) => STEM_EL[h] === dmEl));
   const season = SEASON[elRel(dmEl, BR_EL[pillars.month.b])];
-  return { deukryeong, deukji, deukse, helping, others: others.length, roots, season };
+  return { deukryeong, deukji, deukse, at, helping, others: others.length, roots, season };
 }
 
 // 격국: 월지 지장간 중 천간에 드러난(투간) 글자를 정기→중기→여기 순으로 고르고, 없으면 정기로 정한다.

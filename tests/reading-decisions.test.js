@@ -57,7 +57,7 @@ test('일간·주간·월간 추적은 원고·점수와 조회 순서를 바꾸
 test('연속 구간의 정관은 성과, 귀인은 도움에 연결한다',()=>{
   const c=E.buildChart(person);
   const career=(m,d)=>E.week(c,{y:2031,m,d},{formatWeek:myodWeekText}).cats[0].text;
-  assert.match(career(7,21),/성과/);
+  assert.match(career(3,3),/성과/);
   assert.match(career(8,11),/물어보고/);
 });
 

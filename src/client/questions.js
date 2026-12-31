@@ -6,6 +6,8 @@ import { todayKST } from '../engine/core.js';
 import { esc } from '../site/util.js';
 import { toEngine } from './profile.js';
 import { track } from './analytics.js';
+import { laterLabel, laterText } from '../domain/later-voice.js';
+import { lifeStage } from '../domain/life-stage.js';
 import { productPath } from '../site/product-path.js';
 
 const price = id => fortuneProduct(id).price.toLocaleString('ko-KR') + '원';
@@ -17,10 +19,11 @@ export function dailyQuestions(root, chart, today) {
     if (!article) continue;
     const e = editions[key];
     const { summary } = editionComparison(key,chart,today);
+    const later = lifeStage(chart.birth, today) === 'later', name = text => later ? laterLabel(key, text) : text;
     article.insertAdjacentHTML('beforeend', `<aside class="q-next" data-question-area="${key}">
       <img src="/myod/${e.image}.webp" width="64" height="64" alt="">
-      <strong>${e.title}</strong><p>${esc(summary)}</p><b class="q-offer-price">24개월 PDF ${price(key)}</b>
-      <a href="${productPath(key,true)}#report-start" data-question-link="${key}">${e.pair.join(' · ')} 무료 비교<span aria-hidden="true">→</span></a></aside>`);
+      <strong>${name(e.title)}</strong><p>${esc(name(summary))}</p><b class="q-offer-price">24개월 PDF ${price(key)}</b>
+      <a href="${productPath(key,true)}#report-start" data-question-link="${key}">${name(e.pair.join(' · '))} 무료 비교<span aria-hidden="true">→</span></a></aside>`);
   }
 }
 
@@ -52,7 +55,12 @@ export function personalSample(root, id, person) {
   const target = root.querySelector('[data-question-preview]');
   const today = todayKST();
   const chart = buildChart(toEngine(person));
-  const {periods,dates,years,summary,advice} = editionComparison(id,chart,today);
+  const compared = editionComparison(id,chart,today), {periods,dates,years} = compared;
+  const later = lifeStage(chart.birth, today) === 'later';
+  const name = text => later && text ? laterLabel(id, text) : text;
+  // 만 65세부터는 비교 화면도 책과 같은 항목 이름을 쓰고, 직장·시험을 전제한 조언을 바꾼다.
+  const say = text => later && text ? laterText(name(text), { key: id, up: periods[0].scores[0] >= 60, seed: chart.key }) : text;
+  const summary = name(compared.summary), cause = say(compared.cause), advice = say(compared.advice);
   const spec = editions[id];
   const scope = id === 'career' ? '절기별' : '월별';
   const contents = id === 'career' ? '지원·면접 후보일' : spec.tool;
@@ -60,11 +68,11 @@ export function personalSample(root, id, person) {
     <table class="q-periods">
       <caption>${years} · ${scope} 비교</caption>
       <thead><tr><th scope="col">항목</th>${dates.map(date => `<th scope="col">${date}</th>`).join('')}</tr></thead>
-      <tbody>${spec.pair.map((label,i) => `<tr><th scope="row">${esc(label)}</th>
+      <tbody>${spec.pair.map((label,i) => `<tr><th scope="row">${esc(name(label))}</th>
         <td><b>${periods[0].scores[i]}점</b></td><td><strong>${periods[1].scores[i]}점</strong></td></tr>`).join('')}
       </tbody>
     </table>
-    <p>${esc(advice)}</p><small>전체판 · 24개월 비교표와 ${esc(contents)}</small>`;
+    ${cause ? `<p>${esc(cause)}</p>` : ''}<p>${esc(advice)}</p><small>전체판 · 24개월 비교표와 ${esc(name(contents))}</small>`;
   track('question_preview', { product_id: id });
 }
 

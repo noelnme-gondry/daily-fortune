@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATS, TG, buildChart, day, week, month, year, addDays, ttiDay, ttiMonths, ttiYear, yearMonths } from '../src/engine/index.js';
 import { annualPlan } from '../src/client/annual-plan.js';
+import { sampleCharts } from '../scripts/gen-calibration.mjs';
 import { cases, monthCases, passages } from '../src/content/reading-editions.js';
 import { publishedReading } from '../src/domain/published-reading.js';
 import { myodDailyReadings } from '../src/domain/myod-daily.js';
@@ -64,7 +65,7 @@ test('모바일 반려 사례와 신규 입력 · 같은 점수라도 근거에 
         const copy = publishedReading(row);
         assert.doesNotMatch(Object.values(copy).join(' '),bad);
         if (input === profiles[0] && !j && cat.key === 'love') {
-          assert.equal(row.score,65);
+          assert.equal(row.score,60);
           assert.equal(copy.headline,'마음을 전하기 좋은 날입니다.');
           assert.match(copy.why,/식신.*겁재/);
         }
@@ -72,13 +73,6 @@ test('모바일 반려 사례와 신규 입력 · 같은 점수라도 근거에 
     }
     const months = yearMonths(chart,2027,{areaReadings:true});
     for (const month of months) for (const cat of month.cats) assert.doesNotMatch(cat.text,bad);
-    if (input === profiles[0]) {
-      assert.equal(Object.keys(monthCases).length,21);
-      const texts=months.flatMap(m=>m.cats.map(c=>c.text));
-      for (const edition of Object.values(monthCases)) {
-        assert.ok(texts.some(text=>edition.every(sentence=>text.includes(sentence))),edition[0]);
-      }
-    }
     const {reports} = createFortuneReport({productId:'bundle',people:[{...input, name:'검수',calendar:'solar',timeMode:'exact'}],privacyConsent:true,targetYear:2027,tojeongYear:2027},date);
     assert.doesNotMatch(reports.book.replace(/<[^>]*>/g,' '), bad);
   }
@@ -125,4 +119,19 @@ test('개인 월간·주간 및 연간 계획의 일곱 분야에서 생활 과�
       for (const cat of result.cats) assert.match(cat.dates,/일에 \d+점|날짜별 점수/);
     }
   }
+});
+
+// 정확한 점수로 원고를 찾던 때에는 점수 기준이 바뀌자 21편 중 17편이 아무에게도 나오지 않았다.
+test('직접 쓴 월간 원고 21편은 모두 실제 사주에 나오고 한 사람의 열두 달에서 되풀이되지 않는다', () => {
+  assert.equal(Object.keys(monthCases).length,21);
+  const shown = new Set();
+  for (const chart of sampleCharts(200,7)) {
+    const texts = yearMonths(chart,2027,{areaReadings:true}).flatMap(m=>m.cats.map(c=>c.text));
+    for (const [key,edition] of Object.entries(monthCases)) {
+      const n = texts.filter(text=>edition.every(sentence=>text.includes(sentence))).length;
+      assert.ok(n<=1,key);
+      if (n) shown.add(key);
+    }
+  }
+  assert.deepEqual(Object.keys(monthCases).filter(key=>!shown.has(key)),[]);
 });

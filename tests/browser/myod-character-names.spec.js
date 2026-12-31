@@ -27,8 +27,8 @@ for (const [lang,variant] of [['ko','B'],['ko','A'],['en','B']]) {
     await expect(page.locator('#public-example tbody td:nth-child(2)')).toHaveText(titles(EXAMPLE_INPUT));
     if (transform) {
       await page.locator('.chapter-card').first().press('Enter');
-      await expect(page.locator('.character-dialog[open] h2')).toHaveText('태엽을 감는 꼬마 발명가');
-      await expect(page.locator('.character-dialog[open] .chapter-story')).toContainText('태엽을 감는 꼬마 발명가');
+      await expect(page.locator('.character-dialog[open] h2')).toHaveText(expected[0]);
+      await expect(page.locator('.character-dialog[open] .chapter-story')).toContainText(expected[0]);
       await page.keyboard.press('Escape');
     }
     const card = page.locator('.chapter-card').nth(1);

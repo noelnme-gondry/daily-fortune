@@ -44,7 +44,7 @@ test('daily output keeps the actual task when links are absent or exhausted',()=
   for (const [y,m,d,time,date,field,source,task] of [
     [1972,2,6,'00:01',{y:2031,m:7,d:27},'money','+상관',/대가|금액|비용|가격/],
     [1969,7,24,'00:01',{y:2032,m:2,d:18},'study','+정관',/배점|시험|채점/],
-    [1986,3,4,'22:03',{y:2031,m:9,d:26},'health','+식신',/한숨 돌리면.*힘/],
+    [1986,3,4,'22:03',{y:2031,m:2,d:24},'health','+식신',/한숨 돌리면.*힘/],
   ]) {
     const c=E.buildChart({calendar:'solar',y,m,d,gender:'M',timeMode:'exact',noTime:false,time});
     const trace=[];
@@ -78,9 +78,9 @@ test('reserve checks require a displayed subject and respect actual exposure',()
 
 for (const [field,y,m,d,date,expected,unrelated] of [
   ['social',1999,11,5,{y:2036,m:9,d:7},/안부|연락/,/다음 사람/],
-  ['love',1973,5,7,{y:2037,m:5,d:21},/안부|근황/,/고마운|배려/],
+  ['love',1973,5,7,{y:2037,m:6,d:14},/안부|근황/,/고마운|배려/],
   ['love',1995,9,2,E.addDays({y:2039,m:1,d:1},56),/비꼬|서운|말다툼|상처/,/기대하던 일/],
-  ['health',1995,9,2,E.addDays({y:2039,m:1,d:1},236),/쉬는|쉬어|눈을 감/,/자세/],
+  ['health',1995,9,2,E.addDays({y:2039,m:1,d:1},6),/쉬는|쉬어|눈을 감/,/자세/],
 ]) {
   test('exhausted link keeps the displayed task: '+field+' '+date.y+'-'+date.m,()=>{
     const noTime=y===1995;

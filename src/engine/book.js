@@ -3,6 +3,7 @@
 import { STEM_EL, BR_EL, BR_MAIN, tenGod, branchRels, stemHe, stemChung, pillarLabel } from './core.js';
 import { CATS, year, yearOverview, yearMonths, yearDays, daeunScores } from './fortune.js';
 import { daeunAt } from './chart.js';
+import { wealthKeys } from './hour-check.js';
 import { yearPillar } from './calendar.js';
 import T from '../content/text.js';
 
@@ -16,11 +17,7 @@ const firstSentence = text => (text || '').split(/(?<=[.!?])\s+/)[0];
 export function natalProfile(c) {
   const total = c.groupW.reduce((a, b) => a + b, 0) || 1;
   const share = c.groupW.map(w => w / total);
-  const jae = c.groupW[2], sik = c.groupW[1], bi = c.groupW[0];
-  const wealth = [jae < 0.3 ? 'none' : jae < 1.2 ? 'weak' : jae < 2.6 ? 'balanced' : 'strong'];
-  if (sik >= 1 && jae >= 1) wealth.push('sikjae');
-  if (bi >= 3 && jae < 1.2) wealth.push('gunjeop');
-  if (jae >= 2.6 && !c.strong) wealth.push('jaeda');
+  const wealth = wealthKeys(c);
   const spouseStars = c.gender === 'M' ? ['정재', '편재'] : ['정관', '편관'];
   const spouseCount = spouseStars.reduce((n, t) => n + (c.tenGodCount[t] || 0), 0);
   const dayRels = c.positions.filter(p => p !== 'day').flatMap(p => branchRels(c.pillars.day.b, c.pillars[p].b).filter(r => ['합', '충', '형'].includes(r)).map(rel => ({ rel, pos: p })));
@@ -75,7 +72,7 @@ export function yearBook(c, y) {
   const days = yearDays(c, y);
   const ranked = [...months].sort((a, b) => b.score - a.score || a.m - b.m);
   return {
-    y, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
+    y, weak: !c.strong, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
     overall: r.overall.score, headline: r.overall.headline, outlook: r.overall.outlook, daeun: r.daeun,
     cats: r.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
     palace, months, days, bestMonths: ranked.slice(0, 3).map(m => m.m).sort((a, b) => a - b), lowMonths: ranked.slice(-2).map(m => m.m).sort((a, b) => a - b),

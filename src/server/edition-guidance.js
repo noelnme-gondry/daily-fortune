@@ -138,13 +138,15 @@ function record(used, tip) {
 }
 
 // 절댓값은 같은 질문 안에서만 비교한다. 이달과 절정이 같아도 같은 조언을 두 번 싣지 않는다.
-export function monthGuide(id, chart, month, axis, used = new Set(), peak) {
+export function monthGuide(id, chart, month, requested, used = new Set(), peak, judgment) {
   const evidence = monthEvidence(id,chart,month);
+  // 이번 달의 결론은 공통 판단이 정한 쪽을 끝까지 따른다.
+  const axis = judgment ? judgment.axis : requested;
   const signals = evidence[axis];
   const scores=month.scores ?? [month.move,month.rise];
   const special=signals[0]?.value>0 && (personalChecks[id]?.[signals[0].key]?.[axis] ||
     (id==='study' && theme(signals[0].key)==='learn') || (id==='career' && signals[0].key==='역마'));
-  const guarded=!special && editionChoice(id,chart,evidence,scores,axis,used);
+  const guarded=!special && editionChoice(id,chart,evidence,scores,requested,used);
   if (guarded && !(peak?.trade && guarded.axis===axis)) {
     return record(used,peak?{...guarded,window:peak.window}:guarded);
   }
@@ -459,6 +461,8 @@ export function changeGuide(id, chart, before, after, axis, used) {
 
 // 두 달 비교의 해설은 해당 분야 자체의 월운이다. 구매 항목의 혼합 점수를 넣지 않는다.
 // 기존 연간 원고의 도입을 살리고, 조언은 월주와 연주를 나눠 본 뒤 같은 판단을 지지할 때만 고른다.
+const seasonTopics = [['people','clash'],['make','notice'],['chance','steady'],['rule','pace'],['learn','change']];
+const seasonOf = topic => seasonTopics.findIndex(topics=>topics.includes(topic));
 export function fieldPassage(id, chart, month, field, used, review) {
   const parts = monthParts(chart,{y:month.y,m:month.m,d:15});
   const factors = contributions(parts,{mix:{[id]:1}});
@@ -494,7 +498,11 @@ export function fieldPassage(id, chart, month, field, used, review) {
     if (other) {
       const year = other.source ? other : relevant;
       const local = other.source ? relevant : other;
-      const detail = seasons[id][Number(year.value<0)*2 + Number(local.value<0)];
+      // 이달의 원인에 맞는 장면을 먼저 쓰고, 이미 썼으면 같은 방향의 다음 장면을 쓴다.
+      const bank = seasons[id][Number(year.value<0)*2 + Number(local.value<0)];
+      const at = seasonOf(theme(local.key));
+      const detail = [...bank.slice(at),...bank.slice(0,at)].find(text=>!used.has(text)) ?? bank[at];
+      used.add(detail);
       const label = f => origin(chart,f)+(f.value>0?' 도움':' 부담');
       result.push(`${label(year)} · ${label(local)} — ${detail}`);
     } else result.push(describe(relevant));

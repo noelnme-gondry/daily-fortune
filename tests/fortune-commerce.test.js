@@ -1,6 +1,6 @@
 import { bundleYear } from '../src/domain/book-edition.js';
 import test from 'node:test';
-import { todayKST } from '../src/engine/core.js';
+import { isoDate, todayKST } from '../src/engine/core.js';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -8,7 +8,8 @@ import path from 'node:path';
 import { Duplex } from 'node:stream';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
-import { createFortuneReport } from '../src/server/fortune-report.js';
+import { createFortuneReport, normalizeReading, renderReading } from '../src/server/fortune-report.js';
+import { prepareOrder } from '../src/server/group-order.js';
 import { nicepayConfig, createNicepayGateway, sha256, verifyNicepayPayment } from '../src/server/nicepay.js';
 import { FORTUNE_PRODUCTS } from '../src/domain/fortune-products.js';
 import { NICEPAY_PAYMENT_METHODS } from '../src/domain/payment-methods.js';
@@ -393,4 +394,25 @@ test('한국 시간 새해에 상세판은 무료로 이동하고 2027년판 결
   assert.match(nextOrder.title, /2028년/);
   assert.notEqual(order.id, nextOrder.id);
   assert.deepEqual((await store.get(order.id)).reports, order.reports);
+});
+test('강화판을 먼저 사면 나중에 사는 운세책과 미결제 주문의 원고가 거기서 읽은 조언을 피한다', async t => {
+  const f = await fixture(t), today = todayKST(), first = f.order.reports.book;
+  f.config.questions = true;
+  const edition = { ...input('health'), start: isoDate(today), confirmedAmount: prepareOrder(input('health'), today).price.total };
+  const health = await f.service.create(edition, 'owner-a');
+  assert.notEqual(health.id, f.order.id);
+  // 결제하지 않은 책은 다른 책의 원고를 바꾸지 않는다.
+  assert.equal((await f.service.create(input(), 'owner-a')).reports.book, first);
+  await f.store.put({ ...await f.store.get(health.id), status: 'PAID' });
+  const again = await f.service.create(input(), 'owner-a');
+  const expected = renderReading(normalizeReading(input(), today), today, undefined, false, [health.reports.book]).reports.book;
+  assert.equal(again.id, f.order.id);
+  assert.equal(again.amount, f.order.amount);
+  assert.equal(again.reports.book, expected);
+  assert.equal((await f.store.get(f.order.id)).reports.book, expected);
+  // 다른 구매자의 책은 영향을 받지 않는다.
+  assert.equal((await f.service.create(input(), 'owner-b')).reports.book, first);
+  // 결제를 시작한 주문의 원고는 그대로 둔다.
+  await f.store.put({ ...await f.store.get(f.order.id), tid: 'STARTED', reports: { book: first } });
+  assert.equal((await f.service.create(input(), 'owner-a')).reports.book, first);
 });

@@ -1,3 +1,4 @@
+import { hourNotes } from '../engine/hour-check.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
 import { partnerReading, tendencies } from '../content/partner-reading.js';
 import { readFileSync } from 'node:fs';
@@ -27,7 +28,8 @@ const list = lines => `<ul>${lines.map(line => `<li>${esc(line)}</li>`).join('')
 const chapter = (product, id, body) => `<section class="reading-chapter" id="reading-${id}"><h2>${READING_CHAPTERS[product].find(c => c.id === id).title}</h2>${body}</section>`;
 const exercise = (action, question) => `<aside class="reading-exercise"><h4>생활에 적용해 보기</h4>${p(action)}<p class="reading-question">${esc(question)}</p></aside>`;
 const fold = (title, subtitle, body, open = false, id = '') => `<details class="reading-fold"${open ? ' open' : ''}${id ? ` id="${id}"` : ''}><summary><strong>${esc(title)}</strong>${subtitle ? `<span>${esc(subtitle)}</span>` : ''}</summary><div class="reading-fold-body">${body}</div></details>`;
-const timeNote = c => c.hasTime ? '입력한 출생 시각을 반영했습니다. 원국의 날짜·시각 기준은 아래 계산 근거에서 확인할 수 있습니다.' : '출생 시각을 몰라 시주를 제외했습니다. 시간에 따른 성향과 자녀궁 관계는 확인하지 않았으며, 출생 시각을 알게 되면 결과가 달라질 수 있습니다.';
+const timeNote = c => [timeBasis(c), ...hourNotes(c)].join(' ');
+const timeBasis = c => c.hasTime ? '입력한 출생 시각을 반영했습니다. 원국의 날짜·시각 기준은 아래 계산 근거에서 확인할 수 있습니다.' : '출생 시각을 몰라 시주를 제외했습니다. 시간에 따른 성향과 자녀궁 관계는 확인하지 않았으며, 출생 시각을 알게 되면 결과가 달라질 수 있습니다.';
 
 export function reportToc(productId) {
   return `<nav class="reading-toc" aria-label="운세 목차">${READING_CHAPTERS[productId].map(c => `<a href="#reading-${c.id}">${c.title}</a>`).join('')}</nav>`;

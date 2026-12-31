@@ -142,11 +142,11 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
   for (const period of ['week', 'month']) {
     await page.goto('/' + period + '/');
     if (period === 'week') {
-      const readings = page.locator('#result .cats .cat > p');
+      const readings = page.locator('#result .cats .cat > p:not(.muted, [data-life-stage])');
       await expect(readings).toHaveCount(7);
       const today=todayKST();
       const chart=buildChart({y:1990,m:5,d:8,time:'14:30',timeMode:'exact',calendar:'solar',gender:'M',leap:false});
-      const expected=week(chart,today,{published:true});
+      const expected=week(chart,today,{published:true,today});
       const dates=await page.locator('#result .week [data-reading-date]').evaluateAll(nodes=>nodes.map(n=>n.dataset.readingDate));
       const day=new Date(Date.UTC(today.y,today.m-1,today.d)).getUTCDay();
       const monday=addDays(today,-((day+6)%7));
@@ -155,15 +155,19 @@ test('B 개인 운세는 탭 임시 입력, 일곱 가지 상황과 실제 운�
       await expect(cards.locator('h3')).toHaveText(expected.cats.map(c=>c.name));
       await expect(cards.locator('.num')).toHaveText(expected.cats.map(c=>String(c.score)));
       await expect(readings).toHaveText(expected.cats.map(c=>c.text));
+      const scoreLines=page.locator('#result .cats .cat > p.muted');
+      await expect(scoreLines).toHaveCount(7);
+      const scoreTexts=await scoreLines.allTextContents();
       for (const [i,reading] of (await readings.allTextContents()).entries()) {
+        const line=scoreTexts[i];
         const values=expected.days.map(d=>d.cats[i]);
-        expect(reading).toMatch(/점.*니다\./);
+        expect(reading).toMatch(/요\.|니다\./);
         expect(reading).not.toMatch(/해 봐\.|끼니|메뉴|undefined|NaN/);
         for (const extreme of new Set([Math.min(...values),Math.max(...values)])) {
-          expect(reading).toContain(extreme+'점');
+          expect(line).toContain(extreme+'점');
           if (Math.min(...values)!==Math.max(...values)) {
             const names=expected.days.filter((_,j)=>values[j]===extreme).map(d=>d.label+'요일');
-            expect(reading).toContain(names.join('·'));
+            expect(line).toContain(names.join('·'));
           }
         }
       }

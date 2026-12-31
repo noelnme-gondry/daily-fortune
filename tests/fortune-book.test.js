@@ -65,7 +65,7 @@ test('운세책 시각과 연도 · 시주 사용 범위, 표지와 파일 이�
         assert.match(section,/여섯 글자/);
         assert.match(section,/시주.*제외/);
         assert.doesNotMatch(section,/여덟 글자|태어난 시까지/);
-        if (tojeongYear===2027) assert.match(section,/사주\(60점\).*662괘/);
+        if (tojeongYear===2027) assert.match(section,/사주와 토정비결이 같은 방향.*두 풀이 모두 밝은 한 해/);
       } else {
         assert.match(section,/여덟 글자/);
         assert.doesNotMatch(section,/시주.*제외/);

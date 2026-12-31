@@ -9,7 +9,7 @@ test('운세책과 무료 최고점 미리보기는 두 자리의 같은 충을 
   const person = { name: '하늘', calendar: 'solar', y: 1990, m: 5, d: 17, gender: 'M', noTime: true, timeMode: 'exact' };
   const months = yearMonths(buildChart(person), 2027, { areaReadings: true });
   const peak = bookPreview(months, 'move');
-  assert.deepEqual([peak.m, peak.score], [12, 82]);
+  assert.deepEqual([peak.m, peak.score], [12, 76]);
   assert.match(peak.text, /배우자·내 몸 자리/);
   assert.match(peak.text, /집안·바깥 자리/);
   assert.equal(peak.text.split('떠나고 옮기는 일이 시원하게 풀립니다').length - 1, 1);

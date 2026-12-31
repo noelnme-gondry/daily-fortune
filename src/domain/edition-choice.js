@@ -3,26 +3,19 @@ import { checks } from '../content/decision-conditions.js';
 import { editions } from '../content/editions.js';
 import { issue } from './edition-actions.js';
 import { origin, theme } from './edition-evidence.js';
+import { chooseAxis, constraint } from './edition-judgment.js';
 
-// 한 지표가 앞설 때, 그 결정을 실제로 제약하는 지표를 읽는다.
-// ① 반대 작용이 큰 쪽 ② 두 지표가 갈리면 뒤처진 쪽 ③ 요청한 지표 순.
+// 어느 지표를 읽을지는 무료 미리보기와 같은 chooseAxis로 정한다.
 // 양쪽이 비슷하고 뚜렷한 제약이 없으면 기존의 긍정 해석을 유지한다.
 const lenses=['비겁','식상','재성','관성','인성'];
 const topics=[['people','clash'],['make','notice'],['chance','steady'],['rule','pace'],['learn','change']];
-function constraint(facts) {
-  if (!facts) return null;
-  const {first,counter}=facts;
-  if (first.value<0) return first;
-  return counter && Math.abs(counter.value)*2>=first.value ? counter : null;
-}
 export function editionChoice(id,chart,axes,scores,requested,used) {
   const facts=axes.map((signals,i)=>issue(id,signals,scores[i]));
   const focus=facts[requested];
   if (!focus) return null;
   const peer=1-requested;
   const gap=scores[requested]-scores[peer];
-  const limit=constraint(focus);
-  const axis=limit ? requested : (constraint(facts[peer]) || gap>=5 ? peer : requested);
+  const axis=chooseAxis(facts,scores,requested);
   const selected=facts[axis];
   if (!selected) return null;
   const burden=constraint(selected);

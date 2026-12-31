@@ -66,6 +66,16 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     }
   };
   const owned = async (id, owner, db) => { const o = await db.get(id); if (o.owner !== owner) throw new PurchaseError('이 브라우저의 주문이 아닙니다.', 404); return o; };
+  // 같은 출생 정보로 이미 결제한 책의 원고.
+  async function earlierBooks(orders, scope, db) {
+    const earlier = [];
+    for (const o of orders) {
+      if (o.status !== 'PAID' || o.mode !== config.mode || o.clientId !== config.clientId || o.scope?.subject !== scope.subject) continue;
+      const saved = o.reports || !db.purchaseKeys ? o : await db.get(o.id);
+      earlier.push(...Object.values(saved?.reports ?? {}).filter(html => typeof html === 'string'));
+    }
+    return earlier;
+  }
   const sameShop = o => { if (o.mode !== config.mode || o.clientId !== config.clientId) throw new PurchaseError('이 주문의 결제 상점 설정을 확인해야 합니다. 운영자에게 문의해 주세요.', 409); };
   async function refresh(o, db) {
     sameShop(o);
@@ -107,10 +117,20 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
           if (o.status === 'PAID') return true;
           return fresh(o) && (!scope?.separate || o.scope?.separate);
         });
-        if (existing) return db.purchaseKeys ? db.get(existing.id) : existing;
         const state = randomBytes(32).toString('hex');
         // 잠금 안에서 이미 열 수 있는 주문과 재시도를 먼저 판정한다.
-        const report = build();
+        // 운세책과 강화판 가운데 무엇을 먼저 샀든 같은 사람이 이미 산 책의 조언을 되풀이하지 않는다.
+        const earlier = scope && existing?.status !== 'PAID' ? await earlierBooks(orders, scope, db) : [];
+        if (existing) {
+          const saved = db.purchaseKeys ? await db.get(existing.id) : existing;
+          // 결제 전에 다른 책을 먼저 샀다면 저장해 둔 원고를 그 책에 맞춰 다시 쓴다. 결제를 시작한 주문은 그대로 둔다.
+          if (existing.status === 'PAID' || saved.tid || !saved.reports || !earlier.length) return saved;
+          const report = build(earlier);
+          Object.assign(saved, { reports: report.reports, scope: { ...saved.scope, ...withExpiry(scope, report) } });
+          await db.put(saved);
+          return saved;
+        }
+        const report = build(earlier);
         const order = {
           id: `fortune_${randomUUID()}`, owner, productId: report.product.id, targetYear: report.normalized.targetYear,
           ...(hasBook(report.product.id) ? { tojeongYear: report.normalized.tojeongYear } : {}),
@@ -205,7 +225,8 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
           throw new PurchaseError('이미 등록한 사람이 있거나 명단이 바뀌었습니다. 최신 명단과 남은 선택권을 확인해 주세요.', 409);
         }
         if (people.length > remaining) throw new PurchaseError(`남은 선택권은 ${remaining}개입니다. 명단을 ${remaining}명 이하로 줄여 주세요.`, 409);
-        const built = await buildMemberReports(o, people, todayKST(now()));
+        const orders = await purchaseKeys(db, owner);
+        const built = await buildMemberReports(o, people, todayKST(now()), normalized => earlierBooks(orders, readingScope(normalized, owner), db));
         await db.addMembers(o.id, current.length, built, now());
         return { added: built.map((m, i) => ({ index: current.length + i + 1, name: m.name })), quantity: o.quantity, remaining: remaining - built.length };
       });
