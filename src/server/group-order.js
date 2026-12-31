@@ -3,7 +3,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { setImmediate as yieldToServer } from 'node:timers/promises';
 import { todayKST } from '../engine/core.js';
 import { BUNDLE_MAX_QUANTITY, fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
-import { createFortuneReport, PurchaseError, normalizeReading, renderReading, bookYears } from './fortune-report.js';
+import { PurchaseError, normalizeReading, renderReading, bookYears } from './fortune-report.js';
 
 // 2명 이상 묶음은 결제 시점에 대상 없이 선택권만 만든다. 풀이는 결제 후 사람을 등록할 때 생성한다.
 export function prepareOrder(input, today) {
@@ -31,7 +31,7 @@ export function withMemberYears(member, order) {
   return { ...member, targetYear: order.targetYear, tojeongYear: order.tojeongYear };
 }
 
-export async function buildMemberReports(order, people, today) {
+export async function buildMemberReports(order, people, today, earlierFor = async () => []) {
   if (!Array.isArray(people) || people.length < 1) throw new PurchaseError('등록할 사람의 출생 정보를 입력해 주세요.');
   const day = redemptionDay(order, today);
   const members = [];
@@ -39,7 +39,8 @@ export async function buildMemberReports(order, people, today) {
     let report;
     try {
       if (typeof person?.name !== 'string' || !person.name.trim() || person.name.trim().length > 12) throw new PurchaseError('이름은 1~12자로 입력해 주세요.');
-      report = createFortuneReport({ productId: 'bundle', people: [person], targetYear: order.targetYear, tojeongYear: order.tojeongYear, privacyConsent: true }, day);
+      const normalized = normalizeReading({ productId: 'bundle', people: [person], targetYear: order.targetYear, tojeongYear: order.tojeongYear, privacyConsent: true }, day);
+      report = renderReading(normalized, day, undefined, false, await earlierFor(normalized));
     } catch (error) {
       if (error instanceof PurchaseError) throw new PurchaseError(people.length > 1 ? `${index + 1}번째 사람 · ${error.message}` : error.message, error.status);
       throw error;

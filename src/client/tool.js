@@ -1,4 +1,4 @@
-import { addStageNotes } from '../domain/life-stage.js';
+import { addStageNotes, laterMonths } from '../domain/life-stage.js';
 import { bundleYear } from '../domain/book-edition.js';
 // 계산기 페이지: 폼 ↔ 저장된 입력값 ↔ 결과 렌더링 ↔ 결과 공유
 import {
@@ -262,7 +262,7 @@ export async function mount(root) {
       html += weekView(res, today);
     }
     else if (mode === 'month') { res = month(ca, today.y, today.m, { published:true, today }); addStageNotes(ca, today, res); html += monthView(res, today); }
-    else if (mode === 'year') { res = year(ca, yr, 'this', { today }); addStageNotes(ca, today, res); html += yearView(res, yearMonths(ca, yr), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
+    else if (mode === 'year') { res = year(ca, yr, 'this', { today }); addStageNotes(ca, today, res); html += yearView(res, laterMonths(ca, today, yearMonths(ca, yr)), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
     else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
     else if (mode === 'compatibility') { res = compatTool.compat(ca, cb, today); html += compatTool.compatView(res, ca, cb, today); }
     else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca); }

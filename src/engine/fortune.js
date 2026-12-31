@@ -4,6 +4,7 @@ import { annualGuidance, recoveryPlan } from '../domain/annual-guidance.js';
 import { myodWeekText } from '../domain/myod-week.js';
 import { readingVoice } from '../domain/reading-voice.js';
 import { calendarMonthReading, monthPassage, publishedReading } from '../domain/published-reading.js';
+import { laterMonths } from '../domain/life-stage.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { term, stemName, branchName, elementName, weekdayName } from '../i18n/terms.js';
 // 기간 운세: 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 관계를 7개 분야 점수와 해설로 바꾼다.
@@ -686,7 +687,8 @@ export function yearMonths(c, y, { areaReadings = false } = {}) {
       worst: low[1] < 45 ? { name: T.catName[low[0]], score: low[1] } : null,
     });
   }
-  return out;
+  // 책과 구매 전 미리보기가 같은 글을 싣도록 원문을 만드는 자리에서 한 번만 바꾼다.
+  return areaReadings ? laterMonths(c, { y, m: 12, d: 31 }, out, false) : out;
 }
 export function daeunScores(c, d) {
   return scoresOf(combine([[evalPillar(c, d), 1]]), 'daeun');

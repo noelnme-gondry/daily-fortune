@@ -56,7 +56,7 @@ export const scenes = {
 
 // 분야 하나만 유난히 차이가 날 때만 그 분야에 관한 조언을 내린다.
 // 종합 최고점과 최저점이 공동이거나 분야 점수도 낮으면 기존 해석을 유지한다.
-export function periodScene(rows, fields, tg, unit, used) {
+export function periodScene(rows, fields, tg, unit, used, task = key => scenes[key]?.[groupOf(tg)]) {
   const scores=rows.map(x=>x.score);
   const best=rows.filter(x=>x.score===Math.max(...scores));
   const low=rows.filter(x=>x.score===Math.min(...scores));
@@ -68,7 +68,7 @@ export function periodScene(rows, fields, tg, unit, used) {
   }).filter(x=>Math.abs(x.gap)>=10).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap));
   const field=deltas[0];
   if (!field || Math.abs(field.gap)===Math.abs(deltas[1]?.gap) || field.gap<0 || field.a<60) return '';
-  const copy=scenes[field.key]?.[groupOf(tg)];
+  const copy=task(field.key);
   // 대운에서 같은 분야의 고저 비교를 거듭하는 대신 해당 시기 고유의 해석으로 돌아간다.
   const focus='대운 대비 '+field.key;
   if (!copy || used.has(copy) || (unit==='년' && used.has(focus))) return '';

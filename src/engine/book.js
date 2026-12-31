@@ -72,7 +72,7 @@ export function yearBook(c, y) {
   const days = yearDays(c, y);
   const ranked = [...months].sort((a, b) => b.score - a.score || a.m - b.m);
   return {
-    y, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
+    y, weak: !c.strong, pillar: yp, pillarText: r.pillarText, tgS, tgB, roleS: roleOf(c, STEM_EL[yp.s]), roleB: roleOf(c, BR_EL[yp.b]),
     overall: r.overall.score, headline: r.overall.headline, outlook: r.overall.outlook, daeun: r.daeun,
     cats: r.cats.map(cat => ({ key: cat.key, name: cat.name, score: cat.score, line: firstSentence(cat.text), text: cat.text })),
     palace, months, days, bestMonths: ranked.slice(0, 3).map(m => m.m).sort((a, b) => a - b), lowMonths: ranked.slice(-2).map(m => m.m).sort((a, b) => a - b),

@@ -1,10 +1,13 @@
 // 이용자 한 사람에게 보이는 결과를 묶어서 검사한다: 분야 쏠림, 지난 날짜 조언, 문장 반복, 상품 간 중복, 조언 분류.
-// 사용: node scripts/check-balance.mjs [--only=fields|dates|books]
+// 사용: node scripts/check-balance.mjs [--only=fields|dates|books|advice|later]
 // 표본은 고정된 난수로 만든 가상 사주다. 실제 이용자의 정보는 쓰지 않는다.
-import { CATS, year, yearMonths, week, month } from '../src/engine/fortune.js';
-import { dow } from '../src/engine/core.js';
+import { CATS, day, dayReadingFactors, year, yearMonths, week, month } from '../src/engine/fortune.js';
+import { addDays, dow } from '../src/engine/core.js';
+import { spokenIn } from '../src/domain/edition-actions.js';
+import { addStageNotes, lifeStage } from '../src/domain/life-stage.js';
+import { publishedDay } from '../src/domain/published-day.js';
 import { classify } from '../src/domain/judgment.js';
-import { createFortuneReport } from '../src/server/fortune-report.js';
+import { createFortuneReport, normalizeReading, renderReading } from '../src/server/fortune-report.js';
 import { sampleCharts } from './gen-calibration.mjs';
 
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
@@ -14,7 +17,10 @@ export const limits = {
   '월간 최고 분야 쏠림': 0.25, '월간 최저 분야 쏠림': 0.25,
   '주간 지난 요일 조언': 0, '월간 지난 날짜 조언': 0, '연간 지난 달 조언': 0,
   '분류하지 못한 조언': 0,
-  '책 안 같은 문장(1권당)': 1, '절반 넘는 사람에게 같은 해설(문장 수)': 4, '상품 사이 같은 해설(1인당)': 2,
+  '책 안 같은 문장(1권당)': 1, '절반 넘는 사람에게 같은 해설(문장 수)': 0, '열에 넷 넘는 사람에게 같은 해설(문장 수)': 2, '상품 사이 같은 해설(1인당)': 2,
+  '강화판을 먼저 산 뒤 책에 되풀이되는 조언(1인당)': 1,
+  '반대 근거가 달라도 같은 하루 조언': 0.05,
+  '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01,
 };
 const found = {};
 const share = (hits, n) => n ? hits / n : 0;
@@ -74,10 +80,18 @@ function books() {
   const today = { y: 2027, m: 1, d: 1 }, people = sampleCharts(40, 63).map(c => c.input);
   const ids = ['career', 'money', 'study', 'love', 'move', 'social', 'health'];
   const readers = new Map(), crossed = new Map();
-  let repeats = 0;
-  people.forEach((input) => {
+  let repeats = 0, again = 0, checked = 0;
+  people.forEach((input, n) => {
     const { reports } = createFortuneReport({ productId: 'bundle_' + ids.join('_'), people: [{ ...input, name: '', timeMode: 'exact', noTime: false }],
       privacyConsent: true, targetYear: 2027, tojeongYear: 2027, start: '2027-01-01' }, today);
+    // 강화판을 먼저 사고 책을 나중에 사도 같은 조언을 다시 읽지 않는다.
+    if (n % 5 === 0) {
+      const editions = ids.map(id => reports[id]), said = spokenIn(editions);
+      const later = renderReading(normalizeReading({ productId: 'bundle', people: [{ ...input, name: '', timeMode: 'exact', noTime: false }],
+        privacyConsent: true, targetYear: 2027, tojeongYear: 2027 }, today), today, undefined, false, editions).reports.book;
+      again += new Set(sentencesOf(later).filter(line => /(세요|둡니다|만합니다)\.$/.test(line) && (said.has(line) || said.covers(line)))).size;
+      checked++;
+    }
     const seen = new Set();
     for (const key of ['book', ...ids]) {
       const lines = sentencesOf(reports[key]), own = new Set(lines);
@@ -94,10 +108,54 @@ function books() {
   common.forEach(([line, n]) => console.log('  같은 해설', n + '/' + people.length, line));
   found['책 안 같은 문장(1권당)'] = repeats / people.length;
   found['절반 넘는 사람에게 같은 해설(문장 수)'] = common.length;
+  found['열에 넷 넘는 사람에게 같은 해설(문장 수)'] = [...readers.values()].filter(n => n > people.length * 0.4 && !notice(n)).length;
+  found['강화판을 먼저 산 뒤 책에 되풀이되는 조언(1인당)'] = again / checked;
   found['상품 사이 같은 해설(1인당)'] = [...crossed.values()].filter(n => !notice(n)).reduce((a, b) => a + b, 0) / people.length;
 }
 
-const parts = { fields, dates, books };
+// 주된 근거가 같고 반대 근거가 다른 두 사람(또는 두 날)이 같은 조언을 읽는 비율.
+function advice() {
+  const rows = new Map();
+  sampleCharts(16, 91).forEach(c => {
+    for (let j = 0; j < 21; j++) {
+      const d = addDays({ y: 2027, m: 3, d: 1 }, j), factors = dayReadingFactors(c, d);
+      publishedDay(c, day(c, d)).forEach(({ action }, i) => {
+        const name = f => f && f[0] + (f[1] > 0 ? '+' : '-'), key = CATS[i] + name(factors[i].main);
+        rows.set(key, [...(rows.get(key) ?? []), [name(factors[i].counter), action]]);
+      });
+    }
+  });
+  let n = 0, hits = 0;
+  for (const list of rows.values()) list.forEach(([counter, action], i) => list.slice(0, i).forEach(([other, before]) => {
+    if (counter === other) return;
+    n++; hits += Number(action === before);
+  }));
+  found['반대 근거가 달라도 같은 하루 조언'] = share(hits, n);
+}
+
+// 나이에 맞춘 문장에도 남는 말(자격증, 예전 동료)은 직장을 전제하지 않으므로 세지 않는다.
+const workLife = /업무|회의|상사|회사|부서|실적|결재|승진|이직|면접|이력서|취업|출근|퇴근|야근|거래처|고객|납품|견적|직책|직급|성적|과제|예제|근무|윗사람|직장(?!운)/;
+function later() {
+  const today = { y: 2027, m: 3, d: 9 }, elders = sampleCharts(200, 63).filter(c => lifeStage(c.birth, today) === 'later').slice(0, 24);
+  let n = 0, hits = 0, lines = 0, worded = 0;
+  elders.forEach((c, i) => {
+    const texts = publishedDay(c, day(c, today)).map(x => [x.headline, x.reason, x.scene, x.action].join(' '));
+    for (const r of [week(c, today, { published: true, today }), month(c, 2027, 3, { published: true, today }), year(c, 2027, 'this', { today })]) {
+      addStageNotes(c, today, r);
+      texts.push(...r.cats.map(x => x.text));
+    }
+    n += texts.length; hits += texts.filter(t => workLife.test(t)).length;
+    if (i % 4) return;
+    const { reports } = createFortuneReport({ productId: 'bundle', people: [{ ...c.input, name: '', timeMode: 'exact', noTime: false }],
+      privacyConsent: true, targetYear: 2027, tojeongYear: 2027 }, today);
+    const read = sentencesOf(reports.book);
+    lines += read.length; worded += read.filter(line => workLife.test(line)).length;
+  });
+  found['만 65세부터 직장·시험을 전제한 무료 풀이'] = share(hits, n);
+  found['만 65세부터 직장·시험을 전제한 책 문장'] = share(worded, lines);
+}
+
+const parts = { fields, dates, books, advice, later };
 if (only && !parts[only]) throw new Error('알 수 없는 검사 ' + only);
 for (const [name, run] of Object.entries(parts)) if (!only || only === name) run();
 let failed = false;

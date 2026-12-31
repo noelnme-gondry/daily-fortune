@@ -1,4 +1,4 @@
-import { groupOf } from '../engine/core.js';
+import { groupOf, hash } from '../engine/core.js';
 import { tagOf } from '../content/advice-tags.js';
 
 // 실제 점수는 수정하지 않는다. 이 수치는 후보 원고를 비교할 때만 사용한다.
@@ -51,10 +51,18 @@ export function taskFit({weights,mode},line) {
   return {tag:stance+'/'+topics.join(''),rank:(stance===mode?2:0)+fit/Math.max(1,topics.length)};
 }
 
+// 주된 근거가 같아도 반대쪽 근거가 다르면 다른 일을 앞에 둔다. 반대 근거의 십신이 뜻하는 일을 다루는 문장이 먼저이고,
+// 그래도 우열이 없으면 반대 근거마다 정해진 순서로 늘어놓는다.
 export function orderPractice(context,bank,recent) {
-  const plan=priorities(context);
+  const plan=priorities(context), {counter,support}=context;
   const seen=new Set(recent.map(line=>taskFit(plan,line).tag));
-  return bank.map(row=>({row,...taskFit(plan,row.action)}))
-    .sort((a,b)=>Number(seen.has(a.tag))-Number(seen.has(b.tag)) || b.rank-a.rank)
+  const other=counter ?? support, group=other ? groupOf(other[0]) : -1;
+  const side=other ? (counter?'반대':'보조')+other[0]+(other[1]>0?'+':'-') : '';
+  return bank.map(row=>{
+    const fit=taskFit(plan,row.action);
+    const answers=group>=0 && classify(row.action).topics.includes(group);
+    return {row,...fit,answers:Number(answers),place:side && hash(side+row.action)};
+  })
+    .sort((a,b)=>Number(seen.has(a.tag))-Number(seen.has(b.tag)) || (side ? (Math.floor(b.rank/2)-Math.floor(a.rank/2)) || b.answers-a.answers || a.place-b.place : 0) || b.rank-a.rank)
     .map(x=>x.row);
 }

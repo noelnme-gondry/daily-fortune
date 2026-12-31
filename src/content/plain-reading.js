@@ -278,10 +278,18 @@ export function pairedReason(cat,primary,other,elW) {
 
 // 요인 이름(엔진의 기여 항목)과 방향으로 이유 한 문장을 만든다.
 // second: 두 번째 이유는 '함께 들어온 ○○ 덕분에/때문에'로 이어 같은 말머리를 반복하지 않는다.
+// 같은 십신이라도 힘이 크게 실린 때와 가볍게 스친 때는 겪는 정도가 다르다. 자주 겹치던 풀이만 나눈다.
+const LIGHT = 0.9;
+const TG_LIGHT = {
+  비견: { health: '무리만 하지 않으면 평소 체력이 이어집니다', social: '말이 통하는 사람 하나가 자리를 편하게 해 줍니다', career: '비슷한 일을 하는 사람과 고민을 나눌 수 있습니다' },
+  편인: { move: '조용한 곳에 머물며 생각을 정리하기 좋습니다' },
+  정인: { career: '먼저 해 본 사람에게 물어보면 길이 보입니다' },
+};
 export function reasonText(key, sign, cat, second = false, elW = null) {
   const good = sign > 0 ? 0 : 1;
   if (key === '오행') return `${ELEMENT_EFFECT[cat][good].replace('{E}', leadElement(elW, sign > 0 ? 1 : -1))}.`;
   if (key === '운성') return `${STAGE_EFFECT[cat][good]}.`;
+  if (sign > 0 && sign < LIGHT && TG_LIGHT[key]?.[cat]) return second ? `함께 들어온 ${TG_NAME[key]} 덕분에 ${TG_LIGHT[key][cat]}.` : `${TG_NAME[key]}의 기운이 들어와 ${TG_LIGHT[key][cat]}.`;
   if (TG_EFFECT[key]) return second ? `함께 들어온 ${TG_NAME[key]} ${good ? '때문에' : '덕분에'} ${TG_EFFECT[key][cat][good]}.` : `${TG_NAME[key]}의 기운이 들어와 ${TG_EFFECT[key][cat][good]}.`;
   const rel = relationId.exec(key);
   if (rel) return `들어온 기운이 내 사주의 ${PALACE_NAME[rel[1]]} 자리와 ${REL_VERB[rel[2]]} ${relationEffect(rel[2], cat, sign > 0)}.`;

@@ -1,9 +1,7 @@
 import { groupOf, josa } from '../engine/core.js';
 import { annualFactors } from '../engine/fortune.js';
 import { decisionScene } from './decision-scene.js';
-import { limits } from '../content/horizon.js';
-import { laterLimits, laterScenes } from '../content/later-life.js';
-import { scenes } from './period-scene.js';
+import { taskBank } from './period-task.js';
 import { continuity } from './judgment.js';
 
 const concerns = [
@@ -11,7 +9,7 @@ const concerns = [
   ['career','social','study'], ['study','health','move'],
 ];
 const memories = {
-  career:['스스로 끝까지 해낸 과제','다른 사람을 돕느라 늦어진 내 일','역할을 바꾸면서 한결 수월해진 일'],
+  career:['스스로 끝까지 해낸 일','다른 사람을 돕느라 늦어진 내 일','역할을 바꾸면서 한결 수월해진 일'],
   money:['아껴 두었다가 유용하게 쓴 물건','갑자기 필요해진 준비물','돈이나 물건을 나눠 쓰던 방식'],
   love:['가까운 사람과 마음이 통했던 일','사소한 오해가 오래 남은 까닭','사이가 멀어졌다가 가까워진 계기'],
   move:['낯선 장소에서 찾은 즐거움','오가는 길에 불편을 느낀 대목','새로운 환경에 익숙해진 과정'],
@@ -28,6 +26,18 @@ const transitions={
   social:['새 인연이 생기는 동안 오랜 지인과 연락이 끊기지 않게 살피세요.','혼자 해결하기 어렵던 일도 나중에 알게 된 사람의 경험에서 실마리를 얻기 쉽습니다.'],
   study:['긴 과정은 기초를 다질 시간이 넉넉할 때 시작하는 편이 좋습니다.','어렵게 느껴진 내용도 실전에 써 본 뒤 다시 공부하면 이해하기 쉬워집니다.'],
 };
+// 겁재·상관·편재·편관·편인처럼 힘이 한쪽으로 쏠리는 대운에 쓰는 순서.
+const sharpTransitions={
+  career:['앞에 크게 벌인 일은 뒤에 혼자 지키기 어렵습니다. 맡길 몫을 초반에 떼어 두세요.','초반에 부딪히며 배운 것이 뒤에 자리를 얻는 밑천이 됩니다.'],
+  money:['먼저 번 돈의 일부를 묶어 두면 뒤에 급히 빌릴 일이 줄어듭니다.','초반의 손해를 만회하려고 서두르지 않으면 뒤에 되찾을 기회가 옵니다.'],
+  love:['뜨겁게 시작한 만큼 뒤에는 쉬는 간격이 필요합니다.','처음에 다툼이 잦아도 규칙을 하나씩 맞추면 뒤가 편해집니다.'],
+  move:['일찍 옮겨 자리를 잡고 뒤에는 움직임을 줄이는 순서가 맞습니다.','급한 이동은 뒤로 미루고 먼저 비용부터 모으는 순서가 맞습니다.'],
+  health:['힘이 남을 때 몸을 다져 두면 뒤에 덜 지칩니다.','초반에는 줄이고 쉬는 데 힘을 쓰세요. 뒤로 갈수록 할 수 있는 일이 늘어납니다.'],
+  social:['넓게 만난 사람 가운데 뒤에도 볼 몇 사람을 일찍 정해 두세요.','초반의 서먹한 사이는 시간이 지나면 풀릴 여지가 있습니다.'],
+  study:['집중이 잘되는 앞쪽에 어려운 과정을 두고 뒤에는 쓰는 연습을 하세요.','처음에는 넓게 맛보고 뒤에 한 가지를 깊이 파는 순서가 맞습니다.'],
+};
+// 쉰다섯부터의 대운은 승진이나 직책을 전제하지 않는다.
+const laterCareer=['하던 일을 앞쪽에서 천천히 넘기고 뒤에는 자문이나 모임 일처럼 가벼운 몫만 남기세요.','처음에는 쉬면서 하고 싶은 일을 찾고, 뒤에 몸에 맞는 역할을 하나 맡아 보세요.'];
 const recollect={
   비견:'누구와 함께했을 때',겁재:'남의 속도와 견줄 때',식신:'좋아하는 일에 몰두할 때',상관:'내 의견을 드러낼 때',
   편재:'새로운 일을 접할 때',정재:'익숙한 순서를 지킬 때',편관:'버거운 일을 맡을 때',정관:'약속을 지킬 때',
@@ -64,8 +74,7 @@ export function lifeJudgment(rows,tg,helps,natal,used,decade,stage='adult') {
     const natalGroup=natal.indexOf(Math.max(...natal));
     const alternate=natalGroup!==group && natal.lastIndexOf(natal[natalGroup])===natalGroup;
     // 쉰 살부터는 승진·첫 거래를 전제하지 않는 과제를 쓴다.
-    const later=rows[0].age>=50;
-    const bank=(protect?(later?laterLimits:limits):later?laterScenes:scenes)[key];
+    const bank=taskBank(key,!protect,tg,rows[0].age);
     const action=alternate && (used.has(bank[group]) || (!aligned && !used.has(bank[natalGroup])))
       ? bank[natalGroup] : bank[group];
     const memory=memories[key][protect?1:hi-lo>=20?2:0];
@@ -147,7 +156,8 @@ export function decadeChange(d,used) {
     used.add('회고/'+lens);
     return evidence+' — '+(delta>0?'후반':'전반')+'에 '+josa(lens,'이/가')+' 있었는지 살펴보세요.';
   }
-  const advice=transitions[key][Number(delta>0)];
+  const retired=d.age>=55 && key==='career' && laterCareer;
+  const advice=(retired || (/겁재|상관|편재|편관|편인/.test(d.tgS)?sharpTransitions:transitions)[key])[Number(delta>0)];
   if (used.has(advice)) return '';
   used.add(advice);
   return evidence+' — '+advice;

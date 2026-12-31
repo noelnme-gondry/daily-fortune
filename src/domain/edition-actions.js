@@ -44,14 +44,32 @@ const sameWork = {
   ],
 };
 
+const allWork = Object.values(sameWork).flat();
+
 // 같은 사람이 이미 받은 책에서 읽은 문장. 다음 책은 같은 조언을 다시 고르지 않는다.
 export function spokenIn(htmls) {
   const said = new Set();
   for (const html of htmls) for (const line of sentencesOf(html)) said.add(line);
-  return said.size ? { has: text => sentencesOf(String(text)).some(line => said.has(line)) } : undefined;
+  if (!said.size) return undefined;
+  // 표현이 달라도 하는 일이 같으면 이미 읽은 조언으로 본다.
+  const done = new Set(allWork.filter(pattern => [...said].some(line => pattern.test(line))));
+  return {
+    has: text => sentencesOf(String(text)).some(line => said.has(line)),
+    covers: text => sentencesOf(String(text)).some(line => allWork.some(pattern => done.has(pattern) && pattern.test(line))),
+  };
 }
 const sentencesOf = html => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n').split(/\n|(?<=[.!?])\s+| — /)
   .map(line => line.trim()).filter(line => line.length > 12 && /[.!?]$/.test(line));
+
+// 한 권 안에서 쓴 조언과, 같은 사람이 먼저 산 책에서 읽은 조언을 함께 기억한다.
+export class AdviceLedger extends Set {
+  constructor(used = [], spoken) {
+    super();
+    for (const key of used) this.add(key);
+    this.spoken = spoken;
+  }
+  has(key) { return super.has(key) || Boolean(this.spoken?.has(key) || this.spoken?.covers(key)); }
+}
 
 export function taskLedger(id, previous) {
   const used = new Set();

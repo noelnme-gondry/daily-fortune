@@ -5,12 +5,15 @@ import { CATS, month, week, yearMonths } from '../src/engine/fortune.js';
 import { calibration } from '../src/engine/calibration.js';
 import { hourCertainty, hourNotes } from '../src/engine/hour-check.js';
 import { monthPillar } from '../src/engine/calendar.js';
-import { lifeStage } from '../src/domain/life-stage.js';
 import { withoutEcho } from '../src/domain/plain-reading.js';
 import { calendarMonthReading } from '../src/domain/published-reading.js';
 import { classify } from '../src/domain/judgment.js';
 import { adviceTags } from '../src/content/advice-tags.js';
-import { spokenIn } from '../src/domain/edition-actions.js';
+import { AdviceLedger, spokenIn } from '../src/domain/edition-actions.js';
+import { lifeStage } from '../src/domain/life-stage.js';
+import { laterHtml, laterText, workWorded, workWords } from '../src/domain/later-voice.js';
+import { laterDay, laterSpare } from '../src/content/later-day.js';
+import { counterGuards, guardFor } from '../src/content/counter-guards.js';
 import { basisText } from '../src/content/book-text.js';
 import { createFortuneReport, renderReading } from '../src/server/fortune-report.js';
 import { sampleCharts, calibrate } from '../scripts/gen-calibration.mjs';
@@ -78,7 +81,8 @@ test('강약의 세 근거는 돕는지 여부와 그 자리의 기운을 함께
   for (const c of sampleCharts(60, 88)) {
     const b = c.structure?.basis ?? c.basis;
     const text = basisText(b);
-    assert.equal(/나를 돕습니다/.test(text.month), b.deukryeong);
+    assert.equal(/힘을 얻었습니다/.test(text.month), b.deukryeong);
+    assert.equal(/나를 돕지 않습니다/.test(text.month), !b.deukryeong);
     assert.equal(/나를 받쳐 줍니다/.test(text.day), b.deukji);
     assert.ok(text.others.length > 20);
     if (!b.deukse) assert.doesNotMatch(text.others, /절반을 넘|넉넉/);
@@ -126,4 +130,47 @@ test('이달의 남은 날이 하루뿐이면 남은 날끼리 견주지 않는�
   const copy = { conclusion: '', reason: '', action: '' };
   assert.doesNotMatch(calendarMonthReading([80, 50, 60], copy, 2).dates, /남은 날/);
   assert.match(calendarMonthReading([80, 50, 60], copy, 1).dates, /남은 날 중에는 3일이 60점/);
+});
+
+test('강화판을 먼저 산 사람의 책은 거기서 읽은 조언을 다시 싣지 않는다', () => {
+  const ledger = new AdviceLedger(['이미 고른 일'], spokenIn(['<p>함께 쓸 돈의 한도를 먼저 정해 두세요.</p>', '<p>상대에게 짧게 먼저 연락해 보세요.</p>']));
+  assert.ok(ledger.has('이미 고른 일'));
+  assert.ok(ledger.has('함께 쓸 돈의 한도를 먼저 정해 두세요.'));
+  // 표현이 달라도 하는 일이 같으면 이미 읽은 것으로 본다.
+  assert.ok(ledger.has('늦기 전에 먼저 소식을 전하세요.'));
+  assert.ok(!ledger.has('창문을 열고 방을 정리하세요.'));
+  assert.ok(!new AdviceLedger().has('이미 고른 일'));
+});
+
+test('만 65세부터는 본문도 직장과 시험을 전제하지 않는다', () => {
+  const text = laterText('일이 늘어나는 달입니다. 12일(직장운 74점) — 회의에서 맡을 업무를 정하세요. 상사와 다시 확인하세요.', { key: 'career', tg: '정관', up: true });
+  assert.match(text, /^일이 늘어나는 달입니다\. 12일\(직장운 74점\) — /);
+  assert.ok(!workWorded(text), text);
+  assert.equal(laterText('윗사람과 선배의 도움을 받습니다.', { key: 'career', tg: '정인', up: true }), '먼저 겪어 본 사람의 도움을 받습니다.');
+  assert.equal(laterText('비견(동료)의 기운이 들어와 동료가 돕습니다.', { key: 'career', tg: '비견', up: true }), '비견(동료)의 기운이 들어와 곁의 사람이 돕습니다.');
+  assert.equal(laterText('몸을 가볍게 풀어 보세요.', { key: 'health', up: true }), '몸을 가볍게 풀어 보세요.');
+  for (const bank of Object.values(laterDay)) for (const rows of bank.flat()) for (const row of rows) for (const line of row) assert.ok(!workWords(line), line);
+  for (const bank of Object.values(laterSpare)) for (const line of bank.flat()) assert.ok(!workWords(line), line);
+});
+
+test('만 65세부터의 책은 구매 전 미리보기와 같은 글을 싣는다', () => {
+  let changed = 0;
+  for (const c of sampleCharts(120, 5).filter(chart => lifeStage(chart.birth, { y: 2027, m: 12, d: 31 }) === 'later')) {
+    for (const month of yearMonths(c, 2027, { areaReadings: true })) for (const cat of month.cats) {
+      const page = `<main><p>${cat.text}</p></main>`;
+      assert.ok(cat.text.length > 10);
+      assert.equal(laterHtml(page, '정관', cat.key), page);
+      changed++;
+    }
+  }
+  assert.ok(changed > 500);
+});
+
+test('둘째 근거가 다르면 덧붙이는 조언도 다르다', () => {
+  for (const field of Object.keys(counterGuards)) {
+    const all = ['비견', '식신', '정재', '정관', '정인', '월지충', '운성'].flatMap(id => [guardFor(field, [id, 1]), guardFor(field, [id, -1])]);
+    assert.equal(new Set(all).size, 14, field);
+    assert.ok(all.every(line => /[.]$/.test(line)));
+  }
+  assert.equal(guardFor('career', null), '');
 });

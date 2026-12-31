@@ -4,7 +4,8 @@ import { term, elementName } from '../i18n/terms.js';
 // 평생 운세: 원국 해석 + 대운 흐름 + 앞으로 15년의 주요 시기.
 import T from '../content/text.js';
 import { workReading, elementReading } from '../domain/natal-context.js';
-import { DAY_MASTER, STRENGTH, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
+import { strengthText } from '../content/natal-causes.js';
+import { DAY_MASTER, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
 import { EL_H, BR_MAIN, tenGod, branchRels, pillarLabel, josa } from './core.js';
 import { yearPillar } from './calendar.js';
 import { daeunAt } from './chart.js';
@@ -117,7 +118,7 @@ export function lifetime(c, today) {
     return {
       dayMaster: { title: dm.name, image: dm.image, summary: dm.core, strengths: dm.strengths, weaknesses: dm.weaknesses, advice: dm.advice },
       elements: { counts: c.counts, excess: excess.map((e) => T.element[e].excess), lack: lack.map((e) => T.element[e].lack) },
-      strength: { label: term(c.strengthLabel), ratio: c.ratio, text: STRENGTH[c.strengthLabel].text },
+      strength: { label: term(c.strengthLabel), ratio: c.ratio, text: strengthText(c.strengthLabel, c.groupW) },
       roles: c.roles,
       persona: workReading(c.groupW,T.groupPersona[domGroup]),
       career: { jobs: `${GYEOK[c.structure.gyeok.name].jobs} (${c.structure.gyeok.name}), ${careerG.jobs}`, note: GYEOK[c.structure.gyeok.name].text, industry: T.elementIndustry[c.roles.yong] },

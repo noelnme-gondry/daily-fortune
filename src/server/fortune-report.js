@@ -1,4 +1,7 @@
 import { spokenIn } from '../domain/edition-actions.js';
+import { laterHtml } from '../domain/later-voice.js';
+import { lifeStage } from '../domain/life-stage.js';
+import { steadyEdition } from '../content/edition-steady.js';
 import { isEdition } from '../content/editions.js';
 import { bookYearLabel, bundleYear } from '../domain/book-edition.js';
 import { READINGS as readings } from '../content/tojeong-readings.js';
@@ -76,14 +79,14 @@ export function createFortuneReport(input, today = todayKST()) {
   return renderReading(normalizeReading(input, today), today, input.previewArea);
 }
 
-// earlier: 같은 사람이 이미 결제한 책의 원고. 강화판은 거기서 읽은 조언을 다시 싣지 않는다.
+// earlier: 같은 사람이 이미 결제한 책의 원고. 나중에 만드는 책은 거기서 읽은 조언을 다시 싣지 않는다.
 export function renderReading(normalized, today, area, previewOnly = false, earlier = []) {
   return withLanguage('ko', () => {
     const product = fortuneProduct(normalized.productId);
     const { people } = normalized;
     const extras = bundleExtras(product.id);
     if (extras.length) {
-      const base = renderReading({ ...normalized, productId: 'bundle' }, today, area, previewOnly);
+      const base = renderReading({ ...normalized, productId: 'bundle' }, today, area, previewOnly, earlier);
       if (previewOnly) return { ...base, product, normalized };
       const through = {};
       const reports = { ...base.reports };
@@ -103,7 +106,10 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
         const title = `${name}의 ${product.name}`;
         if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0]) };
         const { html, summary, through } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
-        return { product, normalized, title, summary, through, reports: { book: html } };
+        const steady = steadyEdition(html, chart.strong);
+        // 건강·대인은 직장을 다루는 책이 아니다. 만 65세부터는 회의·퇴근 같은 장면을 이 나이의 생활로 바꾼다.
+        const elder = ['health', 'social'].includes(product.id) && lifeStage(chart.birth, today) === 'later';
+        return { product, normalized, title, summary, through, reports: { book: elder ? laterHtml(steady, '비견', product.id) : steady } };
       }
       const title = `${name}의 직장운 · 옮길까, 남을까`;
       const book = previewOnly ? null : careerBook(chart, people[0], today, spokenIn(earlier));
@@ -111,7 +117,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. 옮기기 ${now.move}점, 인정받기 ${now.rise}점입니다.`;
       if (previewOnly) return { product, normalized, title, summary };
       const through = isoDate(book.r.months.at(-1).end);
-      return { product, normalized, title, summary, through, reports: { book: book.html } };
+      return { product, normalized, title, summary, through, reports: { book: steadyEdition(book.html, chart.strong) } };
     }
     if (hasBook(product.id)) {
       const { targetYear, tojeongYear } = normalized;
@@ -120,7 +126,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const tj = !previewOnly && calculateTojeong(people[0], tojeongYear);
       const book = previewOnly
         ? previewChapter(chart, targetYear, previewArea, people[0].name)
-        : bundleBook({ previewArea, chart, person: people[0], today, targetYear,
+        : bundleBook({ previewArea, chart, person: people[0], today, targetYear, spoken: spokenIn(earlier),
           tojeong: tojeongPlain(tj, readings[tj.code]) });
       const peak = previewArea && book.peak;
       const areaPreview = peak && `${targetYear}년 ${peak.name}이 가장 높은 달은 ${[peak.m, ...peak.tied].join('월, ')}월(${peak.score}점)이에요. ${peak.tied.length ? peak.m + '월 풀이 · ' : ''}${peak.text}`;

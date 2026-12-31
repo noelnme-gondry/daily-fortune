@@ -129,12 +129,24 @@ const clues=[
   [/참고|견디|기다/,/기다|여유|미뤄|기한/], [/길|외방|객지/,/떠나|일정|출발/],
   [/손재|손해|잃/,/돈|지출|거래|남는/], [/구설|시비/,/말|입장|듣/],
 ];
-function chooseTip(pool, source, allowed, whole = source) {
+// 144괘 가운데 몇 괘에서 같은 문장을 쓰는지 센다. 일곱 중 하나를 넘긴 문장은 같은 주제의 다른 문장에 자리를 내준다.
+const crowded = 20;
+const linesOf = text => text.split(/(?<=[.!?])\s+/);
+const loadOf = (load, text) => Math.max(...linesOf(text).map(s => load.get(s) ?? 0));
+const lightest = (load, rows) => {
+  const least = Math.min(...rows.map(t => loadOf(load, t)));
+  return rows.filter(t => loadOf(load, t) === least);
+};
+function chooseTip(pool, source, allowed, whole = source, load) {
   const matches=clues.filter(([re])=>re.test(source));
   const fit=t=>matches.filter(([,re])=>re.test(t)).length;
   const eligible = pool.filter(allowed);
   const best = Math.max(...eligible.map(fit));
-  const choices = eligible.filter(line=>fit(line)===best);
+  let choices = eligible.filter(line=>fit(line)===best);
+  if (load && eligible.length) {
+    if (choices.every(line => loadOf(load, line) >= crowded)) choices = eligible;
+    choices = lightest(load, choices);
+  }
   // 맞는 단서가 없으면 문장의 위치가 아닌 원문에 담긴 흐름을 본다.
   if (choices.length<2) return choices[0];
   const cluesInOrder = (source || whole).match(/재물|도움|지인|사업|가정|몸|길|재수|먼|흉|일|성취|조심|막히|걱정|평안|기쁨|귀인|구설|해결|고생|이동|계획|사람|경사|시비|소원|손재|가까|어려|운수|복|이롭|도난|분쟁/g) ?? [];
@@ -154,6 +166,12 @@ export function sourceSlots(text,a=analyzeText(text)) {
     dispute:/구설|시비/.test(low) && /말|언행|입을/.test(low), turn:a.turn,
   });
 }
+const windfalls = [
+  ['생각하지 않던 데서 돈이 들어올 수 있다는 대목입니다.','뜻밖에 생긴 돈은 쓰기 전에 절반을 따로 두세요.'],
+  ['기대하지 않았던 이익이 손에 닿는 달로 읽습니다.','좋은 소식을 들어도 입금된 것을 본 뒤에 쓸 곳을 정하세요.'],
+  ['우연한 기회로 재물이 붙을 수 있다고 봅니다.','갑자기 생긴 이익일수록 세금과 나눌 몫부터 셈해 보세요.'],
+  ['애쓰지 않은 데서 덤이 따라온다는 뜻이 담겨 있습니다.','한 번 생긴 행운을 다시 기대하고 돈을 더 넣지는 마세요.'],
+];
 export function sourceDetail(text,a=analyzeText(text),slots=sourceSlots(text,a)) {
   const favorable=toneOf(a.score)==='good';
   if (favorable) {
@@ -184,26 +202,42 @@ export function sourceDetail(text,a=analyzeText(text),slots=sourceSlots(text,a))
   }
   return [];
 }
-function monthsOf(source,byMonth=[]) {
+function monthsOf(source,byMonth=[],load) {
   const seen=new Set(), months=[];
   let previous;
   for (let i=0;i<12;i++) {
-    const row=monthLine(i+1,source.months[i+1],seen,byMonth[i]);
+    const row=monthLine(i+1,source.months[i+1],seen,byMonth[i],load);
     const key=JSON.stringify([row.tone,row.themes,row.slots]);
     if (previous===key && Object.values(row.slots).some(Boolean))
       row.line='지난달과 같은 주의점이나 기회가 이어집니다. '+row.line;
     months.push(row);
     previous=key;
   }
+  if (load) for (const line of new Set(months.flatMap(row=>linesOf(row.line)))) load.set(line,(load.get(line)??0)+1);
   return months;
 }
+// 한 해 요약의 주제 문장. 열두 달에서 읽을 문장을 미리 되풀이하지 않는다.
+function themesOf(reading, months, load) {
+  return analyzeText(reading.chongun).themes.filter(t => t.key !== 'helper' || t.pos > 0).sort((a, b) => b.hits - a.hits).slice(0, 3).map(t => {
+    const positive = t.pos >= t.neg && t.key !== 'loss' && t.key !== 'dispute';
+    const bank = positive ? GOOD : BAD;
+    const choices = bank[t.key] || bank.general, key = (positive ? t.good : t.low).join(' ');
+    const line = chooseTip(choices, key, s => !months.some(m => m.line.includes(s)), key, load) || chooseTip(choices, key, () => true, key, load);
+    if (load) for (const s of linesOf(line)) load.set(s, (load.get(s) ?? 0) + 1);
+    return { name: THEME_NAME[t.key], text: line.replace(/달입니다\./, '해입니다.').replace(/달\b/g, '해') };
+  });
+}
 let calendar;
+const yearThemes = new Map();
 function editions() {
   if (calendar) return calendar;
   const byMonth = Array.from({length: 12}, () => new Set());
   calendar = new Map();
+  const load = new Map();
   for (const [code, source] of Object.entries(READINGS)) {
-    calendar.set(code, monthsOf(source,byMonth));
+    const months = monthsOf(source,byMonth,load);
+    calendar.set(code, months);
+    yearThemes.set(code, themesOf(source, months, load));
   }
   return calendar;
 }
@@ -214,12 +248,18 @@ export function monthExcerpts(code) {
   }));
 }
 
-function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
+function monthLine(m, text, usedAdvice, otherReadings = new Set(), load) {
   const a = analyzeText(text), tone = toneOf(a.score);
   const goodThemes = a.themes.filter(t => t.pos > t.neg && t.key !== 'loss' && t.key !== 'dispute').sort((x, y) => (y.pos - y.neg) - (x.pos - x.neg));
   const badThemes = a.themes.filter(t => t.neg > t.pos || t.key === 'loss' || t.key === 'dispute' && t.neg >= t.pos).sort((x, y) => (y.neg - y.pos) - (x.neg - x.pos));
   const slots=sourceSlots(text,a);
-  const [detail,practice,topic]=sourceDetail(text,a,slots);
+  let [detail,practice,topic]=sourceDetail(text,a,slots);
+  // 횡재를 말하는 괘가 많다. 같은 뜻의 문장 가운데 덜 쓴 것을 고른다.
+  if (load && detail?.startsWith('뜻밖의 재물')) {
+    const least=lightest(load,[detail,...windfalls.map(x=>x[0])].filter(x=>linesOf(x).every(s=>!usedAdvice.has(s))))[0];
+    const row=windfalls.find(x=>x[0]===least);
+    if (row) [detail,practice]=row;
+  }
   // Keep the dominant topic of each sign. Match a finer clue only in
   // the sentence that supplied the evidence for that topic.
   const lines = [];
@@ -230,14 +270,15 @@ function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
     // sentence (or vice versa), including the general fallback.
     const source = theme ? theme[kind] : a.clauses[kind];
     const variants = observations[kind][id] || [];
-    const matched = variants.filter(([re])=>re && source.some(s=>re.test(s))).map(x=>x[1]);
+    const found = variants.filter(([re])=>re && source.some(s=>re.test(s))).map(x=>x[1]);
+    const matched = load ? found.filter(t=>loadOf(load,t)<crowded) : found;
     const broad = [...bank[id],...variants.filter(([re])=>!re).map(x=>x[1])];
     const parts = t=>t.split(/(?<=[.!?])\s+/);
     const fresh = t=>parts(t).every(s=>!usedAdvice.has(s));
     const covers=(topic==='helper' && id==='money' && detail.includes('형편')) || topic===id || (topic==='loss' && id==='money') || (topic==='money' && id==='helper' && detail.includes('도움'));
     if (covers && lines.includes(detail)) return;
-    const line = (covers && detail && fresh(detail) && detail) || matched.find(fresh) || chooseTip(broad,source.join(' '),fresh,text) ||
-      chooseTip(variants.map(x=>x[1]),source.join(' '),fresh,text) || chooseTip(bank.general,source.join(' '),fresh,text) || matched[0] || broad[0];
+    const line = (covers && detail && fresh(detail) && detail) || matched.find(fresh) || chooseTip(broad,source.join(' '),fresh,text,load) ||
+      chooseTip(variants.map(x=>x[1]),source.join(' '),fresh,text,load) || chooseTip(bank.general,source.join(' '),fresh,text,load) || matched[0] || broad[0];
     parts(line).forEach(s=>usedAdvice.add(s));
     lines.push(line);
   };
@@ -265,9 +306,9 @@ function monthLine(m, text, usedAdvice, otherReadings = new Set()) {
     '서로 원하는 일과 부담스러운 일을 한 가지씩 물어보세요.');
   const fits = t => !usedAdvice.has(t) && !otherReadings.has([...lines, t].join(' '));
   const key=(tone==='good'?a.clauses.good:a.clauses.low).join(' ');
-  const specific = sourceConditions(text,goodThemes[0]?.key,badThemes[0]?.key).find(fits);
-  const tip = (practice && lines.includes(detail) && fits(practice) && practice) || specific || chooseTip(guidance, key, fits) || chooseTip(ADVICE[tone], key, fits)
-    || chooseTip(ADVICE[tone], key, t => !usedAdvice.has(t));
+  const specific = sourceConditions(text,goodThemes[0]?.key,badThemes[0]?.key).find(t=>fits(t) && (!load || loadOf(load,t)<crowded));
+  const tip = (practice && lines.includes(detail) && fits(practice) && practice) || specific || chooseTip(guidance, key, t => fits(t) && (!load || loadOf(load,t)<crowded), key, load) || chooseTip(ADVICE[tone], key, fits, key, load)
+    || chooseTip(ADVICE[tone], key, t => !usedAdvice.has(t), key, load);
   otherReadings.add([...lines, tip].join(' '));
   usedAdvice.add(tip);
   lines.push(tip);
@@ -284,7 +325,8 @@ const phraseOf = text => {
 const plainGloss = text => (text || '').replace(/(해|때|풀이)로 읽습니다\./g, '$1입니다.').replace(/는 풀이입니다\./g, '는 뜻입니다.');
 
 export function tojeongPlain(r, reading) {
-  const months = reading === READINGS[r.code]
+  const known = reading === READINGS[r.code];
+  const months = known
     ? editions().get(String(r.code)).map(row => ({ ...row, themes: [...row.themes] }))
     : monthsOf(reading);
   const chongun = analyzeText(reading.chongun);
@@ -300,17 +342,11 @@ export function tojeongPlain(r, reading) {
   const outline = '한 해의 큰 운(총운)은 ' + about + { good: '밝은 편입니다.', mid: '좋고 나쁨이 섞여 있습니다.', low: '어두운 편이라 지키는 데 힘써야 합니다.' }[yearTone];
   const half = (from, to) => months.slice(from, to).reduce((s, m) => s + (m.tone === 'good' ? 1 : m.tone === 'low' ? -1 : 0), 0);
   const first = half(0, 6), second = half(6, 12);
-  const flow = second - first >= 2 ? '상반기보다 하반기로 갈수록 운이 좋아집니다.' : first - second >= 2 ? '상반기에 운이 좋고, 하반기에는 지키는 데 집중하는 편이 좋습니다.' : '한 해 동안 운의 흐름이 크게 기울지 않고 고르게 이어집니다.';
+  const goodIn = (from, to) => months.slice(from, to).filter(m => m.tone === 'good').length;
+  const split = `좋은 달은 상반기에 ${goodIn(0, 6)}번, 하반기에 ${goodIn(6, 12)}번이라 `;
+  const flow = split + (second - first >= 2 ? '뒤로 갈수록 운이 좋아집니다.' : first - second >= 2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.' : '어느 한쪽으로 크게 기울지 않습니다.');
   const summary = [plainGloss(reading.interpretation), `${outline} 음력 열두 달 가운데 좋은 달이 ${good}달, 조심할 달이 ${low}달로, 종합하면 ${label}입니다. ${flow}`];
-  const topThemes = chongun.themes.filter(t => t.key !== 'helper' || t.pos > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);
-  const themes = topThemes.map(t => {
-    const positive=t.pos>=t.neg && t.key!=='loss' && t.key!=='dispute';
-    const bank=positive?GOOD:BAD;
-    const choices=bank[t.key] || bank.general, key=(positive?t.good:t.low).join(' ');
-    // 열두 달에서 읽을 문장을 한 해 요약에서 미리 되풀이하지 않는다.
-    const line=chooseTip(choices,key,s=>!months.some(m=>m.line.includes(s))) || chooseTip(choices,key,()=>true);
-    return {name:THEME_NAME[t.key],text:line.replace(/달입니다\./,'해입니다.').replace(/달\b/g,'해')};
-  });
+  const themes = known ? yearThemes.get(String(r.code)).map(row => ({ ...row })) : themesOf(reading, months);
   const fmt = d => `${d.y}.${d.m}.${d.d}`;
   return {
     code: r.code, year: r.targetYear, upper: r.upper, middle: r.middle, lower: r.lower, values: r.values,

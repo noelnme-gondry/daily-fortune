@@ -1,6 +1,4 @@
-import { groupOf } from '../engine/core.js';
-import { limits } from '../content/horizon.js';
-import { scenes } from './period-scene.js';
+import { periodTask } from './period-task.js';
 import { dividedFields } from './book-decisions.js';
 // 변동이 커도 절대 점수까지 강하다고 단정하지 않는다.
 // 앞선 기간보다 나아진 대목과 약해진 대목의 확인 과제를 나눈다.
@@ -71,7 +69,7 @@ const changesByMonth = {
   study:['익숙한 문제에서 반복해 놓친 조건부터 살필 만합니다','한 번 배운 것을 다른 사례에 적용해 볼 때입니다'],
 };
 
-export function monthlyTurn(rows,previous,seen,month,assigned) {
+export function monthlyTurn(rows,previous,seen,month,assigned,age) {
   const changes=biggestShift(rows,previous);
   if (changes.length!==1) return '';
   const {name,key,delta,score}=changes[0];
@@ -80,8 +78,7 @@ export function monthlyTurn(rows,previous,seen,month,assigned) {
   const up=score>=60 && score-delta<60;
   const down=score<50 && score-delta>=50;
   if (month && (up || down)) {
-    const lens=groupOf(month.tgB);
-    const text=(up?scenes:limits)[key][lens];
+    const text=periodTask(key,up,month.tgB,age);
     if (text && !assigned.has(text)) {
       assigned.add(text);
       return name+' '+(month.m-1)+'월 '+(score-delta)+'점 → '+month.m+'월 '+score+'점 · '+month.tgB+' — '+text;
