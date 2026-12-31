@@ -1,6 +1,7 @@
 // 이용자 한 사람에게 보이는 결과를 묶어서 검사한다: 분야 쏠림, 지난 날짜 조언, 문장 반복, 상품 간 중복, 조언 분류.
 // 사용: node scripts/check-balance.mjs [--only=fields|dates|books|advice|later]
 // 표본은 고정된 난수로 만든 가상 사주다. 실제 이용자의 정보는 쓰지 않는다.
+import { laterEditions, laterSlots } from '../src/content/later-editions.js';
 import { CATS, day, dayReadingFactors, year, yearMonths, week, month } from '../src/engine/fortune.js';
 import { addDays, dow } from '../src/engine/core.js';
 import { spokenIn } from '../src/domain/edition-actions.js';
@@ -20,7 +21,7 @@ export const limits = {
   '책 안 같은 문장(1권당)': 1, '절반 넘는 사람에게 같은 해설(문장 수)': 0, '열에 넷 넘는 사람에게 같은 해설(문장 수)': 2, '상품 사이 같은 해설(1인당)': 2,
   '강화판을 먼저 산 뒤 책에 되풀이되는 조언(1인당)': 1,
   '반대 근거가 달라도 같은 하루 조언': 0.05,
-  '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01, '만 65세부터 직장·시험을 전제한 강화판 문장': 0.002,
+  '만 65세부터 직장·시험을 전제한 무료 풀이': 0.03, '만 65세부터 직장·시험을 전제한 책 문장': 0.01, '만 65세부터 직장·시험을 전제한 강화판 문장': 0.002, '만 65세부터 가장 많이 함께 읽는 강화판 문장': 0.5,
 };
 const found = {};
 const share = (hits, n) => n ? hits / n : 0;
@@ -161,6 +162,16 @@ function later() {
   found['만 65세부터 직장·시험을 전제한 무료 풀이'] = share(hits, n);
   found['만 65세부터 직장·시험을 전제한 책 문장'] = share(worded, lines);
   found['만 65세부터 직장·시험을 전제한 강화판 문장'] = share(editionHits, editionLines);
+  // 새로 쓴 원고 가운데 한 문장을 몇 사람이 함께 읽는지 본다.
+  const readers = sampleCharts(400, 64).filter(c => lifeStage(c.birth, today) === 'later').slice(0, 40);
+  found['만 65세부터 가장 많이 함께 읽는 강화판 문장'] = Math.max(...['career', 'money', 'study'].map(id => {
+    const bank = [laterEditions[id], laterSlots[id]].flat(5).filter(line => /[.]$/.test(line)), seen = new Map();
+    for (const c of readers) {
+      const { reports } = createFortuneReport({ productId: id, people: [{ ...c.input, name: '', timeMode: 'exact', noTime: false }], privacyConsent: true, start: '2027-03-09' }, today);
+      for (const line of bank) if (reports.book.includes(line)) seen.set(line, (seen.get(line) ?? 0) + 1);
+    }
+    return Math.max(...seen.values()) / readers.length;
+  }));
 }
 
 const parts = { fields, dates, books, advice, later };
