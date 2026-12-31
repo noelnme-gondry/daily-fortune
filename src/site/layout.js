@@ -1,5 +1,6 @@
 // 공통 HTML 뼈대: 메타 태그, Open Graph, JSON-LD(@graph), 헤더 내비게이션, 이동 경로, 푸터
 import { LAST_SIGN_KEY, initDesign } from '../domain/design-experiment.js';
+import { initEarlyClicks } from '../domain/early-clicks.js';
 import { fortuneMenu } from './fortune-menu.js';
 import { myodMenu, rankTabs } from './myod.js';
 import { navigationGroups, groupedLinks, headerGroups } from './purpose-navigation.js';
@@ -143,6 +144,7 @@ export function layout(page, ctx) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>${THEME_BOOT}</script>
 <script>(${initDesign.toString()})('${LAST_SIGN_KEY}','${page.dailySign || ''}')</script>
+<script>(${initEarlyClicks.toString()})()</script>
 <title>${esc(title)}</title>
 <meta name="description" content="${attr(page.description)}">
 <link rel="canonical" href="${attr(url)}">
