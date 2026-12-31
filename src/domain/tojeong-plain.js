@@ -387,12 +387,19 @@ export function tojeongPlain(r, reading) {
   const half = rows => {
     const good = rows.filter(m => m.tone === 'good').length;
     const low = rows.filter(m => m.tone === 'low').length;
-    return { balance: good - low, text: `좋은 달이 ${good}달, 조심할 달이 ${low}달` };
+    return { good, balance: good - low, text: `좋은 달이 ${good}달, 조심할 달이 ${low}달` };
   };
   const first = half(months.slice(0, 6)), second = half(months.slice(6));
   const change = second.balance - first.balance;
   const split = `상반기에는 ${first.text}이고 하반기에는 ${second.text}입니다. `;
-  const flow = split + (change >= 2 ? '뒤로 갈수록 운이 좋아집니다.' : change <= -2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.' : '어느 한쪽으로 크게 기울지 않습니다.');
+  // 같은 차이라도 좋은 달과 조심할 달이 함께 늘었다면 굴곡이 큰 반기를 알려 준다.
+  const flow = split + (change >= 2 ? '뒤로 갈수록 운이 좋아집니다.'
+    : change <= -2 ? '앞쪽에 힘을 쓰고 뒤에는 지키는 편이 좋습니다.'
+    : change === 1 ? '두 시기의 차이는 작지만 하반기가 조금 더 수월합니다.'
+    : change === -1 ? '두 시기의 차이는 작지만 상반기가 조금 더 수월합니다.'
+    : first.good === second.good ? '좋은 달과 조심할 달의 수가 두 시기에 각각 같습니다.'
+    : first.good > second.good ? '상반기에 좋은 달과 조심할 달이 모두 더 많아 달마다 흐름이 다릅니다.'
+    : '하반기에 좋은 달과 조심할 달이 모두 더 많아 달마다 흐름이 다릅니다.');
   const summary = [plainGloss(reading.interpretation), `${outline} 음력 열두 달 가운데 좋은 달이 ${good}달, 조심할 달이 ${low}달로, 종합하면 ${label}입니다. ${flow}`];
   const themes = known ? yearThemes.get(String(r.code)).map(row => ({ ...row })) : themesOf(reading, months);
   const fmt = d => `${d.y}.${d.m}.${d.d}`;

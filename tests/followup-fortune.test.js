@@ -85,3 +85,18 @@ test('일요일의 주간 보조 문장은 이미 지난 날의 최고점 대신
     assert.deepEqual(cat.stage, stageNote(chart, start, w.days.at(-1).pillar, cat.key, cat.score));
   }
 });
+
+test('토정비결은 반기 차이가 작거나 양쪽이 같은 경우에도 실제 분포를 설명한다', () => {
+  const checked = new Set();
+  for (const [code, reading] of Object.entries(READINGS)) {
+    const { months, summary } = tojeongPlain({ code, targetYear: 2027, period: { start, end: start } }, reading);
+    const diff = tone => months.reduce((n, row) => n + (row.tone === tone ? row.m > 6 ? 1 : -1 : 0), 0);
+    const shift = diff('good') - diff('low');
+    if (Math.abs(shift) > 1) continue;
+    const expected = shift > 0 ? '하반기가 조금 더 수월' : shift < 0 ? '상반기가 조금 더 수월'
+      : diff('good') === 0 ? '두 시기에 각각 같' : diff('good') > 0 ? '하반기에 좋은 달과' : '상반기에 좋은 달과';
+    checked.add(expected);
+    assert.ok(summary[1].includes(expected), code);
+  }
+  assert.equal(checked.size, 5);
+});
