@@ -263,7 +263,7 @@ export function mountCredits(order, { api, error, viewing }) {
     const remaining = state.remaining ?? 0, members = state.members || [];
     $('[data-credit-agree]', single).textContent = `정보 처리에 동의하고 선택권 1개를 사용해 등록합니다. (잔여 ${remaining}개)`;
     $('[data-credits-remaining]', root).textContent = String(remaining);
-    $('[data-credits-used]', root).textContent = state.credits ? `선택권 ${state.quantity}개 중 ${members.length}개 사용` : `명단 ${members.length}명`;
+    $('[data-credits-used]', root).textContent = state.credits ? `선택권 ${state.usableQuantity ?? state.quantity}개 중 ${members.length}개 사용` : `명단 ${members.length}명`;
     // 다른 사람의 풀이를 보는 중에는 등록 화면을 접고 목록만 남긴다.
     $('.credit-summary', root).hidden = Boolean(viewing);
     $('[data-credit-actions]', root).hidden = Boolean(viewing) || remaining < 1;
@@ -337,7 +337,8 @@ export function mountCredits(order, { api, error, viewing }) {
         latest.quantity !== order.quantity || bookOrderTerms(latest) !== terms || !Array.isArray(latest.members) ||
         latest.members.some((m, i) => m.index !== i + 1 || !m.name) ||
         latest.members.length < state.members.length || latest.remaining < 0 ||
-        latest.remaining !== latest.quantity - latest.members.length) throw new Error('Invalid roster');
+        (latest.partialRefund && (!Number.isInteger(latest.usableQuantity) || latest.usableQuantity >= latest.quantity)) ||
+        latest.remaining !== (latest.usableQuantity ?? latest.quantity) - latest.members.length) throw new Error('Invalid roster');
     return latest;
   }
   function reviewLatest(section, latest, submitted) {
@@ -406,7 +407,7 @@ export function mountCredits(order, { api, error, viewing }) {
     status.textContent = '등록 내역을 확인하는 중입니다.';
     try {
       const latest = await latestOrder();
-      if (latest.members.length !== firstIndex - 1 || latest.remaining < people.length) {
+      if (latest.members.length !== firstIndex - 1 || latest.remaining !== state.remaining || latest.remaining < people.length) {
         reviewLatest(section, latest, false);
         return null;
       }

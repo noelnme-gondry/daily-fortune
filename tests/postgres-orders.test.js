@@ -2,6 +2,7 @@ import { bundleYear } from '../src/domain/book-edition.js';
 import test from 'node:test';
 import { todayKST, isoDate } from '../src/engine/core.js';
 import assert from 'node:assert/strict';
+import { postgresTotals } from '../scripts/reconcile-payments.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { readingScope } from '../src/server/reading-ownership.js';
 import { createPostgresOrderStore } from '../src/server/postgres-orders.js';
@@ -177,6 +178,22 @@ test('Postgres 전환: 실제 SQL 엔진에서 주문·승인·권한·재시작
     await assert.rejects(retry.create(payload, 'group-owner'), { status:409, creditOrder: other.id });
     await assert.rejects(retry.payment(other.id, 'group-owner'), { status:409, creditOrder: other.id });
     await assert.rejects(retry.payment(group.id, 'group-owner'), { status:409, creditOrder: group.id });
+
+    // 한 명 환불로 20명 미만이 되어도 실제 결제 단가 792원을 적용한다.
+    const lookup = creditGateway.lookup;
+    creditGateway.lookup = async tid => ({ ...await lookup(tid), status:'partialCancelled', balanceAmt: 792 * 19 });
+    const reduced = await groups.get(group.id, 'group-owner');
+    assert.deepEqual([reduced.quantity, reduced.usableQuantity, reduced.remaining], [20, 19, 16]);
+    const projection = (await maintenance.list('group-owner')).find(row => row.id === group.id);
+    assert.deepEqual([projection.status, projection.remaining, projection.balanceAmount], ['PAID', 16, 792 * 19]);
+    assert.ok(!('settlement' in projection) && !('clientId' in projection));
+    const different = createCommerceService({ config:{ ...config, clientId:'other' }, store:second, gateway:creditGateway });
+    assert.ok((await different.list('group-owner')).every(row =>
+      row.reason === 'shop_changed' && row.status === 'REVIEW' && !row.canPay && row.remaining == null));
+    await migrated.checkReady();
+    const day = isoDate(todayKST());
+    assert.deepEqual((await postgresTotals(db, config, day)).get(group.id), { approved: 0, refunded: 792 });
+    assert.equal((await postgresTotals(db, { ...config, clientId:'other' }, day)).size, 0);
   });
   await t.test('선택권 20건 목록의 사용 수와 미사용 수를 본문과 이름 없이 한 번에 읽는다', async () => {
     const owner = 'summary-owner', rows = 20;

@@ -8,7 +8,7 @@ import { strengthText } from '../content/natal-causes.js';
 import { DAY_MASTER, GYEOK, WEALTH, SPOUSE_PALACE } from '../content/book-text.js';
 import { EL_H, BR_MAIN, tenGod, branchRels, pillarLabel, josa } from './core.js';
 import { yearPillar } from './calendar.js';
-import { daeunAt } from './chart.js';
+import { coversYear, daeunAt, daeunThrough } from './chart.js';
 import { CATS, yearOverview, daeunScores } from './fortune.js';
 
 export const SPOUSE = { M: ['정재', '편재'], F: ['정관', '편관'] };
@@ -84,12 +84,11 @@ export function lifetime(c, today) {
     tr(`가장 많이 반영된 오행은 ${elementName(strongEl)}(${EL_H[strongEl]})입니다. 오행의 많고 적음과 실제 몸 상태는 구분하고, 생활 리듬은 현재 느끼는 피로와 일정을 기준으로 살펴보세요.`, `The most prominent element is ${elementName(strongEl)} (${EL_H[strongEl]}). Element weights do not describe your physical condition. Review your routine using your actual energy and schedule.`),
   ];
 
-  const cur = daeunAt(c, today.y);
-  const daeun = c.daeun.map((d) => {
+  const daeun = daeunThrough(c, today.y).map((d) => {
     const sc = daeunScores(c, d);
     const tS = tenGod(c.dm, d.s), tB = tenGod(c.dm, BR_MAIN[d.b]);
     const best = CATS.map((cat, i) => [cat, sc.cats[i]]).sort((a, b) => b[1] - a[1])[0];
-    return { ...d, pillarText: pillarLabel(d), tgS: tS, tgB: tB, score: sc.overall, keyword: T.tgKeyword[tB], best: T.catName[best[0]], current: d === cur };
+    return { ...d, pillarText: pillarLabel(d), tgS: tS, tgB: tB, score: sc.overall, keyword: T.tgKeyword[tB], best: T.catName[best[0]], current: coversYear(d, today.y) };
   });
 
   const sig = [];

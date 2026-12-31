@@ -27,7 +27,7 @@ export function focusMonthLink(root, links, state) {
   });
 }
 
-const annualLinks = '[data-period-link], .result-next a, [data-period-basis] a';
+const annualLinks = '.personal-edition .month-lock a, [data-period-link], .result-next a, [data-period-basis] a';
 export function wireAnnualReturn(out) {
   out.addEventListener('click', event => {
     if (!event.target.closest(annualLinks)) return;

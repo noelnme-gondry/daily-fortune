@@ -40,7 +40,8 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
       // 원문, 표시 이름 목록과 회원별 파일은 상세에서만 읽는다.
       async summaries(owner) {
         const rows = await executor.query(`
-          SELECT o.id, o.mode, o.status, o.amount, o.tid IS NOT NULL AS tid,
+          SELECT o.id, o.mode, o.client_id AS "clientId", o.status, o.amount, o.tid IS NOT NULL AS tid,
+            o.record->'settlement' AS settlement,
             o.created_at AS "createdAt", o.record->>'productId' AS "productId",
             o.record->>'title' AS title, o.record->'quantity' AS quantity,
             o.record->'targetYear' AS "targetYear", o.record->'tojeongYear' AS "tojeongYear",
@@ -106,7 +107,7 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
             AND existing.mode = EXCLUDED.mode AND existing.client_id = EXCLUDED.client_id
             AND existing.amount = EXCLUDED.amount AND existing.created_at = EXCLUDED.created_at
             AND (existing.tid IS NULL OR existing.tid = EXCLUDED.tid)
-            AND (existing.record - 'status' - 'tid') = (EXCLUDED.record - 'status' - 'tid')
+            AND (existing.record - 'status' - 'tid' - 'settlement') = (EXCLUDED.record - 'status' - 'tid' - 'settlement')
           RETURNING id`, [order.id, order.owner, order.fingerprint, order.mode, order.clientId, order.status, order.amount, order.createdAt, order.tid || null, JSON.stringify(order)]);
         if (!result.rows.length) throw new PurchaseError('기존 주문의 구매 대상과 소유권을 변경할 수 없습니다.', 409);
       },
@@ -136,6 +137,12 @@ export function createPostgresOrderStore(connectionString, { pool: suppliedPool 
   }
   return {
     ready,
+    // 테이블 초기화 성공을 현재 연결 상태로 간주하지 않는다. 주문 원문을 가져오지 않는다.
+    async checkReady() {
+      await ready();
+      try { await pool.query('SELECT 1 FROM fortune_commerce.orders LIMIT 0'); }
+      catch (error) { throw databaseError(error); }
+    },
     get: id => run('get', id),
     own: owner => run('own', owner),
     summaries: owner => run('summaries', owner),

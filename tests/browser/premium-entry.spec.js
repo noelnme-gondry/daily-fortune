@@ -12,6 +12,8 @@ test.beforeEach(async ({ context }) => {
 });
 const hits = (page, event) => page.evaluate(name => window.hits.filter(([e]) => e === name).map(([,p]) => p.content_group), event);
 
+const arrivals = page => page.evaluate(() => window.hits.filter(([name]) => name === 'premium_arrival').map(([,params]) => params));
+
 test('모바일 운세책 메뉴에서 상점 진입만 집계하고 상품 이동, 갱신은 제외한다', async ({ page }) => {
   await page.goto('/today/?name=private#ignored');
   const link = page.locator('.m-bottom [data-premium-menu]');
@@ -25,32 +27,64 @@ test('모바일 운세책 메뉴에서 상점 진입만 집계하고 상품 이�
   await expect(page.locator('[data-fortune-product]')).toBeVisible();
   await expect.poll(() => hits(page,'view_bundle')).toHaveLength(1);
   expect(await hits(page,'premium_entry')).toEqual([]);
+  expect(await arrivals(page)).toEqual([]);
   await page.reload();
   await expect.poll(() => hits(page,'view_bundle')).toHaveLength(1);
   expect(await hits(page,'premium_entry')).toEqual([]);
+  expect(await arrivals(page)).toEqual([]);
 });
 
 test('홈 배너는 상점 바로가기와 구분하며 새로고침, 재진입으로 부풀리지 않는다', async ({ page }) => {
   await page.goto('/');
   await page.locator('.m-banner').click();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/|banner|book']);
+  expect(await arrivals(page)).toMatchObject([{ arrival_type: 'first', destination: 'book', content_group: '/|banner|book' }]);
   await page.goto('/');
   await page.locator('.m-link[href="/shop/"]').click();
   await expect(page).toHaveURL(/\/shop\/$/);
   await expect.poll(() => hits(page,'view_shop')).toHaveLength(1);
+  expect(await arrivals(page)).toMatchObject([{ arrival_type: 'repeat', destination: 'shop' }]);
   expect(await hits(page,'premium_entry')).toEqual([]);
+});
+
+test('같은 홈 배너를 다시 눌러도 재진입만 따로 남긴다', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.m-banner').click();
+  await expect.poll(() => hits(page,'premium_entry')).toEqual(['/|banner|book']);
+  await page.goto('/?name=private#ignored');
+  await page.locator('.m-banner').click();
+  await expect.poll(() => arrivals(page)).toMatchObject([{ arrival_type: 'repeat', destination: 'book', content_group: '/|banner|book' }]);
+  expect(await hits(page,'premium_entry')).toEqual([]);
+  expect(JSON.stringify(await arrivals(page))).not.toMatch(/private|ignored/);
 });
 
 test('직접 도달과 저장 거부는 내부 클릭으로 간주하지 않는다', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw Error('blocked'); } }));
   await page.goto('/shop/bundle/');
   await expect.poll(() => hits(page,'view_bundle')).toHaveLength(1);
+  expect(await arrivals(page)).toMatchObject([{ arrival_type: 'direct', destination: 'book' }]);
   expect(await hits(page,'premium_entry')).toEqual([]);
   await page.goto('/');
   await page.locator('.m-banner').click();
   await expect(page).toHaveURL(/\/shop\/bundle\/$/);
   await expect.poll(() => hits(page,'view_bundle')).toHaveLength(1);
   expect(await hits(page,'premium_entry')).toEqual([]);
+  expect(await arrivals(page)).toMatchObject([{ arrival_type: 'unattributed', destination: 'book' }]);
+  expect((await arrivals(page))[0]).not.toHaveProperty('content_group');
+});
+
+test('새 탭의 상품 도착은 출발 버튼에 귀속하거나 원래 탭의 최초 도착으로 세지 않는다', async ({ page, context }) => {
+  await page.goto('/?name=private');
+  const banner = page.locator('.m-banner');
+  const [other] = await Promise.all([context.waitForEvent('page'), banner.click({ modifiers: ['ControlOrMeta'] })]);
+  await other.waitForLoadState('domcontentloaded');
+  await expect.poll(() => arrivals(other)).toMatchObject([{ arrival_type: 'unattributed', destination: 'book' }]);
+  expect((await arrivals(other))[0]).not.toHaveProperty('content_group');
+  expect(await hits(other,'premium_entry')).toEqual([]);
+  expect(await page.evaluate(() => window.hits.find(([name]) => name === 'premium_route_click')[1].link_open)).toBe('separate');
+  await other.close();
+  await banner.click();
+  await expect.poll(() => hits(page,'premium_entry')).toEqual(['/|banner|book']);
 });
 
 test('전체 메뉴에서 궁합을 열면 메뉴와 푸터를 따로 센다', async ({ page }) => {

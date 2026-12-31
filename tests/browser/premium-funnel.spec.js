@@ -138,13 +138,14 @@ for (const product of ['bundle', 'compatibility', 'annual']) test(`${product}: �
   await preview(page, product);
   expect(await events(page, 'view_item')).toHaveLength(1);
   expect(await events(page, `view_${product === 'compatibility' ? product : 'bundle'}`)).toHaveLength(1);
+  expect(await events(page, 'checkout_review')).toMatchObject([{ quantity_band: '1', value: 990 }]);
   expect(await events(page, 'begin_checkout')).toHaveLength(1);
   expect(await events(page, 'report_preview_ready')).toHaveLength(1);
   expect(await events(page, 'payment_attempt')).toHaveLength(0);
   expect(await events(page, 'add_payment_info')).toHaveLength(0);
   await page.locator('[data-purchase-pay]').click();
   await expect(page.locator('[data-purchase-error]')).toBeVisible();
-  expect(await events(page, 'payment_attempt')).toMatchObject([{ payment_type: 'card', items: [{ item_id: product === 'compatibility' ? product : 'bundle' }] }]);
+  expect(await events(page, 'payment_attempt')).toMatchObject([{ preview_state: 'preview', quantity_band: '1', payment_type: 'card', items: [{ item_id: product === 'compatibility' ? product : 'bundle' }] }]);
   expect(await events(page, 'add_payment_info')).toHaveLength(1);
   expect(await events(page, 'purchase_error')).toMatchObject([{ checkout_stage: 'payment_window', error_code: 'provider_unknown' }]);
   expect(await events(page, 'purchase')).toHaveLength(0);
@@ -246,7 +247,8 @@ for (const [width, product, saved] of [[375, 'bundle', false], [1280, 'bundle', 
     await expect.poll(() => events(page, 'add_payment_info')).toHaveLength(1);
     expect(await events(page, 'checkout_input_start')).toHaveLength(saved ? 0 : 1);
     expect(await events(page, 'checkout_subject_confirm')).toHaveLength(1);
-    expect(await events(page, 'payment_attempt')).toHaveLength(1);
+    expect(await events(page, 'checkout_review')).toMatchObject([{ quantity_band: '1', value: 990 }]);
+    expect(await events(page, 'payment_attempt')).toMatchObject([{ quantity_band: '1', preview_state: 'direct' }]);
     expect(await events(page, 'begin_checkout')).toHaveLength(0);
     expect(previewRequests).toBe(0);
   });
@@ -512,4 +514,18 @@ test('결제 복귀 · 확인 중이거나 기존 창이 열려 있으면 재결
   await expect(page.locator('[data-purchase-error]')).toContainText('보관함');
   await expect(pay).toBeDisabled();
   expect(await events(page, 'payment_attempt')).toHaveLength(1);
+});
+
+
+test('선택권 주문 확인과 결제 시도는 수량 구간별로 기록하고 미리보기는 세지 않는다', async ({ page }) => {
+  await page.route('**/api/commerce/orders', route => route.fulfill({ status: 400, json: { message: '모의 오류' } }));
+  for (const [quantity, band, value] of [[2, '2_19', 1980], [20, '20_plus', 15840]]) {
+    await page.goto('/shop/bundle/');
+    await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true');
+    await page.locator('#purchase-quantity').fill(String(quantity));
+    await page.locator('[data-purchase-submit]').click();
+    await expect.poll(() => events(page, 'checkout_review')).toMatchObject([{ quantity_band: band, value, items: [{ item_id: 'bundle', quantity }] }]);
+    expect(await events(page, 'payment_attempt')).toMatchObject([{ quantity_band: band, value, preview_state: 'direct' }]);
+    for (const name of ['begin_checkout', 'checkout_subject_confirm', 'purchase']) expect(await events(page, name)).toEqual([]);
+  }
 });

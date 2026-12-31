@@ -2,7 +2,7 @@
 // 문장은 content/book-text.js, 화면은 server/bundle-book.js가 맡는다.
 import { STEM_EL, BR_EL, BR_MAIN, tenGod, branchRels, stemHe, stemChung, pillarLabel } from './core.js';
 import { CATS, year, yearOverview, yearMonths, yearDays, daeunScores } from './fortune.js';
-import { daeunAt } from './chart.js';
+import { coversYear, daeunThrough } from './chart.js';
 import { wealthKeys } from './hour-check.js';
 import { yearPillar } from './calendar.js';
 import T from '../content/text.js';
@@ -49,12 +49,12 @@ export function cycleDetail(c, d, today) {
     tgS, tgB, roleS, roleB, toneS: roleTone(roleS), toneB: roleTone(roleB),
     score: sc.overall, cats, best: [...cats].sort((a, b) => b.score - a.score)[0], worst: [...cats].sort((a, b) => a.score - b.score)[0],
     palace, stemRel, years, peak: sorted[0], dip: sorted.at(-1),
-    current: daeunAt(c, today.y) === d, past: d.startYear + 9 < today.y,
+    current: coversYear(d, today.y), past: d.startYear + 9 < today.y,
   };
 }
 
 export function lifeCycles(c, today) {
-  return c.daeun.map(d => cycleDetail(c, d, today));
+  return daeunThrough(c, today.y).map(d => cycleDetail(c, d, today));
 }
 
 // 내년 운세: 한 해 점수와 분야별 첫 문장, 열두 달

@@ -77,7 +77,8 @@ for (const productId of ids) for (const colorScheme of ['light', 'dark']) test(`
   expect(specific).toHaveLength(1);
   expect(specific[0][2]).not.toHaveProperty('value');
   if (productId === 'annual') expect(specific[0][2].reading_year).toBe(today.y + 1);
-  expect(events[0][2]).toMatchObject({ transaction_id: orderId, value: 990, currency: 'KRW', items: [{ item_id: productId, quantity: 1 }] });
+  expect(JSON.stringify(events)).not.toContain(orderId);
+  expect(events[0][2]).toMatchObject({ transaction_id: expect.stringMatching(/^tx_[0-9a-f]{64}$/), value: 990, currency: 'KRW', items: [{ item_id: productId, quantity: 1 }] });
   expect(JSON.stringify(events)).not.toContain(person.name);
   await page.reload();
   await expect(page.locator('[data-purchase-download]')).toBeVisible();

@@ -13,6 +13,9 @@
 :root[data-design="B"] .tool.m-reading-tool > #tool-form {
   width:100%; max-width:620px; margin-inline:auto; padding:clamp(14px,2vw,22px); gap:12px;
 }
+.year-scope { margin:0; font-size:14px; line-height:1.55; word-break:keep-all; color:var(--ink-2); }
+.year-scope a { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.m-home .year-scope { margin-top:10px; text-align:center; }
 .m-reading-tool #tool-form > .form-title { font-size:19px; }
 .m-reading-tool #tool-form .person { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
 .m-reading-tool #tool-form .person > * { min-width:0; grid-column:1/-1; }

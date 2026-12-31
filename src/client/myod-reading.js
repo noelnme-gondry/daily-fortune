@@ -1,7 +1,7 @@
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
-import { monthLock } from './month-lock.js';
+import { solarMonthLocks } from './month-lock.js';
 import { yearMonths } from '../engine/fortune.js';
 import { bookPreview, lockedLine } from '../domain/book-preview.js';
 import { esc } from '../site/util.js';
@@ -134,6 +134,7 @@ export function personalizeOffer(offer, chart, year) {
 export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid, restoredMonth) {
   const highest = cats.reduce((a, b) => a.score >= b.score ? a : b);
   const months = yearMonths(chart, year, { areaReadings: true });
+  const lock = solarMonthLocks(months, year);
   const link = offer.querySelector('[data-commerce-select]');
   const price = offer.querySelector('.daily-product-meta span').textContent;
   let selected;
@@ -202,8 +203,10 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
     const read = month => {
       const row = values[month-1];
       const near = values.filter(v => Math.abs(v.m-month) === 1);
-      panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(month === peak.m ? row.text : lockedLine(row.text))}</p>${month === peak.m ? '' : monthLock(month)}</section>` +
+      panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(month === peak.m ? row.text : lockedLine(row.text))}</p>${month === peak.m ? '' : lock(month, selected)}</section>` +
         near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(lockedLine(v.text))}</p></section>`).join('');
+      const order = panel.querySelector('.month-lock a');
+      if (order) rememberBookArea(order, () => selected, year);
     };
     const initial = month ?? peak.m;
     const strip = monthStrip(values,initial,read,peak.name+' 월별 점수');

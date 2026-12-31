@@ -1,4 +1,5 @@
 import { isEdition } from '../content/editions.js';
+import { popupPreview } from '../domain/book-popup.js';
 import { track } from './analytics.js';
 import { observeView } from './view-tracking.js';
 
@@ -73,18 +74,30 @@ function arrive() {
   const paid = document.body.hasAttribute('data-paid-readings');
   const to = destination(location.pathname, paid);
   const entered = state.entered === true;
+  let ref;
+  try { ref = new URL(document.referrer); } catch { /* Direct or undisclosed referrer. */ }
+  const internal = ref?.origin === location.origin;
+  // 검수 주소의 클릭이 최초 도착을 선점하거나 일반 캠페인으로 잡히지 않게 한다.
+  if (internal && popupPreview(ref.search)) {
+    save({ entered });
+    return;
+  }
   // Consume the click on the next document, even if it went somewhere else.
   if (entered || state.slot || to) save({ entered: entered || !!to });
-  if (!to || entered || state.to !== to || state.path !== location.pathname || Date.now() - state.at > 120000) return;
-  if (to !== 'shop' && !document.querySelector('[data-fortune-product], [data-sale-product]')) return;
-  let ref;
-  try { ref = new URL(document.referrer); } catch { return; }
-  if (ref.origin !== location.origin || ref.pathname !== state.from || destination(ref.pathname, paid)) return;
-  if (!/^\/[a-z0-9/-]*$/.test(state.from) || !/^[a-z_]+$/.test(state.slot)) return;
-  track('premium_entry', params(state));
+  if (!to || (to !== 'shop' && !document.querySelector('[data-fortune-product], [data-sale-product]'))) return;
+  if (internal && (destination(ref.pathname, paid) || /^\/(en\/)?shop\//.test(ref.pathname))) return;
+  if (['reload', 'back_forward'].includes(window.performance?.getEntriesByType?.('navigation')[0]?.type)) return;
+  const matched = internal && ref.pathname === state.from && state.to === to &&
+    state.path === location.pathname && Date.now() - state.at <= 120000 &&
+    /^\/[a-z0-9/-]*$/.test(state.from) && /^[a-z_]+$/.test(state.slot);
+  // 새 탭, 저장 제한 등으로 출발 버튼이 불확실하면 위치를 추정하지 않는다.
+  const arrival = matched ? (entered ? 'repeat' : 'first') : (ref || state.slot ? 'unattributed' : 'direct');
+  if (arrival === 'first') track('premium_entry', params(state));
+  track('premium_arrival', { arrival_type: arrival, destination: to, ...(matched && params(state)) });
 }
 
 function onClick(event) {
+  if (popupPreview(location.search)) return;
   const preview = event.target.closest('[data-dialog="m-book-dialog"]');
   const link = preview ? preview.closest('[data-reading-offer]')?.querySelector('[data-commerce-select]') : event.target.closest('a[href]');
   const entry = route(link);
@@ -93,8 +106,9 @@ function onClick(event) {
     if (document.querySelector('#m-book-dialog[open]')) track('premium_preview', params(entry));
     return;
   }
-  track('premium_route_click', params(entry));
-  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+  const separate = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || event.button === 1;
+  track('premium_route_click', { ...params(entry), link_open: separate ? 'separate' : 'same_tab' });
+  if (event.defaultPrevented || separate) return;
   save({ ...entry, path: link.pathname, entered: previous().entered === true });
 }
 
@@ -105,6 +119,7 @@ export function watchPremiumLinks() {
     arrive();
     // Allow the dialog handler to run before checking whether a preview opened.
     window.addEventListener('click', onClick);
+    window.addEventListener('auxclick', event => { if (event.button === 1) onClick(event); });
   }
   const stops = [];
   const jump = document.querySelector('.m-month-jump');

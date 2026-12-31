@@ -3,7 +3,7 @@ import { siteText } from '../copy.js';
 import { ABOUT, PRIVACY, SITE } from '../../content/pages.js';
 import { esc } from '../util.js';
 import { hero } from './tools.js';
-import { purchasePrivacy } from '../purchase-privacy.js';
+import { purchasePrivacy, purchaseTerms } from '../purchase-privacy.js';
 import { TOJEONG } from '../../content/tojeong.js';
 import { PUBLISHER } from '../../content/publisher.js';
 import { tr } from '../../i18n/runtime.js';
@@ -37,6 +37,7 @@ export function contact(ctx) {
       ${publisherLinks('/contact/')}
       <section class="prose" id="order-help" tabindex="-1">
         <h2>${tr('주문·결제 문의', 'Order and payment help')}</h2>
+        ${purchaseTerms()}
         <ul>
           <li><strong>${tr('주문이 보이지 않을 때', 'Missing order')}</strong> ${tr('결제한 기기와 브라우저에서 구매 보관함을 열어 보세요. 쿠키를 지웠거나 기기를 바꿨다면 주문을 찾지 못할 수 있어요.', 'Open your purchase history on the device and browser used at checkout. Orders may be missing after you clear cookies or switch devices.')}</li>
           <li><strong>${tr('중복 결제가 걱정될 때', 'Possible duplicate charge')}</strong> ${tr('다시 결제하지 마세요. 보관함의 주문 상태와 결제 알림을 대조하고, 승인 여부가 불분명하면 문의해 주세요.', 'Do not pay again. Compare the order status with your payment notifications. Contact us if the charge is still unclear.')}</li>
