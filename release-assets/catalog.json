@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "currentRelease": "2277980039f2621c263d683113fc2bacc0543fc5e08d338f23adb71935a015ae",
+  "currentRelease": "71e721c80f7b534cb5c8f04fa588d9d98299981b4dbb4f4bcf50495b8619dec1",
   "activeRelease": "5062ee7ceea58fe40b1c3630a06f2062c9655eb5a4f87bed1aa3d61c2c103bf1",
   "releases": [
     {
@@ -38215,6 +38215,670 @@
         "assets/tti-client-DPMfRSXr.js",
         "assets/zodiac-day-calendar-DOgW1wep.js"
       ]
+    },
+    {
+      "id": "71e721c80f7b534cb5c8f04fa588d9d98299981b4dbb4f4bcf50495b8619dec1",
+      "preparedAt": "2027-01-01T07:07:40.164Z",
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z",
+      "retiredAt": null,
+      "sourceRevision": "d12d5c4560c83bd4e2e8a39f72d251c5d5f9873f",
+      "provenance": "local release preparation",
+      "manifest": {
+        "_birth-input-IODqhQxi.js": {
+          "file": "assets/birth-input-IODqhQxi.js",
+          "name": "birth-input",
+          "imports": [
+            "src/client/main.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "_book-approach-DLkxqd2m.js": {
+          "file": "assets/book-approach-DLkxqd2m.js",
+          "name": "book-approach",
+          "imports": [
+            "src/client/main.js",
+            "src/client/profile.js"
+          ]
+        },
+        "_chart-C49bL9qG.js": {
+          "file": "assets/chart-C49bL9qG.js",
+          "name": "chart",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-IODqhQxi.js"
+          ]
+        },
+        "_copy-DStATEy3.js": {
+          "file": "assets/copy-DStATEy3.js",
+          "name": "copy",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_fortune-DXYZq9Tp.js": {
+          "file": "assets/fortune-DXYZq9Tp.js",
+          "name": "fortune",
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-IODqhQxi.js",
+            "_chart-C49bL9qG.js"
+          ]
+        },
+        "_korean-lunar-NK9q0LnC.js": {
+          "file": "assets/korean-lunar-NK9q0LnC.js",
+          "name": "korean-lunar"
+        },
+        "_lifetime-CpXOdBGL.js": {
+          "file": "assets/lifetime-CpXOdBGL.js",
+          "name": "lifetime",
+          "isDynamicEntry": true,
+          "imports": [
+            "_chart-C49bL9qG.js",
+            "_birth-input-IODqhQxi.js",
+            "src/client/main.js",
+            "_fortune-DXYZq9Tp.js"
+          ]
+        },
+        "_lunar-CxJbRGtF.js": {
+          "file": "assets/lunar-CxJbRGtF.js",
+          "name": "lunar"
+        },
+        "_lunar-choice-_txpJu_l.js": {
+          "file": "assets/lunar-choice-_txpJu_l.js",
+          "name": "lunar-choice",
+          "imports": [
+            "_birth-input-IODqhQxi.js",
+            "src/client/main.js"
+          ]
+        },
+        "_month-lock-BjQSSElZ.js": {
+          "file": "assets/month-lock-BjQSSElZ.js",
+          "name": "month-lock",
+          "imports": [
+            "_fortune-DXYZq9Tp.js",
+            "src/client/main.js",
+            "_book-approach-DLkxqd2m.js"
+          ]
+        },
+        "_month-strip-B37FROFD.js": {
+          "file": "assets/month-strip-B37FROFD.js",
+          "name": "month-strip",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_month-visit-5tygOg2J.js": {
+          "file": "assets/month-visit-5tygOg2J.js",
+          "name": "month-visit",
+          "imports": [
+            "src/client/profile.js"
+          ]
+        },
+        "_myod-ilju-CWYQxn-y.js": {
+          "file": "assets/myod-ilju-CWYQxn-y.js",
+          "name": "myod-ilju",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_questions-B9Pmdi5f.js": {
+          "file": "assets/questions-B9Pmdi5f.js",
+          "name": "questions",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_fortune-DXYZq9Tp.js",
+            "_birth-input-IODqhQxi.js",
+            "_chart-C49bL9qG.js",
+            "src/client/profile.js",
+            "src/client/birth-form.js"
+          ]
+        },
+        "_rank-BaO1byuT.js": {
+          "file": "assets/rank-BaO1byuT.js",
+          "name": "rank",
+          "imports": [
+            "src/client/main.js",
+            "_story-CwKCpeRe.js",
+            "_fortune-DXYZq9Tp.js",
+            "_lifetime-CpXOdBGL.js"
+          ]
+        },
+        "_ranking-pagination-BIg5KoYY.js": {
+          "file": "assets/ranking-pagination-BIg5KoYY.js",
+          "name": "ranking-pagination",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_reading-preferences-DPITViKr.js": {
+          "file": "assets/reading-preferences-DPITViKr.js",
+          "name": "reading-preferences",
+          "imports": [
+            "src/client/main.js",
+            "_story-CwKCpeRe.js"
+          ]
+        },
+        "_story-CwKCpeRe.js": {
+          "file": "assets/story-CwKCpeRe.js",
+          "name": "story",
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "_tool-jEc_NChn.js": {
+          "file": "assets/tool-jEc_NChn.js",
+          "name": "tool",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_fortune-DXYZq9Tp.js",
+            "_birth-input-IODqhQxi.js",
+            "_chart-C49bL9qG.js",
+            "src/engine/compat.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_rank-BaO1byuT.js",
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/profile.js",
+            "_reading-preferences-DPITViKr.js",
+            "_lifetime-CpXOdBGL.js",
+            "_month-lock-BjQSSElZ.js",
+            "src/client/birth-form.js",
+            "_month-visit-5tygOg2J.js",
+            "_copy-DStATEy3.js",
+            "_tti-BvPaSC9Z.js",
+            "_questions-B9Pmdi5f.js",
+            "_month-strip-B37FROFD.js",
+            "_book-approach-DLkxqd2m.js"
+          ],
+          "dynamicImports": [
+            "src/client/edition-preview.js",
+            "src/client/rank-tool.js",
+            "src/client/story-tool.js",
+            "src/client/compat-tool.js",
+            "src/client/life-tool.js",
+            "_questions-B9Pmdi5f.js"
+          ]
+        },
+        "_tti-BvPaSC9Z.js": {
+          "file": "assets/tti-BvPaSC9Z.js",
+          "name": "tti",
+          "imports": [
+            "src/client/main.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_fortune-DXYZq9Tp.js",
+            "_birth-input-IODqhQxi.js"
+          ]
+        },
+        "_zodiac-day-calendar-Df1OCohe.js": {
+          "file": "assets/zodiac-day-calendar-Df1OCohe.js",
+          "name": "zodiac-day-calendar",
+          "imports": [
+            "src/client/main.js",
+            "_fortune-DXYZq9Tp.js"
+          ]
+        },
+        "src/client/birth-form.js": {
+          "file": "assets/birth-form-C-iKrzTs.js",
+          "name": "birth-form",
+          "src": "src/client/birth-form.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_chart-C49bL9qG.js",
+            "src/client/main.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/client/buyer-tools.js": {
+          "file": "assets/buyer-tools-B3sSYTdC.js",
+          "name": "buyer-tools",
+          "src": "src/client/buyer-tools.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/card.js": {
+          "file": "assets/card-Dm4U7vLE.js",
+          "name": "card",
+          "src": "src/client/card.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/compat-tool.js": {
+          "file": "assets/compat-tool-BDyaWp0T.js",
+          "name": "compat-tool",
+          "src": "src/client/compat-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_tool-jEc_NChn.js",
+            "src/engine/compat.js",
+            "_birth-input-IODqhQxi.js",
+            "_rank-BaO1byuT.js",
+            "_ranking-pagination-BIg5KoYY.js",
+            "_fortune-DXYZq9Tp.js",
+            "_chart-C49bL9qG.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/profile.js",
+            "_reading-preferences-DPITViKr.js",
+            "_story-CwKCpeRe.js",
+            "_lifetime-CpXOdBGL.js",
+            "_month-lock-BjQSSElZ.js",
+            "_book-approach-DLkxqd2m.js",
+            "src/client/birth-form.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_month-visit-5tygOg2J.js",
+            "_copy-DStATEy3.js",
+            "_tti-BvPaSC9Z.js",
+            "_questions-B9Pmdi5f.js",
+            "_month-strip-B37FROFD.js"
+          ]
+        },
+        "src/client/edition-preview.js": {
+          "file": "assets/edition-preview-BwVGlXlI.js",
+          "name": "edition-preview",
+          "src": "src/client/edition-preview.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_month-lock-BjQSSElZ.js",
+            "_chart-C49bL9qG.js",
+            "_tti-BvPaSC9Z.js",
+            "_fortune-DXYZq9Tp.js",
+            "src/client/profile.js",
+            "src/client/birth-form.js",
+            "_month-strip-B37FROFD.js",
+            "_book-approach-DLkxqd2m.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_lunar-choice-_txpJu_l.js"
+          ],
+          "dynamicImports": [
+            "src/domain/tojeong.js",
+            "_lifetime-CpXOdBGL.js",
+            "src/engine/compat.js"
+          ]
+        },
+        "src/client/handoff.js": {
+          "file": "assets/handoff-2xPHIbH8.js",
+          "name": "handoff",
+          "src": "src/client/handoff.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/birth-form.js",
+            "src/client/main.js",
+            "_chart-C49bL9qG.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_lunar-choice-_txpJu_l.js"
+          ]
+        },
+        "src/client/life-tool.js": {
+          "file": "assets/life-tool-BVjJy4X9.js",
+          "name": "life-tool",
+          "src": "src/client/life-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_tool-jEc_NChn.js",
+            "_fortune-DXYZq9Tp.js",
+            "_lifetime-CpXOdBGL.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_chart-C49bL9qG.js",
+            "src/engine/compat.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_rank-BaO1byuT.js",
+            "_story-CwKCpeRe.js",
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/profile.js",
+            "_reading-preferences-DPITViKr.js",
+            "_month-lock-BjQSSElZ.js",
+            "_book-approach-DLkxqd2m.js",
+            "src/client/birth-form.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_month-visit-5tygOg2J.js",
+            "_copy-DStATEy3.js",
+            "_tti-BvPaSC9Z.js",
+            "_questions-B9Pmdi5f.js",
+            "_month-strip-B37FROFD.js"
+          ]
+        },
+        "src/client/main.js": {
+          "file": "assets/main-BnZwfizG.js",
+          "name": "main",
+          "src": "src/client/main.js",
+          "isEntry": true,
+          "dynamicImports": [
+            "src/client/card.js",
+            "src/client/profile.js",
+            "src/client/reader-sign.js",
+            "src/client/reader-sign.js",
+            "src/client/profile-manager.js",
+            "src/client/profile.js",
+            "src/client/birth-form.js",
+            "_chart-C49bL9qG.js",
+            "src/client/myod-ilju.js",
+            "src/client/edition-preview.js",
+            "src/client/sign-week.js",
+            "src/client/myod-pillars.js",
+            "src/client/tti-client.js",
+            "src/client/purchase.js",
+            "src/client/tti-client.js",
+            "src/client/tojeong-client.js",
+            "_tool-jEc_NChn.js",
+            "src/client/buyer-tools.js",
+            "src/client/handoff.js"
+          ]
+        },
+        "src/client/myod-ilju.js": {
+          "file": "assets/myod-ilju-CGjHS6Fo.js",
+          "name": "myod-ilju",
+          "src": "src/client/myod-ilju.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/main.js"
+          ]
+        },
+        "src/client/myod-pillars.js": {
+          "file": "assets/myod-pillars-CqZ3bCOG.js",
+          "name": "myod-pillars",
+          "src": "src/client/myod-pillars.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/myod-ilju.js",
+            "src/client/main.js",
+            "_chart-C49bL9qG.js",
+            "src/client/profile.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/client/profile-manager.js": {
+          "file": "assets/profile-manager-C_dqZ0w9.js",
+          "name": "profile-manager",
+          "src": "src/client/profile-manager.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_chart-C49bL9qG.js",
+            "_birth-input-IODqhQxi.js",
+            "_fortune-DXYZq9Tp.js",
+            "src/engine/compat.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_rank-BaO1byuT.js",
+            "src/client/birth-form.js",
+            "src/client/profile.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_lifetime-CpXOdBGL.js",
+            "_story-CwKCpeRe.js",
+            "_lunar-choice-_txpJu_l.js"
+          ]
+        },
+        "src/client/profile.js": {
+          "file": "assets/profile-BAHY-_HS.js",
+          "name": "profile",
+          "src": "src/client/profile.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js"
+          ]
+        },
+        "src/client/purchase.js": {
+          "file": "assets/purchase-CaMGXs8K.js",
+          "name": "purchase",
+          "src": "src/client/purchase.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_chart-C49bL9qG.js",
+            "_fortune-DXYZq9Tp.js",
+            "_book-approach-DLkxqd2m.js",
+            "src/client/birth-form.js",
+            "_lunar-CxJbRGtF.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_questions-B9Pmdi5f.js",
+            "src/client/profile.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ],
+          "dynamicImports": [
+            "src/client/edition-preview.js",
+            "src/client/handoff.js"
+          ]
+        },
+        "src/client/rank-tool.js": {
+          "file": "assets/rank-tool-_nnEH2Gi.js",
+          "name": "rank-tool",
+          "src": "src/client/rank-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_tool-jEc_NChn.js",
+            "_rank-BaO1byuT.js",
+            "_fortune-DXYZq9Tp.js",
+            "_chart-C49bL9qG.js",
+            "_ranking-pagination-BIg5KoYY.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "src/engine/compat.js",
+            "_lifetime-CpXOdBGL.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_myod-ilju-CWYQxn-y.js",
+            "src/client/profile.js",
+            "_reading-preferences-DPITViKr.js",
+            "_story-CwKCpeRe.js",
+            "_month-lock-BjQSSElZ.js",
+            "_book-approach-DLkxqd2m.js",
+            "src/client/birth-form.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_month-visit-5tygOg2J.js",
+            "_copy-DStATEy3.js",
+            "_tti-BvPaSC9Z.js",
+            "_questions-B9Pmdi5f.js",
+            "_month-strip-B37FROFD.js"
+          ]
+        },
+        "src/client/reader-sign.js": {
+          "file": "assets/reader-sign-DWjJuKh5.js",
+          "name": "reader-sign",
+          "src": "src/client/reader-sign.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "src/client/profile.js"
+          ],
+          "dynamicImports": [
+            "src/engine/index.js"
+          ]
+        },
+        "src/client/sign-week.js": {
+          "file": "assets/sign-week-BQYCduCF.js",
+          "name": "sign-week",
+          "src": "src/client/sign-week.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_copy-DStATEy3.js",
+            "_birth-input-IODqhQxi.js",
+            "_fortune-DXYZq9Tp.js",
+            "src/engine/compat.js",
+            "_tti-BvPaSC9Z.js",
+            "_rank-BaO1byuT.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_chart-C49bL9qG.js",
+            "_lifetime-CpXOdBGL.js",
+            "_story-CwKCpeRe.js"
+          ]
+        },
+        "src/client/story-tool.js": {
+          "file": "assets/story-tool-DuNQEsk8.js",
+          "name": "story-tool",
+          "src": "src/client/story-tool.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_reading-preferences-DPITViKr.js",
+            "_rank-BaO1byuT.js",
+            "_story-CwKCpeRe.js",
+            "_fortune-DXYZq9Tp.js",
+            "_lifetime-CpXOdBGL.js",
+            "_chart-C49bL9qG.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/client/tojeong-client.js": {
+          "file": "assets/tojeong-client-LADfKdan.js",
+          "name": "tojeong-client",
+          "src": "src/client/tojeong-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/domain/tojeong.js",
+            "src/client/main.js",
+            "_reading-preferences-DPITViKr.js",
+            "src/client/profile.js",
+            "_birth-input-IODqhQxi.js",
+            "_lunar-choice-_txpJu_l.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_story-CwKCpeRe.js",
+            "_lunar-CxJbRGtF.js"
+          ]
+        },
+        "src/client/tti-client.js": {
+          "file": "assets/tti-client-D49lYcId.js",
+          "name": "tti-client",
+          "src": "src/client/tti-client.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_month-strip-B37FROFD.js",
+            "src/client/profile.js",
+            "src/client/reader-sign.js",
+            "_month-visit-5tygOg2J.js"
+          ]
+        },
+        "src/domain/tojeong.js": {
+          "file": "assets/tojeong-DWa4Z3t3.js",
+          "name": "tojeong",
+          "src": "src/domain/tojeong.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/engine/compat.js": {
+          "file": "assets/compat-TsrUuhz6.js",
+          "name": "compat",
+          "src": "src/engine/compat.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_fortune-DXYZq9Tp.js",
+            "_birth-input-IODqhQxi.js",
+            "_lifetime-CpXOdBGL.js",
+            "_chart-C49bL9qG.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js"
+          ]
+        },
+        "src/engine/index.js": {
+          "file": "assets/index-m1jdmwYM.js",
+          "name": "index",
+          "src": "src/engine/index.js",
+          "isDynamicEntry": true,
+          "imports": [
+            "src/client/main.js",
+            "_birth-input-IODqhQxi.js",
+            "_chart-C49bL9qG.js",
+            "_fortune-DXYZq9Tp.js",
+            "_lifetime-CpXOdBGL.js",
+            "src/engine/compat.js",
+            "_tti-BvPaSC9Z.js",
+            "_rank-BaO1byuT.js",
+            "_lunar-CxJbRGtF.js",
+            "_korean-lunar-NK9q0LnC.js",
+            "_zodiac-day-calendar-Df1OCohe.js",
+            "_story-CwKCpeRe.js"
+          ]
+        },
+        "src/styles/main.css": {
+          "file": "assets/style-BSX1nr8s.css",
+          "src": "src/styles/main.css",
+          "isEntry": true
+        }
+      },
+      "files": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/buyer-tools-B3sSYTdC.js",
+        "assets/card-Dm4U7vLE.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/compat-matches.worker-RK6C9B7P.js",
+        "assets/compat-tool-BDyaWp0T.js",
+        "assets/copy-DStATEy3.js",
+        "assets/edition-preview-BwVGlXlI.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/handoff-2xPHIbH8.js",
+        "assets/index-m1jdmwYM.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/life-tool-BVjJy4X9.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CGjHS6Fo.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/myod-pillars-CqZ3bCOG.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/profile-manager-C_dqZ0w9.js",
+        "assets/purchase-CaMGXs8K.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/rank-tool-_nnEH2Gi.js",
+        "assets/ranking-pagination-BIg5KoYY.js",
+        "assets/reader-sign-DWjJuKh5.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/sign-week-BQYCduCF.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/story-tool-DuNQEsk8.js",
+        "assets/style-BSX1nr8s.css",
+        "assets/tojeong-DWa4Z3t3.js",
+        "assets/tojeong-client-LADfKdan.js",
+        "assets/tool-jEc_NChn.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/tti-client-D49lYcId.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ]
     }
   ],
   "assets": {
@@ -38270,7 +38934,7 @@
       "bytes": 18137,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2027-01-01T04:19:09.590Z"
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
     },
     "assets/life-tool-LoEXFxTk.js": {
       "sha256": "1bfad007c17ef9c61459a07eef3556ce80b923badec7a56cffb6d18e7919a5b3",
@@ -48023,7 +48687,7 @@
       "bytes": 307797,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2027-01-01T04:19:09.590Z"
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
     },
     "assets/main-CBgz4Sua.js": {
       "sha256": "37a33c0b6c2f033348d0ebe2f82d3413acd397cd66c53407bc068101ff01477e",
@@ -70492,7 +71156,7 @@
       "bytes": 917228,
       "mime": "text/javascript",
       "references": [],
-      "lastReferencedAt": "2027-01-01T04:19:09.590Z"
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
     },
     "assets/compat-tool-CXbAguL7.js": {
       "sha256": "2b84f439b4676d365bd2d1eeb722b1e41f4f49f0d31aba467570977b7298791b",
@@ -72340,6 +73004,670 @@
         "assets/main-Db_vW_kJ.js"
       ],
       "lastReferencedAt": "2027-01-01T04:19:09.590Z"
+    },
+    "assets/birth-form-C-iKrzTs.js": {
+      "sha256": "f55c7f6fd786f792ad525b8dae0ad96e9ea327a2d52603f6103c64b72e12d179",
+      "bytes": 3273,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/birth-input-IODqhQxi.js": {
+      "sha256": "54c9d57119f19a0bee5eb326e0b838c3a6138bf9c9f529e1c539b0c0d1d3fef9",
+      "bytes": 5177,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/book-approach-DLkxqd2m.js": {
+      "sha256": "4fb8bbc3c3416916bda61ae5a1dcb1b9495a6adf36739bb54d448609006576fb",
+      "bytes": 1415,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js",
+        "assets/profile-BAHY-_HS.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/buyer-tools-B3sSYTdC.js": {
+      "sha256": "94710b48ef15e0ef11ff8e60e9dfc942e362163145976b1b225214706f9b501b",
+      "bytes": 4096,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/card-Dm4U7vLE.js": {
+      "sha256": "387f03e80d6b12d6263e4f6173108ed8c48cb638c9fb81a3b2c9a24b86104f84",
+      "bytes": 3106,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/chart-C49bL9qG.js": {
+      "sha256": "647419d4c22459334ad547c3646b67ab751fd81d0e18ef7f9d21cc497a2d76b2",
+      "bytes": 8549,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/compat-TsrUuhz6.js": {
+      "sha256": "e268bb205acbb1eea073e3dad0f8da80543f2f7178caf094927245df776af8b9",
+      "bytes": 13106,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/compat-tool-BDyaWp0T.js": {
+      "sha256": "25b3aacd83cf66472206d45b5dfd529e87a6cdfcb0abb6dc2c378093318792fe",
+      "bytes": 13753,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/compat-matches.worker-RK6C9B7P.js",
+        "assets/copy-DStATEy3.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/ranking-pagination-BIg5KoYY.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tool-jEc_NChn.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/copy-DStATEy3.js": {
+      "sha256": "ab8072ba8391b8ca72ac859b2cb50f6f147240e3b6d576391aa1cdc615121800",
+      "bytes": 66007,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/edition-preview-BwVGlXlI.js": {
+      "sha256": "de2b8771d6ad524f89d4df66eafab27e6504eb0d57684dd2d0d2ca67a0fef334",
+      "bytes": 14729,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/tojeong-DWa4Z3t3.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/fortune-DXYZq9Tp.js": {
+      "sha256": "3df1ca4d36c616d7854dc9556cd845d3b6b08b8f376838b9c41f63e63cd6f8bb",
+      "bytes": 1290782,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/handoff-2xPHIbH8.js": {
+      "sha256": "3ea366723cb298f6cce4b0c668e9a72c5c26c533838939060ba5a1f423a8b4f7",
+      "bytes": 5988,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/index-m1jdmwYM.js": {
+      "sha256": "ccbd2e4a063f006f1b158a089b9dc3067edce81af4214d47debad7241e0f949a",
+      "bytes": 2706,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/life-tool-BVjJy4X9.js": {
+      "sha256": "d02ff0ec7fa0e2e2ddd85fde60b4de7337413106ce0264d7a5f5833804bcf7e5",
+      "bytes": 19468,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/copy-DStATEy3.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tool-jEc_NChn.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/lifetime-CpXOdBGL.js": {
+      "sha256": "d208c4808310f9d2506137834a513df77c7219254227aff78dec70fe1e5eea7f",
+      "bytes": 32236,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/lunar-choice-_txpJu_l.js": {
+      "sha256": "4a6b65dde8a6ac289e1fef70b23b3bc2397888df9dc3448a4d2e972a673fe55c",
+      "bytes": 1154,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/main-BnZwfizG.js": {
+      "sha256": "6788b5cd8cd8a9afbfd7bbabb1410d202e85aaa6c466e9400621da56c31f1d19",
+      "bytes": 131566,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/buyer-tools-B3sSYTdC.js",
+        "assets/card-Dm4U7vLE.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/copy-DStATEy3.js",
+        "assets/edition-preview-BwVGlXlI.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/handoff-2xPHIbH8.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CGjHS6Fo.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/myod-pillars-CqZ3bCOG.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/profile-manager-C_dqZ0w9.js",
+        "assets/purchase-CaMGXs8K.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/reader-sign-DWjJuKh5.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/sign-week-BQYCduCF.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tojeong-DWa4Z3t3.js",
+        "assets/tojeong-client-LADfKdan.js",
+        "assets/tool-jEc_NChn.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/tti-client-D49lYcId.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/month-lock-BjQSSElZ.js": {
+      "sha256": "cd04890d5ffef6a6943b349f6a78973702f32a0fe7b6a6e38cfe238f0800006b",
+      "bytes": 9808,
+      "mime": "text/javascript",
+      "references": [
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/month-strip-B37FROFD.js": {
+      "sha256": "3202bb61ccdb96b5bd76ebd68d42f2d546918f7843c7d312ffa4fd2cfa7af72a",
+      "bytes": 1203,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/month-visit-5tygOg2J.js": {
+      "sha256": "f071642b3fc12a636e7b2e1af628e82902f408ebc48e895d9863bfbbf4da04c9",
+      "bytes": 1953,
+      "mime": "text/javascript",
+      "references": [
+        "assets/profile-BAHY-_HS.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/myod-ilju-CGjHS6Fo.js": {
+      "sha256": "8d23777fcdc8f009676cc767692151a1cde16528a2b3e9757f988c5e39ed698b",
+      "bytes": 616,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js",
+        "assets/myod-ilju-CWYQxn-y.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/myod-ilju-CWYQxn-y.js": {
+      "sha256": "bf010db8f1d660ec41c274780c3b12dc355d39d532a462ec6a4c7103b0178bca",
+      "bytes": 70302,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/myod-pillars-CqZ3bCOG.js": {
+      "sha256": "fa17b632beaac410245219199864c1b3bb41c1613d82f8f23e3f8825408adccd",
+      "bytes": 3838,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js",
+        "assets/myod-ilju-CGjHS6Fo.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/profile-BAHY-_HS.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/profile-BAHY-_HS.js": {
+      "sha256": "40491010280dfb583e622801d815f90608bc6ce61cc1c94275347d6dfd809d2a",
+      "bytes": 10380,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/profile-manager-C_dqZ0w9.js": {
+      "sha256": "437090375dabf60407d8efa15dc6ad9a1035bd93d00297a644eb873d9e043ff3",
+      "bytes": 12921,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/purchase-CaMGXs8K.js": {
+      "sha256": "64234a95fe25accc4e5304337e19a9cc6bcb5eb3d850344e126050c5b7224343",
+      "bytes": 220300,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/edition-preview-BwVGlXlI.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/handoff-2xPHIbH8.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/questions-B9Pmdi5f.js": {
+      "sha256": "cdb9b6e5740889e6c069b484d67a522c11547bbc6bea9d27e26a50dd73196609",
+      "bytes": 45103,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/main-BnZwfizG.js",
+        "assets/profile-BAHY-_HS.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/rank-BaO1byuT.js": {
+      "sha256": "e7641c0896c02bfd5e2e2448965708e51828f542b59c7672fcefb7d9fc55124d",
+      "bytes": 47071,
+      "mime": "text/javascript",
+      "references": [
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/main-BnZwfizG.js",
+        "assets/story-CwKCpeRe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/rank-tool-_nnEH2Gi.js": {
+      "sha256": "08e72b39c74211fe74e1dfc56e0e8306ba486c7f83270f265dca23b0fbbdc703",
+      "bytes": 177509,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/copy-DStATEy3.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/ranking-pagination-BIg5KoYY.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tool-jEc_NChn.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/ranking-pagination-BIg5KoYY.js": {
+      "sha256": "f1f32dd2df810008bc1875beb2479c5a50c4b853a8df34655b4c07ca639d91e2",
+      "bytes": 1668,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/reader-sign-DWjJuKh5.js": {
+      "sha256": "92c16efa3cb2fbd2c5dbf63045af9fb248631b335c16f6380372bf3d479eeaaa",
+      "bytes": 2324,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/index-m1jdmwYM.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/reading-preferences-DPITViKr.js": {
+      "sha256": "81fd6735761b8629e1392010e2de403ba8024a64b76fe0a03d4425b4f17880d5",
+      "bytes": 3373,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js",
+        "assets/story-CwKCpeRe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/sign-week-BQYCduCF.js": {
+      "sha256": "9d2be1f496dc4c4d7f045551cb636ef1ee937b3f431da2119a6bee27b29feca0",
+      "bytes": 86732,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/copy-DStATEy3.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/story-CwKCpeRe.js": {
+      "sha256": "039a99f5694e0a73b3468c46f99fd224de6f4fb61b85789e20b55bdc174454dd",
+      "bytes": 18167,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/story-tool-DuNQEsk8.js": {
+      "sha256": "38aab34ad9442672719847c38111c6c0ea534f39c26e3198d7f57034aad33bff",
+      "bytes": 24089,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/main-BnZwfizG.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/style-BSX1nr8s.css": {
+      "sha256": "5d4eda9a2d862bb62e689664220aa85ccb652220f1505261b2c6caecac6c0aea",
+      "bytes": 312216,
+      "mime": "text/css",
+      "references": [],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/tojeong-DWa4Z3t3.js": {
+      "sha256": "b095bae2a96eb112329802cae877c8b88c9cf1b6181e653018d6b97198757d50",
+      "bytes": 3005,
+      "mime": "text/javascript",
+      "references": [
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/tojeong-client-LADfKdan.js": {
+      "sha256": "6cef375b65acc80c8503ca2d09028b844800104634e63eefd43848436d730767",
+      "bytes": 21961,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/tojeong-DWa4Z3t3.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/tool-jEc_NChn.js": {
+      "sha256": "1ffa7fdd14377847686d4fc7c053fff5e094548b130077350262edf66c1ea7eb",
+      "bytes": 197107,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-form-C-iKrzTs.js",
+        "assets/birth-input-IODqhQxi.js",
+        "assets/book-approach-DLkxqd2m.js",
+        "assets/chart-C49bL9qG.js",
+        "assets/compat-TsrUuhz6.js",
+        "assets/compat-tool-BDyaWp0T.js",
+        "assets/copy-DStATEy3.js",
+        "assets/edition-preview-BwVGlXlI.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/korean-lunar-NK9q0LnC.js",
+        "assets/life-tool-BVjJy4X9.js",
+        "assets/lifetime-CpXOdBGL.js",
+        "assets/lunar-CxJbRGtF.js",
+        "assets/lunar-choice-_txpJu_l.js",
+        "assets/main-BnZwfizG.js",
+        "assets/month-lock-BjQSSElZ.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/myod-ilju-CWYQxn-y.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/questions-B9Pmdi5f.js",
+        "assets/rank-BaO1byuT.js",
+        "assets/rank-tool-_nnEH2Gi.js",
+        "assets/ranking-pagination-BIg5KoYY.js",
+        "assets/reading-preferences-DPITViKr.js",
+        "assets/story-CwKCpeRe.js",
+        "assets/story-tool-DuNQEsk8.js",
+        "assets/tti-BvPaSC9Z.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/tti-BvPaSC9Z.js": {
+      "sha256": "82d8843451c68fb4226c6f24ac84154311e66bad648c2668a65603247fa1b855",
+      "bytes": 2344,
+      "mime": "text/javascript",
+      "references": [
+        "assets/birth-input-IODqhQxi.js",
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/main-BnZwfizG.js",
+        "assets/zodiac-day-calendar-Df1OCohe.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/tti-client-D49lYcId.js": {
+      "sha256": "c81a4c61cfdfa9aec68726a3f6a2ef0b244ed9d5bf37fb06928e87e521c61e8d",
+      "bytes": 4876,
+      "mime": "text/javascript",
+      "references": [
+        "assets/main-BnZwfizG.js",
+        "assets/month-strip-B37FROFD.js",
+        "assets/month-visit-5tygOg2J.js",
+        "assets/profile-BAHY-_HS.js",
+        "assets/reader-sign-DWjJuKh5.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
+    },
+    "assets/zodiac-day-calendar-Df1OCohe.js": {
+      "sha256": "7813f45b07624da66b7ca6b41f5ef66717e301da2e89697faa4e3f95e2a5cb0f",
+      "bytes": 53722,
+      "mime": "text/javascript",
+      "references": [
+        "assets/fortune-DXYZq9Tp.js",
+        "assets/main-BnZwfizG.js"
+      ],
+      "lastReferencedAt": "2027-01-01T07:07:40.164Z"
     }
   }
 }
