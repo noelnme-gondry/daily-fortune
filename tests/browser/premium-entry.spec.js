@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { bundleYear } from '../../src/domain/book-edition.js';
 import { todayKST } from '../../src/engine/core.js';
 
-test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+// Ctrl/⌘ 클릭으로 실제 백그라운드 탭을 여는 유입 검사는 Chromium의 전체 탭 수명주기를 사용한다.
+test.use({ channel: 'chromium', storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 test.beforeEach(async ({ context }) => {
   await context.route('https://**/*', route => route.abort());
   await context.addInitScript(() => {
@@ -80,14 +81,16 @@ test('새 탭의 상품 도착은 출발 버튼에 귀속하거나 원래 탭의
   await banner.scrollIntoViewIfNeeded();
   await expect.poll(() => hits(page, 'premium_route_view')).toContain('/|banner|book');
   const [other] = await Promise.all([context.waitForEvent('page'), banner.click({ modifiers: ['ControlOrMeta'] })]);
-  // 새 탭의 빈 문서와 브라우저 언어에 따른 리디렉션이 끝난 뒤 상품 페이지에서만 읽는다.
-  await other.waitForURL(url => ['/shop/bundle/', '/en/shop/bundle/'].includes(url.pathname), { waitUntil: 'domcontentloaded' });
+  // 백그라운드 탭의 로드 이벤트에 의존하지 않고 도착 경로와 실제 상품을 확인한다.
+  await other.bringToFront();
+  await expect.poll(() => new URL(other.url()).pathname).toMatch(/^\/(?:en\/)?shop\/bundle\/$/);
   await expect(other.locator('[data-fortune-product="bundle"], [data-sale-product="bundle"]')).toBeVisible();
   await expect.poll(() => arrivals(other)).toMatchObject([{ arrival_type: 'unattributed', destination: 'book' }]);
   expect((await arrivals(other))[0]).not.toHaveProperty('content_group');
   expect(await hits(other,'premium_entry')).toEqual([]);
   expect(await page.evaluate(() => window.hits.find(([name]) => name === 'premium_route_click')[1].link_open)).toBe('separate');
   await other.close();
+  await page.bringToFront();
   await banner.click();
   await expect(page.locator('[data-fortune-product="bundle"]')).toBeVisible();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/|banner|book']);

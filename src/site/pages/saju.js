@@ -55,13 +55,14 @@ export function hub(ctx) {
     crumbs: [[siteText('사주 백과'), '/saju/']], section: '/saju/',
     ld: [{ '@type': 'ItemList', name: siteText('사주 백과'), itemListElement: secs.map(([h, t], i) => ({ '@type': 'ListItem', position: i + 1, name: t, url: `${ctx.site}${h}` })) }],
     body: `${hero(siteText('사주 백과'), `${siteText("사주(四柱)는 태어난 연·월·일·시를 천간과 지지 여덟 글자로 나타낸 것이고, 명리학은 이 여덟 글자의 오행 관계로 기질과 운의 흐름을 읽는 학문입니다. 사주 백과는 ")}${SITE.name}${siteText("의 계산에 쓰이는 개념을 하나씩 풀어 설명합니다.")}`)}
+      <div class="reference-heading"><h2>${tr('주제로 찾기', 'Browse by topic')}</h2><a href="#day-pillars">${tr('60일주 바로 보기', 'Jump to all 60 pillars')}</a></div>
       <div class="cards">${secs.map(([h, t, d]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${d}</span></a>`).join('')}</div>
       <section class="box-sec"><h2>${tr('결과를 읽다가 막히면 질문별 가이드를 찾아보세요', 'Questions while reading a chart?')}</h2><p>${tr('생일·시간 입력, 용신과 대운, 직업·재물·관계의 해석 범위까지 실제 이용 질문으로 설명합니다.', 'Explore birth inputs, useful elements, major cycles and the scope of work, money and relationship readings.')} <a href="/guides/">${tr('주제별 이용 가이드 전체 목록', 'Browse the complete guide index')}</a></p></section>
-      <section class="box-sec"><div class="sec-head"><h2>${siteText("60일주 바로 가기")}</h2></div>${iljuGrid()}</section>`,
+      <section class="box-sec" id="day-pillars"><div class="sec-head"><h2>${siteText("60일주 바로 가기")}</h2></div>${iljuGrid()}</section>`,
   };
 }
 function iljuGrid() {
-  return `<ol class="ilju-grid">${[...Array(60).keys()].map((n) => { const p = sexagenary(n); return `<li><a href="/saju/ilju/${iljuSlug(p)}/"><span class="hz el-${STEM_EL[p.s]}">${pillarH(p)}</span><span>${displayPillar(p)}</span></a></li>`; }).join('')}</ol>`;
+  return `<ol class="ilju-grid" aria-label="${tr('60갑자 순서로 찾기', 'Day pillars in cycle order')}">${[...Array(60).keys()].map((n) => { const p = sexagenary(n); return `<li><a href="/saju/ilju/${iljuSlug(p)}/"><span class="hz el-${STEM_EL[p.s]}">${pillarH(p)}</span><span>${displayPillar(p)}</span></a></li>`; }).join('')}</ol>`;
 }
 
 /* ── 60일주 ───────────────────────────── */
@@ -225,7 +226,7 @@ export function sipsinIndex(ctx) {
     description: siteText('사주 십신(十神) 10가지의 뜻과 찾는 법, 많을 때와 없을 때의 특징, 육친 관계를 정리했습니다. 비견·겁재·식신·상관·편재·정재·편관·정관·편인·정인.'),
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('십신'), '/saju/sipsin/']],
     body: `${hero(siteText('십신 총정리'), siteText('십신(十神)은 일간(나)을 기준으로 다른 글자가 어떤 관계인지를 열 가지로 나눈 것입니다. 오행의 상생·상극과 음양이 같은지에 따라 비견·겁재(같은 오행), 식신·상관(내가 생), 편재·정재(내가 극), 편관·정관(나를 극), 편인·정인(나를 생)으로 나뉩니다.'))}
-      <div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("관계")}</th><th scope="col">${siteText("음양 같음")}</th><th scope="col">${siteText("음양 다름")}</th></tr></thead><tbody>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="${tr('십신과 음양', 'Ten Gods and polarity')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("관계")}</th><th scope="col">${siteText("음양 같음")}</th><th scope="col">${siteText("음양 다름")}</th></tr></thead><tbody>
       ${[siteText('나와 같은 오행'), siteText('내가 생하는 오행'), siteText('내가 극하는 오행'), siteText('나를 극하는 오행'), siteText('나를 생하는 오행')].map((r, g) => `<tr><th scope="row">${r}</th><td><a href="/saju/sipsin/${TG_SLUG[g * 2]}/">${siteValue(TG[g * 2])}</a></td><td><a href="/saju/sipsin/${TG_SLUG[g * 2 + 1]}/">${siteValue(TG[g * 2 + 1])}</a></td></tr>`).join('')}</tbody></table></div>
       <div class="cards">${TG.map((t, i) => `<a class="card link-card" href="/saju/sipsin/${TG_SLUG[i]}/"><b>${siteValue(t)}(${TG_H[i]})</b><span>${SIPSIN[t].keywords.join(' · ')}</span></a>`).join('')}</div>`,
   };
@@ -283,7 +284,7 @@ export function sipsinPage(i, ctx) {
     content: `${pairedTenGodExample(t)}${hiddenTenGodExample(t)}${factTable([[siteText('정의'), d.formula], [siteText('육친 (남성)'), d.family.M], [siteText('육친 (여성)'), d.family.F], [siteText('키워드'), d.keywords.join(' · ')], [siteText('잘 맞는 분야'), d.career]], `${siteValue(t)}${siteText(" 핵심 정리")}`)}
       <section class="prose"><h2>${displayJosa(t, '이/가')}${siteText(" 많을 때")}</h2><p>${d.many}</p><h2>${displayJosa(t, '이/가')}${siteText(" 없을 때")}</h2><p>${d.none}</p><h2>${siteText("운에서 ")}${displayJosa(t, '이/가')}${siteText(" 들어올 때")}</h2><p>${d.luck}</p><p>${T.tgMeaning[t]}${siteText("이라는 점을 기억하면 해석이 쉬워집니다.")}</p></section>
       <section class="prose"><h2>${siteText("일간별 ")}${siteValue(t)}${siteText(" 찾기")}</h2><p>${siteText("아래 표는 일간마다 ")}${displayJosa(t, '이/가')}${siteText(" 되는 천간과 지지(지장간 정기 기준)입니다.")}</p><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('일간별 십신 찾기', 'Ten Gods by Day Master')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("일간")}</th><th scope="col">${siteText("천간")}</th><th scope="col">${siteText("지지")}</th></tr></thead><tbody>${rows}</tbody></table></div></section>
-      <nav class="chips">${TG.map((x, j) => `<a class="chip${j === i ? ' on' : ''}" href="/saju/sipsin/${TG_SLUG[j]}/">${siteValue(x)}</a>`).join('')}</nav>`,
+      <nav class="chips" aria-label="${tr('십신별 풀이', 'Ten Gods by role')}">${TG.map((x, j) => `<a class="chip${j === i ? ' on' : ''}"${j === i ? ' aria-current="page"' : ''} href="/saju/sipsin/${TG_SLUG[j]}/">${siteValue(x)}</a>`).join('')}</nav>`,
     faq,
   });
 }
@@ -295,7 +296,7 @@ export function ohaengIndex(ctx) {
     description: siteText('오행(목·화·토·금·수)의 성격과 상생·상극 관계, 오행이 부족하거나 넘칠 때의 특징과 보완 방법을 정리했습니다.'),
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('오행'), '/saju/ohaeng/']],
     body: `${hero(siteText('오행 상생상극'), siteText('오행(五行)은 목(木)·화(火)·토(土)·금(金)·수(水) 다섯 기운입니다. 목→화→토→금→수→목 순서로 서로 살리는 것을 상생, 목→토→수→화→금→목 순서로 서로 누르는 것을 상극이라 합니다. 사주는 이 다섯 기운의 균형으로 기질과 운을 읽습니다.'))}
-      <div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("오행")}</th><th scope="col">${siteText("생해 주는 것")}</th><th scope="col">${siteText("극하는 것")}</th><th scope="col">${siteText("천간")}</th><th scope="col">${siteText("지지")}</th></tr></thead><tbody>${[0, 1, 2, 3, 4].map((e) => `<tr><th scope="row"><a href="/saju/ohaeng/${EL_SLUG[e]}/">${elSpan(e, `${elementName(e)}(${EL_H[e]})`)}</a></th><td>${elementName((e + 1) % 5)}</td><td>${elementName((e + 2) % 5)}</td><td>${OHAENG[e].stems}</td><td>${OHAENG[e].branches}</td></tr>`).join('')}</tbody></table></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="${tr('오행의 상생과 상극', 'Five Element relationships')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("오행")}</th><th scope="col">${siteText("생해 주는 것")}</th><th scope="col">${siteText("극하는 것")}</th><th scope="col">${siteText("천간")}</th><th scope="col">${siteText("지지")}</th></tr></thead><tbody>${[0, 1, 2, 3, 4].map((e) => `<tr><th scope="row"><a href="/saju/ohaeng/${EL_SLUG[e]}/">${elSpan(e, `${elementName(e)}(${EL_H[e]})`)}</a></th><td>${elementName((e + 1) % 5)}</td><td>${elementName((e + 2) % 5)}</td><td>${OHAENG[e].stems}</td><td>${OHAENG[e].branches}</td></tr>`).join('')}</tbody></table></div>
       <div class="cards">${[0, 1, 2, 3, 4].map((e) => `<a class="card link-card" href="/saju/ohaeng/${EL_SLUG[e]}/"><b>${elSpan(e, `${elementName(e)}(${EL_H[e]})`)}</b><span>${T.element[e].nature}</span></a>`).join('')}</div>`,
   };
 }
@@ -337,8 +338,8 @@ export function ohaengPage(e, ctx) {
 /* ── 신살 ───────────────────────────── */
 function sinsalTable(slug) {
   const groups = [siteText('신자진(申子辰)'), siteText('사유축(巳酉丑)'), siteText('인오술(寅午戌)'), siteText('해묘미(亥卯未)')];
-  const byGroup = (tbl) => `<div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("년지·일지")}</th><th scope="col">${siteText("해당 지지")}</th></tr></thead><tbody>${groups.map((g, i) => `<tr><th scope="row">${g}</th><td>${branchName(tbl[i])}(${BR_H[tbl[i]]})</td></tr>`).join('')}</tbody></table></div>`;
-  const byStem = (fn) => `<div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("일간")}</th><th scope="col">${siteText("해당 지지")}</th></tr></thead><tbody>${[...Array(10).keys()].map((s) => `<tr><th scope="row">${stemDisplay(s)}(${STEM_H[s]})</th><td>${fn(s)}</td></tr>`).join('')}</tbody></table></div>`;
+  const byGroup = (tbl) => `<div class="table-wrap" tabindex="0" role="region" aria-label="${tr('년지·일지별 신살', 'Special stars by branch')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("년지·일지")}</th><th scope="col">${siteText("해당 지지")}</th></tr></thead><tbody>${groups.map((g, i) => `<tr><th scope="row">${g}</th><td>${branchName(tbl[i])}(${BR_H[tbl[i]]})</td></tr>`).join('')}</tbody></table></div>`;
+  const byStem = (fn) => `<div class="table-wrap" tabindex="0" role="region" aria-label="${tr('일간별 신살', 'Special stars by Day Master')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("일간")}</th><th scope="col">${siteText("해당 지지")}</th></tr></thead><tbody>${[...Array(10).keys()].map((s) => `<tr><th scope="row">${stemDisplay(s)}(${STEM_H[s]})</th><td>${fn(s)}</td></tr>`).join('')}</tbody></table></div>`;
   if (slug === 'dohwa') return byGroup(DOHWA);
   if (slug === 'yeokma') return byGroup(YEOKMA);
   if (slug === 'hwagae') return byGroup(HWAGAE);
@@ -484,7 +485,7 @@ export function iljuRanking(ctx) {
     description: `${siteText("60갑자 일주별 평균 사주 점수 순위. 1위 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점)부터 60위까지, 518,400가지 사주를 같은 규칙으로 계산한 결과와 이유를 정리했습니다.")}`,
     crumbs: [[siteText('사주 백과'), '/saju/'], [siteText('60일주 랭킹'), '/saju/ilju-ranking/']],
     lead: `${siteText("60일주 랭킹은 가능한 모든 사주 518,400가지를 같은 규칙으로 점수화한 뒤 일주별 평균을 비교한 순위입니다. 1위는 ")}${iljuName(top[0].p)}(${top[0].mean}${siteText("점), 2위는 ")}${iljuName(top[1].p)}(${top[1].mean}${siteText("점), 3위는 ")}${iljuName(top[2].p)}(${top[2].mean}${siteText("점)이며 전체 평균은 ")}${avg}${siteText("점입니다.")}`,
-    content: `<div data-pillar-board></div><p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a data-pillar="${pillarH(r.p)}" data-sign="${ANIMAL_SLUG[r.p.b]}" data-label="${esc(iljuName(r.p))}" data-ilju-index="${r.n}" data-description="${esc(ILJU_TAG[r.n])}" href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
+    content: `<div data-pillar-board></div><p>${tr('각 일주의 평균을 소수 첫째 자리까지 표시합니다. 표시 점수가 같으면 공동 순위이며, 같은 점수 안에서는 60갑자 순서로 읽습니다.', 'Averages are shown to one decimal place. Equal displayed scores share one rank and are listed in the traditional sixty-pillar order.')}</p><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('일간별 신살', 'Special stars by Day Master')}"><table class="grid-table"><thead><tr><th scope="col">${siteText("순위")}</th><th scope="col">${siteText("일주")}</th><th scope="col">${siteText("평균 점수")}</th><th scope="col">${siteText("특징")}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${ranks.get(r.mean)}</td><th scope="row"><a data-pillar="${pillarH(r.p)}" data-sign="${ANIMAL_SLUG[r.p.b]}" data-label="${esc(iljuName(r.p))}" data-ilju-index="${r.n}" data-description="${esc(ILJU_TAG[r.n])}" href="/saju/ilju/${iljuSlug(r.p)}/"><span class="hz el-${STEM_EL[r.p.s]}">${pillarH(r.p)}</span> ${iljuName(r.p)}</a></th><td class="num">${r.mean}</td><td>${why(r)}</td></tr>`).join('')}</tbody></table></div>
       <section class="prose"><h2>${siteText("점수 계산 기준")}</h2><p>${siteText("오행 균형(25점), 일간 강약의 중화(20점), 용신·희신의 힘(15점), 천을귀인·문창·식신 등 길신(15점), 지지의 합(15점)을 더하고 충·형·원진을 뺍니다. 일주 하나만으로는 사주가 정해지지 않으므로, 같은 일주의 모든 조합을 평균했습니다.")}</p>
       <p class="cta"><a class="btn" href="/saju-ranking/">${siteText("내 사주는 518,400가지 중 몇 위?")}</a></p></section>`,
     faq,

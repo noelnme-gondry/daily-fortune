@@ -10,14 +10,15 @@ import { chromium } from 'playwright-core';
 import { memberReports } from './group-order.js';
 import { LEGACY_BUNDLE_READINGS } from '../domain/fortune-products.js';
 import { PurchaseError } from './fortune-report.js';
-import { dressBook } from './bundle-book.js';
+import { dressBook, PAPER_STYLE } from './bundle-book.js';
+import { dressReading } from './premium-report.js';
 import { bookYearLabel } from '../domain/book-edition.js';
 
 const require = createRequire(import.meta.url);
 const assetOrigin = 'https://fortune-print.invalid';
 const fonts = ['gowun-batang/400', 'gowun-batang/700', 'gowun-dodum/400'];
 const printStyle = `
-  @page { size:A4; margin:15mm 16mm 17mm; @bottom-right { content:counter(page); font:9pt 'Gowun Dodum',sans-serif; } }
+  @page { size:A4; margin:15mm 15mm 17mm; }
   html, body { background:white; }
   .download-report { line-height:1.7; } .download-report + .download-report { break-before:page; }
   .reading-cover { padding-bottom:16px; } .reading-chapter { padding-block:24px; }
@@ -120,7 +121,8 @@ async function bookPdf(page, html) {
 
 // 한 편짜리 풀이(궁합 등): 저장본을 인쇄하며 접힌 내용을 모두 펼친다.
 async function singlePdf(page, html) {
-  const local = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks).replace('</style>', `\n${printStyle}</style>`);
+  const source = html.includes('data-reading-version="2"') ? dressReading(html) : html;
+  const local = source.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, fontLinks).replace('</style>', `\n${brandCss}\n${printStyle}</style>`);
   await page.setContent(local);
   await page.evaluate(() => { for (const detail of document.querySelectorAll('details')) detail.open = true; });
   await fontsReady(page);
@@ -135,7 +137,9 @@ async function reportsPdf(page, reports) {
   if (reports.book) return bookPdf(page, reports.book);
   const ids = LEGACY_BUNDLE_READINGS.map(part => part.id);
   const first = reports[ids[0]];
-  const style = first.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const saved = first.match(/<style>([\s\S]*?)<\/style>/)[1];
+  // 과거 세 편 묶음은 자체 서식을 보존하고, 인쇄용 쪽수가 없을 때만 공통 서식을 보탠다.
+  const style = saved.includes('@bottom-right') ? saved : PAPER_STYLE + '\n' + saved;
   const books = ids.map(id => reports[id].match(/<main\b[\s\S]*?<\/main>/)[0]);
   await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>내 운세책</title>${fontLinks}<style>${style}\n${printStyle}</style><body>${books.join('')}</body></html>`);
   await page.evaluate(ids => {

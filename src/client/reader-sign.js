@@ -34,6 +34,7 @@ export async function showReader(selected) {
   button.textContent = '';
   marker?.replaceChildren();
   for (const row of document.querySelectorAll('[data-animal]')) row.classList.remove('my-sign-row');
+  document.querySelector('.sign-grid [aria-description]')?.removeAttribute('aria-description');
   const picker = document.querySelector('[data-cohort]');
   const updateYear = birth => picker?.dispatchEvent(new globalThis.CustomEvent('reader-changed', {
     detail: { birth, selected: !!selected },
@@ -62,6 +63,8 @@ export async function showReader(selected) {
   if (row && marker) {
     row.classList.add('my-sign-row');
     const link = row.querySelector('a').cloneNode(true);
+    const icon = document.querySelector(`.sign-grid a[href="${link.getAttribute('href')}"]`);
+    icon?.setAttribute('aria-description', tr('내 띠', 'My sign'));
     link.className = 'my-sign-link';
     link.append(document.createTextNode(' · ' + name + tr('님의 띠 바로 보기', ' · Read my sign')));
     marker.append(link);

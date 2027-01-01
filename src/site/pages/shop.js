@@ -69,7 +69,7 @@ export function productCards(ctx, listId = 'home_reports') {
   return `<div class="fortune-products">${products.map(p => `<article class="fortune-product" data-commerce-list="${listId}" data-commerce-item="${p.id}">${listId === 'shop_catalog' ? catalogTemplate(p, promotion) : ''}<h3>${esc(p.id === 'bundle' ? promotion.title : p.name)}</h3><p>${p.id === 'bundle' ? promotion.description : p.description}</p>${contentsBoard(p, true)}<div class="fortune-product-bottom"><p><strong>${p.price}<span>원</span></strong><small>1회 결제</small></p><a class="btn" data-commerce-select href="${productPath(p.id, ctx.cfg.paidReadings, year)}">${p.name} 선택</a></div></article>`).join('')}</div>`;
 }
 const shopNav = '<nav class="shop-nav" aria-label="운세 구매 메뉴"><a href="/shop/">프리미엄 운세</a><a href="/shop/orders/">구매 보관함</a></nav>';
-const shell = (path, title, body, bottomNav = false, nav = shopNav) => ({ path, title, description: `${title}. 990원 한 번 결제로 표지와 목차가 있는 PDF 운세를 바로 받습니다.`, section: '/shop/', noAds: true, crumbs: [['프리미엄 운세', '/shop/'], ...(path === '/shop/' ? [] : [[title, path]])], body: `<div class="fortune-shop" lang="ko">${bottomNav ? body + nav : nav + body}</div>` });
+const shell = (path, title, body, bottomNav = false, nav = shopNav) => ({ path, title, description: `${title}. 990원 한 번 결제로 표지와 목차가 있는 PDF 운세를 바로 받습니다.`, section: '/shop/', noAds: true, share: !['/shop/orders/', '/shop/result/'].includes(path), crumbs: [['프리미엄 운세', '/shop/'], ...(path === '/shop/' ? [] : [[title, path]])], body: `<div class="fortune-shop" lang="ko">${bottomNav ? body + nav : nav + body}</div>` });
 
 export function shopPage(ctx) {
   if (isEnglish() && ctx.cfg.questions) return { ...englishShop('/shop/', 'Fortune readings'),

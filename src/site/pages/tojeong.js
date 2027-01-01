@@ -15,7 +15,7 @@ import { profilePicker, lunarChoiceField } from '../birth-form.js';
 function birthForm(ctx, year) {
   const years = Array.from({ length: Math.min(ctx.today.y, TOJEONG_RANGE.max) - TOJEONG_RANGE.min + 1 }, (_, i) => Math.min(ctx.today.y, TOJEONG_RANGE.max) - i);
   const options = (values, suffix) => values.map((n) => `<option value="${n}">${n}${suffix}</option>`).join('');
-  return `<form class="pform card" id="tojeong-form" novalidate>
+  return `<form class="pform card tojeong-input" id="tojeong-form" novalidate>
     <h2 class="form-title">${year < ctx.today.y ? tr(`나의 ${year}년 토정비결 보기`, `Get your ${year} Tojeong reading`) : tr('내 토정비결 보기', 'Get your Tojeong reading')}</h2>
     ${profilePicker('tj')}
     <p class="hint">${tr('태어난 시간과 성별은 필요하지 않습니다.', 'Birth time and gender are not needed.')}</p>

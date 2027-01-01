@@ -1,0 +1,39 @@
+/* 열람용 HTML과 PDF에 함께 들어가는 인쇄 기준. 실제 쪽수는 인쇄할 때 정한다. */
+:root {
+  --paper-type: Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Gowun Dodum', sans-serif;
+  --page-paper:#faf9f5; --page-ink:#15151e; --page-muted:#494d60;
+  --page-blue:#2447db; --page-tint:#edf1ff; --page-line:#ced2de; --page-lime:#d5ff48;
+}
+.fortune-book, .download-report {
+  font-family:var(--paper-type); word-break:keep-all; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums; text-underline-offset:.2em;
+}
+:is(.fortune-book,.download-report) :is(h1,h2,h3,h4,h5) { text-wrap:balance; }
+:is(.fortune-book,.download-report) :focus-visible { outline:3px solid currentColor; outline-offset:3px; }
+@page {
+  size:A4; margin:15mm 15mm 17mm;
+  @bottom-left {
+    content:'M.Y.O.D'; font:italic 800 10pt Pretendard, 'Noto Sans KR', sans-serif;
+    color:#2447db; letter-spacing:-.02em;
+  }
+  @bottom-right {
+    content:counter(page, decimal-leading-zero) '   /   ' counter(pages, decimal-leading-zero);
+    font:500 9pt Pretendard, 'Noto Sans KR', sans-serif; color:#494d60;
+  }
+}
+@media print {
+  html, body { color-scheme:light; background:white; margin:0; padding:0; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .fortune-book, .download-report {
+    --paper:#fff; --ink:var(--page-ink); --ink-2:var(--page-muted);
+    --line:var(--page-line); --accent:var(--page-blue); --accent-soft:var(--page-tint);
+    color:var(--ink); background:white; box-shadow:none;
+    max-width:none; width:auto; padding:0; font-size:11pt; line-height:1.6;
+  }
+  :is(.fortune-book,.download-report) :is(h1,h2,h3,h4,h5,h6,summary,dt,caption) {
+    break-inside:avoid; break-after:avoid; page-break-after:avoid;
+  }
+  :is(.fortune-book,.download-report) :is(p,li) { orphans:2; widows:2; }
+  :is(.fortune-book,.download-report) :is(tr,figure) { break-inside:avoid; }
+  :is(.fortune-book,.download-report) thead { display:table-header-group; }
+}

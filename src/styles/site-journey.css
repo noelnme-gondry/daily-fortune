@@ -1,0 +1,176 @@
+/* 공통 탐색. 작은 화면에서 이름과 언어 링크가 서로 붙지 않게 한다. */
+:root[data-design=B] .head-row .language-switch {
+  position:relative; margin-inline-start:var(--space-1);
+}
+:root[data-design=B] .head-row .language-switch::before {
+  content:""; position:absolute; left:-6px; height:14px; top:calc(50% - 7px); border-left:var(--letter-border);
+}
+:root[data-design=B] .head-row .language-switch a { font-size:13px; color:var(--ink-2); }
+:root[data-design=B] .head-row .profiles-tab { color:var(--accent); }
+:root[data-design=B] .head-row .profiles-tab:hover { text-decoration:underline; text-underline-offset:4px; }
+:root[data-design=B] body .m-top a[aria-current] { text-underline-offset:7px; }
+:root[data-design=B] body .m-bottom a[aria-current] {
+  text-underline-offset:3px; border-radius:8px;
+}
+:root[data-design=B] body .site-foot .m-bottom a { gap:3px; }
+:root[data-design=B] .site-foot .foot-groups h2 { margin-bottom:8px; font-size:var(--body-size); }
+:root[data-design=B] .site-foot .foot-groups a { text-underline-offset:4px; }
+:root[data-design=B] .site-foot .foot-groups a:is(:hover,:focus-visible) { color:var(--accent); text-decoration:underline; }
+@media (max-width:365px) {
+  :root[data-design=B] .head-row .language-switch a { font-size:12px; }
+  :root[data-design=B] .head-row .language-switch::before { left:-3px; }
+}
+
+/* 날짜는 사진 바깥을 늘리지 않고 우표와 같은 높이에 둔다. */
+:root[data-design=B] body .m-front .m-photo {
+  background-image:linear-gradient(18deg,#090e31ed,rgba(9,14,49,.58) 27%,transparent 60%),url('/myod/hero.webp');
+  background-position:center,center 34%;
+}
+:root[data-design=B] .m-home .m-front .m-photo small {
+  position:absolute; left:5%; right:auto; top:7%; bottom:auto; font-weight:800;
+  padding:5px 10px; border-radius:6px; background:var(--night); color:var(--lime);
+}
+:root[data-design=B] body .m-front .m-photo strong {
+  font-size:clamp(30px,10.1cqi,58px); line-height:1.12; letter-spacing:-.052em; text-shadow:none;
+}
+:root[data-design=B] .m-home .m-lead .m-year-entry > span { font-weight:500; }
+:root[data-design=B] .m-home .m-lead .quick-book span span { font-weight:500; }
+:root[data-design=B] .m-home .m-signs .m-heading a[data-ga-cta=home_zodiac_entry] { display:inline-flex; align-items:center; gap:4px; color:var(--accent); }
+:root[data-design=B] .m-home .m-signs .m-heading a[data-ga-cta=home_zodiac_entry]::after { content:" ↗" / ""; }
+:root[data-design=B] .m-home .m-heading { align-items:center; }
+:root[data-design=B] .m-home .m-zodiac a:is(:hover,:focus-visible) span {
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+
+/* 출생 정보보다 먼저 기준 날짜와 읽을 범위를 확인한다. */
+:root[data-design=B] #main .calculator-intro:has(+ .m-reading-tool #tool-form:not([hidden])) {
+  width:100%; max-width:620px; margin-inline:auto;
+}
+:root[data-design=B] #main .calculator-intro > .page-hero:has(.reading-period) {
+  gap:2px var(--space-4); padding-top:0; margin-bottom:0;
+}
+:root[data-design=B] #main .calculator-intro > .page-hero:has(.reading-period)::before { grid-row:1/3; }
+:root[data-design=B] #main .calculator-intro .page-hero .reading-period {
+  display:block; align-self:end; grid-column:2; margin:0;
+  color:var(--accent); font-size:var(--label-size); line-height:1.45; font-weight:700; font-variant-numeric:tabular-nums;
+}
+:root[data-design=B] #main .calculator-intro .page-hero .reading-period + h1 { align-self:start; padding:0; }
+:root[data-design=B] #main .calculator-intro .page-hero .lead { margin-top:10px; line-height:1.55; color:var(--ink-2); }
+:root[data-design=B] #main .calculator-intro .lifetime-intro .lead strong { color:var(--ink); }
+:root[data-design=B] #main .calculator-intro .lifetime-intro .lead span:first-child strong { color:var(--accent); }
+:root[data-design=B] body #tool-form .person .field > :is(legend,label:first-child) {
+  color:var(--ink); font-size:var(--label-size); line-height:1.5;
+}
+:root[data-design=B] body #tool-form .person .field > legend { margin-bottom:var(--space-2); }
+:root[data-design=B] body #tool-form .person .field-name { gap:var(--space-2); }
+:root[data-design=B] #tool-form .person .field .seg span { line-height:1.35; }
+:root[data-design=B] body #tool-form .m-remember { justify-content:flex-start; padding-inline:var(--space-3); }
+:root[data-design=B] #tojeong-form {
+  padding:var(--space-6) var(--space-4) var(--space-4); gap:var(--space-3);
+  border:var(--letter-border); border-radius:var(--letter-radius); box-shadow:none;
+}
+:root[data-design=B] #tojeong-form .form-title { font-size:var(--section-size); }
+:root[data-design=B] #tojeong-form .field { margin:0; gap:var(--space-2); }
+:root[data-design=B] #tojeong-form .seg span { min-height:var(--hit-area); }
+:root[data-design=B] #tojeong-form .field legend { margin-bottom:var(--space-2); }
+:root[data-design=B] #main .tojeong-years {
+  display:flex; flex-wrap:wrap; gap:var(--space-2); border-bottom:var(--letter-border);
+}
+:root[data-design=B] #main .tojeong-years a.btn {
+  flex:1 1 auto; max-width:16rem; min-height:var(--control-height); padding:8px;
+  border:none; border-radius:0; background:none; color:var(--ink-2); box-shadow:none;
+}
+:root[data-design=B] #main .tojeong-years a[aria-current] { color:var(--accent); box-shadow:inset 0 -3px currentColor; }
+:root[data-design=B] #main .tojeong-years a:hover { background:var(--accent-soft); }
+:root[data-design=B] #main .tojeong-year-table { box-shadow:none; padding:var(--space-4); line-height:1.65; }
+:root[data-design=B] #main .tojeong-year-table :is(td,th) { font-variant-numeric:tabular-nums; }
+:root[data-design=B] [data-page$="/year/"] #main > .cards > a.link-card {
+  grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; padding-block:var(--space-4);
+}
+:root[data-design=B] [data-page$="/year/"] #main > .cards .link-card img {
+  display:block; width:clamp(48px,14vw,64px); height:auto; border-radius:50%; grid-row:1/3;
+}
+:root[data-design=B] [data-page$="/year/"] #main > .cards .link-card span { grid-column:2; }
+:root[data-design=B] [data-page$="/year/"] #main > .cards .link-card::after { grid-column:3; grid-row:1/3; }
+:root[data-design=B] [data-page$="/year/"] #main > .cards .link-card:first-child b { color:var(--accent); }
+:root[data-design=B] #main:has(> [data-personal-year]) > .page-hero .lead { color:var(--ink-2); }
+:root[data-design=B] #main:has(> [data-personal-year]) > p { max-width:var(--reading-width); line-height:1.6; }
+
+/* 가격을 같은 줄에서 비교하고, 견본과 주문의 우선순위를 분리한다. */
+:root[data-design=B] .reading-store .question-intro > a,
+:root[data-design=B] .rd-page .rd-nav a:last-child { color:var(--accent); }
+:root[data-design=B] #main .question-intro .print-prices { padding:4px 0; }
+:root[data-design=B] #main .question-intro .print-prices summary { grid-column:1/-1; }
+:root[data-design=B] .reading-store .catalog-paths {
+  --path-gap:0px; background:var(--paper); border:var(--letter-border); border-radius:var(--control-radius);
+}
+:root[data-design=B] .reading-store .catalog-paths > div > a,
+:root[data-design=B] .reading-store .catalog-topics > summary {
+  background:none; color:var(--ink); border-radius:var(--control-radius); padding-inline:2px;
+}
+:root[data-design=B] .reading-store .catalog-topics > summary {
+  border-inline:var(--letter-border); border-radius:0;
+}
+:root[data-design=B] .reading-store .catalog-paths :is(a,summary):is(:hover,:focus-visible),
+:root[data-design=B] .reading-store .catalog-topics[open] summary { background:var(--accent-soft); }
+:root[data-design=B] .reading-store .catalog-paths :is(a,summary) small { color:var(--accent); }
+:root[data-design=B] .reading-store .catalog-paths strong { font-variant-numeric:tabular-nums; font-size:1.26em; }
+:root[data-design=B] .reading-store .catalog-topics > div { gap:8px; padding:12px; border-top:var(--letter-border); }
+:root[data-design=B] :is(.print-prices,.catalog-two) > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; list-style:none; text-wrap:pretty;
+}
+:root[data-design=B] :is(.print-prices,.catalog-two) > summary::-webkit-details-marker { display:none; }
+:root[data-design=B] :is(.print-prices,.catalog-two) > summary::after { content:"＋" / ""; color:var(--accent); font-size:18px; }
+:root[data-design=B] :is(.print-prices,.catalog-two)[open] > summary::after { content:"−" / ""; }
+:root[data-design=B] .reading-store .print-index a[aria-current] { background:var(--accent); color:var(--on-accent); }
+:root[data-design=B] .rd-page .print-label { justify-content:space-between; line-height:1.4; }
+:root[data-design=B] .rd-page .print-label strong::after { content:none; }
+:root[data-design=B] .rd-page .print-label span { color:var(--ink); font-size:var(--label-size); }
+:root[data-design=B] .rd-page .rd-intro h1 { letter-spacing:-.05em; line-height:1.2; margin:12px 0; }
+:root[data-design=B] .rd-page .rd-intro p { color:var(--ink); line-height:1.6; text-wrap:pretty; }
+:root[data-design=B] .rd-page .rd-intro small {
+  display:block; font-size:var(--label-size); color:var(--ink-2); line-height:1.55;
+}
+:root[data-design=B] .rd-page .rd-intro small:first-of-type { margin-top:12px; padding-top:12px; border-top:var(--letter-border); }
+:root[data-design=B] .rd-page .rd-actions { margin-top:var(--space-4); gap:12px; }
+:root[data-design=B] .rd-page .rd-actions a:last-child { text-decoration:underline; text-underline-offset:4px; }
+:root[data-design=B] .rd-page .rd-nav { margin-bottom:8px; }
+:root[data-design=B] .rd-page .rd-receipt strong { font-variant-numeric:tabular-nums; }
+@media (max-width:700px) {
+  :root[data-design=B] .rd-page .rd-hero .print-art { height:clamp(166px,50vw,300px); }
+}
+:root[data-design=B] #main .shop-guide h1 { font-size:clamp(1.65rem,4vw,2.25rem); letter-spacing:-.035em; }
+:root[data-design=B] #main .shop-guide .report-topic + p + p {
+  padding-block:var(--space-3); border-block:var(--letter-border); font-size:var(--body-size); color:var(--ink-2);
+}
+:root[data-design=B] #main .shop-guide .btn[data-set-language],
+:root[data-design=B] .fortune-shop .archive-empty p:last-child a {
+  display:inline-flex; align-items:center; justify-content:center; text-decoration:none;
+  background:var(--lime); color:var(--night); font-weight:800;
+  padding:12px 18px; min-height:var(--control-height); border:2px solid var(--night);
+  box-shadow:0 3px var(--night); border-radius:var(--control-radius); margin-top:var(--space-3);
+}
+:root[data-design=B] #main .report-directory ul { margin-top:0; }
+:root[data-design=B] #main .report-directory li > a { grid-template-columns:auto minmax(0,1fr) auto; border-top:0; border-bottom:var(--letter-border); }
+:root[data-design=B] #main .report-directory li > a::after { content:"↗" / ""; margin-left:auto; color:var(--accent); }
+:root[data-design=B] #main .shop-guide .report-options dt { color:var(--ink); }
+:root[data-design=B] #main .shop-guide .report-options dd { color:var(--ink-2); }
+:root[data-design=B] #main .shop-guide .report-options > div:first-child { border-top:2px solid var(--ink); }
+:root[data-design=B] #main .shop-guide .report-options > div:last-child { border-bottom:var(--letter-border); }
+
+/* 결제한 기기에서 찾고 다시 열기 */
+:root[data-design=B] .fortune-shop .archive-head { margin-top:0; }
+:root[data-design=B] .fortune-shop .archive-help { margin-bottom:12px; }
+:root[data-design=B] .fortune-shop :is(.archive-empty,.purchase-order) {
+  padding:var(--space-6) var(--space-4); background:var(--paper) var(--air) top left / 100% 5px no-repeat;
+  border:var(--letter-border); box-shadow:none;
+}
+:root[data-design=B] .fortune-shop :is(.archive-empty,.purchase-order) p { line-height:1.65; text-wrap:pretty; }
+:root[data-design=B] .fortune-shop .shop-nav a { display:inline-flex; align-items:center; min-height:var(--hit-area); font-weight:700; }
+:root[data-design=B] .fortune-shop [data-purchase-result] .shop-product-head > div {
+  display:flex; flex-direction:column; gap:10px;
+}
+:root[data-design=B] .fortune-shop [data-purchase-result-title] { order:-1; margin:0; }
+:root[data-design=B] .fortune-shop [data-purchase-result-status]:not(:empty) { font-weight:700; text-wrap:pretty; }
+:root[data-design=B] .fortune-shop .order-help-links { display:flex; align-items:center; gap:12px; margin-top:var(--space-3); }
+:root[data-design=B] .fortune-shop .order-help-links a { display:inline-flex; align-items:center; min-height:var(--hit-area); font-weight:700; }

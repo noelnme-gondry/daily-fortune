@@ -90,3 +90,22 @@ test('신규 가이드의 숫자와 원국·대운 표는 실제 엔진 값을 �
     for (const time of b.times) for (const col of buildChart({ ...b.input, time }).cols) assert.ok(html.includes(pillarLabel(col)));
   }
 });
+
+test('한영 전체 가이드와 안내 문서의 바로가기는 본문에 나타나는 순서로 이동한다', () => {
+  const paths = [...READING_GUIDES.map(g => '/guides/' + g.slug + '/'), '/guides/', '/about/', '/contact/', '/editorial/', '/privacy/'];
+  for (const prefix of ['', '/en']) for (const path of paths) {
+    const main = mainOf(site.render(prefix + path));
+    const nav = main.match(/<nav class="(?:box guide-(?:toc|category-nav)|reference-links)"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(nav, prefix + path);
+    const ids = [...nav.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
+    assert.ok(ids.length >= 3, prefix + path);
+    let previous = -1;
+    for (const id of ids) {
+      const target = 'id="' + id + '"';
+      const position = main.indexOf(target);
+      assert.ok(position > previous, prefix + path + '#' + id);
+      assert.equal(position, main.lastIndexOf(target), prefix + path + '#' + id);
+      previous = position;
+    }
+  }
+});

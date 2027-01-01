@@ -31,17 +31,28 @@ import {
 import { natalPractice, workReading, elementReading, partnershipReading, wealthReading } from '../domain/natal-context.js';
 import T from '../content/text.js';
 
-export const BOOK_STYLE = readFileSync(new URL('../styles/book.css', import.meta.url), 'utf8');
+export const PAPER_STYLE = readFileSync(new URL('../styles/print-paper.css', import.meta.url), 'utf8');
+export const BOOK_STYLE = PAPER_STYLE + '\n' + readFileSync(new URL('../styles/book.css', import.meta.url), 'utf8');
+const editions = {
+  'career-1': readFileSync(new URL('../styles/career.css', import.meta.url), 'utf8'),
+  'edition-1': readFileSync(new URL('../styles/edition-book.css', import.meta.url), 'utf8'),
+};
 // 그림은 주문마다 저장하지 않고, 화면이나 PDF로 내보낼 때만 붙인다.
 const art = ['cover', 'nature', 'life', 'year', 'tojeong'].map(name => `--art-${name}:url(data:image/jpeg;base64,${readFileSync(new URL(`./art/${name}.jpg`, import.meta.url)).toString('base64')})`).join(';');
 const DRESSED_STYLE = `${BOOK_STYLE}\n:root{${art}}`;
 const fonts = 'https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@500;800&display=swap';
 // 예전에 저장한 책에도 지금의 디자인을 입힌다. 본문은 구매 당시 그대로다.
-export const dressBook = html => html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${DRESSED_STYLE}</style>`)
-  .replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, () => `<link rel="stylesheet" href="${fonts}">`);
+export function dressBook(html) {
+  // 강화판은 예전 파일에도 두 번째 스타일 시트가 있다. 해당 판본의 서식만 교체한다.
+  const version = html.match(/<main\b[^>]* data-book-version="(career-1|edition-1)"/)?.[1];
+  const sheet = version ? /<style>[\s\S]*?<\/style>(?:\s*<style>[\s\S]*?<\/style>)?/ : /<style>[\s\S]*?<\/style>/;
+  const styles = version ? BOOK_STYLE + '\n' + editions[version] : DRESSED_STYLE;
+  return html.replace(sheet, () => `<style>${styles}</style>`)
+    .replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/, () => `<link rel="stylesheet" href="${fonts}">`);
+}
 const CSP = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'";
-export function bookDocument(title, body, style) {
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style></style><style>${style}</style></head><body>${body}</body></html>`;
+export function bookDocument(title, body, version) {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style></style><style>${editions[version]}</style></head><body>${body}</body></html>`;
 }
 const p = text => `<p>${esc(text)}</p>`;
 const ul = lines => `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;

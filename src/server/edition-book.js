@@ -22,7 +22,6 @@ import { lifeStage, stageNote } from '../domain/life-stage.js';
 import { hourNotes } from '../engine/hour-check.js';
 import { bookDocument } from './bundle-book.js';
 
-const style = readFileSync(new URL('../styles/edition-book.css', import.meta.url), 'utf8');
 const art = new Map();
 export function portrait(id) {
   if (!art.has(id)) {
@@ -328,5 +327,5 @@ export function editionBook(id, chart, person, today, previous) {
     <p class="ed-note">${isoDate(addDays(today,1))} ~ ${isoDate(addDays(today,28))} · 매주 해당 분야의 일간 점수가 높은 두 날<br>동점은 이른 날짜부터 표시해요. ${student ? notes.date : '첫 후보의 일진을 참고하되 휴무나 마감이 겹치면 다른 날을 쓰세요.'}</p>
     ${steps.map((step, i) => weeklyPlan(id, chart, notes, { ...step, name: spec.stages[i][0] }, i, chosen)).join('')}</section>
   </main>`;
-  return { html: bookDocument(spec.name, body, style), summary, through: last.through, tg: editionGod(chart, now) };
+  return { html: bookDocument(spec.name, body, 'edition-1'), summary, through: last.through, tg: editionGod(chart, now) };
 }

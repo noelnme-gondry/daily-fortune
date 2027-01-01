@@ -12,7 +12,7 @@ import { siteText, siteValue } from '../copy.js';
 // 계산기(도구) 페이지와 홈. 폼과 설명·FAQ는 서버에서 그리고, 결과는 브라우저에서 계산한다.
 import { HOME, HOME_ACCESS, TOOLS, SITE, FREE_ACCESS, FREE_FAQ, yearTool } from '../../content/pages.js';
 import {
-  EL_H, STEM_EL, BR_EL, addDays, fmtDate, pillarLabel,
+  EL_H, STEM_EL, BR_EL, addDays, dow, fmtDate, fmtShort, pillarLabel,
   yearPillar, samjaeYear, solarTerms,
 } from '../../engine/index.js';
 import { ttiDay, ttiYear } from '../../engine/tti.js';
@@ -62,8 +62,26 @@ export function toolBlock(mode, ctx, extra = {}) {
 }
 
 /* ── 공통 조각 ───────────────────────────── */
-function hero(h1, lead, eyebrow) {
-  return `<header class="page-hero">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h1>${esc(h1)}</h1><p class="lead">${esc(lead)}</p></header>`;
+function readingPeriod(mode, today, year) {
+  if (mode === 'today' || mode === 'tomorrow') return fmtDate(addDays(today, mode === 'today' ? 0 : 1));
+  if (mode === 'week') {
+    const start = addDays(today, -((dow(today) + 6) % 7));
+    const end = addDays(start, 6);
+    return start.y === end.y ? `${fmtShort(start)} – ${fmtShort(end)}` : `${start.y}/${fmtShort(start)} – ${end.y}/${fmtShort(end)}`;
+  }
+  if (mode === 'month') return tr(`${today.y}년 ${today.m}월`, `${today.y}-${String(today.m).padStart(2, '0')}`);
+  if (mode === 'year') {
+    const pillar = yearPillar(year);
+    return tr(`${pillarLabel(pillar)}년 · ${animalName(pillar.b)}띠 해`, `Year of the ${animalName(pillar.b)}`);
+  }
+  if (mode === 'story') return tr('인생의 아홉 장면', 'Nine stages of life');
+  if (mode === 'rank') return tr('사주 조합별 비교', 'Birth chart comparison');
+  if (mode === 'manseryeok') return tr('사주팔자 · 오행', 'Four pillars · Five elements');
+  return '';
+}
+
+function hero(h1, lead, eyebrow, period) {
+  return `<header class="page-hero">${period ? `<p class="eyebrow myod-only reading-period">${esc(period)}</p>` : ''}${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h1>${esc(h1)}</h1><p class="lead">${esc(lead)}</p></header>`;
 }
 const HOW = {
   get today() {
@@ -155,7 +173,7 @@ function toolPage(key, ctx, opts = {}) {
     path: t.path, title: t.title, description: t.desc, crumbs: opts.crumbs || [[t.nav, t.path]], section: t.path,
     tool: true, share: false, ld: [webApp(t, ctx), faqLd(faq)],
     supplement: `${opts.example || ''}${opts.guide || ''}${guideLinks()}${adSlot(ctx, 'inline')}`,
-    body: `<div class="calculator-intro">${mode === 'lifetime' && ctx.cfg.paidReadings ? lifetimeHeader(t.h1) : hero(t.h1, intro)}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode, t.how)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
+    body: `<div class="calculator-intro">${mode === 'lifetime' && ctx.cfg.paidReadings ? lifetimeHeader(t.h1) : hero(t.h1, intro, null, readingPeriod(mode, ctx.today, opts.year))}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode, t.how)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
   };
 }
 
@@ -237,9 +255,9 @@ export function nextYearPage(y, ctx) {
     path: `/year/${y}/`, title, description, section: '/year/',
     supplement: yearGuide(y, ctx, `/year/${y}/`),
     crumbs: [[siteText('신년운세'), '/year/'], [tr(`${y}년 운세`, `${y} fortune`), `/year/${y}/`]],
-    body: `<section class="personal-edition" data-personal-year="${y}" hidden></section>${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), description)}
+    body: `<section class="personal-edition" data-personal-year="${y}" hidden></section>${hero(tr(`${y}년 무료 신년운세`, `Free ${y} New Year Fortune`), tr('띠별 점수를 올해와 비교하고, 내 띠를 눌러 출생 연도별 점수와 월별 흐름을 확인하세요.', 'Compare both years, then choose a sign for birth-year scores and monthly readings.'))}
       ${yearBookCard(y, ctx)}
-      <p>${tr(`내 띠를 고르면 ${y}년의 출생 연도별 점수와 월별 흐름을 무료로 확인할 수 있습니다. ${previous}년을 내 사주로 보려면 `, 'Choose your sign to see birth-year scores and monthly details. For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
+      <p>${tr(`${previous}년을 내 사주로 보려면 `, 'For a reading based on your own full chart this year, ')}<a href="/year/${previous}/">${tr(`${previous}년 개인 신년운세`, `open the personal ${previous} reading`)}</a>${tr('를 이용하세요.', '.')}</p>
       <p><a href="#next-year-personal-example">${tr(`${y}년 입춘·설날과 개인 사주 계산 예시 보기`, `See ${y} dates and a personal reading example`)}</a></p>
       ${comparison}
       <p class="note">${tr('점수는 해당 연도의 간지와 띠의 관계를 서비스 기준으로 계산한 값입니다. 성과나 사건의 확률을 뜻하지 않습니다.', 'Scores apply this site’s interpretation rules to each sign and the year’s pillars. They do not measure the chance of real outcomes.')}</p>
@@ -266,7 +284,7 @@ export function yearHub(ctx) {
     path: '/year/', title: tr('[무료] 신년운세 — 올해 사주 총운과 월별 운세', 'Free annual fortune — this year’s overview and monthly readings'), description: `${siteText('회원가입 없이 무료로 보는 ')}${ys.join(siteText('년·'))}${siteText("년 신년운세. 내 사주와 세운·대운으로 계산한 연간 총운과 분야별 점수, 1~12월 월별 운세를 연도별로 확인하세요. 토정비결과의 차이도 안내합니다.")}`,
     crumbs: [[siteText('신년운세'), '/year/']], section: '/year/',
     body: `${hero(siteText('무료 신년운세'), siteText('신년운세는 그 해의 간지(세운)가 내 사주 원국과 맺는 관계로 한 해의 흐름을 봅니다. 연도를 골라 총운과 1~12월 월별 운세를 확인하세요.'), FREE_ACCESS.summary)}
-      <div class="cards">${cards.map(([y, title, detail]) => `<a class="card link-card" href="/year/${y}/"><b>${title}</b><span>${detail}</span></a>`).join('')}</div>
+      <div class="cards">${cards.map(([y, title, detail]) => `<a class="card link-card" href="/year/${y}/"><img class="myod-only" src="/myod/zodiac/${ANIMAL_SLUG[yearPillar(y).b]}.webp" width="60" height="60" alt=""><b>${title}</b><span>${detail}</span></a>`).join('')}</div>
       <p class="note"><a href="/tojeong/">${tojeong.label}</a> · ${tojeong.scope}
         <a href="/about/#tojeong">${tr('신년운세와 토정비결의 차이', 'How these two readings differ')}</a></p>`,
   };

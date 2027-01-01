@@ -35,11 +35,145 @@
   .reading-table th:first-child { position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 var(--line); }
   .reading-table thead th:first-child { background:var(--sunk); }
 }
-@media print {
-  :root { color-scheme:light;--bg:#fff;--paper:#fff;--sunk:#f1e8e1;--ink:#352e2b;--ink-2:#685c55;--line:#ded0c5;--accent:#79513e;--accent-soft:#f3e5d9; }
-  .download-report { max-width:none;padding:0;font-size:12pt; }.reading-toc { display:none; }.reading-fold::details-content { display:block;content-visibility:visible; }.reading-fold>* { display:block!important; }.reading-fold { break-inside:auto; }.reading-chapter h2,.reading-chapter h3 { break-after:avoid; }.reading-table-wrap { overflow:visible; }.reading-table { font-size:10pt; }
-}
-
 .reading-closeup { margin-block: 1.4rem; }
 .reading-closeup .reading-fold-body { max-width: 45rem; line-height: 1.8; }
 .reading-closeup h4 { margin: 1.15rem 0 .3rem; }
+
+/* 내보낸 파일은 단독으로 읽을 수 있고, 구매 화면에 삽입된 문서는 외부 페이지 배경을 잇는다. */
+.download-report {
+  --f-display:var(--paper-type); --f-body:var(--paper-type); --r:4px;
+  counter-reset:chapters;
+}
+.download-report :is(h1,h2,h3,h4) { font-family:var(--paper-type); color:var(--ink); letter-spacing:-.035em; font-weight:800; }
+.download-report > .reading-chapter { counter-increment:chapters; }
+.download-report > .reading-chapter > h2::before {
+  content:counter(chapters,decimal-leading-zero); display:inline-block; margin-right:.65em;
+  color:var(--accent); font-size:.82em; letter-spacing:0;
+}
+.download-report .reading-cover {
+  display:grid; align-content:center; align-items:center; gap:10px 24px; grid-template-columns:minmax(0,1fr);
+  padding:24px 0; border-top:2px solid var(--ink);
+}
+.download-report:has(#reading-together) > .reading-cover { grid-template-columns:minmax(0,1fr) 34%; }
+.download-report:has(#reading-together) > .reading-cover::after {
+  content:''; grid-row:1/4; grid-column:2; align-self:center; aspect-ratio:1;
+  background:var(--pair-art) center / cover no-repeat;
+}
+.download-report .reading-cover p:first-child { align-self:end; font-size:17px; color:var(--accent); font-weight:800; }
+.download-report .reading-cover h1 { font-weight:800; margin:0; }
+.download-report .reading-cover p:last-child { align-self:start; }
+.report-embedded .download-report .reading-cover { display:none; }
+.download-report :is(.reading-closeup > h2,.reading-chapter > h2) {
+  padding-bottom:14px; margin-bottom:16px; border-bottom:2px solid var(--ink);
+}
+.download-report .reading-score-head { align-items:flex-start; }
+.download-report .reading-score-head p:last-child { margin:0; }
+.download-report .reading-toc a { font-weight:800; color:var(--accent); }
+.download-report .reading-notes { border:0; border-left:3px solid var(--accent); border-radius:0; background:var(--paper); }
+.download-report .reading-fold > summary { font-weight:800; }
+@media screen and (prefers-color-scheme:light) {
+  .download-report {
+    --ink:var(--page-ink); --ink-2:var(--page-muted); --line:var(--page-line);
+    --accent:var(--page-blue); --accent-soft:var(--page-tint); --paper:white; --sunk:var(--page-paper);
+    color:var(--ink);
+  }
+  body:not(.report-embedded):has(.download-report) { background:var(--page-paper); }
+}
+@media screen and (max-width:600px) {
+  .download-report .reading-cover { gap:12px; }
+  .download-report:has(#reading-together) .reading-cover::after { grid-row:1/3; }
+  .download-report .reading-cover p:last-child { grid-column:1/-1; font-size:15px; }
+  .download-report .reading-score-head { flex-wrap:wrap; gap:4px 12px; }
+  .download-report .reading-toc a { min-height:52px; padding:10px; }
+}
+
+@media print {
+  .download-report {
+    --sunk:var(--page-paper); --bg:white; --rule:var(--page-ink);
+    --seal:var(--page-blue); --seal-soft:var(--page-tint); --ink-3:var(--page-muted);
+    margin:0; padding:0; max-width:none; font-size:11pt; line-height:1.6;
+  }
+  .download-report .reading-cover { border-bottom:2px solid var(--ink); }
+  .download-report .reading-cover h1 { font-size:36px; }
+  .download-report .reading-toc { display:none; }
+  .reading-fold::details-content { display:block; content-visibility:visible; }
+  .reading-fold > * { display:block!important; }
+  .download-report .reading-fold > summary { min-height:0; padding:12px 0 6px; color:var(--accent); list-style:none; font-size:18px; }
+  .reading-fold > summary > span { margin:4px 0 0; font-size:14px; }
+  .reading-fold > summary::marker { content:''; }
+  .reading-fold-body { padding:4px 0 16px; }
+  .download-report :is(.reading-topic,.reading-duo,.reading-event-group,.reading-notes,.reading-fold-body,.reading-closeup .reading-fold) { break-inside:avoid; }
+  .download-report .reading-chapter { padding:22px 0 0; border:0; }
+  .download-report .reading-chapter > h2,.download-report .reading-closeup > h2 { font-size:29px; margin:0 0 14px; padding-bottom:12px; line-height:1.25; }
+  .reading-chapter h3 { font-size:21px; margin-bottom:8px; }
+  .reading-chapter h4,.reading-closeup h4 { font-size:16px; margin:10px 0 4px; }
+  .reading-chapter p { max-width:none; }
+  .reading-chapter p + p { margin-top:8px; }
+  .reading-closeup { margin:0; }
+  .reading-closeup .reading-fold-body { line-height:1.6; max-width:none; }
+  .reading-topic { padding-block:14px; }
+  .reading-score-head { margin-bottom:8px; }
+  .reading-score-head strong { font-weight:800; line-height:1; }
+  .reading-intro { font-size:20px; }
+  .reading-duo { gap:20px; margin-block:24px; }
+  .reading-duo > article { border-top:1px solid var(--ink); padding-top:12px; }
+  .reading-table-wrap { overflow:visible; margin:14px 0; }
+  .reading-table { font-size:10.5pt; }
+  .reading-table th,.reading-table td { padding:8px; white-space:normal; text-align:left; }
+  .reading-table thead { border-top:1px solid var(--ink); }
+  .reading-event-group { margin-top:20px; }
+  .reading-event-group .reading-year { display:grid; grid-template-columns:32% 1fr; gap:12px; border-bottom:1px solid var(--line); }
+  .reading-event-group .reading-year h4 { margin:0; color:var(--accent); font-size:inherit; }
+  .reading-event-group .reading-year + p { margin-top:10px; }
+  .reading-event-group + .reading-fold ul { padding-left:20px; margin-bottom:10px; }
+  .reading-event-group > ul { padding-left:20px; }
+  .reading-event-group :is(.reading-year,li) { padding:6px 0; }
+  .reading-event-group .reading-facts { margin:12px 0; }
+  .reading-facts > div,.reading-terms > div { padding:8px 0; }
+  .download-report .reading-footer {
+    font:400 10pt/1.55 'Gowun Dodum', sans-serif;
+    border-top:1px solid var(--line); padding-top:12px; break-inside:avoid;
+  }
+  /* 궁합은 표지의 목차부터 각 장과 두 사람의 원국까지 독립된 면으로 나눈다. */
+  .download-report:has(#reading-together) > .reading-cover {
+    grid-template-columns:minmax(0,1fr) 42%; min-height:110mm; padding:32px 0; border-bottom:0;
+  }
+  .download-report:has(#reading-together) > .reading-cover h1 { font-size:43px; }
+  .download-report:has(#reading-together) > .reading-cover p:first-child {
+    width:fit-content; color:var(--ink); font-style:italic;
+    background:linear-gradient(transparent 60%,var(--page-lime) 60%);
+  }
+  .download-report:has(#reading-together) > .reading-toc { display:block; padding:0; border:0; border-top:2px solid var(--ink); counter-reset:index; break-after:page; }
+  .download-report:has(#reading-together) > .reading-toc a {
+    counter-increment:index; display:flex; gap:20px; padding:15px 0; text-decoration:none;
+    font-size:18px; color:var(--ink); border-bottom:1px solid var(--line);
+  }
+  .download-report:has(#reading-together) > .reading-toc a::before { content:counter(index,decimal-leading-zero); color:var(--accent); }
+  .download-report:has(#reading-together) > .reading-chapter { break-before:page; padding-top:0; }
+  .download-report #reading-basis > .chart-card + p { break-before:page; }
+  .download-report #reading-basis .chart-card { padding:0; border:0; box-shadow:none; }
+  .download-report #reading-basis :is(.chart-head,.chart-body > .meta,.chart-card > .reading-fold,.chart-relations) { break-inside:avoid; }
+  .download-report #reading-basis :is(.chart-basis,.chart-basis .evidence-grid,.explanation-body,.explanation-body section,.chart-relations) { display:block; padding:0; }
+  .download-report #reading-basis .chart-basis { margin-top:20px; border:0; }
+  .download-report #reading-basis .evidence-grid > article { margin:0 0 12px; padding:0; background:none; border:0; break-inside:avoid; display:block; }
+  .download-report #reading-basis .chart-basis h4 { font-size:15px; color:var(--ink-2); }
+  .download-report #reading-basis .chart-basis p { font-size:14px; line-height:1.55; }
+  .download-report #reading-basis .chart-basis table { margin:10px 0; font-size:13.5px; }
+  .download-report #reading-basis .chart-basis :is(td,th) { padding:6px 8px; }
+  .download-report #reading-basis .chart-basis .table-wrap { display:block; overflow:visible; }
+  .download-report #reading-basis .chart-relations { margin-top:16px; padding-top:16px; }
+  .download-report #reading-basis .chart-relations .relation-copy { display:block!important; margin:8px 0; }
+  .download-report .reading-closing { line-height:1.5; }
+  .download-report .reading-closing h3:not(:first-child) { margin-top:18px; }
+  .reading-watch { margin-top:14px; }
+  .reading-watch > div { padding-block:8px; }
+  .reading-next { grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:16px 0; align-items:start; break-inside:avoid; }
+  .reading-next li { border-top:2px solid var(--ink); padding-top:10px; }
+  .reading-next b { font-size:18px; }
+  .reading-notes { margin-top:14px; padding:12px 18px; }
+  .download-report .reading-notes { background:var(--page-paper); }
+  .download-report .reading-notes h4 { margin:0 0 6px; }
+  .download-report .reading-notes small,.download-report .reading-footer { margin-top:10px; }
+  .download-report .reading-notes p { display:inline-block; margin:0 24px 4px 0; }
+  .reading-exercise,.reading-watch > div { break-inside:avoid; }
+}

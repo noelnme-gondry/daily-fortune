@@ -188,8 +188,9 @@ test('운세책 공개 PDF 견본 · 표지와 실제 요약·달력 이미지�
     await expect(sheet).toHaveAttribute('alt', /2027년판/);
     await expect.poll(() => sheet.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([480, 679]);
   }
-  await expect(sheets.nth(1)).toHaveAttribute('src', /summary-2027\.webp$/);
-  await expect(sheets.nth(2)).toHaveAttribute('src', /calendar-2027\.webp$/);
+  await expect(sheets.nth(0)).toHaveAttribute('src', /^\/myod\/book-sheet-cover\.webp\?v=\d+$/);
+  await expect(sheets.nth(1)).toHaveAttribute('src', /^\/myod\/book-sheet-summary-2027\.webp\?v=\d+$/);
+  await expect(sheets.nth(2)).toHaveAttribute('src', /^\/myod\/book-sheet-calendar-2027\.webp\?v=\d+$/);
 });
 
 test('운세책 한 권을 탭 없이 열고 PDF로 받으며 구매 매출은 한 번만 기록한다', async ({ page }) => {
