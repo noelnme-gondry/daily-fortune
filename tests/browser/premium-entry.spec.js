@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { bundleYear } from '../../src/domain/book-edition.js';
 import { todayKST } from '../../src/engine/core.js';
 
-test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+// Ctrl/⌘ 클릭으로 실제 백그라운드 탭을 여는 유입 검사는 Chromium의 전체 탭 수명주기를 사용한다.
+test.use({ channel: 'chromium', storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 test.beforeEach(async ({ context }) => {
   await context.route('https://**/*', route => route.abort());
   await context.addInitScript(() => {
