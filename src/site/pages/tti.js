@@ -178,7 +178,7 @@ export function animalYear(t, y, ctx) {
     ${birthGuide ? `<p>${birthGuideLink(birthGuide)}</p>` : ''}
     <p class="cta zodiac-annual-links">${annualLink}${bookLink}</p>
     ${faqBlock(faq)}
-    <nav class="chips" aria-label="${siteText("다른 띠")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${y}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
+    <nav class="chips" aria-label="${siteText("다른 띠")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}"${i === t ? ' aria-current="page"' : ''} href="/tti/${y}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
     <p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate} · <a href="/about/">${siteText("계산 방법")}</a></p></article>`;
   return page;
 }
@@ -191,7 +191,7 @@ export function samjae(ctx) {
   const ipchun = ipchunThisYear && toUTC(ctx.today) <= toUTC(ipchunThisYear.date)
     ? ipchunThisYear
     : solarTerms(year + 1).find(t => t.name === '입춘');
-  const stageList = entries => entries.map(s => `${animalName(s.tti)}${siteText("띠 ")}${siteValue(s.name)}`).join(', ');
+  const stageList = entries => entries.map((s, i) => `<span>${animalName(s.tti)}${siteText("띠 ")}${siteValue(s.name)}${i < entries.length - 1 ? ',' : ''}</span>`).join(' ');
   const boundary = ipchun ? `<section class="prose"><h2>${tr(`${ipchun.date.y}년 삼재는 언제 바뀌나요?`, `When does Samjae change in ${ipchun.date.y}?`)}</h2><p>${tr(`포춘은 ${fmtDate(ipchun.date)} ${ipchun.time} (한국 표준시) 입춘을 기준으로 삼재의 해를 구분합니다.`, `Fortune uses Ipchun on ${fmtDate(ipchun.date)} at ${ipchun.time} Korea Standard Time as the boundary between Samjae years.`)}</p>
     ${factTable([[tr('입춘 직전', 'Just before Ipchun'), stageList(samjaeYear(ipchun.date.y - 1))], [tr('입춘부터', 'From Ipchun'), stageList(samjaeYear(ipchun.date.y))]])}
     <p>${tr('삼재는 출생 띠와 대상 연도의 지지를 대조합니다. 해당 연도 띠별 운세에서 삼재 여부와 달별 해석을 함께 확인할 수 있습니다.', 'Samjae compares your birth sign with the target year branch. See each sign’s Samjae status alongside its monthly outlook.')} <a href="/tti/${ipchun.date.y}/">${tr(`${ipchun.date.y}년 12띠 운세표`, `All twelve signs for ${ipchun.date.y}`)}</a></p>
@@ -287,7 +287,7 @@ export function compat(ctx) {
           <a class="sbtn" href="/compatibility/#public-example">${tr('무료 견본 보기', 'Free sample')}</a>
         </div></section>`
     : `<p class="cta"><a class="btn" href="/compatibility/">${tr('두 사람의 전체 사주로 비교하기', 'Compare both full charts')}</a></p>`;
-  page.body = `<article class="article">${hero(c.h1, c.lead)}<div data-sign-match></div><div class="table-wrap"><table class="grid-table heat small"><caption>${siteText("세로 띠와 가로 띠가 만나는 칸이 궁합 점수입니다 (100점 만점)")}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+  page.body = `<article class="article">${hero(c.h1, c.lead)}<div data-sign-match></div><div class="table-wrap" tabindex="0" role="region" aria-label="${tr('띠별 궁합 점수', 'Zodiac compatibility scores')}"><table class="grid-table heat small"><caption>${siteText("세로 띠와 가로 띠가 만나는 칸이 궁합 점수입니다 (100점 만점)")}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${offer}${sections}${faqBlock(c.faq)}<p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p>${stories.join('')}</article>`;
   return page;
 }
@@ -377,7 +377,7 @@ export function animalDay(t, ctx, tomorrow = false) {
         ? tr(`${animal}띠의 오늘 풀이 보기`, `Read today’s ${animal} outlook`)
         : tr(`${animal}띠의 내일 풀이 보기`, `Read tomorrow’s ${animal} outlook`)}</a></p>
       <section class="box card tti-week"><h2>${animal}${siteText("띠의 앞으로 7일")}</h2>
-        <ol class="tti-week-list" data-start="${date.y}-${date.m}-${date.d}" data-sign-index="${t}">${week.map((w, i) => `<li${i === 0 ? ' class="is-today"' : ''}><span>${weekdayName(dow(w.d))} ${fmtShort(w.d)}</span><i style="--s:${w.score}" aria-hidden="true"></i><b class="num">${w.score}</b>${bandChip(w.score)}</li>`).join('')}</ol>
+        <ol class="tti-week-list" data-start="${date.y}-${date.m}-${date.d}" data-sign-index="${t}">${week.map((w, i) => `<li${i === 0 && !tomorrow ? ' class="is-today"' : ''}><span>${weekdayName(dow(w.d))} ${fmtShort(w.d)}</span><i style="--s:${w.score}" aria-hidden="true"></i><b class="num">${w.score}</b>${bandChip(w.score)}</li>`).join('')}</ol>
         <p class="hint">${tr(`이번 7일의 최고점은 ${high}점입니다. 해당 날짜는 ${best}입니다.`, `The highest score in these seven days is ${high}. Dates at that score: ${best}.`)}</p>
       </section>
       ${dayComparison}
@@ -391,7 +391,7 @@ export function animalDay(t, ctx, tomorrow = false) {
         [`${y}${siteText("년 · ")}${y + 1}${siteText("년 운세")}`, `<a href="/tti/${y}/${slug}/">${y}${siteText("년 ")}${animal}${siteText("띠 운세")}</a> · <a href="/tti/${y + 1}/${slug}/">${y + 1}${siteText("년 ")}${animal}${siteText("띠 운세")}</a>`],
       ], `${animal}${siteText("띠 한눈에 보기")}`)}
       ${birthGuide ? `<p>${birthGuideLink(birthGuide)}</p>` : ''}
-      <nav class="chips" aria-label="${siteText("다른 띠 ")}${word}${siteText(" 운세")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${period}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
+      <nav class="chips" aria-label="${siteText("다른 띠 ")}${word}${siteText(" 운세")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}"${i === t ? ' aria-current="page"' : ''} href="/tti/${period}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
       <a class="btn ghost" href="/tti/${period}/">${tomorrow ? tr('내일의 12띠 운세로 돌아가기', 'Back to tomorrow’s twelve signs') : siteText("12띠 오늘의 운세로 돌아가기")}</a>`,
   };
 }

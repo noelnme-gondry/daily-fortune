@@ -5,7 +5,6 @@ import { selectReading } from '../domain/reading-plan.js';
 import { editionChoice } from '../domain/edition-choice.js';
 import { combinedQuestion } from '../domain/edition-balance.js';
 import { interpret } from '../domain/edition-interpretation.js';
-import { readFileSync } from 'node:fs';
 import { issue, secondaryBasis, taskLedger } from '../domain/edition-actions.js';
 import { appraisalFindings, cycleOpenings, workPair, jobEnvironment, workExamples, fieldAssessment, secondLens, appraisal, careerFriction, fieldwork, offerChecks, relocationTerms, careerTerms, interviewTopics, returnOffer, longTerm } from '../content/career-choices.js';
 import { chartQuestion, dayGuide, monthGuide } from './edition-guidance.js';
@@ -434,7 +433,7 @@ export function careerBook(c, person, today, earlier) {
     const [now] = r.months;
     const stage = stageLine('career', c, today, Math.max(now.move, now.rise), now.mid);
     const { body, verdict } = studentCareer(c, person, today, r, portrait('career'), stage);
-    return { html: bookDocument('나의 진로와 활동', body, STYLE), r, verdict };
+    return { html: bookDocument('나의 진로와 활동', body, 'career-1'), r, verdict };
   }
   const profile = {g:r.g, gi:r.gi, yong:r.yong, secondary:secondaryBasis(c)};
   const G = GROUP[r.g],
@@ -643,7 +642,7 @@ export function careerBook(c, person, today, earlier) {
   ][r.yong];
   const body = `<main class="fortune-book d-book" data-book-version="career-1">
 <nav class="book-jump book-nav" aria-label="직장운 목차"><a href="#answer">결론</a><a href="#me">면접</a><a href="#map">24개월</a><a href="#days">날짜</a></nav>
-<header class="book-cover d-cover"><div class="book-cover-frame"><p class="book-brand"><img class="ed-career-bird" src="${portrait('career')}" alt="">M.Y.O.D</p><p class="book-cover-year">옮길까 남을까</p><p class="book-cover-kicker">직장운 강화판 · 앞으로 24개월</p><h1 data-reader>${esc(name)}의 자리</h1><table class="book-pillars"><tbody><tr>${['hour', 'day', 'month', 'year'].map(pl).join('')}</tr></tbody></table><p class="book-cover-date">${c.birth.y}.${c.birth.m}.${c.birth.d} · ${esc(c.timeLabel)} · ${c.gender === 'M' ? '남성' : '여성'}<br>${ymd(today)} 기준으로 이번 절기부터 24개월을 살폈습니다.</p></div></header>
+<header class="book-cover d-cover"><div class="book-cover-frame"><p class="book-brand"><img class="ed-career-bird" src="${portrait('career')}" alt="">M.Y.O.D</p><p class="book-cover-year">옮길까 남을까</p><p class="book-cover-kicker">직장운 강화판 · 앞으로 24개월</p><h1 data-reader>${esc(name)}의 자리</h1><table class="book-pillars"><thead><tr><th scope="col">시주</th><th scope="col">일주</th><th scope="col">월주</th><th scope="col">연주</th></tr></thead><tbody><tr>${['hour', 'day', 'month', 'year'].map(pl).join('')}</tr></tbody></table><p class="book-cover-date">${c.birth.y}.${c.birth.m}.${c.birth.d} · ${esc(c.timeLabel)} · ${c.gender === 'M' ? '남성' : '여성'}<br>${ymd(today)} 기준으로 이번 절기부터 24개월을 살폈습니다.</p></div></header>
 ${page(
   'answer',
   1,
@@ -711,6 +710,5 @@ ${d ? `<h3>${r.years[0].y}년이 속한 대운</h3><p>${d.startYear}년부터 ${
 <div class="d-end"><b>결정하기 전에 살필 조건</b><p>${esc(condition)} ${esc(followThrough)}</p></div><p class="d-note">사주는 오래된 해석 체계이며 합격이나 연봉을 보장하지 않습니다. 계약 조건과 생활비는 따로 확인하고 정하세요.</p>`,
 )}
 </main>`;
-  return { html: bookDocument('옮길까, 남을까', body, STYLE), r, verdict };
+  return { html: bookDocument('옮길까, 남을까', body, 'career-1'), r, verdict };
 }
-const STYLE = readFileSync(new URL('../styles/career.css', import.meta.url), 'utf8');

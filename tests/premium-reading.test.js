@@ -63,6 +63,18 @@ for (const id of ['tojeong', 'lifetime', 'compatibility']) test(`${id}: 기존 �
   if (id === 'tojeong') assert.match(result, /생활 속 여섯 가지 이야기/);
   assert.equal(presentStoredReport({ ...order, html: result }), result);
 });
+test('궁합의 표지 그림과 자동 쪽수는 원본을 바꾸지 않고 열람할 때 한 번만 적용한다', () => {
+  const body = '<main class="download-report" data-reading-version="2"><section id="reading-together">원문 $&</section></main>';
+  const html = `<html><style>old{}</style><body>${body}</body></html>`;
+  const order = Object.freeze({productId:'compatibility', html});
+  const next = presentStoredReport(order);
+  assert.equal(order.html, html);
+  assert.ok(next.includes(body));
+  assert.match(next, /--pair-art:url\(data:image\/webp/);
+  assert.match(next, /counter\(pages,/);
+  assert.equal(presentStoredReport({...order, html:next}), next);
+});
+
 test('구판 신년운세와 세 풀이를 다시 표시해도 구매 당시 본문과 목차 연결을 유지한다', () => {
   for (const {id} of READING_CHAPTERS.bundleLegacy) {
     const original = `<article><h2>${id} 원문</h2><p>합성 기준값 72점</p></article>`;

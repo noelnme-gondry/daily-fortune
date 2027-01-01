@@ -11,11 +11,12 @@ import { compatReasons } from '../engine/compat.js';
 import T from '../content/text.js';
 import { esc } from '../site/util.js';
 import { TOJEONG } from '../content/tojeong.js';
-import { dressBook } from './bundle-book.js';
+import { dressBook, PAPER_STYLE } from './bundle-book.js';
 import { fortuneProduct } from '../domain/fortune-products.js';
 
 const stylesheet = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
-const reportStyle = readFileSync(new URL('../styles/premium-report.css', import.meta.url), 'utf8');
+const reportStyle = PAPER_STYLE + '\n' + readFileSync(new URL('../styles/premium-report.css', import.meta.url), 'utf8');
+const pairArt = readFileSync(new URL('../../public/myod/pair.webp', import.meta.url)).toString('base64');
 const fonts = 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap';
 export const REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'";
 const p = text => `<p>${esc(text)}</p>`;
@@ -190,11 +191,17 @@ export function reportDocument(title, body, date, productId) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${REPORT_CSP}"><title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${stylesheet}\n${reportStyle}</style></head><body><main class="download-report" data-reading-version="2"><header class="reading-cover"><p>make your own day</p><h1>${esc(title)}</h1><p>풀이 기준일 ${esc(date)} · 상세 풀이와 운세 파일</p></header>${reportToc(productId)}${body}<footer class="reading-footer"><p>이 파일에는 출생 정보가 포함되어 있습니다. 개인적으로 보관해 주세요.</p><p>인터넷 없이 본문을 읽고 접힌 내용을 펼칠 수 있습니다. 인쇄 메뉴에서 PDF로 보관할 수도 있습니다.</p></footer></main></body></html>`;
 }
 
+// 견본과 이전 주문에도 같은 인쇄 서식을 적용하되 그림을 매 주문에 저장하지 않는다.
+export function dressReading(html) {
+  const art = html.includes('id="reading-together"') ? `\n:root{--pair-art:url(data:image/webp;base64,${pairArt})}` : '';
+  return html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${stylesheet}\n${reportStyle}${art}</style>`);
+}
+
 // 저장된 구매 원본은 불변으로 보존한다. 응답 시 스타일 갱신 및 복구 가능한 해설만 보강한다.
 export function presentStoredReport(order) {
   // 운세책은 자체 스타일을 가진 완성 문서다. 최신 스타일만 다시 입힌다.
   if (order.html.includes('data-book-version=')) return dressBook(order.html);
-  if (order.html.includes('data-reading-version="2"')) return order.html.replace(/<style>[\s\S]*?<\/style>/, () => `<style>${stylesheet}\n${reportStyle}</style>`);
+  if (order.html.includes('data-reading-version="2"')) return dressReading(order.html);
   let body = order.html.match(/<main class="download-report">([\s\S]*)<\/main>/)?.[1];
   if (!body) return order.html;
   const date = body.match(/풀이 기준일 (\d{4}-\d{2}-\d{2})/)?.[1] || '구매 당시 기준';

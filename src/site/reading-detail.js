@@ -52,7 +52,7 @@ export function readingDetail(p, ctx, checkout) {
     <header class="rd-hero">
       <div class="print-art">${cover(p, year, false)}</div>
       <div class="rd-intro">
-        <div class="print-label"><strong>${esc(name)}</strong> ${book ? `<span data-book-price>${price}원 · 1회 결제 · PDF</span>` : `${price}원 · 1회 결제 · PDF`}</div>
+        <div class="print-label"><strong>${esc(name)}</strong> <span${book ? ' data-book-price' : ''}>${price}원 · 1회 결제 · PDF</span></div>
         <h1${guide ? ' data-question-title' : ''}>${esc(headline)}</h1>
         <p>${esc(promise)} ${guide ? ageQuestion(id) : ''}</p>
         <div class="rd-actions">

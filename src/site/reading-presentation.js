@@ -73,9 +73,9 @@ export const portrait = id => stories[id].image || editions[id].image;
 
 // 이 축소본은 2027년판 공개 예시의 1·3·19쪽이다. 판매 연도는 별도로 정한다.
 export const bookSheets = {
-  cover: '/myod/book-sheet-cover.webp',
-  summary: '/myod/book-sheet-summary-2027.webp',
-  calendar: '/myod/book-sheet-calendar-2027.webp',
+  cover: '/myod/book-sheet-cover.webp?v=2',
+  summary: '/myod/book-sheet-summary-2027.webp?v=2',
+  calendar: '/myod/book-sheet-calendar-2027.webp?v=2',
 };
 
 export function cover(p, year, lazy = true) {

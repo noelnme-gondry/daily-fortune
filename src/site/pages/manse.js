@@ -11,15 +11,30 @@ import { yearGuide } from '../year-guide.js';
 export function manseYear(y, ctx) {
   const c = MANSE_COPY.year(y);
   const terms = solarTerms(y);
-  const months = [...Array(12).keys()].map((i) => { const m = i + 1; const mp = monthPillar({ y, m, d: 15 }); return `<a class="card link-card" href="/manseryeok/${y}/${m}/"><b>${y}${siteText("년 ")}${m}${siteText("월")}</b><span><span class="hz el-${STEM_EL[mp.s]}">${pillarH(mp)}</span> ${displayPillar(mp)} ${tr("(15일 기준)", "(on the 15th)")} · ${terms.filter((t) => t.date.m === m).map((t) => siteValue(t.name)).join('·')}</span></a>`; }).join('');
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const m = i + 1;
+    const current = ctx.today.y === y && ctx.today.m === m;
+    const mp = monthPillar({ y, m, d: 15 });
+    const name = tr(`${m}월`, new Date(Date.UTC(y, i, 15)).toLocaleString('en', { month: 'short' }));
+    return `<a href="/manseryeok/${y}/${m}/"${current ? ' aria-current="date"' : ''}>
+      <b>${name}</b>${current ? `<small>${tr('이달', 'Now')}</small>` : ''}
+      <span><span class="hz el-${STEM_EL[mp.s]}">${pillarH(mp)}</span> ${displayPillar(mp)}</span></a>`;
+  }).join('');
   return {
     path: `/manseryeok/${y}/`, title: c.title, description: `${y}${siteText("년(")}${pillarLabel(yearPillar(y))}${siteText("년) 만세력. 24절기 절입 시각과 월별 월건, 날짜별 일진과 음력을 확인하세요.")}`,
     crumbs: [[siteText('만세력'), '/manseryeok/'], [`${y}${siteText("년")}`, `/manseryeok/${y}/`]], section: '/manseryeok/', ogType: 'article',
     ld: [{ '@type': 'Dataset', name: `${y}${siteText("년 만세력")}`, description: c.lead, inLanguage: siteText('ko-KR'), creator: { '@id': `${ctx.site}/#org` }, temporalCoverage: `${y}-01-01/${y}-12-31`, isAccessibleForFree: true, license: `${ctx.site}/about/` }],
     supplement: yearGuide(y, ctx, `/manseryeok/${y}/`),
     body: `${hero(c.h1, c.lead, `${pillarLabel(yearPillar(y))}${siteText("년 · ")}${animalName(yearPillar(y).b)}${siteText("띠")}`)}
-      <section class="box-sec"><div class="sec-head"><h2>${y}${siteText("년 24절기 절입 시각 (한국 표준시)")}</h2></div><div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("절기")}</th><th scope="col">${siteText("날짜")}</th><th scope="col">${siteText("시각")}</th></tr></thead><tbody>${terms.map((t) => `<tr><th scope="row">${siteValue(t.name)}</th><td>${t.date.m}${siteText("월 ")}${t.date.d}${siteText("일 (")}${weekdayName(dow(t.date))})</td><td class="num">${t.time}</td></tr>`).join('')}</tbody></table></div></section>
-      <section class="box-sec"><div class="sec-head"><h2>${siteText("월별 만세력")}</h2></div><div class="cards four">${months}</div></section>
+      <section class="box-sec manse-picker">
+        <div class="sec-head"><h2>${siteText("월별 만세력")}</h2><a href="#manse-terms">${tr('24절기 보기', 'Solar terms')} ↓</a></div>
+        <p class="hint">${tr('각 달의 15일 기준 월주입니다. 달을 선택하면 일진과 음력을 볼 수 있어요.', 'Month pillars are based on the 15th. Choose a month for day pillars and lunar dates.')}</p>
+        <div class="manse-months">${months}</div>
+      </section>
+      <section class="box-sec" id="manse-terms"><div class="sec-head"><h2>${y}${siteText("년 24절기 절입 시각 (한국 표준시)")}</h2></div>
+        <div class="table-wrap"><table class="grid-table"><thead><tr><th scope="col">${siteText("절기")}</th><th scope="col">${siteText("날짜")}</th><th scope="col">${siteText("시각")}</th></tr></thead>
+          <tbody>${terms.map((t) => `<tr><th scope="row">${siteValue(t.name)}</th><td><a href="/manseryeok/${y}/${t.date.m}/#day-${t.date.d}">${t.date.m}${siteText("월 ")}${t.date.d}${siteText("일 (")}${weekdayName(dow(t.date))})</a></td><td class="num">${t.time}</td></tr>`).join('')}</tbody></table></div>
+      </section>
       <p class="cta"><a class="btn" href="/manseryeok/">${siteText("생년월일시로 사주 원국 계산하기")}</a></p>`,
   };
 }
@@ -44,7 +59,7 @@ export function manseMonth(y, m, ctx) {
   const c = MANSE_COPY.month(y, m);
   const n = daysIn(y, m);
   const terms = solarTerms(y).filter((t) => t.date.m === m);
-  const rows = [];
+  const rows = [], jumps = [];
   for (let d = 1; d <= n; d++) {
     const o = { y, m, d };
     const dp = dayPillar(o), mp = monthPillar(o);
@@ -56,7 +71,18 @@ export function manseMonth(y, m, ctx) {
       if (before.b !== after.b) transition = ` · ${tr('월주', 'Month pillar')} ${pillarH(before)} → ${pillarH(after)}`;
     }
     const isToday = toUTC(o) === toUTC(ctx.today);
-    rows.push(`<tr${isToday ? ' class="is-today"' : ''}${dow(o) === 0 ? ' data-sun' : ''}><th scope="row">${m}/${d} <span class="muted">${weekdayName(dow(o))}</span></th><td><span class="hz el-${STEM_EL[dp.s]}">${pillarH(dp)}</span> ${displayPillar(dp)}</td><td>${l ? `${l.leap ? siteText('윤') : ''}${l.m}.${l.d}` : ''}</td><td><span class="hz">${pillarH(mp)}</span></td><td>${term ? `${siteValue(term.name)} ${term.time}${transition}` : ''}</td></tr>`);
+    if (isToday || term) {
+      const label = [isToday && tr('오늘', 'Today'), term && siteValue(term.name)].filter(Boolean).join(' · ');
+      jumps.push(`<a href="#day-${d}">${label} <span>${m}/${d}</span></a>`);
+    }
+    rows.push(`<tr id="day-${d}"${isToday ? ' class="is-today" aria-current="date"' : ''}${dow(o) === 0 ? ' data-sun' : ''}>
+      <th scope="row">${m}/${d} <span class="muted">${weekdayName(dow(o))}</span>${isToday ? `<small>${tr('오늘', 'Today')}</small>` : ''}</th>
+      <td><span class="hz el-${STEM_EL[dp.s]}">${pillarH(dp)}</span> ${displayPillar(dp)}</td>
+      <td>${l ? `${l.leap ? siteText('윤') : ''}${l.m}.${l.d}` : ''}</td>
+      <td><span class="hz">${pillarH(mp)}</span></td></tr>`);
+    if (term) {
+      rows.push(`<tr class="manse-term"><th scope="row">${m}/${d}</th><td colspan="3">${siteText("절기")} · ${siteValue(term.name)} ${term.time}${transition}</td></tr>`);
+    }
   }
   const mp = monthPillar({ y, m, d: 15 });
   const prev = m === 1 ? [y - 1, 12] : [y, m - 1];
@@ -70,7 +96,9 @@ export function manseMonth(y, m, ctx) {
   return {
     path: `/manseryeok/${y}/${m}/`, title: c.title, description: tr(`${y}년 ${m}월 만세력. 날짜별 일진, 음력 날짜, 정오의 월주를 확인하세요. ${terms.map(t => siteValue(t.name)).join('·')}의 한국 시각과 월주가 바뀌는 절입 전후의 간지를 한 표로 볼 수 있습니다.`, `Calendar for ${y}-${String(m).padStart(2, '0')}, with daily pillars, lunar dates and noon month pillars. See local Korean times for ${terms.map(t => siteValue(t.name)).join(' and ')} and the month pillars on either side of the transition.`),
     crumbs: [[siteText('만세력'), '/manseryeok/'], [`${y}${siteText("년")}`, `/manseryeok/${y}/`], [`${m}${siteText("월")}`, `/manseryeok/${y}/${m}/`]], section: '/manseryeok/', ogType: 'article',
-    body: `${hero(c.h1, lead)}${reference}<div class="table-wrap" tabindex="0" role="region" aria-label="${tr('월별 만세력', 'Monthly calendar pillars')}"><table class="grid-table manse"><thead><tr><th scope="col">${siteText("양력")}</th><th scope="col">${siteText("일진")}</th><th scope="col">${siteText("음력")}</th><th scope="col">${siteText("월주")}</th><th scope="col">${siteText("절기")}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    body: `${hero(c.h1, lead)}${reference}
+      <nav class="manse-jumps" aria-label="${tr('달력 날짜 바로 가기', 'Jump to a calendar date')}">${jumps.join('')}</nav>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="${tr('월별 만세력', 'Monthly calendar pillars')}"><table class="grid-table manse"><thead><tr><th scope="col">${siteText("양력")}</th><th scope="col">${siteText("일진")}</th><th scope="col">${siteText("음력")}</th><th scope="col">${siteText("월주")}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <nav class="pager" aria-label="${siteText("이전·다음 달")}">${inRange(prev[0]) ? `<a href="/manseryeok/${prev[0]}/${prev[1]}/">← ${prev[0]}${siteText("년 ")}${prev[1]}${siteText("월")}</a>` : '<span></span>'}<a href="/manseryeok/${y}/">${y}${siteText("년 만세력")}</a>${inRange(next[0]) ? `<a href="/manseryeok/${next[0]}/${next[1]}/">${next[0]}${siteText("년 ")}${next[1]}${siteText("월 →")}</a>` : '<span></span>'}</nav>
       <p class="cta"><a class="btn" href="/manseryeok/">${siteText("내 사주 원국 계산하기")}</a></p>`,
   };

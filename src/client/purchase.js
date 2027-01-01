@@ -884,7 +884,7 @@ async function mountResult() {
   const missing = '결제한 기기와 브라우저에서 확인해 주세요. 결제한 적이 있다면 다시 결제하지 마세요. 주문번호가 없어도 문의할 수 있어요. ';
   if (!id) {
     status.textContent = '주문번호가 없어요. 구매 보관함에서 주문을 선택해 주세요.';
-    note.innerHTML = missing + help;
+    note.innerHTML = missing + `<span class="order-help-links">${help}</span>`;
     return;
   }
   let selectedMethod;

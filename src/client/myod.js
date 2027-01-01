@@ -28,6 +28,16 @@ function initMatch(root) {
     const row = document.getElementById('tti-' + a.value)?.querySelectorAll('tbody tr')[b.selectedIndex];
     if (!row) return;
     const [,rel,score,reading] = row.cells;
+    const grid = root.nextElementSibling?.querySelector('table.heat');
+    if (grid) {
+      const col = b.selectedIndex + 1;
+      const line = grid.tBodies[0].rows[a.selectedIndex];
+      const current = line.cells[col];
+      for (const cell of grid.querySelectorAll('[data-match]')) cell.removeAttribute('data-match');
+      for (const cell of [current, line.cells[0], grid.tHead.rows[0].cells[col]]) cell.toggleAttribute('data-match', true);
+      const frame = grid.parentElement;
+      frame.scrollLeft = current.offsetLeft + current.offsetWidth / 2 - (frame.clientWidth + line.cells[0].offsetWidth) / 2;
+    }
     const relation = rel.textContent === tr('없음','None') ? '' : esc(rel.textContent) + ' · ';
     const match = root.querySelector('.m-match');
     const key = a.selectedIndex <= b.selectedIndex ? a.value + '-' + b.value : b.value + '-' + a.value;

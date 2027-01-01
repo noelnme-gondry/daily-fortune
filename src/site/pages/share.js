@@ -207,7 +207,7 @@ export function sharePage(q, ctx) {
   }
   if (card?.kind === 'tojeong') tojeongDestination(card, ctx);
   const generic = !card;
-  const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
+  const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, lines: [] };
   const title = generic ? siteText('공유된 운세 결과') : `${c.kicker} — ${c.big}`;
   const paidMatch = c.kind === 'compat' && ctx.cfg?.paidReadings;
   if (paidMatch) {
@@ -230,9 +230,9 @@ export function sharePage(q, ctx) {
     body: `<section class="share-land" data-shared-kind="${generic ? 'unknown' : c.kind}">
       <article class="share-card card" aria-label="${siteText("공유된 결과")}">
         <img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48">
-        <p class="sc-kicker">${esc(c.kicker)}</p>
+        ${generic ? '' : `<p class="sc-kicker">${esc(c.kicker)}</p>`}
         <p class="sc-big">${esc(c.big)}${c.hz ? ` <span class="hz">${esc(c.hz)}</span>` : ''}</p>
-        <h1 class="sc-title"${c.iljuIndex == null ? '' : ` data-myod-ilju="${c.iljuIndex}"`}>${esc(c.title)}</h1>
+        <h1 class="sc-title"${c.iljuIndex == null ? '' : ` data-myod-ilju="${c.iljuIndex}"`}>${esc(generic ? c.kicker : c.title)}</h1>
         ${c.lines.length ? `<dl class="sc-lines">${c.lines.map(([k, v], i) => `<div><dt>${esc(k)}</dt><dd${c.kind === 'story' ? storyNameAttribute(v, c.lines.length === 9 ? i * 10 : undefined) : ''}>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <p class="sc-foot">${esc(generic ? desc : c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
       </article>
@@ -241,7 +241,7 @@ export function sharePage(q, ctx) {
         <a class="btn" href="${c.tool}" data-ga-cta="share_landing"${c.notice ? ` aria-describedby="${noticeId}"` : ''}>${c.action ? esc(c.action) : generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
         ${c.more ? `<a class="btn ghost" href="${c.more[0]}">${esc(c.more[1])}</a>` : ''}
         <p class="muted">${zodiac ? tr('생일을 입력하지 않고 두 띠만 골라 무료로 비교해요.', 'Choose two signs for a free comparison without birth dates.') : paidMatch ? tr('공유 링크에는 생년월일이 없어요. 궁합 미리보기와 주문 시에는 동의를 받아 두 사람의 출생 정보를 서버에서 처리해요.', 'The shared link contains no birth dates. With your consent, the server processes both people’s birth details for the preview and order.') : c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
-        <div class="cards">${others.map(([h, t]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${esc(descriptions.get(h))}</span></a>`).join('')}</div>
+        <h2>${tr('함께 볼 수 있는 운세', 'More readings')}</h2><div class="cards">${others.map(([h, t]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${esc(descriptions.get(h))}</span></a>`).join('')}</div>
       </div>
     </section>`,
   };

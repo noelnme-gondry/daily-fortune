@@ -129,6 +129,20 @@ test('예전에 저장한 책도 본문은 그대로 두고 지금의 디자인�
   assert.match(next, /--art-cover:url\(data:image\/jpeg/);
 });
 
+test('구판 강화판의 공통·제품별 서식을 함께 갱신하고 다시 열어도 원문·인쇄 면수를 보존한다', () => {
+  for (const [version, selector] of [['career-1', '.d-page'], ['edition-1', '.ed-cover']]) {
+    const body = `<main class="fortune-book" data-book-version="${version}"><p>구매 당시 문장 $& 990</p></main>`;
+    const html = `<html><head><style>old-common{}</style>\n<style>old-product{}</style></head><body>${body}</body></html>`;
+    const next = dressBook(html);
+    assert.equal(next.split('<style>').length, 2);
+    assert.doesNotMatch(next, /old-common|old-product/);
+    assert.ok(next.includes(body));
+    assert.ok(next.includes(selector));
+    assert.match(next, /counter\(pages,/);
+    assert.equal(dressBook(next), next);
+  }
+});
+
 test('토정비결 쉬운 풀이는 144괘 모두 새 문장으로 쓰고 옛 문체를 옮기지 않는다', () => {
   const tones = new Set();
   for (const code of Object.keys(READINGS)) {

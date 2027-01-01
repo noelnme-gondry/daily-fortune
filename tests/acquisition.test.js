@@ -120,3 +120,25 @@ test('연간 공유는 직접 계산이 가능한 해에만 생일로 좋은 달
   assert.match(result('2028', 'ko'), /열두 띠 무료로 비교하기/);
   assert.match(result('2031', 'ko'), /href="\/year\/" data-ga-cta="share_landing"/);
 });
+
+test('한국 시각의 자정과 해를 넘겨도 입력 화면에 실제 풀이 기간이 표시된다', () => {
+  const app = januarySite({ at: '2026-12-31T14:59:00Z' });
+  const period = path => app.render(path).match(/class="eyebrow myod-only reading-period">([^<]+)</)?.[1];
+  assert.equal(period('/today/'), '2026년 12월 31일 (목)');
+  assert.equal(period('/tomorrow/'), '2027년 1월 1일 (금)');
+  assert.equal(period('/en/tomorrow/'), '2027-01-01 (Fri)');
+  assert.equal(period('/week/'), '2026/12/28 – 2027/1/3');
+  assert.equal(period('/month/'), '2026년 12월');
+  assert.match(period('/year/2026/'), /말띠 해/);
+  assert.match(period('/en/year/2026/'), /Year of the Horse/i);
+  assert.match(january.render('/en/year/'), /href="\/en\/year\/2027\/"><img [^>]*\/zodiac\/sheep\.webp/);
+});
+
+test('구매 보관함과 주문 결과에서는 페이지 공유 동작을 제공하지 않는다', () => {
+  for (const prefix of ['', '/en']) {
+    for (const path of ['/shop/orders/', '/shop/result/']) {
+      assert.doesNotMatch(january.render(prefix + path), /data-share-page/);
+    }
+    assert.match(january.render(prefix + '/shop/'), /data-share-page/);
+  }
+});

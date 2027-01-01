@@ -1,3 +1,4 @@
+import { guideSections } from '../reference-sections.js';
 import { bundleYear, tojeongBookPath } from '../../domain/book-edition.js';
 import { tojeongPath } from './tojeong.js';
 import { READING_GUIDES } from '../../content/reading-guides.js';
@@ -103,20 +104,30 @@ function tojeong(ctx) {
   ], `<p>${tr('역사·작괘 방식 참고:', 'Historical and calculation reference:')} <a href="https://encykorea.aks.ac.kr/Article/E0059207" rel="noopener" target="_blank">${tr('한국민족문화대백과사전 · 토정비결', 'Encyclopedia of Korean Culture · Tojeong Bigyeol')}</a></p><p><a data-guide-return href="${tojeongPath(ctx, targetYear)}">${tr(`나의 ${targetYear}년 토정비결 계산하기`, `Calculate my ${targetYear} Tojeong reading`)}</a> · <a data-guide-return href="${tojeongBookPath(targetYear).split('#')[0]}">${tr(`${targetYear}년 운세가 담긴 내 운세책`, `Fortune book with ${targetYear} annual saju`)}</a> · <a href="/about/#tojeong">${tr('판본과 계산 기준', 'Edition and calculation conventions')}</a></p>`);
 }
 
+function legacySections(slug, body) {
+  const links = {
+    'birth-time': [['input', tr('시각 입력', 'Unknown time')], ['comparison', tr('같은 날의 시각 비교', 'Compare birth times')], ['boundaries', tr('계산 기준 확인', 'Check calculation rules')]],
+    'fortune-scores': [['meaning', tr('점수의 뜻', 'What scores mean')], ['comparison', tr('두 날짜 비교', 'Compare two dates')], ['periods', tr('기간별 계산', 'Period calculations')], ['use', tr('생활에 적용하기', 'Using the results')]],
+    compatibility: [['scope', tr('비교 범위', 'Scope of comparison')], ['example', tr('출생 시각에 따른 차이', 'Effect of birth time')], ['conversation', tr('대화에 활용하기', 'Starting a conversation')]],
+    tojeong: [['difference', tr('사주와의 차이', 'Comparison with saju')], ['calculation', tr('괘 번호 계산', 'Finding the code')], ['calendar', tr('음력과 윤달', 'Lunar and leap months')]],
+  };
+  return guideSections(links[slug], body);
+}
+
 export function guidesHub(ctx) {
   const title = tr('운세 이용 가이드', 'Reading guides');
   return {
     path: '/guides/', title, description: tr('사주·만세력 읽기부터 달력·출생 시각, 오행·십신·용신·대운, 직업·재물·관계까지 질문별 가이드와 실제 계산 예시를 모았습니다.', 'Question-led guides to chart reading, birth dates and times, elements, Ten Gods, useful elements, major cycles, work, money and relationships, with calculated examples.'),
     section: '/guides/', crumbs: [[title, '/guides/']],
     ld: [{ '@type': 'ItemList', name: title, numberOfItems: READING_GUIDES.length, itemListElement: READING_GUIDES.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.copy.title, url: `${ctx.site}/guides/${g.slug}/` })) }],
-    body: `${hero(title, tr('만세력의 글자가 낯설거나 결과마다 설명이 다를 때, 지금 궁금한 질문부터 찾아보세요. 계산 규칙과 전통 해석을 구별하고, 실제 생활에서 확인할 내용까지 정리했습니다.', 'Find the question you have about a chart or conflicting readings. Each guide separates calculation rules from traditional interpretation and explains what to check in practice.'))}<nav class="guide-tool-nav" aria-label="${tr('운세 서비스로 이동', 'Explore fortune services')}"><a href="/">${tr('무료운세 전체', 'All free fortunes')}</a><a href="/today/">${tr('오늘의 운세', 'Today’s fortune')}</a></nav><nav class="box guide-category-nav" aria-label="${tr('가이드 주제', 'Guide topics')}"><b>${tr(`주제 전체 목록 · ${READING_GUIDES.length}편`, `Complete topic index · ${READING_GUIDES.length} guides`)}</b><ul>${GUIDE_CATEGORIES.map(c => `<li><a href="#category-${c.id}"><span>${esc(c.copy.title)}</span><span class="guide-count">${READING_GUIDES.filter(g => g.category === c.id).length}${tr('편', ' guides')}</span></a></li>`).join('')}</ul></nav>${GUIDE_CATEGORIES.map(c => `<section class="box-sec" id="category-${c.id}" aria-labelledby="category-title-${c.id}"><h2 id="category-title-${c.id}">${esc(c.copy.title)}</h2>${cardsFor(READING_GUIDES.filter(g => g.category === c.id), true)}</section>`).join('')}<section class="prose"><h2>${tr('개별 용어와 내 결과로 이어서 보기', 'Continue to terminology and your own chart')}</h2><p><a href="/saju/">${tr('60일주·10일간·십신·오행·신살 백과', 'Day pillars, Day Masters, Ten Gods, elements and special stars')}</a> · <a href="/saju/guide/">${tr('사주 보는 법 7단계', 'Seven steps to read a chart')}</a> · <a href="/manseryeok/">${tr('내 만세력 계산하기', 'Calculate my chart')}</a></p><p class="note"><a href="/editorial/">${tr('콘텐츠 작성·출처 기준', 'Editorial and source policy')}</a> · <a href="/contact/">${tr('오류·빠진 설명 제보', 'Report an error or missing explanation')}</a></p></section>`,
+    body: `${hero(title, tr('만세력의 글자가 낯설거나 결과마다 설명이 다를 때, 지금 궁금한 질문부터 찾아보세요. 계산 규칙과 전통 해석을 구별하고, 실제 생활에서 확인할 내용까지 정리했습니다.', 'Find the question you have about a chart or conflicting readings. Each guide separates calculation rules from traditional interpretation and explains what to check in practice.'))}<nav class="guide-tool-nav" aria-label="${tr('운세 서비스로 이동', 'Explore fortune services')}"><a href="/">${tr('무료운세 전체', 'All free fortunes')}</a><a href="/today/">${tr('오늘의 운세', 'Today’s fortune')}</a></nav><div class="reference-columns guide-directory"><nav class="box guide-category-nav" aria-label="${tr('가이드 주제', 'Guide topics')}"><b>${tr(`주제 전체 목록 · ${READING_GUIDES.length}편`, `Complete topic index · ${READING_GUIDES.length} guides`)}</b><ul>${GUIDE_CATEGORIES.map(c => `<li><a href="#category-${c.id}"><span>${esc(c.copy.title)}</span><span class="guide-count">${READING_GUIDES.filter(g => g.category === c.id).length}${tr('편', ' guides')}</span></a></li>`).join('')}</ul></nav><div class="reference-copy">${GUIDE_CATEGORIES.map(c => `<section class="box-sec" id="category-${c.id}" aria-labelledby="category-title-${c.id}"><h2 id="category-title-${c.id}">${esc(c.copy.title)}</h2>${cardsFor(READING_GUIDES.filter(g => g.category === c.id), true)}</section>`).join('')}</div></div><section class="prose"><h2>${tr('개별 용어와 내 결과로 이어서 보기', 'Continue to terminology and your own chart')}</h2><p><a href="/saju/">${tr('60일주·10일간·십신·오행·신살 백과', 'Day pillars, Day Masters, Ten Gods, elements and special stars')}</a> · <a href="/saju/guide/">${tr('사주 보는 법 7단계', 'Seven steps to read a chart')}</a> · <a href="/manseryeok/">${tr('내 만세력 계산하기', 'Calculate my chart')}</a></p><p class="note"><a href="/editorial/">${tr('콘텐츠 작성·출처 기준', 'Editorial and source policy')}</a> · <a href="/contact/">${tr('오류·빠진 설명 제보', 'Report an error or missing explanation')}</a></p></section>`,
   };
 }
 export function readingGuide(slug, ctx) {
   const g = READING_GUIDES.find(g => g.slug === slug);
   if (!g) throw new Error(`Unknown reading guide: ${slug}`);
   const legacy = { 'birth-time': birthTime, 'fortune-scores': scores, compatibility, tojeong }[slug];
-  const body = legacy ? legacy(ctx) : guideArticleBody(g, ctx);
+  const body = legacy ? legacySections(slug, legacy(ctx)) : guideArticleBody(g, ctx);
   const path = `/guides/${slug}/`;
   const modified = contentModified(path);
   return {

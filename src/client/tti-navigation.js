@@ -71,7 +71,21 @@ export function initTtiNavigation() {
     location.replace(location.pathname.replace('tomorrow/', 'tti/tomorrow/') + location.search);
     return;
   }
-  if (!document.querySelector('.tti-nav')) return;
+  const menu = document.querySelector('.tti-nav');
+  if (!menu) return;
+  // 띠별 메뉴는 부분 이동 때도 같은 요소다. 글꼴이나 화면 폭이 바뀌면 선택만 다시 확인한다.
+  function revealCurrent() {
+    if (document.documentElement.dataset.design !== 'B') return;
+    const link = menu.querySelector('[aria-current]');
+    if (!link) { menu.scrollLeft = 0; return; }
+    const { offsetLeft, offsetWidth } = link;
+    if (offsetLeft < menu.scrollLeft || offsetLeft + offsetWidth > menu.scrollLeft + menu.clientWidth) {
+      menu.scrollLeft = offsetLeft + (offsetWidth - menu.clientWidth) / 2;
+    }
+  }
+  if (globalThis.ResizeObserver) new ResizeObserver(revealCurrent).observe(menu);
+  document.fonts?.ready.then(revealCurrent);
+  revealCurrent();
   let renderedPage = location.pathname + location.search;
   let pending, restore;
   syncPersonalArea();
@@ -115,6 +129,7 @@ export function initTtiNavigation() {
         const chosen = a.getAttribute('href') === activeHref;
         if (chosen) a.setAttribute('aria-current', active.getAttribute('aria-current')); else a.removeAttribute('aria-current');
       });
+      revealCurrent();
       // 띠별 부분 이동도 전체 페이지를 열었을 때와 같은 빠른 메뉴 위치를 표시한다.
       for (const selector of ['.m-bottom', '.m-top']) {
         const current = next.querySelector(selector + ' [aria-current]');

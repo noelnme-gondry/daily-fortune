@@ -55,21 +55,23 @@ export async function mountTti() {
     ) : '';
     const rows = cohort ? cohort.months : data.all;
     flow.innerHTML = ttiMonthCards(rows);
+    const comparison = document.querySelector('[data-cohort-compare]');
+    let choose;
     if (myodEnabled()) {
       const delta = document.createElement('p');
       delta.className = 'sign-difference';
       delta.hidden = !cohort;
-      const choose = m => {
+      choose = m => {
+        comparison?.querySelector('[data-viewing]')?.removeAttribute('data-viewing');
+        comparison?.querySelector(`tbody tr:nth-child(${m})`)?.toggleAttribute('data-viewing', true);
         active = m;
         for (const [i,card] of [...flow.children].entries()) card.hidden = i !== m-1;
         if (cohort) delta.textContent = tr(m+'월 · 띠 공통 '+data.all[m-1].score+'점 → '+select.value+'년생 '+rows[m-1].score+'점', 'Month '+m+' · All '+data.all[m-1].score+' → Born '+select.value+' · '+rows[m-1].score);
       };
-      controls.replaceChildren(monthStrip(rows,active,choose),delta);
-      choose(active);
+      controls.replaceChildren(monthStrip(rows, active, choose, undefined, undefined, true), delta);
     }
     const label = document.querySelector('[data-month-basis]');
     if (label) label.textContent = cohort ? tr(select.value+'년생 기준','Born in '+select.value) : tr('띠 공통','All birth years');
-    const comparison = document.querySelector('[data-cohort-compare]');
     if (comparison) {
       comparison.hidden = !cohort;
       comparison.textContent = '';
@@ -85,6 +87,7 @@ export async function mountTti() {
         comparison.append(table);
       }
     }
+    choose?.(active);
     text.textContent = cohort ? tr(`${select.value}년생 · 연간 ${cohort.score}점. ${cohort.text}`, `Born ${select.value} · Annual score ${cohort.score}. ${cohort.text}`) : tr("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.", "Choose a birth year to see its reading and monthly scores.");
   }
   select.addEventListener('reader-changed', e => {

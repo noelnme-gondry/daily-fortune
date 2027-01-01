@@ -1,3 +1,4 @@
+import { guideSections } from './reference-sections.js';
 import { buildChart, pillarLabel, isoDate, josa, solarTerms, yearPillar, STEM_EL } from '../engine/index.js';
 import { animalName, elementName, stemName, branchName, term } from '../i18n/terms.js';
 import { tr } from '../i18n/runtime.js';
@@ -95,14 +96,18 @@ export function guideArticleBody(g, ctx) {
     copy: { title: tr('한국민족문화대백과사전 · 띠 항목', 'Encyclopedia of Korean Culture · Zodiac sign'), scope: tr('십이지의 동물과 오행에 관한 전통적 분류를 참고했습니다.', 'Background on the sign and its traditional element.') },
   }, ...GUIDE_SOURCES] : GUIDE_SOURCES;
   const toolLinks = g.links.map(href => `<li><a href="${esc(href)}">${esc(toolLabel(href))}</a></li>`).join('');
-  return `<nav class="box guide-toc" aria-label="${tr('이 글의 순서', 'On this page')}"><b>${tr('이 글에서 확인할 내용', 'In this guide')}</b><ol>${sections.map((s, i) => `<li><a href="#section-${i + 1}">${esc(s.title)}</a></li>`).join('')}${zodiac ? `<li><a href="#birth-years">${tr('출생 연도 표', 'Birth-year table')}</a></li>` : ''}${g.example || zodiac ? `<li><a href="#calculated-example">${tr('실제 계산 예시', 'Worked calculation')}</a></li>` : ''}<li><a href="#checklist">${tr('확인 체크리스트', 'Checklist')}</a></li></ol></nav>
-    ${zodiac ? zodiacBirthExamples(zodiac) : ''}
+  const links = sections.map((s, i) => ['section-' + (i + 1), s.title]);
+  if (zodiac) links.push(['birth-years', tr('출생 연도 표', 'Birth-year table')]);
+  if (g.example || zodiac) links.push(['calculated-example', tr('실제 계산 예시', 'Worked calculation')]);
+  links.push(['checklist', tr('확인 체크리스트', 'Checklist')]);
+  return guideSections(links, `
     ${sections.map((s, i) => `<section class="prose" id="section-${i + 1}"><h2>${esc(s.title)}</h2>${s.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}${g.linkSection === i ? `<ul>${toolLinks}</ul>` : ''}</section>`).join('')}
+    ${zodiac ? zodiacBirthExamples(zodiac) : ''}
     ${g.example ? calculatedExample(g.example) : ''}
     <section class="prose" id="checklist"><h2>${tr('내 결과에서 확인할 것', 'Check your own result')}</h2><ul>${g.copy.checklist.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>
     ${g.linkSection === undefined ? `<section class="prose"><h2>${tr('관련 계산기와 백과', 'Related tools and references')}</h2><ul>${toolLinks}</ul></section>` : ''}
     ${zodiac ? `<p><a href="/tti/today/${zodiac.sign}/">${tr('이 띠의 오늘 운세', 'Today’s reading for this sign')}</a> · <a href="/tti/${ctx.today.y}/${zodiac.sign}/">${tr(`${ctx.today.y}년 월별 운세`, `${ctx.today.y} monthly outlook`)}</a> · <a href="/tti/${ctx.today.y + 1}/${zodiac.sign}/">${tr(`${ctx.today.y + 1}년 월별 운세`, `${ctx.today.y + 1} monthly outlook`)}</a></p>` : ''}
-    <section class="prose"><h2>${tr('전통 용어의 참고 자료', 'Background for traditional terminology')}</h2>${sources.map(s => `<p><a href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.copy.title)}</a> · ${esc(s.copy.scope)}</p>`).join('')}</section>`;
+    <section class="prose"><h2>${tr('전통 용어의 참고 자료', 'Background for traditional terminology')}</h2>${sources.map(s => `<p><a href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.copy.title)}</a> · ${esc(s.copy.scope)}</p>`).join('')}</section>`);
 }
 
 function toolLabel(href) {
