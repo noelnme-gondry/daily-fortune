@@ -27,7 +27,7 @@ function placement(link) {
   const area = link.closest('[data-reading-offer]')?.dataset.readingOffer;
   if (area && /^[a-z]+$/.test(area)) return 'after_' + area;
   for (const [selector, slot] of [
-    ['.month-lock', 'month_lock'], ['.year-book', 'year_card'], ['.book-popup', 'popup'], ['.book-mini', 'popup_mini'],
+    ['[data-duo-order]', 'month_pair_order'], ['.month-duo', 'month_pair'], ['.month-lock', 'month_lock'], ['.year-book', 'year_card'], ['.book-popup', 'popup'], ['.book-mini', 'popup_mini'],
     ['.m-top', 'top'], ['.m-bottom', 'bottom'], ['.site-menu', 'menu'],
     ['.site-foot', 'footer'], ['.gnav', 'nav'], ['.m-banner', 'banner'], ['.quick-shop', 'home_shop'],
     ['.m-link', 'all'], ['.crumbs', 'crumb'], ['.life-locked', 'life_locked'],
@@ -122,6 +122,8 @@ export function watchPremiumLinks() {
     window.addEventListener('auxclick', event => { if (event.button === 1) onClick(event); });
   }
   const stops = [];
+  const pair = document.querySelector('.month-duo .duo-picks');
+  if (pair) stops.push(observeView(pair, 'month_pair_view', seen, { tool: pair.closest('[data-tool]')?.dataset.tool }, 'month_pair'));
   const jump = document.querySelector('.m-month-jump');
   if (jump) stops.push(observeView(jump, 'premium_month_jump_view', seen, {}, 'month_jump'));
   for (const a of document.querySelectorAll('a[href]')) {

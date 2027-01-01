@@ -452,3 +452,107 @@ test('1월 구매 여정 · 4부 음력 견본과 연령별 이동운 가상 비
   await picker.selectOption('adult');
   await expect(exercise.locator('summary')).toContainText('생활비와 통근');
 });
+
+test('두 가지 운 · 연간 조합을 열면 점수와 이유를 보고 같은 달 무료 견본으로 이동한다', async ({page, context, baseURL}) => {
+  await prepare({page, context, baseURL}, {date:'2027-01-18',profile:{...first,gender:'F'}});
+  await page.setViewportSize({width:390, height:844});
+  await page.addInitScript(() => {
+    window.duoEvents = [];
+    window.gtag = (type, name, params) => { if (type === 'event') window.duoEvents.push([name,params]); };
+  });
+  const requests = [];
+  page.on('request', req => { if (req.method() === 'POST') requests.push(req.url()); });
+  await page.goto('/year/2027/');
+  await ready(page);
+  const panel = page.locator('.month-duo');
+  await expect(panel).toHaveCount(1);
+  await expect(panel.locator('.duo-result')).toBeHidden();
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  const pick = panel.getByRole('button',{ name:'사랑과 돈' });
+  await pick.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.duoEvents.filter(([n]) => n === 'month_pair_view').length)).toBe(1);
+  await pick.press('Enter');
+  await expect(pick).toHaveAttribute('aria-pressed','true');
+  await expect(panel.getByRole('status')).toHaveText('11월 · 연애운 86점, 금전운 84점');
+  await expect(panel.locator('.duo-answer')).toContainText('12월이 최고예요. 11월에는 금전운이 그때보다 7점 높아요.');
+  await expect(panel.locator('[data-duo-order]')).toHaveText(/990원/);
+  await panel.getByRole('button',{ name:'일과 사람' }).click();
+  await expect(panel.locator('.duo-answer')).toContainText('두 분야 모두 이달에 최고점');
+  await pick.click();
+  const events = await page.evaluate(() => window.duoEvents.filter(([n]) => n.startsWith('month_pair_')));
+  expect(events.map(([name]) => name)).toEqual(['month_pair_view','month_pair_reveal']);
+  expect(events.map(([,params]) => params.tool)).toEqual(['year','year']);
+  expect(JSON.stringify(events)).not.toMatch(/가람|1992|금전|연애|love|money|86점|11월/);
+  expect(page.url()).toBe(baseURL+'/year/2027/');
+  expect(requests).toEqual([]);
+  await panel.getByRole('link',{ name:/11월 연애운 무료 견본/ }).click();
+  await checkout(page);
+  await expect(page).toHaveURL(baseURL+'/shop/bundle/#book-contents');
+  await expect(page.locator('[data-book-field][aria-pressed=true]')).toHaveAttribute('data-book-field','annual-love');
+  await expect(page.locator('.edition-preview .sample-pair h4').first()).toHaveText('11월 · 86점');
+  await expect.poll(() => page.evaluate(() => window.duoEvents.find(([n]) => n === 'premium_entry')?.[1].content_group)).toBe('/year/2027/|month_pair|book');
+  expect(requests).toEqual([]);
+});
+
+test('두 가지 운 · 오늘 결과의 직접 조합은 작은 화면과 큰 글자에서도 같은 달의 주문서로 이어진다', async ({page,context,baseURL}) => {
+  await prepare({page,context,baseURL}, {date:'2027-01-18'});
+  await page.setViewportSize({width:320, height:568});
+  await page.goto('/today/');
+  await ready(page);
+  await page.locator('[data-reading-size]').selectOption('large');
+  const panel = page.locator('.month-duo');
+  await panel.locator('[data-duo-custom]').press('Enter');
+  const first = panel.getByLabel('첫 번째 운세'), second = panel.getByLabel('두 번째 운세');
+  await first.selectOption('money');
+  await expect(second).toHaveValue('love');
+  await expect(second.locator('[value=money]')).toBeDisabled();
+  await second.selectOption('study');
+  const reveal = panel.locator('.duo-custom button');
+  await reveal.press('Space');
+  await expect(panel.getByRole('status')).toContainText(/금전운 \d+점, 학업·문서운 \d+점/);
+  await first.selectOption('move');
+  await expect(panel.locator('.duo-result')).toBeHidden();
+  await second.selectOption('money');
+  await reveal.click();
+  await expect(panel.getByRole('status')).toHaveText('9월 · 이동운 76점, 금전운 83점');
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(panel.locator('.duo-chart')).toBeInViewport();
+  await panel.locator('[data-duo-order]').click();
+  await checkout(page);
+  await expect(page).toHaveURL(baseURL+'/shop/bundle/#report-start');
+  await expect(page.locator('#a-name')).toHaveValue('가람');
+  await expect(page.locator('[data-purchase-review]')).toBeHidden();
+  await expect(page.locator('[data-book-field=annual-move]')).toHaveAttribute('data-book-month','9');
+  await expect(page.locator('[data-edition-extra]:checked')).toHaveCount(0);
+});
+
+test('두 가지 운 · 이미 가진 책, 사용자 교체, 미성년과 지난 연도는 신규 구매로 유도하지 않는다', async ({page,context,baseURL}) => {
+  await prepare({page,context,baseURL}, {date:'2027-01-18'});
+  await page.evaluate(key => localStorage.setItem(key,'[2027]'),POPUP_KEYS.bought);
+  await page.addInitScript(() => {
+    window.reveals = 0;
+    window.gtag = (type, name) => { if (type === 'event' && name === 'month_pair_reveal') window.reveals++; };
+  });
+  await page.goto('/today/');
+  await ready(page);
+  const panel = page.locator('.month-duo');
+  await panel.locator('[data-duo-pick="0"]').click();
+  await expect(panel.getByRole('status')).toHaveText('9월 · 연애운 81점, 금전운 83점');
+  await expect(panel.getByRole('link')).toHaveAttribute('href','/shop/orders/');
+  await expect(panel).not.toContainText('990원');
+  const other = await page.evaluate(async ({profile, key}) => {
+    localStorage.removeItem(key);
+    return (await (await import('/src/client/profile.js')).savePerson(profile)).id;
+  }, {profile:{...second,y:2012}, key:POPUP_KEYS.bought});
+  await page.locator('.applied-profile [data-manage-profiles]').click();
+  await page.locator('[data-use-person="'+other+'"]').click();
+  await expect(panel.locator('.duo-result')).toBeHidden();
+  await panel.getByRole('button',{name:'공부와 친구'}).click();
+  await expect(panel.locator('.duo-chart')).toBeVisible();
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  expect(await page.evaluate(() => window.reveals)).toBe(1);
+  await page.goto('/year/2026/');
+  await ready(page);
+  await expect(page.locator('.personal-edition .month-strip')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});

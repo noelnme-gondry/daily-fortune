@@ -1,3 +1,4 @@
+import { monthPair } from './month-pair.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
@@ -231,5 +232,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
   }
   if (!update(preferred, restoredMonth)) return null;
   readingGrid?.append(jump);
+  const pair = monthPair(months, year, chart.birth);
+  if (pair) readingGrid?.append(pair);
   return update;
 }

@@ -1,6 +1,7 @@
 import { tr } from '../i18n/runtime.js';
 import { esc } from '../site/util.js';
 import { applyReadingPreferences } from './reading-preferences.js';
+import { initCommerceLists } from './purchase-analytics.js';
 import { focusAnnualReturn } from './month-visit.js';
 
 function fold(parent, title, ...nodes) {
@@ -38,6 +39,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
       if (!marker.isConnected) return;
       const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
       marker.append(reader);
+      initCommerceLists();
       if (monthReturn?.expanded) reader.querySelector('details').open = true;
       if (monthReturn) focusAnnualReturn(out, monthReturn);
     }).catch(()=>marker.remove());
@@ -91,7 +93,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     tools.append(profile);
     const jump = find('.m-month-jump');
     if (jump) tools.append(jump);
-    fields.append(tools);
+    fields.insertBefore(tools, fields.querySelector(':scope > .month-duo'));
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     status.dataset.areaStatus = '';

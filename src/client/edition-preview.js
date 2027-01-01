@@ -1,3 +1,4 @@
+import { monthPair } from './month-pair.js';
 import { buildChart } from '../engine/chart.js';
 import { ttiDay } from '../engine/tti.js';
 import { animalName } from '../i18n/terms.js';
@@ -48,7 +49,11 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
   const onSale = document.body.hasAttribute('data-paid-readings') && !isEnglish() &&
     tier !== 'full' && year === bundleYear(todayKST());
   const lock = onSale && solarMonthLocks(months, year);
-  if (onSale && marker && tier === 'locked') annualSample(marker, months, peak, year);
+  if (onSale && marker && tier === 'locked') {
+    const pair = monthPair(months, year, chart.birth);
+    if (pair) marker.before(pair);
+    annualSample(marker, months, peak, year);
+  }
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const body = text => esc(locked ? lockedLine(text) : text);

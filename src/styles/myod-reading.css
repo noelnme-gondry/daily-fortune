@@ -1,3 +1,4 @@
+@import "./month-pair.css";
 /* Personal reading in the M.Y.O.D experiment. */
 :root[data-design="B"] .calculator-intro:has(+ .m-reading-tool #tool-form[hidden]) .m-input-lead { display:none; }
 :root[data-design="B"] .m-profile-actions { display:flex; flex-wrap:wrap; gap:8px; }
