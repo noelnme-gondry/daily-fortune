@@ -146,3 +146,48 @@ for (const prefix of ['', '/en']) test(`띠 궁합 공유 범위를 열고 선�
   expect(measured).toMatchObject([{ share_kind: 'zodiac', share_origin: 'recent_sender', entry_source: 'shared_result' }]);
   expect(JSON.stringify(measured)).not.toMatch(/tiger|dog|horse|sheep|not-for-sharing|1990/);
 });
+
+test('전체 메뉴를 키보드로 닫고 출생 달력을 바꾸면 초점과 선택이 함께 보인다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/today/');
+  const menu = page.locator('.head-row [data-dialog="site-menu"]');
+  const close = page.locator('#site-menu [data-close-dialog]');
+  await menu.press('Enter');
+  await expect(close).toBeFocused();
+  await expect(page.locator('#site-menu')).toHaveCSS('animation-name', 'none');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS('outline-style', 'solid');
+
+  const calendar = page.locator('#tool-form [name$="-cal"]');
+  await calendar.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(calendar.last()).toBeChecked();
+  await expect(calendar.last()).toBeFocused();
+  await expect(page.locator('#tool-form [name$="-cal"]:checked + span')).toHaveCSS('outline-style','solid');
+  await expect(page.locator('.m-bottom a[aria-current]')).toHaveAttribute('href','/today/');
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 760 });
+    await fits(page);
+    const heights = await page.locator('.m-bottom a, #tool-form .seg span, #tool-form .input:visible, .head-row .all-menu-button')
+      .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+    expect(Math.min(...heights), String(width)).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('이름이 길어도 작은 화면의 마이페이지와 언어 메뉴가 겹치지 않는다', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const profiles = await import('/src/client/profile.js');
+    await profiles.save('a', { name:'테스트입니다김가람', calendar:'solar', y:1992, m:6, d:20, gender:'F', noTime:true });
+    await profiles.consumeProfileGuide();
+  });
+  await page.goto('/today/');
+  await expect(page.locator('.head-row [data-active-reader]')).toHaveAccessibleName(/테스트입니다김가람/);
+  for (const width of [320, 360, 390, 861]) {
+    await page.setViewportSize({ width, height: 740 });
+    await fits(page);
+    const tabs = page.locator('.head-row > .profiles-tab, .head-row .language-switch');
+    expect(await tabs.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)), String(width)).toBe(true);
+  }
+});

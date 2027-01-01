@@ -20,6 +20,7 @@ export function destination(path, paid) {
 }
 
 function placement(link) {
+  if (link.closest('.month-pair-result')) return link.hasAttribute('data-compare') ? 'month_pair' : 'month_pair_order';
   const question = link.closest('[data-question-area]');
   if (question) return 'question_' + question.dataset.questionArea;
   const end = link.closest('[data-reading-end]');
@@ -122,13 +123,15 @@ export function watchPremiumLinks() {
     window.addEventListener('auxclick', event => { if (event.button === 1) onClick(event); });
   }
   const stops = [];
+  const pair = document.querySelector('.month-duo > summary');
+  if (pair) stops.push(observeView(pair, 'month_pair_view', seen, { tool: pair.closest('[data-tool]')?.dataset.tool }, 'month_pair'));
   const jump = document.querySelector('.m-month-jump');
   if (jump) stops.push(observeView(jump, 'premium_month_jump_view', seen, {}, 'month_jump'));
   for (const a of document.querySelectorAll('a[href]')) {
     const entry = route(a);
     if (!entry) continue;
     const data = params({ ...entry, action: undefined });
-    const month = a.closest('[data-reading-end]')?.querySelector('[data-month-reading]');
+    const month = !a.closest('.month-pair-result') && a.closest('[data-reading-end]')?.querySelector('[data-month-reading]');
     if (month && !a.hasAttribute('data-all-chapters')) stops.push(observeView(month, 'premium_month_view', seen, data, 'month:' + data.content_group));
     stops.push(observeView(a, 'premium_route_view', seen, data, data.content_group));
   }

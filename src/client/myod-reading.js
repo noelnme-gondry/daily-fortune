@@ -1,3 +1,4 @@
+import { monthPair } from './month-pair.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
@@ -161,7 +162,7 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
   back.className = 'm-month-back';
   back.textContent = '↑ 오늘 운세 이어 읽기';
   back.hidden = true;
-  jump.addEventListener('click', () => {
+  function focusOffer() {
     back.hidden = false;
     offer.focus({ preventScroll: true });
     offer.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -171,6 +172,13 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
       peak.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
     track('premium_month_jump');
+  }
+  jump.addEventListener('click', () => {
+    const comparison = offer.querySelector('.month-duo[open]');
+    if (!comparison) return focusOffer();
+    // 비교를 접어 원래 월별 본문이 돌아온 다음 그 위치로 이동한다.
+    comparison.addEventListener('toggle', focusOffer, { once: true });
+    comparison.open = false;
   });
   back.addEventListener('click', () => {
     jump.focus({ preventScroll: true });
@@ -221,7 +229,11 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
       bindMonthJump(panel, strip);
     };
     const initial = month ?? peak.m;
-    const strip = monthStrip(values,initial,read,peak.name+' 월별 점수');
+    const pair = monthPair(months, year, chart.birth, panel, selected);
+    offer.classList.toggle('month-letter', Boolean(pair));
+    if (pair) offer.querySelector('.m-month-next').prepend(offer.querySelector('.m-month-heading img'));
+    const title = pair ? year+'년 '+peak.name : peak.name+' 월별 점수';
+    const strip = monthStrip(values, initial, read, title, pair);
     if (initial !== peak.m) read(initial);
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');

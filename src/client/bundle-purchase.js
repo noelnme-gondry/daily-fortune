@@ -133,7 +133,7 @@ function bookPriceLabels(form) {
     const one = quote?.quantity === 1;
     const amount = quote && won(quote.total);
     if (scope === root && price) price.textContent = one ? single : quote ? `${quote.quantity}명 합계 ${amount}` : '인원을 확인해 주세요';
-    for (const link of scope.querySelectorAll('[data-head-purchase], [data-start-purchase], .month-lock a[href="#report-start"]')) {
+    for (const link of scope.querySelectorAll('[data-head-purchase], [data-start-purchase], .month-lock a[href="#report-start"], [data-sample-order]')) {
       if (!singleLabels.has(link)) singleLabels.set(link, link.firstChild.textContent);
       link.firstChild.textContent = one ? singleLabels.get(link) : quote ? `${quote.quantity}명 주문서 · ${amount}` : '인원 수정하기';
       link.toggleAttribute('data-group-quote', !one);

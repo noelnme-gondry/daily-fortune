@@ -1,0 +1,92 @@
+/* 견본부터 주문 확인까지 같은 편지지와 기본 동작을 쓴다. */
+:root[data-design=B] body .fortune-shop .rd-page[data-fortune-product] {
+  --pad:clamp(16px,3vw,24px);
+  --round:var(--letter-radius);
+}
+.rd-page .rd-hero {
+  background:var(--paper); color:var(--ink); border:var(--letter-border); box-shadow:none;
+  margin-bottom:24px;
+}
+.rd-page .rd-hero .print-art { border:none; }
+.rd-page .print-sheets::before,.rd-page .print-sheets::after { content:none; }
+.rd-page .rd-intro { padding:clamp(16px,4vw,40px); }
+.rd-page .print-label { color:var(--accent); gap:8px; font-size:15px; }
+.rd-page .print-label strong { color:inherit; background:none; padding:0; }
+.rd-page .print-label strong::after { content:""; border-right:1px solid var(--line); margin-left:8px; }
+.rd-page .rd-intro p { color:var(--ink-2); font-size:16px; }
+.rd-page .rd-actions { gap:16px; padding-bottom:4px; }
+.rd-page .rd-actions a { border:none; color:var(--accent); background:none; padding-inline:4px; min-height:48px; }
+.rd-page .rd-actions a:first-child {
+  background:var(--lime); color:var(--ink-print); border:2px solid var(--ink-print);
+  box-shadow:0 4px var(--ink-print); padding-inline:16px;
+}
+.rd-page .rd-actions a:hover { box-shadow:none; text-decoration:underline; text-underline-offset:4px; }
+.rd-page .rd-actions a:first-child:active { transform:translateY(2px); box-shadow:0 2px var(--ink-print); }
+
+/* 같은 달을 가리키는 점수, 풀이와 다음 행동을 한 지면에 잇는다. */
+:root[data-design=B] body .rd-page #book-contents { padding:var(--pad); border-radius:var(--round); }
+:root[data-design=B] .rd-page #book-contents [data-book-chapter]::before { background:none; padding:0; }
+:root[data-design=B] body .rd-page #book-contents .edition-preview { margin:0; padding:0; background:none; }
+.rd-page #book-contents .book-samples { margin:0 0 16px; }
+.rd-page #book-contents :is(.book-samples,.edition-preview):focus-visible { outline-offset:8px; border-radius:8px; }
+.rd-page #book-contents .edition-preview > .sample-caption { color:var(--accent); font-weight:800; font-size:15px; }
+#book-contents .edition-preview .sample-pair { gap:0; margin-bottom:16px; }
+#book-contents .edition-preview .sample-pair section { background:none; color:var(--ink); border-radius:0; padding:0 12px 0 0; }
+#book-contents .edition-preview .sample-pair .pair-1 { border-left:var(--letter-border); padding:0 0 0 12px; }
+#book-contents .sample-pair small { font-size:14px; color:var(--ink-2); }
+#book-contents .edition-preview .sample-pair h4 { margin:4px 0 8px; font-size:clamp(17px,5.3vw,23px); }
+#book-contents .edition-preview .sample-pair .pair-0 h4 { color:var(--accent); }
+#book-contents .edition-preview .sample-pair p { color:var(--ink); font-size:15px; line-height:1.6; }
+#book-contents .edition-preview .month-strip { margin:0; border-radius:0; border-block:var(--letter-border); padding:16px 0; }
+#book-contents .edition-preview .strip-bars {
+  grid-template-columns:repeat(12,minmax(0,1fr)); gap:0; margin-inline:-6px;
+  touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
+}
+#book-contents .edition-preview .strip-bars button { color:var(--ink-2); background:none; }
+#book-contents .edition-preview .strip-bars button i { background:var(--accent); opacity:.32; width:56%; height:calc(var(--score)*.8px); border-radius:2px 2px 0 0; }
+#book-contents .edition-preview .strip-bars [aria-pressed=true] { color:var(--accent); }
+#book-contents .edition-preview .strip-bars [aria-pressed=true] i { opacity:1; }
+#book-contents .edition-preview .strip-bars [aria-pressed=true] span { text-decoration:underline 2px; text-underline-offset:4px; }
+#book-contents .edition-preview .strip-controls button { width:48px; min-height:48px; color:var(--accent); }
+#book-contents .edition-preview :is(.sample-next,.month-lock) {
+  border-block:var(--letter-border); padding:12px 0 4px; margin:16px 0 0;
+  color:var(--ink-2); border-radius:0; background:none; font-size:15px;
+}
+#book-contents .edition-preview a[href="#report-start"] { display:flex; align-items:center; min-height:48px; color:var(--accent); font-weight:800; }
+.rd-page #book-contents .book-fields button { border-radius:8px; min-height:44px; }
+.rd-page #book-contents .book-fields button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+
+/* 입력 항목과 주문 요약은 선으로 정렬하고, 선택 상태는 색과 모양으로 표시한다. */
+:root[data-design=B] .rd-page .rd-check :is(#purchase-form,.purchase-review) {
+  border:var(--letter-border); box-shadow:none; background:var(--paper) var(--air) top left / 100% 5px no-repeat;
+}
+.rd-page .rd-step { background:none; color:var(--ink); border-bottom:var(--letter-border); padding-block:20px 16px; }
+.rd-page .rd-step ol { gap:12px; color:var(--ink-2); }
+.rd-page .rd-step ol::after { border-bottom:1px solid var(--line); }
+.rd-page .rd-step li[aria-current] { color:var(--accent); background:none; padding:0; box-shadow:0 2px currentColor; }
+.rd-page .m-payment .rd-step :is(.rd-photo,b) { display:none; }
+.rd-page .m-payment .rd-step ol { margin:0; }
+.rd-page .m-payment .rd-step { padding-block:20px 16px; }
+.rd-page .m-payment-head { gap:8px 12px; }
+.rd-page .m-payment-head h2 { margin:0; }
+.rd-page .m-payment-head .sbtn { background:none; color:var(--accent); padding:0; border:0; min-height:44px; }
+.rd-page .m-payment .purchase-details { padding:12px 0; border-block:var(--letter-border); background:none; border-radius:0; }
+.rd-page .m-payment .purchase-details div { padding:4px 0; font-size:15px; }
+.rd-page .m-payment .purchase-details dt { color:var(--ink-2); }
+.rd-page .m-payment .purchase-details dd { text-align:right; }
+.rd-page .book-delivery { color:var(--ink-2); }
+.rd-page .rd-check .q-extra-note { color:var(--ink-2); background:none; padding:0; }
+.rd-page .rd-check .q-featured { background:none; }
+.rd-page .rd-check .q-extra-row:has(:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:var(--accent-soft); }
+.rd-page .rd-check .rd-receipt { border-top:var(--letter-border); padding-top:16px; }
+.rd-page .rd-receipt strong { color:var(--accent); font-size:clamp(22px,6.6vw,28px); font-variant-numeric:tabular-nums; }
+.rd-page .rd-check .method-buttons { margin:0; gap:8px; }
+.rd-page .rd-check .method-buttons button { min-height:48px; padding:8px 4px; color:var(--ink); }
+.rd-page .rd-check .method-buttons button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border:2px solid var(--accent); }
+.rd-page .rd-check .pay-promise { justify-content:flex-start; font-size:14px; }
+.rd-page .rd-check .pay-promise a { margin-left:auto; }
+@media(max-width:365px){
+  .rd-page .rd-actions { gap:8px; }
+  .rd-page .rd-actions a:first-child { padding-inline:8px; }
+  .rd-page .rd-check .pay-promise a { margin-left:0; }
+}

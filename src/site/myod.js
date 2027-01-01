@@ -1,3 +1,4 @@
+import { almanacParts } from './almanac.js';
 import { paidShortcuts } from './fortune-menu.js';
 import { editionShelf } from './edition-shelf.js';
 import { bookPromotion } from './book-promotion.js';
@@ -61,8 +62,8 @@ export function myodHome({ today: day, cfg }) {
     <div class="m-front">
       <div class="m-lead">
       <a class="m-hero" data-ga-cta="home_personal" href="${TOOLS.today.path}">
-        <span class="m-photo"><em>GOOD<br>LUCK!</em><strong>${tr('오늘의 운세가<br>도착했어요', 'Today’s<br>fortune!')}</strong><small>${day.y}. ${day.m}. ${day.d}</small></span>
-        <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 오늘 운세 열기','My free birth reading')}</span><b>↗</b></span>
+        <span class="m-photo"><em aria-hidden="true">GOOD<br>LUCK!</em><small>${almanacParts(day).date}</small><strong>${tr('오늘의 운세가<br>도착했어요', 'Today’s<br>fortune!')}</strong></span>
+        <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 오늘 운세 열기','My free birth reading')}</span><b aria-hidden="true">→</b></span>
       </a>
       <a class="m-year-entry" href="/year/${day.y}/" data-ga-cta="home_annual">
         <span>${tr('내게 가장 좋은 달은 언제일까?', 'Which month looks best for me?')}</span>

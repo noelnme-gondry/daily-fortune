@@ -128,14 +128,14 @@ export function productPage(id, ctx, year) {
     <form class="pform card" id="purchase-form" novalidate inert${ctx.cfg.questions ? ' hidden' : ''}>
       ${ctx.cfg.questions ? orderHeader(p) : ''}
       <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
-      ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 화면에서 원하는 강화판을 한 권당 ${EDITION_EXTRA}원에 추가할 수 있어요.</p>` : ''}
+      ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 단계에서 강화판을 선택할 수 있어요. 한 권에 ${EDITION_EXTRA}원이 추가돼요.</p>` : ''}
       ${question ? '<p class="hint score-privacy">두 기간의 점수를 이 브라우저에서 무료로 비교해요.</p>' : ''}
       <button class="btn" type="submit" data-purchase-submit>${question ? '내 풀이 미리보기 · 무료' : p.price + '원 · 주문 내용 확인'}</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
       ${ctx.cfg.questions ? orderHeader(p, true) : ''}
       <h2 id="purchase-title">${p.name}</h2>
-      ${bundle ? '<p class="book-delivery">결제 후 바로 읽고, 이 브라우저의 구매 보관함에서 PDF를 다시 받을 수 있어요.</p>' : ''}
+      ${bundle ? '<p class="book-delivery">결제 후 바로 읽을 수 있어요. PDF는 이 브라우저의 구매 보관함에서 다시 받으세요.</p>' : ''}
       <dl class="purchase-details" data-purchase-details></dl>
       ${id === 'compatibility' ? `<div class="review-edit">
         <p class="pair-match" id="pair-match" data-pair-match role="status" hidden>
@@ -147,9 +147,9 @@ export function productPage(id, ctx, year) {
       ${bundle && ctx.cfg.questions ? editionOptions() : ''}
       ${ctx.cfg.questions ? receipt(p) : ''}
       <div class="field purchase-method"><label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select></div>
-      <p class="hint">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다.${bundle ? '' : ' 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다.'} ${privacyLink}</p>
+      <p class="hint" id="purchase-consent">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다.${bundle ? '' : ' 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다.'} ${privacyLink}</p>
       <p class="pay-promise"><span>결제 후 바로 열람</span><span>정기결제 아님</span>${termsLink}</p>
-      <div class="form-actions"><button class="btn" type="button" data-purchase-pay disabled>동의하고 ${p.price}원 결제하기</button></div>
+      <div class="form-actions"><button class="btn" type="button" data-purchase-pay aria-describedby="purchase-consent" disabled>동의하고 ${p.price}원 결제하기</button></div>
       <details data-preview-options${question ? ' hidden' : ''}><summary>무료로 한 줄 미리보기</summary>
         <p class="hint">미리보기에도 출생 정보의 서버 처리가 필요합니다.</p>
         <button class="sbtn" type="button" data-preview-request>정보 처리에 동의하고 미리보기</button>

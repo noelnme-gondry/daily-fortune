@@ -2364,6 +2364,32 @@ test.describe('운세책 목차에서 주문서로', () => {
     return { errors, sandbox };
   }
 
+  test('무료 전문에서 주문서로 이동하고 선택한 분야와 달로 돌아온다', async ({page,baseURL})=>{
+    const entry='/shop/bundle/#sample-annual-money';
+    const {errors,sandbox}=await book(page,baseURL,entry,false);
+    const host=page.locator('#book-contents .edition-preview');
+    await expect(host.locator('.sample-caption')).toContainText('무료 운세책 미리보기');
+    const month=host.locator('[data-month][aria-pressed=true]');
+    const selected=await month.getAttribute('data-month');
+    const order=host.locator('[data-sample-order]');
+    await expect(order).toContainText('990원');
+    await order.press('Enter');
+    await expect(page.locator('#report-start')).toBeFocused();
+    await page.locator('[data-purchase-submit]').press('Enter');
+    const review=page.locator('[data-purchase-review]');
+    await expect(review.locator('[data-order-price]')).toHaveText('990원');
+    await expect(review.locator('[data-purchase-pay]')).toHaveAccessibleDescription(/출생 정보를 서버에서 처리/);
+    await page.goBack();
+    await expect(page.locator('#report-start')).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(entry);
+    await expect(order).toBeFocused();
+    await expect(host.locator('.sample-caption')).toContainText('금전운');
+    await expect(month).toHaveAttribute('data-month',selected);
+    expect(sandbox.unexpected).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   for (const width of [320,1440]) for (const questions of [false,true]) for (const lunar of [false,true]) {
     test(`견본 직접 진입과 주문 확인 이력 · ${questions?'질문형':'기본형'} ${lunar?'음력 12월':'금전운 8월'} ${width}`, async ({page,baseURL})=>{
       test.setTimeout(60000);

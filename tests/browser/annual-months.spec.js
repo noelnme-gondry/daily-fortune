@@ -58,6 +58,15 @@ for (const prefix of ['', '/en']) {
       }
       const rule = page.locator('#result [data-period-basis]');
       const annualText = await rule.allTextContents();
+      await expect(page.locator('.personal-edition [data-period-basis]')).toHaveCount(1);
+      if (!prefix) {
+        const tip = page.locator('#reading-summary .annual-takeaway');
+        await expect(tip).toBeVisible();
+        const lastLine = await tip.evaluate(el => el.lastChild.textContent);
+        const best = await page.locator('#result .cats .cat').evaluateAll(areas => areas.reduce((a,b) =>
+          Number(a.querySelector('.num').textContent) >= Number(b.querySelector('.num').textContent) ? a : b).querySelector('p').textContent);
+        expect(best.endsWith(lastLine)).toBe(true);
+      }
       await panel.locator('[data-month="4"]').press('Enter');
       await panel.locator('summary').press('Enter');
       const april = await panel.locator('[aria-live]').innerText();
