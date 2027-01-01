@@ -164,7 +164,7 @@ function toolPage(key, ctx, opts = {}) {
   const extraAfter = opts.after || '';
   const faq = ctx.cfg.paidReadings ? [...t.faq, FREE_FAQ] : t.faq;
   const intro = {
-    today: tr('내 사주와 오늘의 일진으로 총운과 일곱 분야의 점수를 봐요.', 'See how today’s day pillar affects your overall reading and seven scores.'),
+    today: tr('내 사주와 오늘의 일진으로 총운과 일곱 분야의 점수를 봐요.', 'Explore today through your birth chart.'),
     tomorrow: tr('내 사주로 내일의 총운을 보고, 띠별로 오늘과 내일의 점수를 비교해요.', 'Read tomorrow’s outlook for your chart or compare zodiac scores for both days.'),
     week: tr('월요일부터 일요일까지, 일과 연애 등 분야별로 점수가 높은 요일을 찾아요.', 'Compare Monday through Sunday to find your highest-scoring day for work, love and more.'),
     month: tr('내 사주로 이달의 총운을 보고, 날짜별 점수를 달력에서 비교해요.', 'See your monthly saju reading and compare daily scores on the calendar.'),
