@@ -1,3 +1,4 @@
+import { editorialIndex } from '../editorial-index.js';
 import { bundleYear } from '../../domain/book-edition.js';
 import { fortuneProduct } from '../../domain/fortune-products.js';
 import { tojeongAccess } from '../../content/tojeong-access.js';
@@ -7,7 +8,7 @@ import { groupedLinks } from '../purpose-navigation.js';
 import { myodHome } from '../myod.js';
 import { productCards } from './shop.js';
 import { elementName, animalName } from '../../i18n/terms.js';
-import { isEnglish, tr } from '../../i18n/runtime.js';
+import { tr } from '../../i18n/runtime.js';
 import { siteText, siteValue } from '../copy.js';
 // 계산기(도구) 페이지와 홈. 폼과 설명·FAQ는 서버에서 그리고, 결과는 브라우저에서 계산한다.
 import { HOME, HOME_ACCESS, TOOLS, SITE, FREE_ACCESS, FREE_FAQ, yearTool } from '../../content/pages.js';
@@ -22,16 +23,13 @@ import { adSlot } from '../layout.js';
 import { birthTimeHint, displayNameField, personFields } from '../birth-form.js';
 import { dayExample, periodExample, manseExample, yearExample, lifetimeExample, compatibilityExample, homeReadingPreview } from '../public-examples.js';
 import { playExample, homeStoryPreview } from '../play-examples.js';
-import { yearGuide } from '../year-guide.js';
+import { bookYearOpen, yearGuide } from '../year-guide.js';
 import { nextTools } from '../tool-navigation.js';
 import { dayBox, weekBox, monthBox, monthCalendarLink } from '../period-boxes.js';
 import { PERIOD_SCORE_LIMITS } from '../../engine/fortune.js';
 import { guideLinks } from './guides.js';
 import { zodiacScoreComparison } from '../zodiac-comparison.js';
 import { dailyEvidence, newYearEvidence } from '../forecast-evidence.js';
-
-// 이 해의 책을 지금 파는가. 1~6월에는 올해 개인 운세도 책과 같은 풀이를 쓰므로 일부만 연다.
-const bookYearOpen = (y, ctx) => !isEnglish() && !!ctx.cfg.paidReadings && y === bundleYear(ctx.today);
 
 const BAND = (s) => (s >= 75 ? ['high', siteText('대길')] : s >= 60 ? ['good', siteText('길')] : s >= 45 ? ['mid', siteText('평')] : ['low', siteText('주의')]);
 export const bandChip = (s) => { const [k, n] = BAND(s); return `<span class="band band-${k}">${siteValue(n)}</span>`; };
@@ -94,8 +92,8 @@ const HOW = {
   },
   tomorrow: [siteText('내일 날짜의 일진으로 오늘의 운세와 같은 규칙을 적용합니다.'), siteText('십신·합충형·12운성·신살·용신 여부를 분야별 가중치로 더합니다.'), siteText('일진 50% · 전날 일진 20% · 월운 20% · 세운 10% 비중으로 점수를 냅니다.')],
   week: [siteText('월요일부터 일요일까지 날마다 일진 점수를 계산합니다.'), siteText('일곱 날의 요인을 평균해 주간 분야별 점수를 냅니다.'), siteText('분야마다 점수가 가장 높은 요일을 골라 보여 줍니다.')],
-  month: [siteText('그 달 15일의 절기 월주를 대표 월운으로 씁니다.'), siteText('월운 65% · 세운 35%로 합칩니다. 연간 화면의 같은 달과 점수가 같습니다.'), siteText('날짜별 종합 점수로 좋은 날 4개와 조심할 날 3개를 고릅니다.')],
-  year: [siteText('그 해의 년주(세운)를 원국에 대입합니다.'), siteText('그 해에 지나고 있는 10년 대운을 32% 비중으로 더합니다.'), siteText('각 달 15일의 절기 월주 65% · 년주 35%로 월별 점수를 냅니다.')],
+  get month() { return [siteText('그 달 15일의 절기 월주를 대표 월운으로 씁니다.'), siteText('월운 65% · 세운 35%로 합칩니다. 연간 화면의 같은 달과 점수가 같습니다.'), tr('오늘부터 월말까지 7일 이상 남으면 그 기간의 일별 종합 점수를 비교합니다. 7일 미만이면 한 달 전체를 비교하고 남은 날은 따로 보여 줍니다.', 'We compare the daily scores for the entire month. When fewer than seven days remain, we also show those days separately.')]; },
+  get year() { return [siteText('그 해의 년주(세운)를 원국에 대입합니다.'), tr('해당 연도에 대운이 있으면 세운 68%, 대운 32%를 반영합니다. 첫 대운 전에는 세운만 씁니다.', 'The annual cycle contributes 68% and the ten-year cycle 32%. Before the first ten-year cycle, only the annual cycle counts.'), siteText('각 달 15일의 절기 월주 65% · 년주 35%로 월별 점수를 냅니다.')]; },
   lifetime: [siteText('일간의 성질과 오행 분포로 타고난 기질을 읽습니다.'), siteText('월지·일지 가중치와 지장간으로 신강·신약과 용신을 정합니다.'), siteText('대운을 10년 단위로 점수화해 첫 대운부터 최소 아홉 구간의 흐름을 보여 줍니다.'), siteText('앞으로 15년의 세운에서 결혼·자녀·재물·이사 신호를 찾습니다.')],
   compatibility: [siteText('일간끼리의 천간합·상생·상극을 봅니다.'), siteText('배우자궁인 일지, 띠(년지), 월지의 합·충·원진을 비교합니다.'), siteText('서로에게 필요한 용신 오행을 상대 사주가 얼마나 채워 주는지 계산합니다.'), siteText('앞으로 10년 세운에서 두 사람의 결혼·자녀·재물 신호를 합쳐 시기를 고릅니다.')],
   get story() { return [tr('0~89세를 10년씩 아홉 장으로 읽습니다. 30세 전은 년주와 월주, 30~59세는 일주, 60세부터는 시주가 바탕입니다. 출생 시각을 모르면 마지막 세 장은 일주를 기준으로 읽습니다.', 'The nine chapters cover ages 0–89. They use the year and month pillars before 30, the day pillar from 30 to 59, and the hour pillar from 60. If the birth time is unknown, the last three chapters use the day pillar.'), siteText('각 시기를 지나는 대운을 겹치는 햇수만큼 반영해 시기 점수(대운 70%·원국 30%)를 냅니다.'), siteText('시기에 가장 강한 십신이 캐릭터 직업, 점수가 수식어, 그 기둥의 신살이 스킬이 됩니다.'), siteText('게임 능력치는 분야 점수의 차이를 확대하고 직업 보정을 더합니다. 운세 점수와 실제 능력은 구분합니다.')]; },
@@ -135,7 +133,11 @@ function related(items) {
 }
 function relatedFor(path, ctx) {
   const mode = path.startsWith('/year/') ? 'year' : Object.keys(TOOLS).find(key => TOOLS[key].path === path);
-  const items = nextTools(mode, ctx.today).map(tool => tool.key === 'lifetime' ? lifetimeTool(ctx) : tool);
+  const items = nextTools(mode, ctx.today).map(tool => {
+    if (tool.key === 'lifetime') return lifetimeTool(ctx);
+    if (tool.key === `year${ctx.today.y}` && bookYearOpen(ctx.today.y, ctx)) return yearTool(ctx.today.y, '', true);
+    return tool;
+  });
   const pair = items.find(tool => tool.key === 'compatibility');
   if (!pair || !ctx.cfg.paidReadings) return related(items);
   const { price } = fortuneProduct('compatibility');
@@ -152,28 +154,32 @@ function webApp(tool, ctx) {
   return { '@type': 'WebApplication', name: `${SITE.name} ${tool.h1}`, url: `${ctx.site}${tool.path}`, description: tool.desc, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', inLanguage: siteText('ko-KR'), isAccessibleForFree: true, offers: { '@type': 'Offer', price: FREE_ACCESS.price, priceCurrency: FREE_ACCESS.currency }, publisher: { '@id': `${ctx.site}/#org` } };
 }
 function toolPage(key, ctx, opts = {}) {
-  const t = opts.tool || TOOLS[key];
   const mode = opts.mode || key;
+  const period = readingPeriod(mode, ctx.today, opts.year);
+  const tool = opts.tool || TOOLS[key];
+  const t = ['today', 'tomorrow', 'week', 'month'].includes(mode)
+    ? { ...tool, desc: `${period} · ${tool.desc}` }
+    : tool;
   const top = opts.top || '';
   const extraAfter = opts.after || '';
-  const faq = [...t.faq, FREE_FAQ];
+  const faq = ctx.cfg.paidReadings ? [...t.faq, FREE_FAQ] : t.faq;
   const intro = {
-    today: tr('내 생년월일로 오늘의 흐름을 읽어보세요.', 'Explore today through your birth chart.'),
-    tomorrow: tr('생년월일로 내일의 개인 운세를 보고, 생년월일 없이 띠별 오늘·내일 점수를 비교할 수 있습니다.', 'Use your birth date for a personal reading, or compare today’s and tomorrow’s zodiac scores without entering it.'),
-    week: tr('월요일부터 일요일까지, 한 주의 흐름을 읽어요.', 'Explore your week, Monday through Sunday.'),
-    month: tr('한 달의 흐름과 날짜별 기운을 함께 살펴봐요.', 'See the month’s rhythm and daily scores.'),
-    year: tr(`${opts.year}년의 큰 흐름과 열두 달의 변화를 읽어요.`, `Explore ${opts.year} and its twelve monthly readings.`),
+    today: tr('내 사주와 오늘의 일진으로 총운과 일곱 분야의 점수를 봐요.', 'See how today’s day pillar affects your overall reading and seven scores.'),
+    tomorrow: tr('내 사주로 내일의 총운을 보고, 띠별로 오늘과 내일의 점수를 비교해요.', 'Read tomorrow’s outlook for your chart or compare zodiac scores for both days.'),
+    week: tr('월요일부터 일요일까지, 일과 연애 등 분야별로 점수가 높은 요일을 찾아요.', 'Compare Monday through Sunday to find your highest-scoring day for work, love and more.'),
+    month: tr('내 사주로 이달의 총운을 보고, 날짜별 점수를 달력에서 비교해요.', 'See your monthly saju reading and compare daily scores on the calendar.'),
+    year: tr(`내 사주로 ${opts.year}년 총운과 열두 달의 점수를 비교해요.`, `Use your birth chart to compare your ${opts.year} outlook with all twelve monthly scores.`),
     lifetime: t.intro,
-    compatibility: tr('두 사람의 닮은 점과 다른 점을 읽어보세요.', 'Discover your similarities and differences.'),
-    story: tr('내 사주를 아홉 장면의 캐릭터로 만나보세요.', 'Meet the nine characters of your life story.'),
-    rank: tr('가능한 사주 조합 속 내 위치와 그 이유를 알아봐요.', 'Find your place among chart combinations, and why.'),
-    manseryeok: tr('태어난 날의 여덟 글자와 오행 구성을 확인해요.', 'Explore your birth pillars and Five Elements.'),
+    compatibility: tr('두 사람의 사주로 성격, 애정, 소통, 경제, 가정의 궁합을 봐요.', 'Compare two charts across personality, affection, communication, money and family.'),
+    story: tr('내 사주를 바탕으로 0세부터 89세까지 10년마다 캐릭터가 바뀌어요.', 'Meet a character inspired by your chart for each decade from birth to age 89.'),
+    rank: tr('생시를 알면 사주 518,400가지, 모르면 43,200가지와 비교해요.', 'Compare your chart with 518,400 combinations, or 43,200 without a birth time.'),
+    manseryeok: tr('양력이나 음력 생일로 사주와 오행을 봐요. 생시를 모르면 시주는 제외해요.', 'Enter a solar or lunar birth date. If the time is unknown, we omit the hour pillar.'),
   }[mode] || t.lead.split(/(?<=[.!?])\s+/)[0];
   return {
     path: t.path, title: t.title, description: t.desc, crumbs: opts.crumbs || [[t.nav, t.path]], section: t.path,
     tool: true, share: false, ld: [webApp(t, ctx), faqLd(faq)],
     supplement: `${opts.example || ''}${opts.guide || ''}${guideLinks()}${adSlot(ctx, 'inline')}`,
-    body: `<div class="calculator-intro">${mode === 'lifetime' && ctx.cfg.paidReadings ? lifetimeHeader(t.h1) : hero(t.h1, intro, null, readingPeriod(mode, ctx.today, opts.year))}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode, t.how)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
+    body: `<div class="calculator-intro">${mode === 'lifetime' && ctx.cfg.paidReadings ? lifetimeHeader(t.h1) : hero(t.h1, intro, null, period)}${opts.beforeForm || ''}</div>${toolBlock(mode, ctx, opts)}${top}${opts.example ? `<p class="note"><a href="#public-example">${tr('결과 예시와 읽는 법', 'See a worked example and reading guide')}</a></p>` : ''}<div class="info-panels">${disclosure('tool-method', siteText('계산 방법과 점수 기준'), `<p>${esc(t.lead)}</p>${howBlock(mode, t.how)}`)}${extraAfter ? disclosure('tool-more', siteText('관련 운세와 더 알아보기'), extraAfter) : ''}${disclosure('tool-faq', siteText('자주 묻는 질문'), faqBlock(faq, null), 'help')}${disclosure('tool-related', siteText('다른 운세 둘러보기'), relatedFor(t.path, ctx))}</div>`,
   };
 }
 
@@ -281,9 +287,12 @@ export function yearHub(ctx) {
       `${pillarLabel(yearPillar(y))}${siteText("년 · ")}${animalName(yearPillar(y).b)}${siteText("띠 해")}`]),
   ];
   return {
-    path: '/year/', title: tr('[무료] 신년운세 — 올해 사주 총운과 월별 운세', 'Free annual fortune — this year’s overview and monthly readings'), description: `${siteText('회원가입 없이 무료로 보는 ')}${ys.join(siteText('년·'))}${siteText("년 신년운세. 내 사주와 세운·대운으로 계산한 연간 총운과 분야별 점수, 1~12월 월별 운세를 연도별로 확인하세요. 토정비결과의 차이도 안내합니다.")}`,
+    ...editorialIndex(ctx, siteText('무료 신년운세'), cards.map(([year, title]) => [`/year/${year}/`, title])),
+    path: '/year/', title: tr('무료 신년운세 — 올해 사주 총운과 내년 띠별 운세', 'Free annual saju reading and next year’s zodiac comparison'),
+    description: tr(`생년월일로 ${ctx.today.y}년 사주 총운과 1~12월 점수를 무료로 확인하세요. ${next}년은 생일 입력 없이 올해와 내년의 12띠 점수를 비교할 수 있습니다.`,
+      `See your free ${ctx.today.y} saju outlook and twelve monthly scores by birth date. Compare ${ctx.today.y} and ${next} scores for all twelve signs without entering a birthday.`),
     crumbs: [[siteText('신년운세'), '/year/']], section: '/year/',
-    body: `${hero(siteText('무료 신년운세'), siteText('신년운세는 그 해의 간지(세운)가 내 사주 원국과 맺는 관계로 한 해의 흐름을 봅니다. 연도를 골라 총운과 1~12월 월별 운세를 확인하세요.'), FREE_ACCESS.summary)}
+    body: `${hero(siteText('무료 신년운세'), tr('올해는 내 사주로 총운과 월별 점수를 봐요. 내년은 생일을 입력하지 않고 띠별로 비교해요.', 'Use your birth chart for this year’s reading. For next year, compare signs without a birth date.'), FREE_ACCESS.summary)}
       <div class="cards">${cards.map(([y, title, detail]) => `<a class="card link-card" href="/year/${y}/"><img class="myod-only" src="/myod/zodiac/${ANIMAL_SLUG[yearPillar(y).b]}.webp" width="60" height="60" alt=""><b>${title}</b><span>${detail}</span></a>`).join('')}</div>
       <p class="note"><a href="/tojeong/">${tojeong.label}</a> · ${tojeong.scope}
         <a href="/about/#tojeong">${tr('신년운세와 토정비결의 차이', 'How these two readings differ')}</a></p>`,
@@ -317,7 +326,9 @@ export function home(ctx) {
   const topScore = Math.max(...ttiScores.map(r => r.score));
   const exploreTti = `<section class="home-explore-block" aria-labelledby="explore-tti-title"><div class="explore-head"><h2 id="explore-tti-title"><span>01</span>${tr('오늘의 띠별 운세', 'Today by zodiac sign')}</h2><a href="/tti/today/" data-ga-cta="home_zodiac_entry">${tr('입력 없이 보기', 'No birth date needed')} →</a></div><div class="explore-tti">${ttiScores.map(r => `<a href="/tti/today/${ANIMAL_SLUG[r.t]}/"${r.score === topScore ? ' class="is-top"' : ''}><i lang="zh-Hant">${r.h}</i><span>${tr(`${animalName(r.t)}띠`, animalName(r.t))}</span><b>${r.score}</b></a>`).join('')}</div></section>`;
   const exploreTools = `<section class="home-explore-block" aria-labelledby="explore-tools-title"><div class="explore-head"><h2 id="explore-tools-title"><span>02</span>${tr('무료로 더 보기', 'More free readings')}</h2><a href="#site-menu" data-dialog="site-menu">${tr('전체 메뉴', 'All menus')} →</a></div><ul class="explore-tools">${[
-    [TOOLS.compatibility.path, tr('궁합', 'Compatibility'), tr('두 사람 생년월일', 'Two birth dates')],
+    ctx.cfg.paidReadings
+      ? ['/tti/compatibility/', tr('띠 궁합', 'Zodiac match'), tr('두 사람의 띠', 'Two birth signs')]
+      : [TOOLS.compatibility.path, tr('궁합', 'Compatibility'), tr('두 사람 생년월일', 'Two birth dates')],
     ['/tojeong/', tr('토정비결', 'Tojeong'), ctx.cfg.paidReadings ? tr('총운·음력 1월 무료', 'Free annual outlook and lunar month 1') : tr('열두 달 풀이', 'Twelve lunar months')],
     [TOOLS.lifetime.path, tr('평생 사주', 'Lifetime'), ctx.cfg.paidReadings ? tr('지금 대운 맛보기', 'Current-cycle preview') : tr('대운 흐름', 'Ten-year cycles')],
     [TOOLS.manseryeok.path, tr('만세력', 'Manseryeok'), tr('내 사주 여덟 글자', 'Your eight characters')],

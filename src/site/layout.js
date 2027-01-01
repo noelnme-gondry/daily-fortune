@@ -60,6 +60,11 @@ function crumbsHtml(crumbs) {
   return `<nav class="crumbs" aria-label="${tr('이동 경로', 'Breadcrumbs')}"><ol>${all.map(([n, p], i) => (i === all.length - 1 ? `<li aria-current="page">${esc(n)}</li>` : `<li><a href="${attr(p)}">${esc(n)}</a></li>`)).join('')}</ol></nav>`;
 }
 
+function socialImage(page, ctx) {
+  const image = page.ogImage || '/og-default.png';
+  return `${ctx.site}${ctx.lang === 'en' ? image.replace(/\.png$/, '-en.png') : image}?v=sun`;
+}
+
 export function graph(page, ctx) {
   const url = abs(ctx, page.canonicalPath || page.path);
   const root = `${ctx.site}/`;
@@ -74,15 +79,19 @@ export function graph(page, ctx) {
   const webpage = {
     '@type': page.pageType || 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: tr('ko-KR', 'en'),
     isPartOf: { '@type': 'WebSite', '@id': websiteId, name: siteNames.name, url: root },
-    dateModified: page.modified || ctx.buildDate, isAccessibleForFree: true,
+    dateModified: page.modified || ctx.buildDate, isAccessibleForFree: page.isAccessibleForFree ?? true,
+    publisher: { '@id': orgId },
+    primaryImageOfPage: { '@type': 'ImageObject', url: socialImage(page, ctx), width: 1200, height: 630 },
   };
   if (page.crumbs && page.crumbs.length) {
     const all = [[tr('홈', 'Home'), '/'], ...page.crumbs];
     webpage.breadcrumb = { '@id': `${url}#breadcrumb` };
-    nodes.push({ '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement: all.map(([n, p], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: abs(ctx, p) })) });
+    nodes.push({ '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement: all.map(([n, p], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: i === all.length - 1 ? url : abs(ctx, p) })) });
   }
   nodes.push(webpage);
   const localize = (value, key) => {
+    // 상품의 결제 URL은 영어 안내에서도 한국어 구매 화면을 가리킨다.
+    if (value?.['@type'] === 'Offer') return value;
     if (Array.isArray(value)) return value.map((item) => localize(item));
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, localize(item, key)]));
     if (ctx.lang === 'en' && key === 'inLanguage') return 'en';
@@ -90,7 +99,27 @@ export function graph(page, ctx) {
     if (typeof value === 'string' && value.startsWith(`${ctx.site}/`)) return `${ctx.site}${localizedHref(value.slice(ctx.site.length), ctx)}`;
     return value;
   };
-  for (const n of page.ld || []) if (n) nodes.push(ctx.lang === 'en' ? localize(n) : n);
+  if (page.mainEntity) webpage.mainEntity = localize(page.mainEntity);
+  for (const n of page.ld || []) {
+    if (!n) continue;
+    const node = ctx.lang === 'en' ? localize(n) : { ...n };
+    const type = node['@type'];
+    if (['Article', 'Dataset', 'WebApplication', 'DefinedTermSet', 'HowTo', 'ItemList'].includes(type)) {
+      node['@id'] ||= `${url}#${type.toLowerCase()}`;
+      node.mainEntityOfPage = { '@id': webpage['@id'] };
+      webpage.mainEntity ||= { '@id': node['@id'] };
+      if (type === 'Article') {
+        node.url = url;
+        node.image = socialImage(page, ctx);
+      }
+    }
+    if (type === 'FAQPage') {
+      node['@id'] = `${url}#faq`;
+      node.isPartOf = { '@id': webpage['@id'] };
+      node.inLanguage = webpage.inLanguage;
+    }
+    nodes.push(node);
+  }
   return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
@@ -130,13 +159,14 @@ export function layout(page, ctx) {
   const ogUrl = page.ogPath ? abs(ctx, page.ogPath) : url;
   // 한국어 검색 결과는 사이트 이름을 제목 위에 따로 보여 주므로 제목 끝에 브랜드를 반복하지 않는다.
   const title = page.path === '/' || ctx.lang !== 'en' ? page.title : `${page.title} | ${BRAND.name}`;
-  const image = page.ogImage || '/og-default.png';
-  const img = `${ctx.site}${ctx.lang === 'en' ? image.replace(/\.png$/, '-en.png') : image}?v=sun`;
+  const img = socialImage(page, ctx);
+  const imageAlt = attr(`${BRAND.name} · ${page.ogTitle || page.title}`);
   const cfg = ctx.cfg;
   const ads = cfg.adsense && allowsAds(page);
   const groups = navigationGroups(ctx.today, ctx.cfg.paidReadings, ctx.cfg.questions);
   const foot = [...groups.map(g => [g.name, g.links.map(l => [l.path, l.name])]), footerGroups(ctx).at(-1)].map(([h, links]) => `<div><h2>${esc(label(h))}</h2><ul>${links.map(([p, n]) => `<li><a href="${p}">${esc(label(n))}</a></li>`).join('')}</ul></div>`).join('');
-  const ld = JSON.stringify(graph(page, ctx)).replace(/</g, '\\u003c');
+  // 공유 결과에는 사용자 입력이 들어갈 수 있다. 공개 계산기의 검색 데이터로 발행하지 않는다.
+  const ld = page.path === '/share/' || page.path === '/404/' ? '' : JSON.stringify(graph(page, ctx)).replace(/</g, '\\u003c');
   return localizedLinks(`<!doctype html>
 <html lang="${ctx.lang || 'ko'}">
 <head>
@@ -148,7 +178,8 @@ export function layout(page, ctx) {
 <title>${esc(title)}</title>
 <meta name="description" content="${attr(page.description)}">
 <link rel="canonical" href="${attr(url)}">
-${page.noindex ? '' : `<link rel="alternate" hreflang="ko" href="${attr(`${ctx.site}${languagePath(page.canonicalPath || page.path, 'ko')}`)}">
+${page.noindex ? '' : `<link rel="alternate" type="application/rss+xml" title="${tr('사주 백과와 이용 가이드', 'Saju encyclopedia and guides')}" href="${abs(ctx, '/rss.xml')}">
+<link rel="alternate" hreflang="ko" href="${attr(`${ctx.site}${languagePath(page.canonicalPath || page.path, 'ko')}`)}">
 <link rel="alternate" hreflang="en" href="${attr(`${ctx.site}${languagePath(page.canonicalPath || page.path, 'en')}`)}">
 <link rel="alternate" hreflang="x-default" href="${attr(`${ctx.site}${languagePath(page.canonicalPath || page.path, 'ko')}`)}">`}
 <meta name="robots" content="${page.noindex ? 'noindex,follow' : 'index,follow,max-snippet:-1,max-image-preview:large'}">
@@ -159,12 +190,15 @@ ${page.noindex ? '' : `<link rel="alternate" hreflang="ko" href="${attr(`${ctx.s
 <meta property="og:description" content="${attr(page.description)}">
 <meta property="og:url" content="${attr(ogUrl)}">
 <meta property="og:image" content="${img}">
+<meta property="og:image:alt" content="${imageAlt}">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${attr(page.ogTitle || page.title)}">
 <meta name="twitter:description" content="${attr(page.description)}">
 <meta name="twitter:image" content="${img}">
+<meta name="twitter:image:alt" content="${imageAlt}">
 ${page.ogType === 'article' ? `<meta property="article:modified_time" content="${page.modified || ctx.buildDate}">\n` : ''}${cfg.naverVerify ? `<meta name="naver-site-verification" content="${attr(cfg.naverVerify)}">\n` : ''}${cfg.googleVerify ? `<meta name="google-site-verification" content="${attr(cfg.googleVerify)}">\n` : ''}<meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="/favicon.ico?v=myod1" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon-48.png?v=myod1" type="image/png" sizes="48x48">
@@ -176,7 +210,7 @@ ${page.ogType === 'article' ? `<meta property="article:modified_time" content="$
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="${ctx.assets.css}">
-${page.tool && ctx.assets.tool ? `<link rel="modulepreload" href="${ctx.assets.tool}">\n` : ''}<script type="application/ld+json">${ld}</script>
+${page.tool && ctx.assets.tool ? `<link rel="modulepreload" href="${ctx.assets.tool}">\n` : ''}${ld ? `<script type="application/ld+json">${ld}</script>` : ''}
 ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-account" content="${attr(cfg.adsense.client)}">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${attr(cfg.adsense.client)}" crossorigin="anonymous"></script>\n` : ''}</head>
 <body${page.tool ? ' class="has-tool"' : ''} data-page="${attr(languagePath(page.path, ctx.lang))}"${cfg.paidReadings ? ' data-paid-readings' : ''}${cfg.paidReadings && cfg.monthlyAreas?.length ? ` data-monthly-areas="${attr(cfg.monthlyAreas.join(','))}"` : ''}${cfg.questions ? ' data-questions' : ''}>

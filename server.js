@@ -1,3 +1,4 @@
+import { searchFiles, serveSearchFile } from './src/site/search-files.js';
 // 운영 서버(Railway): 빌드에서 복원한 과거 해시 자산도 dist/assets에서 원래 바이트로 제공한다.
 // 페이지 HTML은 현재 manifest로 한국 날짜 기준으로 즉석 렌더링해 하루 동안 캐시한다.
 // 오늘·내일·띠별 오늘의 운세처럼 날짜가 바뀌는 페이지도 재배포 없이 매일 갱신된다.
@@ -47,20 +48,9 @@ app.use((req, res, next) => {
 });
 app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
 
-const TEXT = {
-  '/sitemap.xml': ['sitemap', 'application/xml'],
-  '/robots.txt': ['robots', 'text/plain'],
-  '/rss.xml': ['rss', 'application/rss+xml'],
-  '/llms.txt': ['llms', 'text/plain'],
-  '/llms-full.txt': ['llmsFull', 'text/plain'],
-  '/ads.txt': ['adsTxt', 'text/plain'],
-};
-app.get(Object.keys(TEXT), (req, res) => {
-  const [fn, type] = TEXT[req.path];
-  const body = current().site[fn]();
-  if (!body) return res.status(404).type('text').send('');
-  res.set('Cache-Control', 'public, max-age=3600');
-  res.type(`${type}; charset=utf-8`).send(body);
+app.get(/.*/, (req, res, next) => {
+  if (!searchFiles.has(req.path)) return next();
+  return serveSearchFile(current().site, req.path, res);
 });
 
 // 공유 카드: 쿼리마다 다르므로 캐시하지 않는다
@@ -75,7 +65,7 @@ app.get(['/share/', '/en/share/'], (req, res) => {
 app.get(/.*/, (req, res, next) => {
   const p = req.path;
   if (/\.[a-z0-9]+$/i.test(p)) return next();
-  if (!p.endsWith('/')) {
+  if (!p.endsWith('/') && (current().site.has(p + '/') || current().site.redirect(p + '/'))) {
     const q = req.originalUrl.slice(req.path.length);
     return res.redirect(301, `${p}/${q}`);
   }
@@ -93,7 +83,17 @@ app.get(/.*/, (req, res, next) => {
 });
 
 // favicon·og 이미지 등 public 파일
-app.use(express.static(dist, { index: false, maxAge: '1d' }));
-app.use((req, res) => res.status(404).type('html').send(current().site.notFound(req.path.startsWith('/en/') ? 'en' : 'ko')));
+const publicFiles = express.static(dist, { index: false, redirect: false, maxAge: '1d' });
+app.use((req, res, next) => {
+  // 빌드 뒤 비활성화된 상품이나 이전 날짜의 HTML도 정적 파일로 노출하지 않는다.
+  let path;
+  try { path = decodeURIComponent(req.path); } catch { return next(); }
+  if (/\.html?\/*$/i.test(path)) return next();
+  publicFiles(req, res, next);
+});
+app.use((req, res) => {
+  const lang = req.path.startsWith('/en/') ? 'en' : 'ko';
+  res.set('X-Robots-Tag', 'noindex').set('Content-Language', lang).status(404).type('html').send(current().site.notFound(lang));
+});
 
 const server = app.listen(PORT, () => console.log(`${BRAND.name} 서버가 ${server.address().port} 포트에서 실행 중입니다 (${SITE})`));

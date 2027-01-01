@@ -455,7 +455,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
   router.disable('x-powered-by');
   const orders = store || (config.databaseUrl ? createPostgresOrderStore(config.databaseUrl) : config.directory ? createOrderStore(config.directory) : null);
   const service = createCommerceService({ config, store: orders, gateway: gateway || createNicepayGateway(config) });
-  router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); res.set('Referrer-Policy', 'no-referrer'); res.set('X-Content-Type-Options', 'nosniff'); next(); });
+  router.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, noarchive, nosnippet'); res.set('Cache-Control', 'no-store'); res.set('Referrer-Policy', 'no-referrer'); res.set('X-Content-Type-Options', 'nosniff'); next(); });
   // 명단 등록만 최대 인원의 출생 정보를 받을 수 있게 따로 허용한다.
   const json = express.json({ limit: '24kb' }), rosterJson = express.json({ limit: '128kb' });
   router.use((req, res, next) => (/^\/orders\/[^/]+\/members$/.test(req.path) ? rosterJson : json)(req, res, next));
