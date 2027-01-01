@@ -28,7 +28,7 @@
 :root[data-design=B] .rd-page #book-contents [data-book-chapter]::before { background:none; padding:0; }
 :root[data-design=B] body .rd-page #book-contents .edition-preview { margin:0; padding:0; background:none; }
 .rd-page #book-contents .book-samples { margin:0 0 16px; }
-.rd-page #book-contents .edition-preview:focus-visible { outline-offset:8px; border-radius:8px; }
+.rd-page #book-contents :is(.book-samples,.edition-preview):focus-visible { outline-offset:8px; border-radius:8px; }
 .rd-page #book-contents .edition-preview > .sample-caption { color:var(--accent); font-weight:800; font-size:15px; }
 #book-contents .edition-preview .sample-pair { gap:0; margin-bottom:16px; }
 #book-contents .edition-preview .sample-pair section { background:none; color:var(--ink); border-radius:0; padding:0 12px 0 0; }
