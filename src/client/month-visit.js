@@ -34,7 +34,7 @@ export function wireAnnualReturn(out) {
     const root = out.querySelector('.personal-edition');
     if (!root) return;
     rememberMonth(event, out, annualLinks, {
-      kind: 'annual', visit: readingVisit(true), expanded: !!root.querySelector('details[open]'),
+      kind: 'annual', visit: readingVisit(true), expanded: !!root.querySelector('[data-month-scores][open]'),
     });
   });
   window.addEventListener('pageshow', event => {

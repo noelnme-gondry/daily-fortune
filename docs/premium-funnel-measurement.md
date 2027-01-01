@@ -28,11 +28,11 @@
 `item_list_id`는 `home_reports`, `shop_catalog`, `reading_footer`다.
 `purchase`는 무작위 주문번호와 분석 전용 접두어를 SHA-256으로 변환한 `tx_` 식별자를 `transaction_id`로 사용한다. 같은 주문은 같은 식별자를 사용하고 이전 버전에서 전송한 로컬 기록도 중복 검사에 포함한다. Web Crypto 사용이 불가능하면 원문 전송 없이 구매 계측을 건너뛴다. 변경 전후의 GA 거래 ID는 직접 연결할 수 없다. 테스트 주문, 단순 클릭, 대기 주문은 매출로 보내지 않는다.
 
-## 둘 다 챙기기 좋은 달은?
+## 월별 점수에서 두 분야 비교
 
-한국어 개인 풀이에서 `tool`이 `today`인 경우와 `year`인 경우를 나눠 본다. 추천 조합 버튼 영역이 활성 탭에서 절반 이상 보이면 `month_pair_view`, 사용자가 조합을 선택해 처음 결과를 열면 `month_pair_reveal`을 기록한다. 둘 다 같은 문서에서 프로필이나 조합을 바꿔도 한 번만 센다. 선택한 두 분야와 추천 월, 점수, 출생 정보는 이벤트에 담지 않는다.
+한국어 개인 풀이에서 `tool`이 `today`인 경우와 `year`인 경우를 나눠 본다. 그래프 아래 두 분야 비교 제목이 활성 탭에서 절반 이상 보이면 `month_pair_view`, 사용자가 비교를 펼쳐 처음 결과를 확인하면 `month_pair_reveal`을 기록한다. 둘 다 같은 문서에서 프로필이나 조합을 바꿔도 한 번만 센다. 선택한 두 분야와 추천 월, 점수, 출생 정보는 이벤트에 담지 않는다.
 
-무료 견본은 `month_pair`, 주문서는 `month_pair_order` 위치로 구분한다. 예를 들어 오늘 결과의 주문 링크는 `content_group=/today/|month_pair_order|book`이다. 링크별 노출과 클릭은 `premium_route_view`, `premium_route_click`으로, 실제 상품 화면 도착은 `premium_arrival`로 확인한다. 이미 보관함에 책이 있거나 만 20세 미만이면 이 카드에 주문 링크가 없으므로 주문 링크 노출을 기준으로 클릭률을 계산한다. 구매 완료는 별도로 `purchase`에서 확인한다.
+무료 견본은 `month_pair`, 주문서는 `month_pair_order` 위치로 구분한다. 예를 들어 오늘 결과의 주문 링크는 `content_group=/today/|month_pair_order|book`이다. 링크별 노출과 클릭은 `premium_route_view`, `premium_route_click`으로, 실제 상품 화면 도착은 `premium_arrival`로 확인한다. 이미 보관함에 책이 있거나 만 20세 미만이면 두 분야 비교 결과에 주문 링크가 없으므로 주문 링크 노출을 기준으로 클릭률을 계산한다. 구매 완료는 별도로 `purchase`에서 확인한다.
 
 ## 운세책 팝업 (2026-12-26)
 

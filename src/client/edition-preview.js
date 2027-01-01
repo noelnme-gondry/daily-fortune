@@ -49,11 +49,8 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
   const onSale = document.body.hasAttribute('data-paid-readings') && !isEnglish() &&
     tier !== 'full' && year === bundleYear(todayKST());
   const lock = onSale && solarMonthLocks(months, year);
-  if (onSale && marker && tier === 'locked') {
-    const pair = monthPair(months, year, chart.birth);
-    if (pair) marker.before(pair);
-    annualSample(marker, months, peak, year);
-  }
+  const compare = onSale && marker && tier === 'locked';
+  if (compare) annualSample(marker, months, peak, year);
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const body = text => esc(locked ? lockedLine(text) : text);
@@ -64,7 +61,7 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
       <p>${body(featured.text)}</p>
       ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${body(low.text)}</p>`}
       ${locked ? lock(n, area, Boolean(labelPreview)) : ''}
-      <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
+      <details data-month-scores><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
     if (area) {
@@ -86,7 +83,9 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
       if (details.open) track('product_sample_read', { product_id:'bundle', sample_reading:'annual-'+area });
     });
   }
-  root.append(monthStrip(rows,initial || peak.m,choose,area ? year+'년 '+peak.name : tr(year+'년 월별 총운',year+' monthly scores')),excerpt);
+  const title = area ? year+'년 '+peak.name : tr(year+'년 월별 총운',year+' monthly scores');
+  root.append(monthStrip(rows, initial || peak.m, choose, title,
+    compare ? monthPair(months, year, chart.birth, excerpt) : undefined), excerpt);
   choose(initial || peak.m);
   return root;
 }

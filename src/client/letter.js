@@ -40,7 +40,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
       const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
       marker.append(reader);
       initCommerceLists();
-      if (monthReturn?.expanded) reader.querySelector('details').open = true;
+      if (monthReturn?.expanded) reader.querySelector('[data-month-scores]').open = true;
       if (monthReturn) focusAnnualReturn(out, monthReturn);
     }).catch(()=>marker.remove());
   }
@@ -93,7 +93,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     tools.append(profile);
     const jump = find('.m-month-jump');
     if (jump) tools.append(jump);
-    fields.insertBefore(tools, fields.querySelector(':scope > .month-duo'));
+    fields.append(tools);
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     status.dataset.areaStatus = '';

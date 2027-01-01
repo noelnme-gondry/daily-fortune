@@ -1,4 +1,3 @@
-@import "./month-pair.css";
 /* Personal reading in the M.Y.O.D experiment. */
 :root[data-design="B"] .calculator-intro:has(+ .m-reading-tool #tool-form[hidden]) .m-input-lead { display:none; }
 :root[data-design="B"] .m-profile-actions { display:flex; flex-wrap:wrap; gap:8px; }
@@ -208,7 +207,7 @@
 :root[data-design="B"] .daily-product-link.m-month-offer {
   --inset:clamp(12px, 4vw, 22px);
   grid-column:1/-1; grid-template-columns:minmax(0,1fr); gap:12px;
-  padding:0 var(--inset) 12px; overflow:hidden; background:white; color:var(--night);
+  padding:0 var(--inset) 12px; overflow:hidden; background:var(--paper); color:var(--ink);
   border:1px solid var(--blue); word-break:keep-all; overflow-wrap:anywhere;
 }
 .m-month-heading {
@@ -240,6 +239,7 @@
 .m-month-offer { scroll-margin-top:118px; }
 .m-month-offer .m-month-next { border-top:1px solid var(--line); padding-top:12px; }
 .m-month-next strong { display:block; color:var(--blue); margin-bottom:4px; font-size:17px; }
+.m-month-offer :is(.m-all-chapters, .m-month-back) { color:var(--accent); }
 .m-month-offer .m-all-chapters { display:grid; place-items:center; text-decoration:underline; text-underline-offset:4px; }
 .m-month-back { border-top:1px solid var(--line); }
 

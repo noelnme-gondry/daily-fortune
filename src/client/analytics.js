@@ -64,7 +64,7 @@ export function initAutoEvents() {
   if (document.querySelector('.share-cta')) track('share_landing_view', { content_type: 'shared_result', ...shareContext() });
   document.addEventListener('click', (e) => {
     const summary = e.target.closest('#result details > summary');
-    if (summary && !summary.parentElement.open) {
+    if (summary && !summary.parentElement.open && !summary.parentElement.classList.contains('month-duo')) {
       const kind = summary.parentElement.classList.contains('reading-basis') ? 'basis' : summary.parentElement.classList.contains('daily-cat') ? 'area_detail' : 'chart_detail';
       track('reading_detail_open', { detail_type: kind, tool: summary.closest('[data-tool]')?.dataset.tool });
     }

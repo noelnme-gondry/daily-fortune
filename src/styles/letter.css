@@ -17,7 +17,7 @@
 :root[data-design=B] body .m-photo small{left:5%;right:auto;bottom:6%;font-size:13px;letter-spacing:.06em}
 :root[data-design=B] body .m-hero .m-start{margin:13px 0 5px;display:flex;align-items:center;justify-content:space-between}
 :root[data-design=B] body .m-start svg{display:none}
-:root[data-design=B] body :is(.m-start,.tool .btn:not(.ghost),.fortune-shop .btn:not(.ghost),.m-month-offer [data-compare],.letter-pay){
+:root[data-design=B] body :is(.m-start,.tool .btn:not(.ghost),.fortune-shop .btn:not(.ghost),.m-month-offer > [data-compare],.letter-pay){
   background:var(--lime);color:#15151e;border:2px solid #15151e;box-shadow:0 4px 0 #15151e;border-radius:13px;padding:13px 18px;min-height:54px;line-height:1.32;font-size:18px;font-weight:900;text-decoration:none;letter-spacing:-.04em;white-space:normal
 }
 :root[data-design=B] body :is(.m-start,.btn:not(.ghost)):active{box-shadow:0 1px 0 #15151e;transform:translateY(3px)}
@@ -129,6 +129,19 @@
 .strip-bars button[aria-pressed=true] i{background:var(--lime)}
 .strip-controls button{background:var(--sunk);color:var(--ink);border:0;border-radius:9px;width:46px;min-height:44px;font-size:21px}
 .strip-controls output{font-size:15px;font-weight:800}
+.month-duo{scroll-margin-top:90px}
+.month-duo .field{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.month-duo select{font-size:16px}
+@container month-strip (width < 280px){
+ .month-duo .field{grid-template-columns:minmax(0,1fr)}
+}
+.month-pair-result{min-width:0;word-break:keep-all;scroll-margin-block:80px 92px}
+.month-pair-result h3{margin:0 0 10px;text-wrap:balance}
+.month-pair-result h3 span{white-space:nowrap}
+.month-pair-result p{margin:8px 0;line-height:1.72}
+.month-pair-result .hint{display:block;line-height:1.6}
+#result.reading-large .month-pair-result p{font-size:19px}
+#result .m-month-offer:has(.month-duo[open]) > :is(.m-month-next,small,[data-compare],[data-all-chapters]){display:none}
 @media(min-width:961px){
  #result.letter-day .seven-readings>article{grid-column:2;grid-row:1/3}
  #result.letter-day #reading-summary{border-bottom:0;border-radius:var(--letter-radius) var(--letter-radius) 0 0;padding-bottom:0}
