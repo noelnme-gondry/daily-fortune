@@ -1,3 +1,4 @@
+import { daeunThrough } from '../engine/chart.js';
 import { hourNotes } from '../engine/hour-check.js';
 import { publishedDay } from '../domain/published-day.js';
 // 계산 결과를 HTML로 그리는 함수들 (브라우저 전용, 순수 문자열 생성)
@@ -174,7 +175,7 @@ export function yearView(yr, months, today, { detailed = yr.year <= today.y, off
   const calendar =
     `<section class="box card"><div class="box-head"><h3>${tr(`${yr.year}년 월별 흐름`, `Monthly scores for ${yr.year}`)}</h3><span class="muted">${tr("각 달 15일의 절기 월주 기준", "Based on the solar-term month pillar on the 15th")}</span></div>${ymChart(months, curM)}</section>` +
     `<div class="months">${months.map((m) => `<article class="mcard card${m.m === curM ? ' cur' : ''}"><div class="mcard-top"><h3>${tr(`${m.m}월`, `M${m.m}`)}<small>${hz(m.pillar)}</small></h3><span class="num">${m.score}</span></div><h4>${esc(m.headline)}</h4>${detailed ? `<p>${esc(monthText(m))}</p>` : ''}<div class="chips"><span class="chip"><em>${tr("강점", "Strength")}</em>${m.best.name} ${m.best.score}</span>${detailed && m.worst ? `<span class="chip"><em>${tr("주의", "Take care")}</em>${m.worst.name} ${m.worst.score}</span>` : ''}</div></article>`).join('')}</div>`;
-  if (locked) return overview + calendar + bookLock(`${bestMonth.m}월 말고 열한 달의 풀이는 운세책 3부에서 이어져요.`, '열두 달 모두 읽기');
+  if (locked) return overview + calendar + bookLock(`최고점인 ${bestMonth.m}월은 무료예요. 운세책에는 열두 달의 점수와 주요 분야 풀이가 실려요.`, '열두 달 모두 읽기');
   if (!detailed) return overview + calendar;
   const report = offline
     ? `<section class="reading-chapter" id="reading-annual">${overview}</section>
@@ -187,8 +188,8 @@ export function yearView(yr, months, today, { detailed = yr.year <= today.y, off
 export function manseOverview(c, profile, today) {
   return `<div class="reading-overview" data-result-summary>${chartCard(c, profile, today)}${chartColors(c)}${luckyBanner(chartColorPalettes(c))}</div>`;
 }
-export function manseView(c) {
-  const rows = c.daeun.map((d) => `<div class="dcard"><span class="muted">${tr(`${d.age}세 · ${d.startYear}년~`, `Age ${d.age} · ${d.startYear} onward`)}</span><b>${hz(d)}${tr(" 대운", " cycle")}</b></div>`).join('');
+export function manseView(c, today) {
+  const rows = daeunThrough(c, today?.y).map((d) => `<div class="dcard"><span class="muted">${tr(`${d.age}세 · ${d.startYear}년~`, `Age ${d.age} · ${d.startYear} onward`)}</span><b>${hz(d)}${tr(" 대운", " cycle")}</b></div>`).join('');
   const tgRows = c.cols.slice().reverse().map((x) => `<tr><th scope="row">${term(x.label)}</th><td><span class="hz el-${STEM_EL[x.s]}">${STEM_H[x.s]}</span> ${tgLink(x.tgS)}</td><td><span class="hz el-${BR_EL[x.b]}">${BR_H[x.b]}</span> ${tgLink(x.tgB)}</td><td class="hz">${x.hidden.map((h) => STEM_H[h]).join(' ')}</td><td>${term(x.stage)}</td></tr>`).join('');
   return `<section class="box card"><h3>${tr("기둥별 상세", "Pillar details")}</h3><p class="hint">${c.pillars.hour ? tr('입력한 시각을 포함해 네 기둥을 비교합니다. 일주부터 읽고 시주의 천간·지지가 더하는 부분을 살펴보세요.', 'All four pillars include the supplied birth time. Start with the day pillar, then inspect the stem and branch added by the hour.') : tr('시각 미상으로 년·월·일 세 기둥만 계산했습니다. 출생 시각을 알게 되면 같은 생일로 다시 계산해 시주를 비교할 수 있습니다.', 'Only the year, month and day pillars were calculated. If you learn the birth time, run the same date again to compare the hour pillar.')}</p><div class="table-wrap"><table><thead><tr><th scope="col">${tr("기둥", "Pillar")}</th><th scope="col">${tr("천간 · 십신", "Heavenly stem · Ten God")}</th><th scope="col">${tr("지지 · 십신", "Earthly branch · Ten God")}</th><th scope="col">${tr("지장간", "Hidden stems")}</th><th scope="col">${tr("12운성", "Life stage")}</th></tr></thead><tbody>${tgRows}</tbody></table></div></section>
     <section class="box card"><div class="box-head"><h3>${tr("대운", "Ten-year luck cycle")}</h3><span class="muted">${cycleAgeNote()}</span></div><div class="daeun-list">${rows}</div></section>

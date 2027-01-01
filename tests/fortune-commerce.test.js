@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Duplex } from 'node:stream';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { createOrderStore, createCommerceService, createCommerceRouter } from '../src/server/fortune-commerce.js';
+import { createPostgresOrderStore } from '../src/server/postgres-orders.js';
 import { createFortuneReport, normalizeReading, renderReading } from '../src/server/fortune-report.js';
 import { prepareOrder } from '../src/server/group-order.js';
 import { nicepayConfig, createNicepayGateway, sha256, verifyNicepayPayment } from '../src/server/nicepay.js';
@@ -259,9 +260,9 @@ test('실제 API: 외부 POST 콜백은 구매자 쿠키를 바꾸지 않으며 
 });
 
 test('DB 연결 실패 시 공개 설정도 결제를 닫고 접속 정보를 노출하지 않는다', async () => {
-  const app = createCommerceRouter({ config: { enabled: true, mode: 'sandbox', origin: 'https://fortune.example' }, store: { ready: async () => { throw new Error('postgres://secret@private-db/'); } } });
+  const app = createCommerceRouter({ config: { enabled: true, mode: 'sandbox', origin: 'https://fortune.example' }, store: { ready: async () => { throw new Error('postgres://secret@private-db/'); } }, reportPaymentError: () => {} });
   const response = await request(app, '/config');
-  assert.deepEqual(response.json(), { enabled: false, mode: 'sandbox', methods: ['card'] });
+  assert.deepEqual(response.json(), { enabled: false, mode: 'sandbox', methods: ['card'], reason: 'storage_unavailable' });
   assert.doesNotMatch(response.text, /secret|private-db/);
 });
 test('콜백 실패 로그에는 주문번호·작업·PG 코드만 남기고 토큰·키·PG 원문은 제외한다', async t => {
@@ -467,4 +468,81 @@ test('실제 API: 구매 이력이 바뀌면 결제 준비와 외부 콜백이 �
   assert.equal(callback.status, 303);
   assert.equal(callback.headers.location, '/shop/orders/?payment=refresh');
   assert.equal((await store.get(order.id)).tid, undefined);
+});
+
+test('최초 연결 이후에도 주문 저장소 장애·지연을 감지하고 재조회로 복구한다', async () => {
+  let offline, count = 0;
+  const alerts = [];
+  const pool = {
+    connect: async () => ({ query: async () => ({}), release() {} }),
+    async query(sql) {
+      count++;
+      assert.match(sql, /LIMIT 0/);
+      if (offline === 'error') throw Error('postgres://private-db');
+      if (offline === 'delay') return new Promise(() => {});
+      return {};
+    },
+  };
+  const config = { enabled: true, mode: 'sandbox', origin: 'https://fortune.example' };
+  const app = createCommerceRouter({ config, store:createPostgresOrderStore('', { pool }), probeTimeout:20,
+    reportPaymentError: event => alerts.push(event) });
+  const probe = async () => (await request(app, '/config')).json();
+  assert.equal((await probe()).enabled, true);
+  offline = 'error';
+  assert.equal((await probe()).reason, 'storage_unavailable');
+  offline = 'delay';
+  const failures = await Promise.all([probe(),probe()]);
+  assert.ok(failures.every(f => !f.enabled && f.reason === 'storage_unavailable'));
+  assert.equal(count, 3);
+  assert.deepEqual(alerts, [{ status:503, operation:'storage' }]);
+  offline = false;
+  assert.equal((await probe()).enabled, true);
+});
+
+test('상점 변경 후 목록과 상세 모두 별도 확인으로 안내하고 원래 상점에서만 열람한다', async t => {
+  const token = '1'.repeat(64), owner = sha256(token);
+  const f = await fixture(t, owner);
+  await f.service.callback(f.auth, f.order.state);
+  const app = createCommerceRouter({ config:{ ...f.config, clientId:'other' }, store:f.store, gateway:{} });
+  const cookie = 'fortune_buyer=' + token;
+  const list = (await request(app, '/orders', { cookie })).json();
+  assert.deepEqual([list[0].status, list[0].reason, list[0].canPay], ['REVIEW', 'shop_changed', false]);
+  const detail = await request(app, '/orders/' + f.order.id, { cookie });
+  assert.equal(detail.status, 409);
+  assert.equal(detail.json().reason, 'shop_changed');
+  assert.equal((await f.service.get(f.order.id, owner, true)).status, 'PAID');
+  assert.doesNotMatch(JSON.stringify(list) + detail.text, /S2_test_only|other|unit-test-key/);
+});
+
+test('만료·기준일 변경은 승인 시도 전만 안내하고 거래번호가 있는 주문은 조회를 우선한다', async t => {
+  const f = await fixture(t);
+  let now = Date.parse('2027-01-10T23:59:55+09:00');
+  const config = { ...f.config, questions:true };
+  const service = createCommerceService({ config, store:f.store, gateway:{}, now:()=>now });
+  const buyer = 'fresh';
+  const orders = [];
+  for (const [productId,confirmedAmount] of [['love',990],['bundle_love',1490],['bundle',990]]) {
+    const order = await service.create({ ...input(productId), targetYear:2027, confirmedAmount, start:'2027-01-10' }, buyer);
+    await service.payment(order.id, buyer);
+    orders.push(order);
+  }
+  now += 6000;
+  for (const { id } of orders.slice(0,2)) {
+    const detail = await service.get(id, buyer);
+    assert.equal(detail.canPay, false);
+    assert.equal(detail.reason, 'date_changed');
+    await assert.rejects(service.payment(id, buyer), { status:409, reason:'date_changed', refreshReading:true });
+  }
+  const { id } = orders[2];
+  assert.equal((await service.get(id, buyer)).canPay, true);
+  config.enabled = false;
+  assert.equal((await service.get(id, buyer)).reason, 'sale_paused');
+  await assert.rejects(service.payment(id, buyer), { status:503, reason:'sale_paused' });
+  config.enabled = true;
+  now += 86400000;
+  assert.equal((await service.get(id, buyer)).reason, 'expired');
+  await assert.rejects(service.payment(id, buyer), { status:409, reason:'expired', refreshReading:true });
+  await f.store.put({ ...orders[2], tid:'maybe-paid' });
+  assert.equal((await service.list(buyer)).find(row => row.id === id).reason, 'payment_review');
+  await assert.rejects(service.payment(id, buyer), e => e.reason === 'payment_review' && !e.refreshReading);
 });

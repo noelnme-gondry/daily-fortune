@@ -1,5 +1,10 @@
 import { bundleId, EDITION_EXTRA, fortuneProduct } from '../domain/fortune-products.js';
 import { editions } from '../content/editions.js';
+import { studentEdition } from '../content/student-editions.js';
+import { laterLabel } from '../domain/later-voice.js';
+import { lifeStage } from '../domain/life-stage.js';
+import { solarOfLunar } from '../engine/calendar.js';
+import { todayKST } from '../engine/core.js';
 import T from '../content/text.js';
 import { track } from './analytics.js';
 import { won } from './bundle-purchase.js';
@@ -10,21 +15,40 @@ export function bookSample(root, review, origin) {
   const hint = panel.querySelector('.hint');
   const button = panel.querySelector('[data-preview-request]');
   const summary = panel.querySelector('[data-preview-summary]');
-  const handed = root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
+  const fieldKey = field => field?.dataset.bookField.replace('annual-', '');
+  const linked = root.querySelector('[data-book-field][data-book-month]');
+  const handed = fieldKey(root.querySelector('[data-book-field][aria-pressed=true]')) ||
+    root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
   let area, observer;
-  function select(key) {
+  function select(key, month) {
     if (!Object.hasOwn(T.catName, key)) return;
     area = key;
     const name = T.catName[key];
-    panel.querySelector('summary').textContent = `${root.dataset.readingYear}년 ${name} 한 쪽 무료로 보기`;
+    panel.querySelector('summary').textContent = month
+      ? `${month}월 ${name} 선택 · 최고점인 달 무료로 보기`
+      : `${root.dataset.readingYear}년 ${name} 한 쪽 무료로 보기`;
     hint.textContent = `운세책 3부에서 ${name}이 가장 높은 달을 찾아요. 동의하면 출생 정보를 서버로 보내요.`;
     button.textContent = `정보 처리에 동의하고 ${name} 보기`;
   }
-  select(origin || handed || 'career');
+  select(origin || handed || 'career', !origin && linked?.dataset.bookMonth);
   root.addEventListener('click', event => {
+    if (!review.hidden) return;
     const field = event.target.closest('[data-book-field]');
-    if (field && review.hidden) select(field.dataset.bookField.replace('annual-', ''));
+    if (field) select(fieldKey(field), field.dataset.bookMonth);
+    const reader = event.target.closest('.edition-months');
+    if (reader && event.target.closest('button, .month-lock a')) {
+      const active = root.querySelector('[data-book-field][aria-pressed=true]');
+      if (active) select(fieldKey(active), reader.querySelector('[data-month][aria-pressed=true]')?.dataset.month);
+    }
   });
+  // 다른 사람을 선택하면 앞서 온 달을 주문 확인에 남기지 않는다.
+  const resetMonth = () => {
+    if (linked) delete linked.dataset.bookMonth;
+    select(area);
+  };
+  root.querySelector('[data-purchase-person=a]')?.addEventListener('input', resetMonth);
+  document.addEventListener('profile-selected', resetMonth);
+  document.addEventListener('profiles-changed', resetMonth);
   review.querySelector('[data-purchase-details]').after(panel);
   return {
     get area() { return area; },
@@ -60,20 +84,49 @@ export function bookSample(root, review, origin) {
   };
 }
 
-export function featureEdition(extra, option, jump) {
+// 주문 대상이 정해지면 나이별 안내 예시를 실제로 받는 판본의 질문으로 바꾼다.
+export function editionQuestionsFor(person, today = todayKST()) {
+  const birth = person.calendar === 'lunar' ? solarOfLunar(person.y, person.m, person.d, person.leap) : person;
+  const stage = lifeStage(birth, today);
+  return id => {
+    if (stage === 'student') return studentEdition(id).title;
+    const title = editions[id].title;
+    return stage === 'later' ? laterLabel(id, title) : title;
+  };
+}
+
+export function featureEdition(extra, options, origin) {
   const list = extra.querySelector('.q-extra-list');
-  const row = option.closest('.q-extra-row');
+  const rows = options.map(option => option.closest('.q-extra-row'));
   const more = document.createElement('details');
   more.dataset.moreEditions = '';
   const heading = document.createElement('summary');
-  heading.textContent = `다른 ${list.children.length - 1}개 분야 보기 · 권당 +${won(EDITION_EXTRA)}`;
-  extra.querySelector('legend').replaceChildren(jump);
+  heading.textContent = `다른 ${rows.length - 1}개 분야 보기 · 권당 +${won(EDITION_EXTRA)}`;
   extra.querySelector('p').hidden = true;
-  row.classList.add('q-featured');
-  row.querySelector('b').textContent = '24개월 비교';
-  option.setAttribute('aria-label', jump.textContent + ' 함께 담기');
-  list.before(row, more);
+  list.before(more);
   more.append(heading, list);
+  if (origin) {
+    extra.querySelector('legend').replaceChildren(origin.jump);
+    origin.option.closest('.q-extra-row').querySelector('b').textContent = '24개월 비교';
+    origin.option.setAttribute('aria-label', origin.jump.textContent + ' 함께 담기');
+  } else {
+    extra.querySelector('legend').textContent = '선택 추가 · 24개월 강화판 PDF';
+  }
+  // 검토 단계에 다시 들어올 때, 마지막으로 본 분야만 먼저 배치한다. 선택값은 매번 초기화한다.
+  return (area, person) => {
+    const question = editionQuestionsFor(person);
+    for (const input of options) {
+      const label = input.closest('label').querySelector('span');
+      const line = document.createElement('small');
+      line.textContent = question(input.value);
+      label.replaceChildren(label.querySelector('b'), line);
+    }
+    const option = origin?.option || options.find(field => field.value === area) || options[0];
+    const featured = option.closest('.q-extra-row');
+    for (const row of rows) row.classList.toggle('q-featured', row === featured);
+    more.before(featured);
+    list.replaceChildren(...rows.filter(row => row !== featured));
+  };
 }
 
 export function editionChoices(extra, review, options, changed) {

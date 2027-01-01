@@ -1,18 +1,57 @@
 import { track } from './analytics.js';
 import { observeVisible } from './view-tracking.js';
 import { myodEnabled } from '../domain/design-experiment.js';
-import { fortuneProduct } from '../domain/fortune-products.js';
-import { POPUP_KEYS, HIDE_MS, hiddenForDay, popupGroup } from '../domain/book-popup.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
+import { knownOrderYear } from '../domain/book-edition.js';
+import { fortuneProduct, hasBook } from '../domain/fortune-products.js';
+import { POPUP_KEYS, HIDE_MS, hiddenForDay, popupGroup, popupPreview } from '../domain/book-popup.js';
 
 // 광고와 다른 구매·개인 운세 버튼을 가리지 않는다.
 const protectedContent = '[data-zodiac-handoff], [data-commerce-select], [data-partner-ad-config], ins.adsbygoogle';
 // 운영자 확인용 주소(?popup=show). 비교군·숨김 기록과 관계없이 띄우고 통계에는 넣지 않는다.
-const preview = () => new URLSearchParams(location.search).get('popup') === 'show';
+const preview = () => popupPreview(location.search);
 const send = (name, params) => preview() || track(name, params);
 
-// 결제한 사람에게 같은 책을 다시 권하지 않는다.
-export function rememberPurchase() {
-  try { localStorage.setItem(POPUP_KEYS.bought, '1'); } catch { /* 저장 제한 */ }
+// 이 기기의 홍보 안내에만 쓰는 운세책 연도 목록. 주문번호·이름은 저장하지 않는다.
+// 결제 완료와 보관함 조회는 서버에서 별도로 검증한다.
+function bookYears() {
+  const raw = localStorage.getItem(POPUP_KEYS.bought);
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw);
+    return Array.isArray(saved) && saved.every(knownOrderYear) ? saved : null;
+  } catch { return null; }
+}
+export function rememberPurchase(order) {
+  try {
+    // 전체 보관함을 읽으면 취소한 주문도 반영한다. 한 건만 읽었다면 이전 연도를 보존한다.
+    const list = Array.isArray(order);
+    const years = new Set(list ? [] : bookYears());
+    for (const item of list ? order : [order]) {
+      if (item?.status !== 'PAID' && item?.status !== 'REVIEW') continue;
+      if (hasBook(item.productId) && knownOrderYear(item.targetYear)) years.add(item.targetYear);
+    }
+    localStorage.setItem(POPUP_KEYS.bought, JSON.stringify([...years]));
+  } catch { /* 저장 제한 */ }
+}
+
+function inLibrary(edition) {
+  try { return bookYears()?.includes(Number(edition)); } catch { return false; }
+}
+
+function linkLibrary() {
+  const banner = document.querySelector('[data-commerce-item="bundle"] .m-banner[data-commerce-select]');
+  const cover = banner?.querySelector('.m-cover[data-edition]');
+  if (!cover?.nextElementSibling || !inLibrary(cover.dataset.edition)) return;
+  // 이미 관찰 중이던 판매 링크는 제거해 보관함 열람을 구매 유도 노출로 세지 않는다.
+  const library = banner.cloneNode(true);
+  library.removeAttribute('data-commerce-select');
+  library.href = isEnglish() ? '/en/shop/orders/' : '/shop/orders/';
+  const title = document.createElement('b'), hint = document.createElement('span');
+  title.textContent = tr('구매 보관함', 'Purchased reports');
+  hint.textContent = tr('운세책 주문 확인하기', 'Check your book order');
+  library.querySelector('.m-cover').nextElementSibling.replaceChildren(title, hint);
+  banner.replaceWith(library);
 }
 
 function promotion(node) {
@@ -25,10 +64,13 @@ function promotion(node) {
 }
 
 // 저장이 막히면 '하루 동안 보지 않기'를 지킬 수 없으므로 띄우지 않는다.
-function audience(slot) {
+function audience(slot, edition) {
   try {
-    if (localStorage.getItem(POPUP_KEYS.bought)) return null;
-    if (Object.keys(localStorage).some(key => key.startsWith('myod:purchase:'))) return null;
+    const years = bookYears();
+    // 구버전 구매 표시에 상품·연도가 없으면 보관함 확인 전까지는 팝업을 띄우지 않는다.
+    if (years?.includes(Number(edition))) return null;
+    if (!years && (localStorage.getItem(POPUP_KEYS.bought) ||
+      Object.keys(localStorage).some(key => key.startsWith('myod:purchase:')))) return null;
     if (hiddenForDay(localStorage.getItem(POPUP_KEYS.until))) return null;
     if (sessionStorage.getItem(POPUP_KEYS.seen + slot)) return null;
     const group = popupGroup(localStorage.getItem(POPUP_KEYS.group));
@@ -48,9 +90,10 @@ function restoreGroup() {
 }
 
 // 노출 조건을 채운 사람을 두 비교군 모두 센 뒤, 팝업군에만 보여 준다.
-function admit(slot) {
+function admit(node) {
   if (preview()) return true;
-  const group = audience(slot);
+  const slot = node.dataset.bookPopup;
+  const group = audience(slot, node.dataset.edition);
   if (!group) return false;
   setGroup(group);
   track('popup_eligible', { popup_id: slot, popup_group: group });
@@ -62,7 +105,7 @@ function wire(node, close) {
   node.addEventListener('click', event => {
     if (event.target.closest('[data-popup-buy]')) send('select_promotion', promotion(node));
     else if (event.target.closest('[data-popup-day]')) {
-      try { localStorage.setItem(POPUP_KEYS.until, String(Date.now() + HIDE_MS)); } catch { /* 저장 제한 */ }
+      try { if (!preview()) localStorage.setItem(POPUP_KEYS.until, String(Date.now() + HIDE_MS)); } catch { /* 저장 제한 */ }
       close('hide_day');
     } else if (event.target.closest('[data-popup-close]')) close('close');
   });
@@ -76,12 +119,12 @@ function mountHome(dialog) {
   dialog.addEventListener('close', () => { if (!leaving) closed(action); });
   // 주문서에서 뒤로 돌아왔을 때 다시 가리지 않는다.
   window.addEventListener('pagehide', () => { if (dialog.open) { leaving = true; dialog.close(); } });
-  if (location.hash || !admit('home')) return;
+  if (location.hash || !admit(dialog)) return;
   const image = dialog.querySelector('img');
   image.loading = 'eager';
   // 그림이 늦어도 1.2초 안에는 연다.
   Promise.race([image.decode().catch(() => {}), new Promise(done => setTimeout(done, 1200))]).then(() => {
-    if (leaving || document.querySelector('dialog[open]') || document.activeElement?.matches('input, select, textarea')) return;
+    if (leaving || (!preview() && inLibrary(dialog.dataset.edition)) || document.querySelector('dialog[open]') || document.activeElement?.matches('input, select, textarea')) return;
     dialog.showModal();
     send('view_promotion', promotion(dialog));
   });
@@ -113,7 +156,8 @@ function mountZodiac(card) {
   }
   const schedule = () => { if (shown && !card.hidden && !frame) frame = window.requestAnimationFrame(place); };
   function show() {
-    if (!shown && !admit('zodiac')) return;
+    if (!shown && !admit(card)) return;
+    if (shown && !preview() && inLibrary(card.dataset.edition)) return;
     shown = true;
     card.hidden = false;
     place();
@@ -136,10 +180,23 @@ function mountZodiac(card) {
 
 export function initBookPopup() {
   const node = document.querySelector('[data-book-popup]');
+  if (!preview()) restoreGroup();
+  if (!myodEnabled()) return;
+  if (node || document.querySelector('.m-banner')) {
+    const refresh = () => {
+      if (preview()) return;
+      linkLibrary();
+      if (!node || !inLibrary(node.dataset.edition)) return;
+      if (node.open) node.close();
+      watchBookPopup();
+    };
+    refresh();
+    window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+    window.addEventListener('storage', event => { if (event.key === POPUP_KEYS.bought) refresh(); });
+  }
+  if (!node) return;
   // 강화판 홈은 상단 참새와 아래 운세책 배너를 그대로 보여 준다. 포스터 검수 주소는 유지한다.
-  if (node?.dataset.bookPopup === 'home' && document.body.hasAttribute('data-questions') && !preview()) return;
-  restoreGroup();
-  if (!node || !myodEnabled()) return;
+  if (node.dataset.bookPopup === 'home' && document.body.hasAttribute('data-questions') && !preview()) return;
   if (node.dataset.bookPopup === 'home') mountHome(node);
   else mountZodiac(node);
 }

@@ -1,3 +1,5 @@
+import { needsNewOrder } from './checkout-status.js';
+
 // NICEPAY 결과 코드와 v1 JS가 직접 보내는 문구만 허용한다. 원문은 저장·전송하지 않는다.
 export function paymentReason(result) {
   const code = result?.errorCode ?? result?.errorCd ?? result?.resultCode;
@@ -36,7 +38,7 @@ export function requestWithRecovery(sdk, payment, lookup, report, notice) {
     document.addEventListener('visibilitychange', resume);
     check.onclick = () => inspect(confirmClose);
 
-    function finish() {
+    function finish(order) {
       finished = true;
       clearTimeout(timer);
       window.removeEventListener('pageshow', resume);
@@ -44,7 +46,7 @@ export function requestWithRecovery(sdk, payment, lookup, report, notice) {
       document.removeEventListener('visibilitychange', resume);
       check.remove();
       orders.remove();
-      resolve();
+      resolve(order);
     }
     function resume(event) {
       // 모바일은 새 페이지로 폼을 보낸다. BFCache가 되살린 이 주문의 빈 레이어만 정리한다.
@@ -78,8 +80,12 @@ export function requestWithRecovery(sdk, payment, lookup, report, notice) {
         location.replace('/shop/result/?orderId=' + encodeURIComponent(order.id));
         return;
       }
+      if (order.status === 'CANCELLED' || needsNewOrder(order)) {
+        finish(order);
+        return;
+      }
       if (order.status !== 'PENDING' || order.canPay !== true) {
-        notice(order.status === 'CANCELLED' ? '취소된 주문입니다. 구매 보관함에서 확인해 주세요.' : '다시 결제하지 말고 구매 보관함에서 주문 상태를 확인해 주세요.');
+        notice('다시 결제하지 말고 구매 보관함에서 주문 상태를 확인해 주세요.');
         return;
       }
       if (document.getElementById('newPayIframe')) {

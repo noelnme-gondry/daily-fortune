@@ -13,6 +13,7 @@ import { tojeongReadings } from '../../content/tojeong-readings.js';
 import { tojeongPath } from './tojeong.js';
 import { tojeongHeadline } from '../../content/tojeong.js';
 import { TITLE, weekPrefix } from '../../content/plain-reading.js';
+import { fortuneProduct } from '../../domain/fortune-products.js';
 import { TOJEONG_RANGE } from '../../domain/tojeong.js';
 import { TOOLS } from '../../content/pages.js';
 import { tojeongAccess } from '../../content/tojeong-access.js';
@@ -189,7 +190,13 @@ export function sharePage(q, ctx) {
   const generic = !card;
   const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
   const title = generic ? siteText('공유된 운세 결과') : `${c.kicker} — ${c.big}`;
-  const desc = generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
+  const paidMatch = c.kind === 'compat' && ctx.cfg?.paidReadings;
+  if (paidMatch) {
+    const { price } = fortuneProduct('compatibility');
+    c.notice = tr(`한국어 궁합 PDF · 두 사람 합계 ${price}원`, `Compatibility PDF in Korean · KRW ${price} total for both people`);
+  }
+  const noticeId = paidMatch ? 'share-compat-notice' : 'share-year-notice';
+  const desc = paidMatch ? `${c.title} · ${c.notice}` : generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
   const tojeong = tojeongAccess(ctx.cfg?.paidReadings);
   const primary = card ? SHARE_KINDS[card.kind].tool : c.tool;
   const others = [['/life-story/', siteText('사주로 본 내 인생은?')], ['/saju-ranking/', siteText('내 사주 랭킹')], ['/today/', siteText('오늘의 운세')], ['/tojeong/', tojeong.label], ['/compatibility/', siteText('사주 궁합')]].filter(([h]) => h !== primary).slice(0, 4);
@@ -208,10 +215,10 @@ export function sharePage(q, ctx) {
         <p class="sc-foot">${esc(generic ? desc : c.foot || `${BRAND.name}${siteText(" · 같은 생년월일시면 언제나 같은 결과")}`)}</p>
       </article>
       <div class="share-cta">
-        ${c.notice ? `<p id="share-year-notice">${esc(c.notice)}</p>` : ''}
-        <a class="btn" href="${c.tool}" data-ga-cta="share_landing"${c.notice ? ' aria-describedby="share-year-notice"' : ''}>${c.action ? esc(c.action) : generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
+        ${c.notice ? `<p id="${noticeId}">${esc(c.notice)}</p>` : ''}
+        <a class="btn" href="${c.tool}" data-ga-cta="share_landing"${c.notice ? ` aria-describedby="${noticeId}"` : ''}>${c.action ? esc(c.action) : generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
         ${c.more ? `<a class="btn ghost" href="${c.more[0]}">${esc(c.more[1])}</a>` : ''}
-        <p class="muted">${c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
+        <p class="muted">${paidMatch ? tr('공유 링크에는 생년월일이 없어요. 궁합 미리보기와 주문 시에는 동의를 받아 두 사람의 출생 정보를 서버에서 처리해요.', 'The shared link contains no birth dates. With your consent, the server processes both people’s birth details for the preview and order.') : c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
         <div class="cards">${others.map(([h, t]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${esc(descriptions.get(h))}</span></a>`).join('')}</div>
       </div>
     </section>`,

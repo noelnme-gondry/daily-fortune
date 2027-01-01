@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createSite } from '../../src/site/render.js';
 import { POPUP_KEYS, HIDE_MS } from '../../src/domain/book-popup.js';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 664 } });
@@ -170,3 +171,90 @@ for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [844, 390], 
     expect(await page.evaluate(() => window.hits.filter(([n]) => /promotion|^popup/.test(n)).length)).toBe(0);
   });
 }
+
+test('검수용 포스터는 실제 노출·클릭·도착과 숨김 기록에 영향을 주지 않는다', async ({ page, context }) => {
+  await setup(context, 'control');
+  await page.goto('/?popup=show');
+  await page.locator('[data-popup-day]').click();
+  expect(await page.evaluate(key => localStorage.getItem(key), POPUP_KEYS.until)).toBeNull();
+  await page.reload();
+  const buy = page.locator('[data-popup-buy]');
+  await buy.evaluate(el => el.addEventListener('click', e => e.preventDefault(), { once: true }));
+  await buy.click();
+  expect(await page.evaluate(() => window.hits.filter(([n]) => /promotion|^popup|^premium_route|^select_item|^view_item_list/.test(n)))).toEqual([]);
+  await buy.click();
+  await expect.poll(() => hits(page, 'view_bundle')).toHaveLength(1);
+  for (const name of ['premium_entry', 'premium_arrival']) expect(await hits(page, name)).toEqual([]);
+  await page.goto('/');
+  await page.locator('.m-banner').click();
+  await expect.poll(() => hits(page, 'premium_entry')).toMatchObject([{ content_group: '/|banner|book' }]);
+});
+
+test('1월 일반 강화판 홈은 포스터 대신 배너를 구분해 기록한다', async ({ page, context, baseURL }) => {
+  await setup(context);
+  const env = process.env;
+  let html;
+  try {
+    process.env = { ...env, FORTUNE_QUESTION_PRODUCTS: '1', FORTUNE_PAID_READINGS: '1', ADSENSE_CLIENT: 'off' };
+    html = createSite({ site: baseURL, now: Date.parse('2027-01-15T03:00:00Z'), assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } }).render('/');
+  } finally { process.env = env; }
+  await page.route(url => url.origin === baseURL && url.pathname === '/', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto('/');
+  await expect(page.locator('body[data-questions]')).toBeAttached();
+  const banner = page.locator('.m-banner');
+  await expect(banner).toBeVisible();
+  await banner.scrollIntoViewIfNeeded();
+  const campaign = { promotion_id: 'book_2027_banner', creative_slot: 'banner', item_list_id: 'home_reports' };
+  await expect.poll(() => hits(page, 'view_item_list')).toContainEqual(expect.objectContaining(campaign));
+  await banner.evaluate(el => el.addEventListener('click', e => e.preventDefault(), { once: true }));
+  await banner.click();
+  expect(await hits(page, 'select_item')).toMatchObject([campaign]);
+  for (const name of ['popup_eligible', 'view_promotion']) expect(await hits(page, name)).toEqual([]);
+  expect(await page.evaluate(key => sessionStorage.getItem(key + 'home'), POPUP_KEYS.seen)).toBeNull();
+  await expect(page.locator(home)).toBeHidden();
+});
+
+test('같은 해 운세책 주문은 보관함으로 연결하고 취소 시 구매 링크를 복원한다', async ({ page, context }) => {
+  await setup(context, 'control');
+  const banner = page.locator('.m-banner');
+  let orders = [{ id: 'old', status: 'PAID', title: '운세책', productId: 'bundle', targetYear: 2026, amount: 990 },
+    { id: 'other', status: 'PAID', title: '궁합', productId: 'compatibility', targetYear: 2027, amount: 990 }];
+  await page.route('**/api/commerce/orders', route => route.fulfill({ json: orders }));
+  const library = async () => {
+    await page.goto('/shop/orders/');
+    await expect(page.locator('.purchase-order')).toHaveCount(orders.length);
+    await page.goto('/');
+    await ready(page);
+  };
+  await library();
+  await expect(banner).toHaveAttribute('data-commerce-select', '');
+  orders.push({ id: 'current', status: 'PAID', title: '운세책과 강화판', productId: 'bundle_money', targetYear: 2027, amount: 1490 });
+  await library();
+  await expect(banner).toHaveAttribute('href', '/shop/orders/');
+  await expect(banner).toContainText('구매 보관함');
+  await expect(banner).not.toContainText('990원');
+  await banner.scrollIntoViewIfNeeded();
+  expect(await hits(page, 'view_item_list')).not.toContainEqual(expect.objectContaining({ creative_slot: 'banner' }));
+  orders = orders.map(o => ({ ...o, status: 'CANCELLED' }));
+  await banner.click();
+  await expect(page).toHaveURL(/\/shop\/orders\/$/);
+  await expect(page.locator('.purchase-order')).toHaveCount(orders.length);
+  await page.goto('/');
+  await ready(page);
+  await expect(banner).toHaveAttribute('data-commerce-select', '');
+});
+
+test('확인된 다른 상품이나 지난 연도 구매는 올해 운세책 팝업 대상에서 빼지 않는다', async ({ page, context }) => {
+  await setup(context);
+  await page.addInitScript(key => {
+    localStorage.setItem('myod:purchase:fortune_old', 'sent');
+    localStorage.setItem(key, '[2026]');
+  }, POPUP_KEYS.bought);
+  await page.goto('/');
+  await expect(page.locator(home)).toBeVisible();
+  await page.locator('[data-popup-day]').click();
+  await page.goto(zodiac);
+  await readTo(page);
+  await expect(page.locator(mini)).toBeHidden();
+  expect(await hits(page, 'popup_eligible')).toEqual([]);
+});

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
+import { access, constants, mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import lockfile from 'proper-lockfile';
@@ -35,6 +35,10 @@ export function createOrderStore(directory) {
   const get = id => readJson(file(id), missingOrder);
   const members = id => readJson(path.join(group(id), 'index.json'));
   return {
+    async checkReady() {
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await access(directory, constants.R_OK | constants.W_OK | constants.X_OK);
+    },
     // 같은 디렉터리의 다른 서버에서도 구매자별 승인과 원고 갱신을 직렬화한다.
     async withLock(key, operation) {
       await mkdir(directory, { recursive: true, mode: 0o700 });

@@ -180,8 +180,23 @@ export function analyze(pillars, gender = 'M') {
   };
 }
 
+// 만세력의 기본 아홉 구간이 지난 경우에도 같은 순행·역행을 이어 간다.
+// 점수 보정 표본과 0~89세 이야기에서 사용하는 원본 목록은 변경하지 않는다.
+export function daeunThrough(c, year) {
+  const last = c.daeun.at(-1);
+  if (!last || year < last.startYear + 10 || !Number.isInteger(year) || year > 9999 ||
+      typeof c.cycleBasis?.forward !== 'boolean') return c.daeun;
+  const cycles = [...c.daeun];
+  const step = c.cycleBasis.forward ? 1 : -1;
+  for (let startYear = last.startYear + 10; startYear <= year; startYear += 10) {
+    const previous = cycles.at(-1);
+    cycles.push({ startYear, age: previous.age + 10,
+      s: (previous.s + step + 10) % 10, b: (previous.b + step + 12) % 12 });
+  }
+  return cycles;
+}
+
+export const coversYear = (cycle, year) => cycle.startYear <= year && year < cycle.startYear + 10;
 export function daeunAt(c, y) {
-  let cur = null;
-  for (const d of c.daeun) if (d.startYear <= y) cur = d;
-  return cur;
+  return daeunThrough(c, y).find(d => coversYear(d, y)) ?? null;
 }

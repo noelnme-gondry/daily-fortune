@@ -1,10 +1,11 @@
 import { isEdition } from '../content/editions.js';
-import { bundleYear, tojeongBookYears } from '../domain/book-edition.js';
+import { bundleYear } from '../domain/book-edition.js';
 import { todayKST, isoDate } from '../engine/core.js';
 import { validOrderId, BUNDLE_MAX_QUANTITY, LEGACY_BUNDLE_READINGS, forSale, hasBook, bundleExtras, isQuestionProduct, fortuneProduct, productEdition } from '../domain/fortune-products.js';
 import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createOrderStore } from './file-orders.js';
+import { isSameShop, paymentHold, holdError, usableQuantity, recordBalance } from './order-status.js';
 import { createFortuneReport, PurchaseError, normalizeReading, renderReading } from './fortune-report.js';
 import { presentStoredReport, REPORT_CSP } from './premium-report.js';
 import { awaitingApproval, namedMatch, needsCalendarCheck, sameBirth, sameName, readingFingerprints, readingScope, withExpiry, matchingPurchase } from './reading-ownership.js';
@@ -19,29 +20,27 @@ export { createOrderStore };
 function requireSaleProduct(input, config) {
   if (!forSale(input?.productId, config.questions)) throw new PurchaseError('상품 구성이 바뀌었습니다. 운세 상품 목록에서 다시 선택해 주세요.', 409);
 }
-const retiredAnnual = (o, now) => o.productId === 'annual' && o.targetYear <= todayKST(now).y;
-function expiredBundle(order, now) {
-  if (!hasBook(order.productId)) return false;
-  const today = todayKST(now);
-  return order.targetYear !== bundleYear(today) ||
-    (Number.isInteger(order.tojeongYear) && !tojeongBookYears(today).includes(order.tojeongYear));
+function publicOrder(o, time, config) {
+  const reason = paymentHold(o, time, config);
+  const status = reason === 'shop_changed' ? 'REVIEW' : o.status;
+  return {
+    id: o.id, productId: o.productId, targetYear: o.targetYear,
+    ...((hasBook(o.productId) || o.credits) && Number.isInteger(o.tojeongYear) ? { tojeongYear: o.tojeongYear } : {}),
+    ...(o.productId === 'bundle' && (o.legacyBundle || (o.reports && !o.reports.book &&
+      LEGACY_BUNDLE_READINGS.every(part => o.reports[part.id]))) ? { legacyBundle: true } : {}),
+    ...(o.credits ? { credits: true } : {}),
+    ...(status === 'PAID' && o.settlement?.balance < o.amount && {
+      partialRefund: true, balanceAmount: o.settlement.balance, usableQuantity: usableQuantity(o),
+    }),
+    freeAnnual: reason === 'retired_annual', title: o.title, amount: o.amount, quantity: o.quantity ?? 1,
+    status, mode: o.mode, createdAt: o.createdAt, canPay: status === 'PENDING' && !reason,
+    ...(reason && { reason }),
+  };
 }
-const staleQuestion = (o, time) => isQuestionProduct(o.productId) && isoDate(todayKST(o.createdAt)) !== isoDate(todayKST(time));
-const publicOrder = (o, time = Date.now(), questions = false) => ({
-  id: o.id, productId: o.productId, targetYear: o.targetYear,
-  ...((hasBook(o.productId) || o.credits) && Number.isInteger(o.tojeongYear) ? { tojeongYear: o.tojeongYear } : {}),
-  ...(o.productId === 'bundle' && (o.legacyBundle || (o.reports && !o.reports.book &&
-    LEGACY_BUNDLE_READINGS.every(part => o.reports[part.id]))) ? { legacyBundle: true } : {}),
-  ...(o.credits ? { credits: true } : {}),
-  freeAnnual: retiredAnnual(o, time), title: o.title, amount: o.amount, quantity: o.quantity ?? 1,
-  status: o.status, mode: o.mode, createdAt: o.createdAt,
-  canPay: (!isQuestionProduct(o.productId) || (questions && !staleQuestion(o, time))) && !retiredAnnual(o, time) &&
-    !expiredBundle(o, time) && o.status === 'PENDING' && !o.tid && time - o.createdAt < 86400000,
-});
 // 결제 전 명단을 받던 이전 단체 주문(members 내장)과 선택권 주문(별도 저장)을 같은 목록으로 읽는다.
 const legacyMembers = o => o.members.map((m, i) => ({ index: i + 1, name: m.name }));
 async function memberList(o, db) { return o.members ? legacyMembers(o) : o.credits ? db.members(o.id) : []; }
-const remainingOf = (o, members) => o.credits ? o.quantity - members.length : 0;
+const remainingOf = (o, used) => o.credits ? Math.max(0, usableQuantity(o) - used) : 0;
 
 // 기존 파일 저장소와 테스트용 저장소도 같은 목록 계약으로 읽는다.
 async function orderList(store, owner) {
@@ -74,14 +73,14 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     locks.set(key, task);
     try { return await task; } finally { if (locks.get(key) === task) locks.delete(key); }
   }
-  const ready = () => { if (!config.enabled) throw new PurchaseError('결제 준비 중입니다. 지금은 미리보기만 이용할 수 있습니다.', 503); };
+  const ready = () => { if (!config.enabled) throw holdError('sale_paused', 503); };
   const requireLibrary = () => {
     if (!store || !(config.canRead ?? (config.enabled || (config.clientId && config.secretKey)))) {
       throw new PurchaseError('주문 상태를 확인할 수 없어요. 잠시 후 보관함에서 다시 확인해 주세요.', 503);
     }
   };
   const owned = async (id, owner, db) => { const o = await db.get(id); if (o.owner !== owner) throw new PurchaseError('이 브라우저의 주문이 아닙니다.', 404); return o; };
-  const sameShop = o => o.mode === config.mode && o.clientId === config.clientId;
+  const sameShop = o => isSameShop(o, config);
   // 생일만 같은 다른 사람(별도 구매로 확인한 경우 포함)의 조언은 섞지 않는다.
   function earlierOrders(orders, scope) {
     if (!scope?.named) return { history: [] };
@@ -126,45 +125,45 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     else await db.put(updated);
     return updated;
   }
-  const requireSameShop = o => { if (!sameShop(o)) throw new PurchaseError('이 주문의 결제 상점 설정을 확인해야 합니다. 운영자에게 문의해 주세요.', 409); };
-  function showCreditOrder(id, status) {
+  const requireSameShop = o => { if (!sameShop(o)) throw holdError('shop_changed'); };
+  function showCreditOrder({ id, status, reason }) {
     const message = status === 'CANCELLED' ? '이 선택권 주문은 취소됐어요. 수량과 연도를 확인하고 새로 주문해 주세요.' :
       status === 'PAID' ? '앞서 결제한 선택권의 승인이 확인됐어요. 기존 주문에서 이용해 주세요.' :
         '같은 인원과 연도의 선택권 결제를 확인 중입니다. 다시 결제하지 말고 기존 주문을 확인해 주세요.';
-    const error = new PurchaseError(message, 409);
+    const error = reason === 'refund_review' ? holdError(reason) : new PurchaseError(message, 409);
+    if (status === 'REVIEW') error.reason ??= 'payment_review';
     error.creditOrder = id;
     if (status === 'CANCELLED') error.creditCancelled = true;
     throw error;
   }
   async function creditStatus(order, db) {
-    if (!awaitingApproval(order)) return order.status;
-    try { return (await refresh(await db.get(order.id), db)).status; }
-    catch { return 'REVIEW'; } // PG나 저장소가 응답하지 않으면 새 거래 승인을 보류한다.
+    if (!awaitingApproval(order)) return order;
+    try {
+      const current = await refresh(await db.get(order.id), db);
+      return { id: current.id, status: current.status, reason: paymentHold(current, now(), config) };
+    }
+    catch (error) { return { id: order.id, status: 'REVIEW', reason: error.reason }; } // PG나 저장소가 응답하지 않으면 새 거래 승인을 보류한다.
   }
   // 정상 구매가 끝난 선택권은 추가 구매할 수 있다. 응답이 유실된 거래만 먼저 확인한다.
   async function checkCreditRetry(orders, request, db) {
     for (const prior of orders) {
       if (!prior.credits || !sameShop(prior) || !awaitingApproval(prior) || prior.quantity !== request.quantity ||
           prior.targetYear !== request.targetYear || prior.tojeongYear !== request.tojeongYear) continue;
-      const status = await creditStatus(prior, db);
-      if (status !== 'CANCELLED') showCreditOrder(prior.id, status);
+      const current = await creditStatus(prior, db);
+      if (current.status !== 'CANCELLED') showCreditOrder(current);
     }
   }
   // 결제창을 띄운 뒤에도 다른 주문이 먼저 승인되거나 한국 날짜가 바뀔 수 있다.
   async function checkPayable(o, db) {
     requireSameShop(o);
     // 다른 탭이 같은 주문을 처리했다면 거래번호가 있는 원주문은 조회만 한다.
-    if (o.credits && (o.tid || o.status !== 'PENDING')) showCreditOrder(o.id, await creditStatus(o, db));
+    if (o.credits && (o.tid || o.status !== 'PENDING')) showCreditOrder(await creditStatus(o, db));
     const orders = await purchaseKeys(db, o.owner);
     if (o.credits) await checkCreditRetry(orders, o, db);
     const time = now();
-    if (isQuestionProduct(o.productId)) {
-      if (!config.questions) throw new PurchaseError('판매 상태가 바뀌었습니다. 상품에서 다시 확인해 주세요.', 409);
-      if (staleQuestion(o, time)) requestRefresh('기준일이 바뀌었습니다. 상품에서 다시 확인해 주세요.');
-    }
-    if (expiredBundle(o, time)) requestRefresh('신년운세 또는 토정비결 연도가 바뀌었습니다. 새 묶음을 선택해 주세요.');
-    if (retiredAnnual(o, time)) throw new PurchaseError('해당 연도의 상세 운세는 이제 무료입니다.', 409);
-    if (o.status !== 'PENDING' || o.tid || time - o.createdAt >= 86400000) throw new PurchaseError('구매 보관함에서 주문 상태를 확인해 주세요.', 409);
+    const reason = paymentHold(o, time, config);
+    if (reason) throw holdError(reason);
+    if (o.status !== 'PENDING') throw new PurchaseError('구매 보관함에서 주문 상태를 확인해 주세요.', 409);
     if (o.credits) return;
     const keys = o.pairKeys || [o.fingerprint];
     const reserved = orders.filter(prior => sameShop(prior) && (prior.status === 'PAID' || awaitingApproval(prior)));
@@ -183,17 +182,45 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
     }
     await currentReports(o, earlierOrders(orders, o.scope), db);
   }
+  async function settle(o, payment, db) {
+    let paid;
+    try { paid = verifyNicepayPayment(payment, o, config); }
+    catch {
+      // 이미 승인했던 선택권도 대조가 실패한 동안은 목록에서 잔여 수를 숨기고 같은 주문의 재청구를 막는다.
+      o.status = 'REVIEW';
+      await db.put(o);
+      throw holdError(paymentHold(o, now(), config));
+    }
+    const balance = payment.balanceAmt;
+    if (paid && recordBalance(o, balance, now())) {
+      o.status = 'PAID';
+    } else if (payment.status === 'partialCancelled') {
+      // 미사용 선택권만 정수 단위로 차감한다. 잔액보다 이미 제공한 책이 많으면 개별 대상은 추정하지 않는다.
+      const valid = balance > 0 && balance < o.amount && recordBalance(o, balance, now());
+      const quantity = valid && usableQuantity(o);
+      if (!valid) {
+        o.settlement ??= { balance: o.status === 'PAID' ? o.amount : null, days: {} };
+        o.settlement.refundReview = true;
+      }
+      o.status = quantity && (await db.members(o.id)).length <= quantity ? 'PAID' : 'REVIEW';
+    } else if (payment.status === 'cancelled' && balance === 0 && recordBalance(o, 0, now())) {
+      o.status = 'CANCELLED';
+    } else if (['expired', 'failed'].includes(payment.status) && !o.settlement && o.status !== 'PAID') {
+      o.status = 'CANCELLED';
+    } else {
+      // 승인 여부가 불명확하거나 확인한 잔액이 증가하면 재결제나 추가 등록을 열지 않는다.
+      o.status = 'REVIEW';
+    }
+    await db.put(o);
+    return o;
+  }
   async function refresh(o, db) {
     requireSameShop(o);
     if (!o.tid) {
       if (o.status === 'PAID' && config.mode === 'live') throw new PurchaseError('결제 승인 정보를 다시 확인해 주세요.', 402);
       return o;
     }
-    const p = await gateway.lookup(o.tid);
-    const paid = verifyNicepayPayment(p, o, config);
-    o.status = paid ? 'PAID' : ['cancelled', 'partialCancelled', 'expired', 'failed'].includes(p.status) ? 'CANCELLED' : 'PENDING';
-    await db.put(o);
-    return o;
+    return settle(o, await gateway.lookup(o.tid), db);
   }
   return {
     async create(input, owner) {
@@ -271,7 +298,6 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         if (o.tid) {
           // 이미 승인 요청을 보냈을 수 있는 거래는 조회로만 복구하며 재청구하지 않는다.
           payment = await gateway.lookup(o.tid);
-          if (!verifyNicepayPayment(payment, o, config)) throw new PurchaseError('결제 승인 여부를 확인해야 합니다. 주문 상태를 확인해 주세요.', 409);
         } else {
           await checkPayable(o, db);
           o.tid = body.tid;
@@ -279,12 +305,12 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
           // Server 승인 모델은 인증 검증 → 승인 순서다. 승인 전에는 조회할 거래가 없을 수 있다.
           try {
             payment = await gateway.approve(o.tid, o.amount);
-            if (!verifyNicepayPayment(payment, o, config)) throw new PurchaseError('결제가 승인되지 않았습니다.', 409);
+            if (!verifyNicepayPayment(payment, o, config) && payment.status !== 'partialCancelled') throw new PurchaseError('결제가 승인되지 않았습니다.', 409);
           }
           catch (e) {
             // 응답만 유실됐거나 중복 콜백이 도착했으면 이미 승인된 동일 거래를 복구한다.
             let recovered = false;
-            try { const p = await gateway.lookup(o.tid); if (verifyNicepayPayment(p, o, config)) { payment = p; recovered = true; } } catch { /* 불확실한 거래는 아래 망취소로 보상 */ }
+            try { const p = await gateway.lookup(o.tid); if (verifyNicepayPayment(p, o, config) || p.status === 'partialCancelled') { payment = p; recovered = true; } } catch { /* 불확실한 거래는 아래 망취소로 보상 */ }
             if (!recovered) {
               try { await gateway.netCancel(o.id); o.status = 'CANCELLED'; } catch { o.status = 'REVIEW'; }
               await db.put(o);
@@ -292,9 +318,8 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
             }
           }
         }
-        if (!verifyNicepayPayment(payment, o, config)) throw new PurchaseError('결제가 승인되지 않았습니다.', 409);
-        o.status = 'PAID';
-        await db.put(o);
+        await settle(o, payment, db);
+        if (o.status !== 'PAID') throw holdError(paymentHold(o, now(), config) || 'payment_review');
         return o.id;
       });
     },
@@ -302,20 +327,20 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
       requireLibrary();
       const rows = await orderList(store, owner);
       return rows.map(o => ({
-        ...publicOrder(o, now(), config.questions),
-        ...(!config.enabled && { canPay: false }),
-        ...(o.used == null ? {} : { used: o.used, remaining: o.credits ? o.quantity - o.used : 0 }),
+        ...publicOrder(o, now(), config),
+        ...(o.used == null || !sameShop(o) ? {} : { used: o.used, remaining: remainingOf(o, o.used) }),
       }));
     },
     async get(id, owner, full = false) {
       requireLibrary();
       return lock(`owner:${owner}`, async db => {
         const order = await refresh(await owned(id, owner, db), db);
+        if (full && paymentHold(order, now(), config) === 'refund_review') throw holdError('refund_review', 402);
         if (full && order.status !== 'PAID') throw new PurchaseError('결제 승인 후 상세 풀이와 다운로드를 이용할 수 있습니다.', 402);
         if (full) return order;
-        if (order.status !== 'PAID' || !(order.credits || order.members)) return { ...publicOrder(order, now(), config.questions), ...(!config.enabled && { canPay: false }) };
+        if (order.status !== 'PAID' || !(order.credits || order.members)) return publicOrder(order, now(), config);
         const members = await memberList(order, db);
-        return { ...publicOrder(order, now(), config.questions), members, remaining: remainingOf(order, members) };
+        return { ...publicOrder(order, now(), config), members, remaining: remainingOf(order, members.length) };
       });
     },
     // 결제한 선택권 주문에 사람을 등록한다. 한 사람당 선택권 하나를 쓰며, 일부만 저장되는 경우는 없다.
@@ -330,9 +355,10 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
         if (!o.credits) throw new PurchaseError('사람을 추가로 등록할 수 있는 주문이 아닙니다.', 409);
         if (!o.tid) throw new PurchaseError('결제 승인 후 사람을 등록할 수 있습니다.', 402);
         o = await refresh(o, db);
+        if (paymentHold(o, now(), config) === 'refund_review') throw holdError('refund_review', 402);
         if (o.status !== 'PAID') throw new PurchaseError('결제 승인 후 사람을 등록할 수 있습니다.', 402);
         const current = await db.members(o.id);
-        const remaining = o.quantity - current.length;
+        const remaining = remainingOf(o, current.length);
         if (remaining <= 0) throw new PurchaseError('남은 선택권이 없습니다.', 409);
         // 등록 순번은 주문 안에서 재사용하지 않는다. 응답 유실·동시 탭의 같은 시작 순번은 한 번만 쓴다.
         if (body.firstIndex !== current.length + 1) {
@@ -394,7 +420,30 @@ function selectEdition(order, reading) {
   return order;
 }
 
-export function createCommerceRouter({ config = nicepayConfig(), store, gateway, reportPaymentError = event => console.error('fortune_payment_failed', JSON.stringify(event)) } = {}) {
+// 한 번의 요청이 늦어져도 판매 안내는 기다리지 않는다. 동시 접속은 한 번의 저장소 검사를 공유한다.
+function storageProbe(store, reportPaymentError, timeout) {
+  let running, outage = false;
+  async function check() {
+    if (!store) throw new Error('Storage unavailable');
+    if (store.checkReady) await store.checkReady();
+    else await store.ready?.();
+  }
+  async function probe() {
+    let timer;
+    try {
+      await Promise.race([check(), new Promise((_, reject) => { timer = setTimeout(reject, timeout); })]);
+      outage = false;
+      return true;
+    } catch {
+      if (!outage) reportPaymentError({ operation: 'storage', status: 503 });
+      outage = true;
+      return false;
+    } finally { clearTimeout(timer); }
+  }
+  return () => running ??= probe().finally(() => { running = null; });
+}
+
+export function createCommerceRouter({ config = nicepayConfig(), store, gateway, probeTimeout = 2500, reportPaymentError = event => console.error('fortune_payment_failed', JSON.stringify(event)) } = {}) {
   // Express 앱은 Vite의 Connect에서도 요청·응답 API를 초기화한다.
   const router = express();
   router.disable('x-powered-by');
@@ -432,10 +481,11 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
     }
     next();
   });
+  const storageReady = storageProbe(orders, reportPaymentError, probeTimeout);
   router.get('/config', async (req, res) => {
-    let enabled = config.enabled;
-    if (enabled) try { await orders?.ready?.(); } catch { enabled = false; }
-    res.json({ enabled, mode: config.mode, methods: config.methods || ['card'] });
+    const offline = config.enabled && !await storageReady();
+    res.json({ enabled: config.enabled && !offline, mode: config.mode, methods: config.methods || ['card'],
+      ...(offline && { reason: 'storage_unavailable' }) });
   });
   router.post('/preview', (req, res, next) => {
     try {
@@ -447,7 +497,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
         ...(r.excerpt ? { excerpt: r.excerpt } : {}), amount: r.product.price, people: r.normalized.people, targetYear: r.normalized.targetYear });
     } catch (e) { next(e); }
   });
-  router.post('/orders', async (req, res, next) => { try { const order = await service.create(req.body, req.fortuneOwner); res.status(201).json(publicOrder(order, Date.now(), config.questions)); } catch (e) { next(e); } });
+  router.post('/orders', async (req, res, next) => { try { const order = await service.create(req.body, req.fortuneOwner); res.status(201).json(publicOrder(order, Date.now(), config)); } catch (e) { next(e); } });
   router.get('/orders', async (req, res, next) => { try { res.json(await service.list(req.fortuneOwner)); } catch (e) { next(e); } });
   router.get('/orders/:id', async (req, res, next) => { try { res.json(await service.get(req.params.id, req.fortuneOwner)); } catch (e) { next(e); } });
   router.post('/orders/:id/payment', async (req, res, next) => { try { res.json(await service.payment(req.params.id, req.fortuneOwner, req.body?.method)); } catch (e) { next(e); } });
@@ -524,6 +574,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       return res.status(err.status || 500).type('html').send(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF를 만들지 못했습니다</title><body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 16px;line-height:1.6"><h1 style="font-size:1.3rem">PDF를 만들지 못했습니다</h1><p>${html}</p><p>브라우저의 뒤로 가기로 돌아가 다시 시도하거나 <a href="/shop/orders/">구매 보관함</a>에서 주문을 열어 주세요.</p></body></html>`);
     }
     const details = err instanceof PurchaseError ? {
+      ...(err.reason && { reason: err.reason }),
       ...(err.refreshReading && { refreshReading: true }),
       ...(err.ownership && { ownership: err.ownership }),
       ...(err.creditOrder && { creditOrder: err.creditOrder }),

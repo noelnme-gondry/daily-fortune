@@ -169,7 +169,7 @@ export function careerDeep(c, today) {
     dmEl = STEM_EL[c.dm];
   const y0 = years[0].y,
     cur = daeunAt(c, y0),
-    next = c.daeun.find((d) => d.startYear > y0);
+    next = cur ? daeunAt(c, cur.startYear + 10) : c.daeun.find((d) => d.startYear > y0);
   return {
     months,
     main,

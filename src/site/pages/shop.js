@@ -94,12 +94,13 @@ export function productPage(id, ctx, year) {
     <p class="quantity-saving" data-quantity-saving role="status" hidden></p></div>` : '';
   // 2명 이상: 대상 입력 없이 선택권을 결제한다. 결제 후 구매 보관함에서 사람을 등록한다.
   const privacyLink = '<a href="/privacy/#fortune-purchase" data-dialog="purchase-privacy" aria-controls="purchase-privacy" aria-haspopup="dialog">개인정보 처리 안내</a>';
+  const termsLink = '<a href="/contact/#order-terms" target="_blank" rel="noopener" aria-label="취소·환불과 보관 안내 (새 탭)">취소·환불과 보관 안내</a>';
   const bulkCheckout = bundle ? `<div class="bundle-checkout" data-bundle-checkout hidden>
     <p data-bundle-credits-note>결제하면 선택권이 생겨요. 한 사람을 등록할 때마다 선택권이 1개씩 줄어듭니다.</p>
     <p class="hint">${esc(BOOK_BIRTH_HINT)}</p>
     <ul class="bundle-checkout-steps"><li>한 사람씩 출생 정보를 입력하면 바로 그 사람의 운세책이 열려요.</li><li>엑셀 명단 템플릿을 채워 올리면 사람마다 PDF를 만들어 한 번에 내려받아요.</li></ul>
     <div class="field purchase-method"><label for="bundle-method">결제수단</label><select class="input" id="bundle-method" disabled></select></div>
-    <p class="hint">결제에 동의하면 주문을 보관합니다. 출생 정보는 결제 후 사람을 등록할 때 서버에서 처리합니다. 사용하지 않은 선택권은 구매 보관함에 남아 있습니다. ${privacyLink}</p>
+    <p class="hint">결제에 동의하면 주문을 보관합니다. 출생 정보는 결제 후 사람을 등록할 때 서버에서 처리합니다. 사용하지 않은 선택권은 구매 보관함에 남아 있습니다. ${privacyLink} · ${termsLink}</p>
   </div>` : '';
   const people = Array.from({ length: p.people }, (_, i) => {
     const slot = i ? 'b' : 'a';
@@ -122,7 +123,7 @@ export function productPage(id, ctx, year) {
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
       ${ctx.cfg.questions ? orderHeader(p, true) : ''}
       <h2 id="purchase-title">${p.name}</h2>
-      ${bundle ? '<p class="book-delivery">결제하면 상세 풀이를 바로 읽을 수 있어요. PDF는 이 브라우저의 구매 보관함에서 다시 받을 수 있어요.</p>' : ''}
+      ${bundle ? '<p class="book-delivery">결제 후 바로 읽고, 이 브라우저의 구매 보관함에서 PDF를 다시 받을 수 있어요.</p>' : ''}
       <dl class="purchase-details" data-purchase-details></dl>
       ${id === 'compatibility' ? `<div class="review-edit">
         <p class="pair-match" id="pair-match" data-pair-match role="status" hidden>
@@ -135,7 +136,7 @@ export function productPage(id, ctx, year) {
       ${ctx.cfg.questions ? receipt(p) : ''}
       <div class="field purchase-method"><label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select></div>
       <p class="hint">결제에 동의하면 위 대상의 출생 정보를 서버에서 처리하고 주문과 운세를 보관합니다.${bundle ? '' : ' 상세 풀이와 PDF 파일을 제공하는 1회 결제입니다.'} ${privacyLink}</p>
-      <p class="pay-promise"><span>결제 후 바로 열람</span><span>정기결제 아님</span><a href="/contact/">문의</a></p>
+      <p class="pay-promise"><span>결제 후 바로 열람</span><span>정기결제 아님</span>${termsLink}</p>
       <div class="form-actions"><button class="btn" type="button" data-purchase-pay disabled>동의하고 ${p.price}원 결제하기</button></div>
       <details data-preview-options${question ? ' hidden' : ''}><summary>무료로 한 줄 미리보기</summary>
         <p class="hint">미리보기에도 출생 정보의 서버 처리가 필요합니다.</p>

@@ -18,7 +18,9 @@ import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileRe
   sameProfile, removedProfile, revisedProfile, syncProfileChanges, pendingProfileChanges } from './profile.js';
 import { esc } from '../site/util.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
-import { trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
+import { trackOrderReview, trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
+import { checkoutPost, UnconfirmedOrder, requestOrderCheck, actionLink, restartNotice,
+  needsNewOrder, orderStatus, reviewNotice, receiptHelp } from './checkout-status.js';
 import { requestWithRecovery } from './payment-window.js';
 import { rememberPurchase } from './book-popup.js';
 import { showOwnership } from './order-recovery.js';
@@ -38,7 +40,7 @@ async function api(path, body, signal) {
     const creditOrder = response.status === 409 && validOrderId(data?.creditOrder) ? data.creditOrder : null;
     const creditCancelled = !!creditOrder && data.creditCancelled === true;
     const repeatMembers = response.status === 409 ? data?.repeatMembers : null;
-    throw Object.assign(new Error(message), { status: response.status, ownership, refreshReading, creditOrder, creditCancelled, repeatMembers });
+    throw Object.assign(new Error(message), { status: response.status, reason: data?.reason, ownership, refreshReading, creditOrder, creditCancelled, repeatMembers });
   }
   return data;
 }
@@ -88,7 +90,7 @@ function explainRefresh(message, order) {
   error(message);
   const link = document.createElement('a');
   const extras = bundleExtras(order.productId);
-  link.href = newOrderUrl(order.productId);
+  link.href = newOrderUrl(order.productId, order.credits);
   link.textContent = extras.length ? '상품에서 대상과 강화판 다시 선택하기' : '상품에서 주문 내용 다시 확인하기';
   $('[data-purchase-error]').append(' ', link);
 }
@@ -105,7 +107,7 @@ async function payOrder(id, method, productId, expectedAmount, quantity = 1, sti
     const sdk = await nicepaySdk();
     if (!stillConfirmed()) return;
     stage = 'payment_prepare';
-    const payment = await api(`/orders/${encodeURIComponent(id)}/payment`, { method });
+    const payment = await checkoutPost(api, { method }, id);
     if (!stillConfirmed()) return;
     if (!matchesPayment(payment, id, expectedAmount)) throw new OrderMismatch();
     stage = 'payment_window';
@@ -151,7 +153,7 @@ async function mountProduct(root) {
   // 두 운세책 화면 모두 월별 견본 → 주문서 → 확인을 별도 방문 단계로 둔다.
   const reviewHistory = detail || careerPreview || pair;
   const status = $('[data-purchase-status]');
-  let previewRequest;
+  let previewRequest, previewReady = false, needsLookup = false;
   if (careerPreview) {
     review.classList.add('m-payment');
     const heading = document.createElement('header');
@@ -182,9 +184,10 @@ async function mountProduct(root) {
   const bulk = id === 'bundle' ? wireBundlePurchase(form) : null;
   // 이 방문에서 고른 연도와 인원만 잇는다. 인적 사항·동의·결제 정보는 넣지 않는다.
   const orderState = () => bulk?.orderState() ?? null;
+  const approach = wireProductSamples(root);
   const origin = bulk && detail && extra && linkEditionOffer(form, extra, options);
   const extraOffer = origin?.note;
-  if (origin) featureEdition(extra, origin.option, origin.jump);
+  const feature = extra && featureEdition(extra, options, origin);
   const sample = careerPreview && bookSample(root, review, origin?.option?.value);
   // 같은 검토 화면의 유입 분야만 남긴다. 실제 추가 선택과 동의는 매번 새로 받는다.
   const reviewState = () => ({
@@ -198,7 +201,6 @@ async function mountProduct(root) {
   const panel = slot => form.querySelector(`[data-purchase-person="${slot}"]`);
   const slotName = slot => pair ? (slot === 'a' ? '나' : '상대') : '구매 대상';
   trackCommerceStep('view_item', id);
-  wireProductSamples(root);
   if (pair) root.querySelector('a[href="#reading-sample"]')?.addEventListener('click', () => {
     root.querySelector('[data-product-samples]').open = true;
   });
@@ -249,6 +251,7 @@ async function mountProduct(root) {
     if (review.contains($('[data-purchase-error]'))) placeError();
     showPairNotice(false);
     confirmed = null;
+    previewReady = false;
     if (extra) resetChoices(false);
     form.hidden = false; review.hidden = true;
     form.dispatchEvent(new window.Event('preview-refresh'));
@@ -261,7 +264,7 @@ async function mountProduct(root) {
   function update() {
     review.setAttribute('aria-busy', String(busy));
     const recovery = root.querySelector('.order-recovery');
-    pay.disabled = !confirmed || !config.enabled || !method.value || busy ||
+    pay.disabled = needsLookup || !confirmed || !config.enabled || !method.value || busy ||
       (!!recovery && !recovery.querySelector('[data-different-person]:checked'));
     const separate = recovery?.querySelector('[data-different-person]');
     if (separate) separate.disabled = busy;
@@ -278,7 +281,7 @@ async function mountProduct(root) {
     }
     const submit = form.querySelector('[data-purchase-submit]');
     if (bulk) submit.hidden = bulk.many() && !config.enabled;
-    submit.disabled = busy || submit.hidden;
+    submit.disabled = needsLookup || busy || submit.hidden;
     preview.disabled = busy;
     if (extra) extra.disabled = busy;
     $('[data-purchase-edit]').disabled = busy;
@@ -290,7 +293,10 @@ async function mountProduct(root) {
     update();
   });
   function showExtras() {
-    if (confirmed && extra && !extra.hidden) confirmed.productId = resetChoices(true);
+    if (confirmed && extra && !extra.hidden) {
+      feature(sample?.area || approach?.area, confirmed.people[0]);
+      confirmed.productId = resetChoices(true);
+    }
   }
   function inputStarted() {
     if (!started) trackCommerceStep('checkout_input_start', id);
@@ -394,6 +400,15 @@ async function mountProduct(root) {
   });
   // 2명 이상 묶음: 대상 확인 단계 없이 선택권 주문을 만들고 바로 결제창을 연다.
   let creditRetry;
+  function waitForOrder(e) {
+    needsLookup = true;
+    const notice = document.createElement('p');
+    notice.className = 'payment-check';
+    notice.setAttribute('role', 'alert');
+    status.before(notice);
+    error('');
+    requestOrderCheck(notice, e);
+  }
   function clearCreditNotice() {
     if (bulk.submit.getAttribute('aria-describedby') !== 'purchase-issue' || busy) return;
     bulk.submit.removeAttribute('aria-describedby');
@@ -411,27 +426,33 @@ async function mountProduct(root) {
     busy = true;
     bulk.setLocked(quote);
     update();
-    trackCommerceStep('payment_attempt', id, selectedMethod, quote.quantity);
+    trackOrderReview(id, quote.quantity);
+    trackCommerceStep('payment_attempt', id, selectedMethod, quote.quantity, false);
     let orderCreated = false;
     try {
       const input = { productId: id, quantity: quote.quantity, targetYear: Number(root.dataset.readingYear) || undefined, tojeongYear: +$('#purchase-year').value, purchaseConsent: true, consentVersion: '2026-12-01' };
       // 선택권은 승인 뒤 새로 주문하면 별도 구매가 된다. 같은 조건의 재시도는 원주문만 사용한다.
       const key = JSON.stringify(input);
-      const order = creditRetry?.key === key ? creditRetry.order : await api('/orders', input);
+      const order = creditRetry?.key === key ? creditRetry.order : await checkoutPost(api, input);
       if (!matchesNewOrder(order, input, quote.total)) throw new OrderMismatch();
       creditRetry = { key, order };
       orderCreated = true;
-      await payOrder(order.id, selectedMethod, id, quote.total, quote.quantity);
+      const ended = await payOrder(order.id, selectedMethod, id, quote.total, quote.quantity);
+      if (ended) {
+        creditRetry = null;
+        restartNotice(issue, ended, ended.status === 'CANCELLED' ? '#purchase-quantity' : newOrderUrl(id, true));
+      }
     } catch (e) {
       if (!orderCreated) trackCheckoutError(id, 'order_create', errorCode(e));
-      if (e instanceof OrderMismatch) explainMismatch(quote.total);
+      if (e instanceof UnconfirmedOrder) waitForOrder(e);
+      else if (e instanceof OrderMismatch) explainMismatch(quote.total);
       else if (e.creditOrder) {
         if (e.creditCancelled && creditRetry?.order.id === e.creditOrder) creditRetry = null;
         explainCreditOrder(e);
       }
       else if (e.refreshReading) {
         creditRetry = null;
-        explainRefresh(e.message, { productId: id });
+        explainRefresh(e.message, { productId: id, credits: true });
       }
       else error(e.status >= 500 || e instanceof TypeError
         ? '결제를 준비하지 못했어요. 결제 내역이 없다면 잠시 후 다시 시도해 주세요.' : e.message);
@@ -473,7 +494,7 @@ async function mountProduct(root) {
   form.addEventListener('input', clearIssue);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (busy || confirmed) return;
+    if (busy || confirmed || needsLookup) return;
     if (pendingProfileChanges()) {
       syncProfileChanges().then(() => error('저장 정보가 바뀌었어요. 주문 대상을 다시 확인해 주세요.'));
       return;
@@ -527,6 +548,7 @@ async function mountProduct(root) {
     }
     if (careerPreview) root.querySelector('[data-book-chapter][aria-expanded=true]')?.click();
     trackCommerceStep('checkout_subject_confirm', id);
+    trackOrderReview(confirmed.productId);
     update(); review.focus(); review.scrollIntoView({ block: 'start' });
   });
   preview.addEventListener('click', async () => {
@@ -549,6 +571,7 @@ async function mountProduct(root) {
       summary.hidden = false; summary.textContent = p.summary;
       if (sample) sample.show(p.excerpt);
       track('report_preview_ready', { product_id: id, ...(sample ? { area: sample.area } : {}) });
+      previewReady = true;
       trackCommerceStep('begin_checkout', id);
     } catch (e) {
       if (request.signal.aborted) return;
@@ -595,10 +618,10 @@ async function mountProduct(root) {
     const productId = confirmed.productId;
     const agreedAmount = fortuneProduct(productId).price;
     const terms = isQuestionProduct(productId) ? { start: root.dataset.start, confirmedAmount: agreedAmount } : {};
-    trackCommerceStep('payment_attempt', productId, method.value);
+    trackCommerceStep('payment_attempt', productId, method.value, 1, previewReady);
     let orderCreated = false, redirecting = false, ownership;
     try {
-      const order = await api('/orders', { ...confirmed, ...terms, ...(differentPerson && { differentPerson }), privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
+      const order = await checkoutPost(api, { ...confirmed, ...terms, ...(differentPerson && { differentPerson }), privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
       orderCreated = true;
       if (pendingProfileChanges()) await syncProfileChanges();
       if (!stillConfirmed()) return;
@@ -610,13 +633,15 @@ async function mountProduct(root) {
         return;
       }
       if (!matchesNewOrder(order, submitted, agreedAmount)) throw new OrderMismatch();
-      await payOrder(order.id, method.value, productId, agreedAmount, 1, stillConfirmed);
+      const ended = await payOrder(order.id, method.value, productId, agreedAmount, 1, stillConfirmed);
+      if (ended && stillConfirmed()) restartNotice($('[data-purchase-error]'), ended, newOrderUrl(productId));
     } catch (e) {
       if (submitted !== confirmed) return;
       ownership = e.ownership;
       if (ownership) track('checkout_ownership_notice', { product_id: productId, kind: ownership.kind });
       else if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e));
-      if (e instanceof OrderMismatch) explainMismatch(agreedAmount);
+      if (e instanceof UnconfirmedOrder) waitForOrder(e);
+      else if (e instanceof OrderMismatch) explainMismatch(agreedAmount);
       else if (e.refreshReading) explainRefresh(e.message, submitted);
       else error(e.message);
     }
@@ -673,6 +698,12 @@ async function mountProduct(root) {
     } catch (e) {
       trackCheckoutError(id, 'configuration', errorCode(e));
       status.textContent = '결제 연결을 확인하지 못했어요. 입력한 내용은 그대로예요.';
+      retry.removeAttribute('aria-disabled');
+      if (!retry.isConnected) status.after(retry);
+      return;
+    }
+    if (config.reason === 'storage_unavailable') {
+      status.replaceChildren('주문 저장소를 점검하고 있어요. 결제 내역은 복구 후 ', actionLink('/shop/orders/', '구매 보관함'), '에서 확인해 주세요.');
       retry.removeAttribute('aria-disabled');
       if (!retry.isConnected) status.after(retry);
       return;
@@ -745,7 +776,8 @@ function orderReference(order) {
   return `${time} · 주문번호\u00a0끝\u00a0${order.id.slice(-8)}`;
 }
 
-function newOrderUrl(productId) {
+function newOrderUrl(productId, credits = false) {
+  if (productId === 'bundle' && credits) return '/shop/bundle/?fresh=1#family';
   if (productId === 'bundle' || bundleExtras(productId).length) return '/shop/bundle/?fresh=1#report-start';
   if (productId === 'compatibility') return '/compatibility/?fresh=1#report-start';
   if (isEdition(productId)) return `/shop/${productId}/?fresh=1#report-start`;
@@ -774,14 +806,14 @@ async function mountOrders(root, retry = false) {
     repeatLookup('구매 내역 다시 불러오기', $('[data-payment-check]:not([hidden])') || root, () => mountOrders(root, true));
     return;
   }
-  if (orders.some(o => o.status === 'PAID')) rememberPurchase();
-  const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.quantity}개 중 ${o.used}개 사용</p>` : '';
+  rememberPurchase(orders);
+  const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.usableQuantity ?? o.quantity}개 중 ${o.used}개 사용</p>` : '';
   const action = o => o.status !== 'PAID' ? '주문 상태 확인' : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
   root.innerHTML = orders.length ? orders.map(o => {
     const reference = esc(orderReference(o));
     const terms = bookOrderTerms(o);
-    const status = o.status === 'PAID' ? '결제 완료' : o.status === 'CANCELLED' ? '취소됨' : o.status === 'REVIEW' ? '결제 확인 필요' : '결제 대기';
-    return `<article class="card box purchase-order"><div><h2>${esc(o.title)}</h2><p>${won(o.amount)} · ${status}</p>${credits(o)}
+    const status = orderStatus(o);
+    return `<article class="card box purchase-order"><div><h2>${esc(o.title)}</h2><p>${o.partialRefund ? '부분 취소 후 ' + won(o.balanceAmount) : won(o.amount)} · ${status}</p>${credits(o)}
       ${terms ? `<p class="order-reference" data-credit-terms>${terms}</p>` : ''}
       <p class="order-reference" data-order-reference>${reference}</p>
       <details><summary>전체 주문번호</summary><p class="hint">${esc(o.id)}</p></details></div>
@@ -812,7 +844,7 @@ async function mountResult() {
   details.hidden = true;
   reference.before(details);
   const canRetry = order => order.status === 'PENDING' && order.canPay === true &&
-    Number.isSafeInteger(order.amount) && order.amount > 0 && !order.freeAnnual;
+    Number.isSafeInteger(order.amount) && order.amount > 0 && !order.freeAnnual && !order.reason;
   function recheck(message) {
     note.textContent = message;
     if (approvalDisputed) note.innerHTML = help;
@@ -827,7 +859,10 @@ async function mountResult() {
     } catch (e) {
       status.textContent = '주문 상태를 확인하지 못했어요.';
       note.innerHTML = missing + help;
-      if (e.status === 404) error('이 브라우저에서 주문을 찾지 못했어요.');
+      if (reviewNotice(e.reason)) {
+        status.textContent = reviewNotice(e.reason);
+        note.innerHTML = help;
+      } else if (e.status === 404) error('이 브라우저에서 주문을 찾지 못했어요.');
       else {
         error('승인 여부를 확인하기 전에는 다시 결제하지 마세요.');
         repeatLookup('주문 상태 다시 확인', status, refresh);
@@ -845,12 +880,15 @@ async function mountResult() {
     reference.textContent = orderReference(order);
     const terms = bookOrderTerms(order);
     details.hidden = !terms;
-    details.textContent = terms;
+    details.textContent = order.partialRefund ? `${terms} · 부분 취소 후 ${won(order.balanceAmount)} · 선택권 ${order.usableQuantity}개` : terms;
     if (order.status === 'PAID') {
       status.textContent = '구매한 운세를 불러오고 있어요.';
       note.textContent = '';
       track('order_paid_verified', { product_id: order.productId });
-      try { await showPaidOrder(order, details); }
+      try {
+        await showPaidOrder(order, details);
+        receiptHelp(reference, order);
+      }
       catch (e) {
         if (e.status === 402) {
           approvalDisputed = true;
@@ -866,24 +904,39 @@ async function mountResult() {
       return;
     }
     status.textContent = order.status === 'REVIEW' ? '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.' : '결제가 완료되지 않았습니다.';
+    const manual = reviewNotice(order.reason);
+    if (manual) {
+      status.textContent = manual;
+      note.innerHTML = help;
+      return;
+    }
     if (approvalDisputed && (order.status === 'PENDING' || order.status === 'REVIEW')) {
       status.textContent = '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.';
       recheck('');
       return;
     }
-    if (order.freeAnnual && Number.isInteger(order.targetYear)) {
-      const link = document.createElement('a');
-      link.href = `/year/${order.targetYear}/`;
-      link.textContent = `${order.targetYear}년 무료 상세 운세 보기`;
-      note.replaceChildren(link);
+    if (order.status === 'REVIEW' || order.reason === 'payment_review') {
+      status.textContent = '승인 결과를 확인하고 있습니다. 같은 주문을 다시 결제하지 마세요.';
+      recheck('');
       return;
     }
-    if (order.status === 'CANCELLED') {
-      note.textContent = '취소된 주문입니다. 상품을 다시 선택해 주세요.';
+    if (order.status === 'PENDING' && order.freeAnnual && Number.isInteger(order.targetYear)) {
+      const link = document.createElement('a');
+      link.href = `/year/${order.targetYear}/`;
+      link.textContent = `${order.targetYear}년 총운과 점수 무료로 보기`;
+      note.replaceChildren(link, ' · ', actionLink('/shop/bundle/', '현재 판매 중인 운세책 구성 보기 · ' + won(fortuneProduct('bundle').price)));
+      return;
+    }
+    if (order.status === 'CANCELLED' || needsNewOrder(order)) {
+      restartNotice(note, order, newOrderUrl(order.productId, order.credits));
+      return;
+    }
+    if (order.reason === 'sale_paused') {
+      recheck('지금은 이 상품을 결제할 수 없어요. 판매가 재개된 후 주문 상태를 다시 확인해 주세요.');
       return;
     }
     if (!canRetry(order)) {
-      recheck(order.status === 'REVIEW' ? '' : '이 주문은 다시 결제할 수 없어요. 구매 보관함에서 승인 상태를 확인해 주세요.');
+      recheck('이 주문은 다시 결제할 수 없어요. 구매 보관함에서 승인 상태를 확인해 주세요.');
       return;
     }
     let config;
@@ -895,7 +948,7 @@ async function mountResult() {
       return;
     }
     if (!config.enabled) {
-      recheck('지금은 결제할 수 없어요. 잠시 후 다시 확인해 주세요.');
+      recheck(config.reason === 'storage_unavailable' ? '주문 저장소를 점검하고 있어요. 잠시 후 다시 확인해 주세요.' : '지금은 결제할 수 없어요. 잠시 후 다시 확인해 주세요.');
       return;
     }
     note.textContent = '결제 알림을 받았다면 다시 결제하지 말고 보관함에서 승인 상태를 확인하세요.';
@@ -984,9 +1037,22 @@ async function mountResult() {
         guard = confirm = null;
       }
       trackCommerceStep('payment_attempt', order.productId, selectedMethod, order.quantity);
-      try { await payOrder(id, selectedMethod, order.productId, order.amount, order.quantity); }
-      catch (e) {
-        if (e.refreshReading || e.creditOrder) {
+      try {
+        const ended = await payOrder(id, selectedMethod, order.productId, order.amount, order.quantity);
+        if (ended) {
+          field.remove();
+          retry.remove();
+          restartNotice(note, ended, newOrderUrl(order.productId, order.credits));
+          note.querySelector('a').focus();
+        }
+      } catch (e) {
+        if (e instanceof UnconfirmedOrder) {
+          field.remove();
+          retry.remove();
+          recheck(e.message);
+          status.tabIndex = -1;
+          status.focus();
+        } else if (e.refreshReading || e.creditOrder) {
           if (e.creditOrder) explainCreditOrder(e);
           else explainRefresh(e.message, order);
           retry.after(issue);
@@ -1087,10 +1153,10 @@ async function showPaidOrder(order, details) {
     const index = Number(search.get('member'));
     viewing = order.members.find(m => m.index === index)?.index;
     if (!viewing) {
-      rememberPurchase();
+      rememberPurchase(order);
       mountCredits(order, { api, error, viewing });
       next.hidden = false;
-      trackPurchase(order);
+      await trackPurchase(order);
       $('[data-purchase-result-status]').textContent = '구매가 완료되었습니다.';
       $('[data-purchase-result-note]').textContent = order.remaining > 0 ? `운세 볼 사람을 등록해 주세요. 한 사람씩 입력하거나 엑셀 명단을 올리면 사람마다 PDF로 받을 수 있어요.` : '등록한 사람의 풀이를 보거나 PDF로 받으세요.';
       return;
@@ -1106,7 +1172,7 @@ async function showPaidOrder(order, details) {
   if (order.productId === 'bundle') url += `?reading=${legacyReading.id}${memberParam}`;
   // 승인 확인과 본문 응답까지 성공한 후에만 구매 완료·다운로드를 표시한다.
   const { html, restore, book } = await readPaidReport(url, order.productId);
-  rememberPurchase();
+  rememberPurchase(order);
   if (viewing) {
     mountCredits(order, { api, error, viewing });
     const who = order.members.find(m => m.index === viewing);
@@ -1148,7 +1214,7 @@ async function showPaidOrder(order, details) {
     $('[data-purchase-report]').before(nav);
   }
   const frame = $('[data-purchase-report]');
-  trackPurchase(order);
+  await trackPurchase(order);
   frame.addEventListener('load', () => {
     const doc = frame.contentDocument;
     if (!doc) return;

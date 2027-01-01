@@ -8,7 +8,7 @@ function wireBookContents(product, book) {
   const fields = book.querySelector('[data-book-fields]');
   const fieldButtons = [...fields.querySelectorAll('button')];
   const year = chapters.find(button => button.dataset.bookChapter === 'year');
-  const { area, compare, choose } = takeBookArea(Number(product.dataset.readingYear)) || {};
+  const { area, month, compare, choose } = takeBookArea(Number(product.dataset.readingYear)) || {};
   const myod = document.documentElement.dataset.design === 'B';
   let selected = fieldButtons.find(button => button.dataset.bookField === 'annual-' + area);
   function selectField(button) {
@@ -20,7 +20,8 @@ function wireBookContents(product, book) {
   if (year && selected && Object.hasOwn(T.catName, area)) {
     year.classList.add('book-from-today');
     selectField(selected);
-  } else if (year && (choose || area)) {
+    if (month) selected.dataset.bookMonth = month;
+  } else if (year && choose) {
     year.dataset.bookDefault = 'choose';
   }
   const samples = book.querySelector('[data-book-samples]');
@@ -100,14 +101,12 @@ function wireBookContents(product, book) {
     show('choose');
     focusSample();
   } else followLink();
+  if (year?.classList.contains('book-from-today')) return { area, month };
 }
 
 export function wireProductSamples(product) {
   const book = product.querySelector('[data-book-contents]');
-  if (book) {
-    wireBookContents(product, book);
-    return;
-  }
+  if (book) return wireBookContents(product, book);
   const box = product.querySelector('[data-product-samples]');
   if (!box) return;
   const select = box.querySelector('[data-sample-choice]');

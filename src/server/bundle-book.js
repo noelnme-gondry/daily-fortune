@@ -177,7 +177,7 @@ function lifeGraph(cycles) {
   const path = cycles.map((d, i) => `${i ? 'L' : 'M'}${pt(d, i).map(v => v.toFixed(1)).join(' ')}`).join(' ');
   const dots = cycles.map((d, i) => { const [x, y] = pt(d, i); return `<g class="is-${tone(d.score)}${d.current ? ' is-now' : ''}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d.current ? 7 : 5}"/><text x="${x.toFixed(1)}" y="${(y - 12).toFixed(1)}" text-anchor="middle">${d.score}</text><text class="book-graph-age" x="${x.toFixed(1)}" y="${h - 10}" text-anchor="middle">${d.age}세</text></g>`; }).join('');
   const grid = [25, 50, 75].map(v => { const y = h - pad - v / 100 * (h - pad * 2); return `<line x1="${pad}" x2="${w - pad}" y1="${y}" y2="${y}"/>`; }).join('');
-  return `<figure class="book-graph"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="10년 단위 대운 점수 그래프"><g class="book-graph-grid">${grid}</g><path d="${path}"/>${dots}</svg><figcaption>10년 단위 대운 점수 · 진한 점이 지금 시기</figcaption></figure>`;
+  return `<figure class="book-graph"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="10년 단위 대운 점수 그래프"><g class="book-graph-grid">${grid}</g><path d="${path}"/>${dots}</svg><figcaption>10년 단위 대운 점수${cycles.some(d => d.current) ? ' · 진한 점이 지금 시기' : ''}</figcaption></figure>`;
 }
 
 function cyclePart(c, d, year, scenes) {

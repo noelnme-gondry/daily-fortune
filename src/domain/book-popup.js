@@ -7,6 +7,7 @@ export const POPUP_KEYS = Object.freeze({
 });
 // 팝업을 보여 줄 방문자 비율. 비교가 끝나면 1로 바꾼다.
 export const POPUP_SHARE = 0.5;
+export const popupPreview = search => new URLSearchParams(search).get('popup') === 'show';
 export const HIDE_MS = 24 * 60 * 60 * 1000;
 
 export const hiddenForDay = (value, now = Date.now()) => {

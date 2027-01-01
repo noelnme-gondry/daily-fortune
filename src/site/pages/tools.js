@@ -48,9 +48,13 @@ export function toolBlock(mode, ctx, extra = {}) {
     <button class="btn" type="submit" disabled>${label}</button>
     <span class="hint" data-tool-loading role="status">${tr('계산기를 준비하고 있어요.', 'Loading the calculator…')}</span>
   </div>`;
+  const yearScope = mode === 'year' && bookYearOpen(extra.year, ctx)
+    ? `<p class="year-scope">총운과 모든 점수, 최고점인 분야와 달의 풀이는 무료예요.<br>
+      운세책 PDF ${fortuneProduct('bundle').price}원 · <a href="/shop/bundle/#book-contents">구성과 견본 보기</a></p>`
+    : '';
   const form = pair
     ? `<form class="pform card pair-form" id="tool-form" novalidate><h2 class="form-title">${siteText("두 사람의 사주 입력")}</h2><div class="pair-grid">${personFields('a', siteText('나'))}${personFields('b', siteText('상대'))}</div>${actions}${HINT()}</form>`
-    : `<form class="pform card" id="tool-form" novalidate><h2 class="form-title">${home ? tr('출생 정보 입력', 'Enter your birth details') : siteText("내 사주 입력")}</h2>${personFields('a', null, { deferDetails: true })}${actions}${home ? `<div class="form-more" data-form-more><button type="button" class="form-more-toggle" aria-expanded="false" aria-controls="home-form-more">${tr('이름 붙여 저장 · 시간 계산 기준', 'Name, saving & time rules')}</button><div class="form-more-body" id="home-form-more">` : ''}${birthTimeHint('a')}${displayNameField('a', home)}${HINT()}${home ? `<a class="note" href="/today/#public-example">${tr('오늘 운세 결과 예시 보기', 'See an example of today’s reading')}</a></div></div>` : ''}</form>`;
+    : `<form class="pform card" id="tool-form" novalidate><h2 class="form-title">${home ? tr('출생 정보 입력', 'Enter your birth details') : siteText("내 사주 입력")}</h2>${yearScope}${personFields('a', null, { deferDetails: true })}${actions}${home ? `<div class="form-more" data-form-more><button type="button" class="form-more-toggle" aria-expanded="false" aria-controls="home-form-more">${tr('이름 붙여 저장 · 시간 계산 기준', 'Name, saving & time rules')}</button><div class="form-more-body" id="home-form-more">` : ''}${birthTimeHint('a')}${displayNameField('a', home)}${HINT()}${home ? `<a class="note" href="/today/#public-example">${tr('오늘 운세 결과 예시 보기', 'See an example of today’s reading')}</a></div></div>` : ''}</form>`;
   const result = `<div class="result" id="result" aria-live="polite">${home ? '' : siteText('<div class="result-empty card"><p><b>생년월일시를 입력하면 결과가 여기에 나타납니다.</b></p><p class="muted">이 기기에 저장을 선택하면 다음 방문에도 입력 정보를 불러올 수 있습니다.</p><noscript><p>운세 계산은 브라우저에서 이루어지므로 자바스크립트를 켜 주세요.</p></noscript></div>')}</div>`;
   const saved = home ? `<section class="saved-entry card" data-saved-entry hidden><div><h2>${tr('불러온 출생 정보', 'Restored birth details')}</h2><p class="hint" data-saved-summary></p></div><button class="btn" type="button" data-saved-result>${tr('이 정보로 오늘 운세 보기', 'See today’s fortune with these details')}</button><button class="link-btn" type="button" data-edit-profile aria-controls="tool-form" aria-expanded="false">${tr('정보 수정·저장 관리', 'Edit details & storage')}</button></section>` : '';
   return `<section class="tool ${pair ? 'tool-pair' : ''} ${home ? 'tool-home' : ''}" id="tool" ${data} aria-label="${siteText("운세 계산기")}">${saved}${form}${result}</section>`;
@@ -73,7 +77,7 @@ const HOW = {
   week: [siteText('월요일부터 일요일까지 날마다 일진 점수를 계산합니다.'), siteText('일곱 날의 요인을 평균해 주간 분야별 점수를 냅니다.'), siteText('분야마다 점수가 가장 높은 요일을 골라 보여 줍니다.')],
   month: [siteText('그 달 15일의 절기 월주를 대표 월운으로 씁니다.'), siteText('월운 65% · 세운 35%로 합칩니다. 연간 화면의 같은 달과 점수가 같습니다.'), siteText('날짜별 종합 점수로 좋은 날 4개와 조심할 날 3개를 고릅니다.')],
   year: [siteText('그 해의 년주(세운)를 원국에 대입합니다.'), siteText('그 해에 지나고 있는 10년 대운을 32% 비중으로 더합니다.'), siteText('각 달 15일의 절기 월주 65% · 년주 35%로 월별 점수를 냅니다.')],
-  lifetime: [siteText('일간의 성질과 오행 분포로 타고난 기질을 읽습니다.'), siteText('월지·일지 가중치와 지장간으로 신강·신약과 용신을 정합니다.'), siteText('대운 9개를 각각 점수화해 인생의 리듬을 그래프로 보여 줍니다.'), siteText('앞으로 15년의 세운에서 결혼·자녀·재물·이사 신호를 찾습니다.')],
+  lifetime: [siteText('일간의 성질과 오행 분포로 타고난 기질을 읽습니다.'), siteText('월지·일지 가중치와 지장간으로 신강·신약과 용신을 정합니다.'), siteText('대운을 10년 단위로 점수화해 첫 대운부터 최소 아홉 구간의 흐름을 보여 줍니다.'), siteText('앞으로 15년의 세운에서 결혼·자녀·재물·이사 신호를 찾습니다.')],
   compatibility: [siteText('일간끼리의 천간합·상생·상극을 봅니다.'), siteText('배우자궁인 일지, 띠(년지), 월지의 합·충·원진을 비교합니다.'), siteText('서로에게 필요한 용신 오행을 상대 사주가 얼마나 채워 주는지 계산합니다.'), siteText('앞으로 10년 세운에서 두 사람의 결혼·자녀·재물 신호를 합쳐 시기를 고릅니다.')],
   get story() { return [tr('0~89세를 10년씩 아홉 장으로 읽습니다. 30세 전은 년주와 월주, 30~59세는 일주, 60세부터는 시주가 바탕입니다. 출생 시각을 모르면 마지막 세 장은 일주를 기준으로 읽습니다.', 'The nine chapters cover ages 0–89. They use the year and month pillars before 30, the day pillar from 30 to 59, and the hour pillar from 60. If the birth time is unknown, the last three chapters use the day pillar.'), siteText('각 시기를 지나는 대운을 겹치는 햇수만큼 반영해 시기 점수(대운 70%·원국 30%)를 냅니다.'), siteText('시기에 가장 강한 십신이 캐릭터 직업, 점수가 수식어, 그 기둥의 신살이 스킬이 됩니다.'), siteText('게임 능력치는 분야 점수의 차이를 확대하고 직업 보정을 더합니다. 운세 점수와 실제 능력은 구분합니다.')]; },
   rank: [siteText('여덟 글자를 오행 균형·일간 강약·용신의 힘·길신·합·충형·특수 신살 7개 항목으로 점수화합니다.'), siteText('가능한 모든 사주 518,400가지(시간 모름 43,200가지)를 같은 규칙으로 미리 계산해 두었습니다.'), siteText('내 점수보다 높은 사주 수 + 1이 내 순위이며, 항목별 점수는 전체 평균과 비교해 근거로 보여 줍니다.'), siteText('재물·명예·매력·건강·지혜 분야 점수도 같은 방식으로 백분위를 냅니다.')],
@@ -211,7 +215,7 @@ function yearBookCard(y, ctx) {
   if (!bookYearOpen(y, ctx)) return '';
   const { price } = fortuneProduct('bundle');
   return `<aside class="year-book" aria-labelledby="year-book-title"><img src="/myod/${y === 2027 ? 'cover' : 'chart'}.webp" width="320" height="480" alt="">
-    <div><p>띠 말고 내 생일로 보는</p><h2 id="year-book-title">${bookPromotion(ctx.today).title}</h2><p>일곱 분야의 열두 달 풀이에 평생 사주와 토정비결까지 PDF 한 권</p></div>
+    <div><p>띠 말고 내 생일로 보는</p><h2 id="year-book-title">${bookPromotion(ctx.today).title}</h2><p>열두 달의 일곱 분야 점수와 월별 주요 해설, 평생 사주와 토정비결까지 PDF 한 권</p></div>
     <a href="/shop/bundle/#report-start">${price}원에 내 운세책 받기 <span aria-hidden="true">↗</span></a></aside>`;
 }
 export function nextYearPage(y, ctx) {

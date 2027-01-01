@@ -8,10 +8,18 @@ Railway의 환경 이름이 `production`이고 `FORTUNE_QUESTION_PRODUCTS`가 �
 
 ## 재현 방법
 
-1. 의존성과 Playwright Chromium을 준비한 뒤 `npm run test:checkout`을 실행한다. 로컬 4176 포트에서 각 상품을 새 브라우저 컨텍스트로 열고 테스트 설정만 제공한다. 외부 요청과 주문 API를 차단하며 결제 버튼은 누르지 않는다.
+1. 의존성과 Playwright Chromium을 준비한 뒤 `npm run test:checkout`을 실행한다. 로컬 4176 포트에서 각 상품을 새 브라우저 컨텍스트로 열고 테스트 설정만 제공한다. 외부 요청은 차단한다. 결제 직전 검사는 주문을 보내지 않는다. 취소·시간 초과·복구 검사는 로컬 모의 주문과 가짜 결제창만 사용한다.
 2. 증거를 남기려면 `FORTUNE_QA_SHOTS=/tmp/fortune-qa npm run test:checkout`을 실행한다. 390×844와 1280×930에서 상품별 상세, 입력, 주문 확인, 결제 직전 화면을 비교한다. 가상 입력만 사용한다. 실사용자 정보와 원시 주문 내역은 커밋하지 않는다.
 3. `npx playwright test tests/browser/question-products.spec.js tests/browser/purchase.spec.js`로 홈·메뉴, 무료 운세에서의 이동, 수량과 강화판, 모의 주문·오류 복구를 확인한다. `npx playwright test --config playwright.premium.config.js`로 기존 판매 화면도 확인한다. 두 명령은 순서대로 실행한다. 결제 버튼을 누르는 검사는 로컬 가짜 응답만 사용하며 외부 결제창을 열지 않는다.
 4. 변경 범위에 따라 `npm run lint`, `npm run test:all`과 `npm run build:release`에서 기존 판매·복구 모드도 확인한다. 빌드 자산을 바꾸면 README의 릴리즈 준비 절차를 따른다.
+
+### 신년운세와 결제 복구 회귀 검사
+
+- `npx playwright test tests/browser/personalization-sync.spec.js -g '1월|월별'`로 선택 월·관심 분야의 실제 수록 범위와 뒤로 가기, 인물 변경을 확인한다. 연간 화면의 무료 범위와 현재 연도 책의 가격을 생일 입력 전부터 표시한다.
+- 390×844에서 1월 금전운을 누르면 주문서에는 금전운 견본과 선택하지 않은 금전운 강화판만 먼저 보인다. 나머지 여섯 개를 펼치지 않아도 990원으로 결제할 수 있어야 한다. 강화판 1개를 선택하면 1,490원, 해제하면 990원이다.
+- `npx playwright test tests/browser/question-products.spec.js -g '보관함 복구|저장소 점검 후'`로 거래 상태별 동작을 확인한다. 결제창이 닫혀도 서버가 취소를 확인하기 전까지는 주문을 새로 만들지 않는다. 주문 생성과 결제 준비의 응답을 각각 끊어 보고 보관함 또는 같은 주문 상세로 이동하는지 확인한다.
+- 가족 주문을 승인한 뒤 미사용 1명분만 취소한 모의 응답에서 보관함·상세의 잔액과 등록 가능 인원을 비교한다. 기존 PDF가 열리고, 주문번호 복사와 문의 경로가 동작하며, 번호만으로 다른 브라우저에 열람 권한이 생기지 않아야 한다. 정산 검증은 [승인·취소 대사](payment-reconciliation.md)를 따른다.
+- 1인·여러 명 주문 모두 결제 전에 공급 시점, 취소·환불 문의, 미사용 선택권, 쿠키와 서버 보관 안내를 확인한다. `src/site/purchase-privacy.js`에서 개인정보처리방침, 주문서, 문의 페이지의 안내를 함께 관리한다. 정책을 변경할 때는 운영자가 결정한 환불·보관 조건과 실제 삭제 작업이 일치하는지 확인한다.
 
 ### 직장운 회귀를 빠르게 재현하는 방법
 

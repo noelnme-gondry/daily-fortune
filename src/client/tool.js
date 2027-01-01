@@ -266,7 +266,7 @@ export async function mount(root) {
     else if (mode === 'year') { res = year(ca, yr, 'this', { today }); addStageNotes(ca, today, res); html += yearView(res, laterMonths(ca, today, yearMonths(ca, yr)), today, { detailed: ['full', 'locked'].includes(root.dataset.annualTier), locked: root.dataset.annualTier === 'locked' }); }
     else if (mode === 'lifetime') { res = lifeTool.lifetime(ca, today); html += lifeTool.lifeView(res, ca, today, { preview: root.dataset.preview === '1' }); }
     else if (mode === 'compatibility') { res = compatTool.compat(ca, cb, today); html += compatTool.compatView(res, ca, cb, today); }
-    else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca); }
+    else if (mode === 'manseryeok') { html += manseOverview(ca, a, today) + manseView(ca, today); }
     else if (mode === 'story') { res = storyTool.lifeStory(ca, today); html += storyTool.storyView(res, ca); }
     else if (mode === 'rank') {
       res = rankTool.sajuRank(ca, rankTool.RANK_TABLE);

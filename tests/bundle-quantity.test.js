@@ -412,3 +412,60 @@ test('선택권 조언 이력은 새로 등록한 동일인만 대조하고 대�
   assert.notEqual(single.id, group.id);
   assert.deepEqual(reads, [3, 3]);
 });
+
+test('부분환불은 유효한 결제 잔액이 충당하는 선택권만 열고 기존 책과 원결제 수량을 보존한다', async t => {
+  const { service, pay, gateway, store } = await creditFixture(t);
+  const input = { productId:'bundle', quantity:3, targetYear:bundleYear(todayKST()), purchaseConsent:true };
+  const order = await service.create(input, 'buyer');
+  await pay(order, 'CREDIT_PARTIAL');
+  const { id } = order;
+  const add = firstIndex => service.addMembers(id, 'buyer', { firstIndex, privacyConsent:true, people:[
+    { name:'검증'+firstIndex, gender:'F', calendar:'solar', y:1990, m:5, d:17+firstIndex, noTime:true },
+  ] });
+  await add(1);
+  const first = await service.member(order, 1);
+  const payment = await gateway.lookup('CREDIT_PARTIAL');
+  let balanceAmt = 1980;
+  gateway.lookup = async () => ({ ...payment, status:'partialCancelled', balanceAmt });
+  const detail = await service.get(id, 'buyer');
+  assert.deepEqual([detail.status, detail.partialRefund, detail.balanceAmount, detail.quantity, detail.usableQuantity,
+    detail.remaining], ['PAID', true, 1980, 3, 2, 1]);
+  assert.deepEqual(await service.member(await service.get(id, 'buyer', true), 1), first);
+  assert.equal((await service.list('buyer'))[0].remaining, 1);
+  assert.equal((await add(2)).remaining, 0);
+  await assert.rejects(add(3), /남은 선택권/);
+  const totals = Object.values((await store.get(id)).settlement.days);
+  assert.equal(totals.reduce((n,r)=>n+r.approved,0),2970);
+  assert.equal(totals.reduce((n,r)=>n+r.refunded,0),990);
+  for (balanceAmt of [1981, 1500, 990, -1, '990']) {
+    const held = await service.get(id, 'buyer');
+    assert.deepEqual([held.status,held.reason,held.canPay,held.remaining],['REVIEW','refund_review',false,undefined]);
+    await assert.rejects(add(3), { status:402, reason:'refund_review' });
+    await assert.rejects(service.get(id, 'buyer', true), { status:402, reason:'refund_review' });
+    await assert.rejects(service.create(input,'buyer'), { status:409, creditOrder:id, reason:'refund_review' });
+    assert.equal((await store.members(id)).length, 2);
+  }
+  gateway.lookup = async () => ({ ...payment, status:'partialCancelled', balanceAmt:1980, orderId:'other' });
+  await assert.rejects(service.get(id, 'buyer', true), { status:409 });
+  gateway.lookup = async () => ({ ...payment, status:'cancelled', balanceAmt:0 });
+  assert.equal((await service.get(id, 'buyer')).status, 'CANCELLED');
+  await assert.rejects(service.get(id, 'buyer', true), { status:402 });
+});
+
+test('검증하던 PG 금액이 달라지면 선택권 주문을 보류하고 같은 결제 재시도도 막는다', async t => {
+  const { service, pay, gateway, store } = await creditFixture(t);
+  const input = { productId:'bundle', quantity:2, targetYear:bundleYear(todayKST()), purchaseConsent:true };
+  const order = await service.create(input, 'buyer');
+  await pay(order, 'CREDIT_HELD');
+  const original = await gateway.lookup('CREDIT_HELD');
+  gateway.lookup = async () => ({ ...original, amount: 1 });
+  await assert.rejects(service.get(order.id, 'buyer'), { status:409, reason:'payment_review' });
+  const [held] = await service.list('buyer');
+  assert.deepEqual([held.status, held.remaining, held.canPay], ['REVIEW', undefined, false]);
+  await assert.rejects(service.create(input, 'buyer'), { status:409, creditOrder:order.id });
+  await assert.rejects(service.payment(order.id, 'buyer'), { status:409, reason:'payment_review', creditOrder:order.id });
+  gateway.lookup = async () => original;
+  assert.equal((await service.get(order.id, 'buyer')).remaining, 2);
+  const days = (await store.get(order.id)).settlement.days;
+  assert.deepEqual(Object.values(days), [{ approved:1980, refunded:0 }]);
+});

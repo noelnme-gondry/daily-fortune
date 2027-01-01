@@ -13,6 +13,14 @@ export function featuredAreas(month) {
   return [sorted[0], sorted.at(-1)];
 }
 
+// 책과 미리보기에 같은 순서로 싣는다. 동점이면 처음 최고점에 도달한 달에만 별도 해설이 있다.
+export function bookMonthAreas(month, peaks, past = false) {
+  const [top, low] = featuredAreas(month);
+  const current = peaks.filter(p => p.m === month.m);
+  const fields = [top, low, ...current.filter(p => p.key !== top.key && p.key !== low.key)];
+  return past ? fields.filter(row => current.some(peak => peak.key === row.key)) : fields;
+}
+
 export const firstSentence = text => text.split(/(?<=[.!?]) /)[0];
 // 판매 중인 책의 미리보기 범위: 가장 높은 달은 전문, 나머지 달은 그 달의 이유를 말하는 한 문장까지.
 // 첫 문장은 여러 달이 같은 경우가 많아 둘째 문장을 쓴다.

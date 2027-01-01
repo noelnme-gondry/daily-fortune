@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createFortuneReport } from '../src/server/fortune-report.js';
 import { buildChart } from '../src/engine/chart.js';
 import { yearBook } from '../src/engine/book.js';
-import { monthPillar } from '../src/engine/calendar.js';
+import { monthPillar, solarOfLunar } from '../src/engine/calendar.js';
 import { bestDays, monthDays } from '../src/domain/book-edit.js';
 import { careerMonths } from '../src/domain/career-score.js';
 import { stageNote } from '../src/domain/life-stage.js';
@@ -12,6 +12,7 @@ import { compareMonths, monthNotes, monthDecision } from '../src/domain/editions
 import { laterLabel } from '../src/domain/later-voice.js';
 import { editions } from '../src/content/editions.js';
 import { ageQuestion, editionOptions } from '../src/site/questions.js';
+import { editionQuestionsFor } from '../src/client/book-review.js';
 import { dailyQuestions, personalSample } from '../src/client/questions.js';
 
 const birth = { calendar: 'solar', gender: 'F', y: 1955, m: 6, d: 7, timeMode: 'exact', time: '14:30' };
@@ -138,4 +139,19 @@ test('월말의 마지막 하루는 점수로만 표시하고 두 날 이상은 
   const march = clean(html.split('id="solar-month-3"')[1].split('</article>')[0]);
   assert.match(march, /건강운 76점.*남은 하루 31일\(수\) · 36점/);
   assert.doesNotMatch(march, /잘 맞는 날|쉬어 갈 날/);
+});
+
+test('운세책 주문 확인의 강화판은 실제 생일과 음력 변환에 맞는 질문 한 개만 제시한다', () => {
+  const adult = editions.money.title;
+  const later = laterLabel('money', adult);
+  const today = { y: 2027, m: 1, d: 15 };
+  const title = person => editionQuestionsFor(person, today)('money');
+  assert.equal(title({ ...birth, y: 2007, m: 1, d: 16 }), '용돈을 모을까, 필요한 곳에 쓸까?');
+  assert.equal(title({ ...birth, y: 2007, m: 1, d: 15 }), adult);
+  assert.equal(title({ ...birth, y: 1962, m: 1, d: 16 }), adult);
+  assert.equal(title({ ...birth, y: 1962, m: 1, d: 15 }), later);
+  const lunar = { ...birth, calendar: 'lunar', y: 1962, m: 1, d: 1, leap: false };
+  const solar = solarOfLunar(1962, 1, 1, false);
+  assert.equal(title(lunar), adult);
+  assert.equal(editionQuestionsFor(lunar, { ...solar, y: solar.y + 65 })('money'), later);
 });

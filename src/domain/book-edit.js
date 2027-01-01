@@ -3,7 +3,7 @@ import { dayDecision, datedScene, annualRange } from './book-decisions.js';
 import { lifeStage } from './life-stage.js';
 import { studentText } from './student-voice.js';
 import { DOW_K } from '../engine/core.js';
-import { bookPreview, featuredAreas } from './book-preview.js';
+import { bookPreview, bookMonthAreas } from './book-preview.js';
 
 const lines = text => text.split(/(?<=[.!?])\s+/);
 const bare = line => line.replace(/^\d+월은 /, '').replace(/^(또|다만|그래도) /, '');
@@ -53,7 +53,7 @@ export function editYear(yb, used = new Set(), chart, remaining = yb) {
     return { ...cat, text };
   });
   const months = yb.months.map(month => {
-    const [top, low] = featuredAreas(month);
+    const [top, low, ...extras] = bookMonthAreas(month, peaks);
     const edit = cat => {
       if (isPeak(month.m, cat.key)) return cat;
       // 지나온 달에는 이미 지난 일정에 맞춘 할 일을 넣지 않는다.
@@ -74,7 +74,6 @@ export function editYear(yb, used = new Set(), chart, remaining = yb) {
       const link = `${before.m}월과 비슷한 흐름이고 점수는 ${gap ? `${Math.abs(gap)}점 ${gap > 0 ? '높습니다' : '낮습니다'}` : '같습니다'}.`;
       return { ...cat, text: [link, kept].filter(Boolean).join(' ') };
     };
-    const extras = peaks.filter(p => p.m === month.m && p.key !== top.key && p.key !== low.key);
     return { ...month, top: edit(top), low: edit(low), extras };
   });
   return { areas, months };

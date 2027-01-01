@@ -11,7 +11,8 @@ import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
 import { bookBirthError, bundleYear } from '../domain/book-edition.js';
-import { monthLock } from './month-lock.js';
+import { lunarMonthLock, solarMonthLocks } from './month-lock.js';
+import { rememberBookArea } from './book-approach.js';
 
 export function monthReader(chart, year, { area, initial, labelPreview, tier } = {}) {
   const months = yearMonths(chart,year,{areaReadings:true});
@@ -24,6 +25,7 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier } =
   // 지금 파는 책의 연도는 가장 높은 한 달만 전문을 보여 준다. 지난 연도는 그대로 무료다.
   const onSale = document.body.hasAttribute('data-paid-readings') && !isEnglish() &&
     tier !== 'full' && year === bundleYear(todayKST());
+  const lock = onSale && solarMonthLocks(months, year);
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const body = text => esc(locked ? lockedLine(text) : text);
@@ -33,11 +35,12 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier } =
     excerpt.innerHTML = `<h3>${tr(n+'월','Month '+n)} · ${esc(featured.name)} ${featured.score}${tr('점',' pts')}</h3>
       <p>${body(featured.text)}</p>
       ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${body(low.text)}</p>`}
-      ${locked ? monthLock(n, false, Boolean(labelPreview)) : ''}
+      ${locked ? lock(n, area, Boolean(labelPreview)) : ''}
       <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
-    if (locked) labelPreview?.(excerpt);
+    if (locked && labelPreview) labelPreview(excerpt);
+    else if (locked) rememberBookArea(excerpt.querySelector('.month-lock a'), () => featured.key, year);
   }
   if (area) {
     const low = rows.reduce((a,b) => a.score < b.score ? a : b);
@@ -135,18 +138,18 @@ async function tojeongPreview(node,input,year,cache,labelPreview) {
   function show(m) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===m)));
     const entry = t.excerpts[m-1];
-    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(m === 1 ? entry.line : firstSentence(entry.line))}</p>${m === 1 ? '' : monthLock(m, true, true)}`;
+    node.lastElementChild.innerHTML = `<b>음력 ${m}월 · ${esc(entry.label)}</b><p>${esc(m === 1 ? entry.line : firstSentence(entry.line))}</p>${m === 1 ? '' : lunarMonthLock(m)}`;
     if (m !== 1) labelPreview(node.lastElementChild);
   }
   buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i+1)));
   show(1);
 }
 
-async function renderExcerpt(node,subject,chapter,field,edition,toYear,cache,labelPreview) {
+async function renderExcerpt(node,subject,chapter,field,edition,toYear,cache,labelPreview,initial) {
   const input = toEngine(subject);
   const chart = buildChart(input);
   if (chapter==='year') {
-    node.append(monthReader(chart, edition, { area: field, labelPreview }));
+    node.append(monthReader(chart, edition, { area: field, labelPreview, initial }));
     return;
   }
   if (chapter==='tojeong') return tojeongPreview(node,input,toYear,cache,labelPreview);
@@ -325,7 +328,7 @@ export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
       pending.textContent = '입력한 정보로 미리보기를 준비하고 있어요.';
       attach(label,pending);
       try {
-        await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,toYear,readings,bulk.labelPreview);
+        await renderExcerpt(node,people[0],chapter,field,+product.dataset.readingYear,toYear,readings,bulk.labelPreview,Number(selected?.dataset.bookMonth));
       } catch {
         if (request !== revision) return;
         node.innerHTML = `<p role="alert">입력한 정보로 ${chapter === 'tojeong' ? '토정비결을' : '이 장의 풀이를'} 불러오지 못했어요. 예시는 숨겨 두었어요. 입력한 정보는 그대로예요.</p><button type="button" class="sbtn">다시 시도</button>`;

@@ -82,7 +82,7 @@ export default {
   "각 달 15일의 절기 월주 65% · 년주 35%로 월별 점수를 냅니다.": "Monthly scores use the pillar on each month’s 15th at 65% and its annual pillar at 35%.",
   "일간의 성질과 오행 분포로 타고난 기질을 읽습니다.": "Read traditional temperament themes from the Day Master and element distribution.",
   "월지·일지 가중치와 지장간으로 신강·신약과 용신을 정합니다.": "Use weighted month and day branches and hidden stems to determine strength and useful elements.",
-  "대운 9개를 각각 점수화해 인생의 리듬을 그래프로 보여 줍니다.": "Score nine decade cycles and plot their pattern.",
+  "대운을 10년 단위로 점수화해 첫 대운부터 최소 아홉 구간의 흐름을 보여 줍니다.": "The chart shows scores for at least nine ten-year cycles, starting with your first cycle.",
   "앞으로 15년의 세운에서 결혼·자녀·재물·이사 신호를 찾습니다.": "Explore symbolic partnership, family, money and movement themes over the next fifteen years.",
   "일간끼리의 천간합·상생·상극을 봅니다.": "Compare stem combinations and generating or controlling relationships between Day Masters.",
   "배우자궁인 일지, 띠(년지), 월지의 합·충·원진을 비교합니다.": "Compare combinations, clashes and resentment among day, year and month branches.",

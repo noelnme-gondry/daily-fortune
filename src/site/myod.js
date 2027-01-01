@@ -46,6 +46,7 @@ export function myodHome({ today: day, cfg }) {
   const book = fortuneProduct('bundle');
   const year = day.y + 1;
   const promotion = bookPromotion(day);
+  const sellingCurrent = ko && cfg?.paidReadings && promotion.year === day.y;
   const shortcuts = ko && cfg?.questions;
   const picks = [
     ['/life-story/',tr('내 인생 캐릭터','Life characters'),'cast/flask'],
@@ -54,7 +55,8 @@ export function myodHome({ today: day, cfg }) {
     [TOOLS.manseryeok.path,tr('내 사주 원국','Birth chart'),'chart'],
   ];
   const periods = [[TOOLS.week.path,tr('이번 주 운세','This week')],[TOOLS.month.path,tr('이달의 운세','This month')],
-    [yearTool(day.y).path,tr('올해 운세','This year')],[`/year/${year}/`,tr(`${year}년 무료 신년운세`, `Free ${year} outlook`)]];
+    [yearTool(day.y).path,sellingCurrent ? `${day.y}년 내 ${promotion.newYear ? '신년운세' : '운세'}` : tr('올해 운세','This year')],
+    [`/year/${year}/`,sellingCurrent ? `${year}년 12띠 비교` : tr(`${year}년 무료 신년운세`, `Free ${year} outlook`)]];
   return `<div class="myod-only m-home">
     <div class="m-front">
       ${shortcuts ? '<div class="m-lead">' : ''}
@@ -76,6 +78,7 @@ export function myodHome({ today: day, cfg }) {
     ${ko && cfg?.questions ? editionShelf() : ''}
     <div class="m-heading"><h2>${tr('조금 더 멀리 보면','Looking ahead')}</h2></div>
     <div class="m-periods">${periods.map(([url,title])=>`<a data-ga-cta="period" href="${url}">${title}</a>`).join('')}</div>
+    ${sellingCurrent ? `<p class="year-scope">올해 총운과 모든 점수, 최고점인 분야와 달의 풀이는 무료예요. 운세책 PDF는 ${book.price}원이에요.</p>` : ''}
     <div class="m-ranks">${ranks().map(([url,title])=>`<a data-ga-cta="fun_card" href="${url}">${uiIcon('trophy')} ${title} ↗</a>`).join('')}</div>
     ${[['/shop/',cfg?.questions ? tr('유료 운세', 'Choose a reading') : tr('운세책 · 궁합','Premium readings'),'chart'],['/saju/guide/',tr('사주, 어디서부터 볼까?','Getting started with Saju'),'night']].map(([url,title,img])=>`<a class="m-link" href="${url}" data-ga-cta="card"${ko && !cfg?.questions && url === '/shop/' ? ' aria-label="운세책 · 궁합 전체 보기"' : ''}><span style="background-image:url('/myod/${img}.webp')"></span>${title}<b>${ko && url === '/shop/' ? '<strong>전체 보기</strong> ' : ''}›</b></a>`).join('')}
   </div>`;
