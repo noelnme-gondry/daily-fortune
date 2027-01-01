@@ -1,4 +1,4 @@
-import { tr } from '../i18n/runtime.js';
+import { isEnglish, tr } from '../i18n/runtime.js';
 import { esc } from '../site/util.js';
 import { applyReadingPreferences } from './reading-preferences.js';
 import { initCommerceLists } from './purchase-analytics.js';
@@ -11,6 +11,22 @@ function fold(parent, title, ...nodes) {
   summary.textContent = title;
   details.append(summary, ...nodes.filter(Boolean));
   parent.append(details);
+}
+
+// 연간 화면에 이미 공개된 최고점 분야의 마지막 조언을 사용한다.
+// 연령에 맞게 바뀐 문장을 그대로 쓰고, 잠긴 분야 원문을 꺼내지 않는다.
+function annualTakeaway(out, summary, report) {
+  if (isEnglish()) return;
+  const best = report.cats.reduce((a, b) => a.score >= b.score ? a : b);
+  const article = out.querySelector('#reading-' + best.key);
+  const sentences = article?.querySelector('p')?.textContent.split(/(?<=[.!?])\s+/);
+  if (!sentences || sentences.length < 2) return;
+  const tip = document.createElement('p');
+  tip.className = 'annual-takeaway';
+  const heading = document.createElement('strong');
+  heading.textContent = best.name + ' · ' + best.score + '점';
+  tip.append(heading, sentences.at(-1));
+  summary.append(tip);
 }
 
 export function arrangeLetter(out, mode, chart, report, monthReturn) {
@@ -31,19 +47,24 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
   if (profile && intro && summary) profile.before(intro);
   if (!summary?.querySelector('.report-text') || !report?.overall) return;
   if (mode === 'year') {
+    out.classList.add('letter-year');
+    annualTakeaway(out, summary, report);
     const marker = document.createElement('section');
     marker.className = 'personal-edition';
     summary.after(marker);
-    marker.innerHTML = `<p class="hint">${tr('월별 점수는 ‘이달’과 같이 월운 65%와 세운 35%로 계산해요. 일진은 달력의 날짜별 점수에 반영돼요.', 'As in the monthly view, each score combines the monthly cycle (65%) and the annual cycle (35%). Daily cycles affect the individual dates on the calendar.')}</p>`;
+    const basis = intro?.querySelector('[data-period-basis]');
+    if (basis) marker.append(basis);
     import('./edition-preview.js').then(m => {
       if (!marker.isConnected) return;
       const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
-      if (reader.querySelector('.month-view')) marker.prepend(reader);
-      else marker.append(reader);
+      marker.prepend(reader);
       initCommerceLists();
       if (monthReturn?.expanded) reader.querySelector('[data-month-scores]').open = true;
       if (monthReturn) focusAnnualReturn(out, monthReturn);
-    }).catch(()=>marker.remove());
+    }).catch(() => {
+      if (basis && marker.isConnected) intro.append(basis);
+      marker.remove();
+    });
   }
   out.classList.add('letter-period');
   const text = summary.querySelector('.report-text');
@@ -55,8 +76,9 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
   line.append(date);
   line.insertAdjacentHTML('beforeend',`<select data-reading-size aria-label="${tr('글자 크기','Text size')}"><option value="normal">${tr('기본 글자','Default')}</option><option value="large">${tr('큰 글자','Large')}</option></select>`);
   (intro || summary).before(line);
+  if (mode === 'year' && intro && !isEnglish()) line.querySelector('select').before(intro);
   const stamp = mode === 'tomorrow' ? 'night' : 'daily';
-  text.insertAdjacentHTML('afterbegin',`<div class="postmark" aria-hidden="true"><img src="/myod/${stamp}.webp" width="60" height="60" alt="">M.Y.O.D</div><b class="recipient">TO. ${esc(chart.name || tr('나','Me'))} · ${tr('총운','Overall')} ${report.overall.score}${tr('점',' pts')}</b>`);
+  text.insertAdjacentHTML('afterbegin',`<div class="postmark" aria-hidden="true"><img src="/myod/${stamp}.webp" width="60" height="60" alt="">M.Y.O.D</div><b class="recipient">TO. ${esc(chart.name || tr('나','Me'))} · <span>${tr('총운','Overall')} <strong>${report.overall.score}</strong>${tr('점',' pts')}</span></b>`);
   const grid = find('.seven-picks');
   const fields = find('.daily-cats');
   const nav = find('.daily-links');

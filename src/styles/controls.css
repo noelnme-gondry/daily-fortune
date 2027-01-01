@@ -1,0 +1,140 @@
+/* 조작 기준은 웹의 CSS 픽셀 단위다. 화면마다 색을 다시 지정하지 않는다. */
+:root[data-design=B] body :is(.btn,.sbtn,.input,.seg,.chip,.m-remember) {
+  border-radius:var(--control-radius);
+}
+:root[data-design=B] body :is(.btn,.input,.m-remember) { min-height:var(--control-height); }
+:root[data-design=B] body :is(.sbtn,.brand,.all-menu-button,.profile-picker button,.dialog-bar button) {
+  min-height:var(--hit-area);
+}
+:root[data-design=B] body .sbtn { font-size:var(--label-size); }
+:root[data-design=B] body .head-row :is(.all-menu-button,.language-switch a) { min-width:var(--hit-area); justify-content:center; }
+:root[data-design=B] .current-reader > span { text-overflow:ellipsis; overflow:hidden; }
+:root[data-design=B] .head-row .profiles-tab { flex:none; text-decoration:none; }
+:root[data-design=B] body .m-bottom a { min-height:var(--control-height); }
+:root[data-design=B] .m-home .m-periods a { border-radius:var(--control-radius); }
+:root[data-design=B] .m-signs .m-zodiac { row-gap:var(--space-4); margin-inline:0; }
+:root[data-design=B] .m-home .m-heading h2 { font-size:var(--section-size); }
+:root[data-design=B] .site-head .brand { flex-shrink:0; }
+@media (max-width:860px) {
+  html[data-design=B] { scroll-padding-bottom:max(var(--home-screen-inset,0px),var(--book-mini-inset,0px),calc(80px + env(safe-area-inset-bottom))); }
+  :root[data-design=B] body .head-row:has(.current-reader:not([hidden])) { flex-wrap:nowrap; }
+  :root[data-design=B] body .head-row .current-reader:not([hidden]) {
+    order:0; margin:0 0 0 auto; min-width:44px; padding:4px; gap:4px;
+    border:0; border-radius:var(--control-radius); background:none;
+  }
+  :root[data-design=B] .head-row:has(.current-reader:not([hidden])) .profiles-tab { margin-left:0; }
+}
+@media (max-width:540px) {
+  :root[data-design=B] .head-row .reader-zodiac { position:absolute; clip-path:inset(50%); width:1px; overflow:hidden; }
+}
+@media (max-width:365px) {
+  :root[data-design=B] body .head-row { gap:var(--space-1); padding-inline:var(--space-2); }
+  :root[data-design=B] body .head-row .current-reader:not([hidden]) { font-size:13px; }
+  :root[data-design=B] body .head-row .current-reader::before { width:22px; height:22px; }
+}
+@media (min-width:861px) and (max-width:1160px) {
+  :root[data-design=B] body .m-top { gap:var(--space-3); font-size:var(--label-size); }
+  :root[data-design=B] body .head-row { column-gap:var(--space-2); }
+}
+
+/* 같은 입력이 출생 폼, 마이페이지, 주문서에서 같은 모양과 상태를 갖는다. */
+:root[data-design=B] .person .field > :is(label:first-child,legend) {
+  color:var(--ink); font-size:var(--label-size); font-weight:700; letter-spacing:-.025em; line-height:1.5;
+}
+:root[data-design=B] .person .input {
+  border:1px solid var(--field-line); background:var(--paper); color:var(--ink);
+  font-size:var(--body-size); line-height:1.35;
+}
+:root[data-design=B] .person .input::placeholder { color:var(--ink-2); }
+:root[data-design=B] .person .input:disabled { color:var(--ink-2); background:var(--sunk); border-color:var(--line); }
+:root[data-design=B] body .person .input:focus {
+  border-color:var(--accent); outline:2px solid var(--accent); outline-offset:0; box-shadow:none;
+}
+:root[data-design=B] body .input[aria-invalid=true] { border-color:var(--danger); box-shadow:inset 0 0 0 1px var(--danger); }
+:root[data-design=B] body .form-error { color:var(--danger); }
+:root[data-design=B] .person .seg { background:var(--sunk); padding:2px; gap:2px; }
+:root[data-design=B] .person .seg input { width:100%; height:100%; }
+:root[data-design=B] .person .seg input:checked + span {
+  color:var(--on-accent); background:var(--accent); font-weight:800; box-shadow:none;
+}
+:root[data-design=B] body .seg input:focus-visible + span { outline:3px solid var(--ink); outline-offset:2px; }
+:root[data-design=B] body .person .check { font-size:var(--label-size); min-height:var(--hit-area); color:var(--ink); }
+:root[data-design=B] .person .check input { width:20px; height:20px; margin:0; }
+:root[data-design=B] body .tool.m-reading-tool #tool-form {
+  box-shadow:none; padding:var(--space-6) var(--space-4) var(--space-4); gap:var(--space-3);
+}
+:root[data-design=B] #tool-form .form-title { font-size:var(--section-size); }
+:root[data-design=B] #tool-form .person { gap:var(--space-4) var(--space-3); }
+:root[data-design=B] #tool-form .person .field { gap:var(--space-2); }
+:root[data-design=B] #tool-form .field legend { margin-bottom:var(--space-1); }
+:root[data-design=B] #tool-form .field .check { min-height:var(--hit-area); font-size:var(--label-size); }
+:root[data-design=B] #tool-form .field .input { font-size:var(--body-size); }
+:root[data-design=B] #tool-form .field .seg span, :root[data-design=B] .person .seg span { min-height:var(--hit-area); }
+:root[data-design=B] #tool-form .m-remember { min-height:var(--hit-area); }
+:root[data-design=B] #tool-form .m-remember::before { border-radius:4px; width:18px; height:18px; line-height:18px; }
+@media(max-width:370px) {
+  :root[data-design=B] #tool-form .person .field-time { grid-template-columns:minmax(0,1fr); }
+  :root[data-design=B] #tool-form .field-time .seg span { font-size:var(--label-size); }
+  :root[data-design=B] .person .ymd .input { padding-inline:6px; }
+}
+
+/* 정보 관리와 구매 보관함이 함께 있는 대화상자 */
+:root[data-design=B] .profile-manager {
+  padding:0 var(--space-4) var(--space-4); border-radius:var(--panel-radius);
+  scroll-padding-block:88px var(--space-4); overscroll-behavior:contain;
+}
+:root[data-design=B] .profile-manager .profile-manager-head {
+  position:sticky; top:0; z-index:2; display:flex; margin:0 calc(-1 * var(--space-4));
+  padding:var(--space-4); background:var(--paper) var(--air) top left/100% 5px no-repeat;
+  border-bottom:1px solid var(--line);
+}
+:root[data-design=B] .profile-manager-head .eyebrow { display:none; }
+:root[data-design=B] .profile-manager-head h2 { font-size:var(--section-size); }
+:root[data-design=B] .profile-manager .m-orders {
+  align-items:center; padding:var(--space-4) 0; background:none; color:var(--accent);
+  border-radius:0; border-bottom:1px solid var(--line); margin-bottom:var(--space-4);
+}
+:root[data-design=B] .profile-manager .profile-list-toolbar { padding-top:var(--space-3); margin-block:var(--space-4) 0; }
+:root[data-design=B] .profile-manager .profile-list { gap:0; }
+:root[data-design=B] .profile-manager .profile-list li { padding:var(--space-3) 0; border:0; border-radius:0; }
+:root[data-design=B] .profile-manager .profile-list li + li { border-top:1px solid var(--line); }
+:root[data-design=B] .profile-manager .profile-row-actions { gap:var(--space-2); }
+:root[data-design=B] .profile-manager .profile-row-actions button { min-width:var(--hit-area); }
+:root[data-design=B] .profile-manager :is([data-delete-person],[data-confirm-delete],[data-clear-people]) { color:var(--danger); }
+:root[data-design=B] .profile-manager .m-manage-data { margin:0; }
+:root[data-design=B] .profile-manager :is(.m-manage-data p,.hint) { line-height:1.65; word-break:keep-all; }
+:root[data-design=B] .profile-manager::backdrop { background:#0c102786; }
+:root[data-design=B] body dialog:modal { color:var(--ink); }
+
+/* ‘focus-visible’은 배경색 위에서도 보이고 숨긴 라디오 버튼은 옆 글자에 표시한다. */
+:root[data-design=B] body :is(a,button,summary,select,textarea,input:not([type=radio])):focus-visible {
+  outline:3px solid var(--accent); outline-offset:2px; box-shadow:0 0 0 2px var(--paper);
+}
+:root[data-design=B] body :is(.btn,.sbtn,button)[disabled] { cursor:not-allowed; }
+:root[data-design=B] body :is(.btn,.sbtn,button)[aria-busy=true] { cursor:progress; }
+:root[data-design=B] body :is(.m-top,.m-bottom,.fm-body,.profile-manager,.m-signs) a:active,
+:root[data-design=B] body :is(.sbtn,summary,.link-btn):active { background-color:var(--accent-soft); color:var(--accent); }
+@media (hover:hover) {
+  :root[data-design=B] body :is(.m-bottom,.m-top,.profile-manager) a:hover { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+  :root[data-design=B] body .input:enabled:hover { border-color:var(--ink-2); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-design=B] body :is(.btn,.sbtn,.input,.m-start,.seg span,.m-bottom a,.m-top a,.link-btn) {
+    transition:background-color var(--feedback),color var(--feedback),border-color var(--feedback),box-shadow var(--feedback),transform var(--feedback);
+  }
+  :root[data-design=B] body dialog[open] { animation:open-fortune-menu var(--feedback); }
+  :root[data-design=B] body details[open] > :not(summary) { animation:reveal-copy var(--feedback); }
+  @keyframes reveal-copy { from { opacity:.6 } }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root[data-design=B],:root[data-design=B] body *,:root[data-design=B] body *::before,:root[data-design=B] body *::after {
+    animation:none !important; transition:none !important; scroll-behavior:auto !important;
+  }
+  :root[data-design=B] body :is(.btn,.m-start):active,:root[data-design=B] body .m-zodiac a:hover span { transform:none; }
+}
+@media (forced-colors:active) {
+  :root[data-design=B] body :is(.btn,.sbtn,.seg span,.input) { border:1px solid ButtonText; }
+  :root[data-design=B] .seg input:checked + span,:root[data-design=B] .m-bottom a[aria-current] { outline:2px solid Highlight; outline-offset:-3px; }
+  :root[data-design=B] body .month-view .strip-bars svg polyline { stroke:CanvasText; }
+  :root[data-design=B] body .month-view .strip-bars:has(svg) i:after { background:CanvasText; forced-color-adjust:none; }
+}

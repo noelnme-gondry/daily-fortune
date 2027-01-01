@@ -1,0 +1,87 @@
+/* 같은 편지에서 요약을 읽고 이어서 분야를 고른다. */
+#result.letter-period .letter-date select { min-height:44px; padding-inline:4px; }
+#result.letter-period .period-switch a { min-height:44px; }
+#result.letter-period #reading-summary .report-head {
+  order:0; margin:0; border:0; padding:0; border-radius:0;
+}
+#result.letter-period .report-text { word-break:keep-all; overflow-wrap:anywhere; }
+#result.letter-period .recipient { font-weight:700; line-height:1.4; }
+#result.letter-period .recipient span { white-space:nowrap; }
+#result.letter-period .recipient strong { font-size:20px; line-height:1; font-variant-numeric:tabular-nums; }
+#result.letter-period .report-text h2 {
+  font-size:clamp(24px, 3vw, 36px); font-weight:800; letter-spacing:-.055em;
+  margin:12px 0 8px; line-height:1.24;
+}
+#result.letter-period .report-text p { line-height:1.6; text-wrap:pretty; }
+#result.letter-period #reading-summary .postmark { margin:4px 8px 8px 16px; }
+#main #result.letter-period :is(.letter-notes,.daily-evidence) > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:44px; padding:8px 0; font-size:15px; font-weight:700; line-height:1.4;
+  background:none; border:0; border-radius:0; color:var(--ink); list-style:none; cursor:pointer;
+}
+#main #result.letter-period :is(.letter-notes,.daily-evidence) > summary::-webkit-details-marker { display:none; }
+#main #result.letter-period :is(.letter-notes,.daily-evidence) > summary::after {
+  content:"+"; font:500 20px/1 var(--f-body); color:var(--accent);
+  position:static; transform:none; border:0; width:auto; height:auto;
+}
+#main #result.letter-period :is(.letter-notes,.daily-evidence)[open] > summary::after { content:"−"; }
+#main #result.letter-period :is(.letter-notes,.daily-evidence) { border-top:var(--letter-border); margin:12px 0 0; padding:0; }
+#result.letter-period .applied-profile .sbtn { min-height:44px; padding:4px; }
+#result.letter-period .applied-profile { gap:0 12px; }
+
+#result.letter-year .annual-takeaway, #result.letter-day .m-daily-advice {
+  border-inline-start:3px solid var(--accent); padding-inline-start:12px;
+  margin:16px 0 0; max-width:55ch; font-size:16px; line-height:1.6;
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+#result.letter-year .annual-takeaway strong { display:block; color:var(--accent); margin-bottom:4px; font-size:15px; }
+#result.letter-year .personal-edition > [data-period-basis] {
+  margin:12px 0 0; border-top:var(--letter-border); padding-top:12px; line-height:1.5;
+}
+#result.letter-year .personal-edition > [data-period-basis] a { line-height:1.5; }
+#result.letter-year.reading-large .annual-takeaway { font-size:20px; }
+#result.letter-year .letter-date:has(.period-switch) { display:grid; grid-template-columns:1fr auto; }
+#result.letter-year .letter-date select { max-width:none; justify-self:end; }
+#result.letter-year .letter-date .reading-navigation { grid-row:2; grid-column:1/-1; }
+#result.letter-year .letter-date .period-switch { display:block; }
+
+/* 한 개의 점수표. 선택한 항목에만 면색과 밑줄을 함께 쓴다. */
+#result.letter-day .seven-readings #reading-summary .report-head { display:block; }
+#result.letter-day #reading-summary { gap:12px; }
+#result.letter-day .daily-intro { padding-top:12px; border-top:var(--letter-border); }
+#result.letter-day .daily-intro h2 { font-size:16px; font-weight:700; }
+#result.letter-day .seven-picks { gap:4px; }
+#result.letter-day .seven-picks a { border:0; border-radius:8px; gap:4px; padding:8px 0; min-height:64px; }
+#result.letter-day .seven-picks a:not([aria-current]) b { color:var(--ink-2); }
+#result.letter-day .seven-picks strong { font-variant-numeric:tabular-nums; }
+#result.letter-day .seven-picks a[aria-current]::after { bottom:3px; }
+@media(hover:hover) {
+  #result.letter-day .seven-picks a:hover:not([aria-current]) { background:var(--accent-soft); }
+}
+#result.letter-day .seven-picks a:active { box-shadow:inset 0 0 0 2px var(--accent); }
+#result.letter-day .seven-readings > article:not([hidden]) { padding:20px; }
+#result.letter-day .daily-cat .daily-reading-body { gap:8px; }
+#result.letter-day .daily-reading-body .daily-outlook { margin:8px 0 4px; font-size:22px; text-wrap:balance; }
+#result.letter-day .daily-reading-body .m-daily-advice { margin:4px 0; color:var(--ink); }
+#result.letter-day .daily-reading-body .daily-change { color:var(--ink-2); margin:0; font-size:14px; }
+#result.letter-day .daily-reading-body .daily-evidence { margin-top:4px; }
+#result.letter-day .daily-reading-body .daily-evidence p { margin:0 0 8px; line-height:1.65; }
+#main #result.letter-day .daily-reading-body .letter-notes { margin-top:-8px; }
+#result.letter-day.reading-large .daily-reading-body .daily-outlook { font-size:24px; }
+@media(min-width:961px) {
+  #result.letter-year .letter-date:has(.period-switch) { grid-template-columns:1fr auto 1fr; }
+  #result.letter-year .letter-date .reading-navigation { grid-row:1; grid-column:2; }
+  #result.letter-year .letter-date .period-switch a { padding-inline:16px; }
+  #result.letter-year #reading-summary:has(.annual-takeaway) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; align-items:start; padding:24px 24px 8px;
+  }
+  #result.letter-year .annual-takeaway { margin-top:4px; border-left:var(--letter-border); padding-left:32px; }
+  #main #result.letter-year #reading-summary .letter-notes { grid-column:1/-1; margin-top:20px; }
+  #result.letter-day .daily-tools { align-content:end; }
+}
+@media(max-width:960px) {
+  #result.letter-period #reading-summary { padding:20px 16px 8px; }
+  #result.letter-period #reading-summary .postmark img { width:48px; height:48px; }
+  #result.letter-day .seven-readings > article:not([hidden]) { padding:16px; }
+  #result.letter-day .seven-picks a { gap:0; min-height:56px; }
+}

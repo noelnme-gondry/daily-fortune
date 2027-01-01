@@ -55,11 +55,15 @@ test('개인 결과의 근거와 조언은 최종 일간 화면에서 직전 14�
         const rows=[...html.matchAll(/<div class="daily-reading-body is-plain">([\s\S]*?)<\/div>/g)];
         assert.equal(rows.length,CATS.length);
         for (const [i,[,card]] of rows.entries()) {
-          const fields=[...card.matchAll(/<p class="(?:daily-outlook|daily-reason|m-daily-scene|m-daily-advice)"[^>]*>(.*?)<\/p>/gs)].map(m=>m[1]);
+          const paragraphs=[...card.matchAll(/<p class="(daily-outlook|daily-reason|m-daily-scene|m-daily-advice)"[^>]*>(.*?)<\/p>/gs)];
+          const fields=paragraphs.map(m=>m[2]);
           assert.equal(fields.length,4);
           assert.doesNotMatch(fields.join(' '),/[“”]|undefined|NaN|밥을 먹|대화 예시/);
           if (n>=30) total++;
-          for (const [slot,value] of [fields[1],fields[3]].entries()) {
+          // 독자가 펼쳐 보는 순서가 바뀌어도 근거와 행동만 비교한다.
+          for (const [slot,kind] of ['daily-reason','m-daily-advice'].entries()) {
+            const value=paragraphs.find(m=>m[1]===kind)?.[2];
+            assert.ok(value,kind);
             const key=[i,slot,value.replace(/\d+/g,'#')].join('/');
             if (n>=30) {
               if (n-last.get(key)<=14) hits[slot]++;

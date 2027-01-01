@@ -89,7 +89,7 @@ export function bookContents(product, today) {
   }).join('');
   return `<section class="book-contents" id="book-contents" data-book-contents aria-labelledby="book-contents-title">
     <h2 id="book-contents-title">내 운세책 목차</h2>${lunar}
-    <p class="book-contents-guide">목차를 눌러 내용을 미리 보세요.</p>
+    <p class="book-contents-guide">각 장을 펼쳐 무료로 미리 읽어 보세요.</p>
     <div class="book-chapters" data-book-chapters inert>${chapterButtons}</div>
     <div class="book-samples" id="book-samples" data-book-samples aria-live="polite" hidden>
       ${article('nature', 'nature-overview', '<h3>사주에서 읽는 성격과 일하는 방식</h3><p>사주 원국과 오행을 살펴보고, 타고난 성향이 일과 적성, 재물, 연애와 관계에서 어떻게 드러나는지 읽어요.</p>')}
@@ -99,7 +99,7 @@ export function bookContents(product, today) {
       <h3 data-pick-field hidden>비교할 분야를 골라 보세요</h3>
       <div class="book-fields" role="group" aria-label="다른 분야의 운세 예시" data-book-fields hidden>${fields}</div>
     </div>
-    <figure class="book-pages"><div>${[['cover', '표지'], ['summary', '한 장 요약'], ['calendar', '좋은 날 달력']].map(([file, label]) => `<img src="${bookSheets[file]}" width="480" height="679" loading="lazy" alt="2027년판 견본 운세책의 ${label} 페이지">`).join('')}</div><figcaption>2027년판 실제 PDF 견본 · 생년월일에 따라 30쪽 안팎<br>한 장 요약, 분야별 좋은 날, 1년 달력까지 담았어요.</figcaption></figure>
+    <figure class="book-pages"><div>${[['cover', '표지'], ['summary', '한 장 요약'], ['calendar', '좋은 날 달력']].map(([file, label]) => `<img src="${bookSheets[file]}" width="480" height="679" loading="lazy" alt="2027년판 견본 운세책의 ${label} 페이지">`).join('')}</div><figcaption>2027년판 PDF 견본 · 생년월일에 따라 30쪽 안팎<br>구매하면 내 생일로 풀어 쓴 4부 전체를 받아요.</figcaption></figure>
     <a class="btn book-buy" data-start-purchase href="#report-start">주문서 작성하기 · ${product.price}원</a>
     <details class="book-full-example"><summary>출생 정보로 계산한 운세책 전체 보기</summary>
       <figure class="book-preview"><figcaption><span>${sampleBirth(example)}로 계산한 공개 견본입니다.</span><a href="/api/commerce/sample/book/" target="_blank" rel="noopener">새 창에서 크게 보기</a></figcaption><iframe src="/api/commerce/sample/book/" title="견본의 운세책 미리보기" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe></figure>

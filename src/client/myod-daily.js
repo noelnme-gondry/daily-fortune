@@ -45,12 +45,13 @@ export function myodSymbols({ lucky, date }, dayType) {
 export function myodDailyBody(story, symbols) {
   return `<div class="daily-reading-body is-plain">
     <p class="daily-outlook" data-daily-outlook>${esc(story.headline)}</p>
-
-    <p class="daily-reason" data-daily-basis>${esc(story.reason)}</p>
     ${story.scene ? '<p class="m-daily-scene">'+esc(story.scene)+'</p>' : ''}
     ${story.action ? '<p class="m-daily-advice" data-daily-action>'+esc(story.action)+'</p>' : ''}
-    ${story.why ? '<details class="daily-evidence"><summary>풀이의 바탕</summary>'+esc(story.why)+'</details>' : ''}
     <p class="daily-change" data-daily-change>${esc(story.change)}</p>
+    <details class="daily-evidence"><summary>풀이의 바탕</summary>
+      <p class="daily-reason" data-daily-basis>${esc(story.reason)}</p>
+      ${story.why ? '<p>'+esc(story.why)+'</p>' : ''}
+    </details>
     ${symbols}
   </div>`;
 }

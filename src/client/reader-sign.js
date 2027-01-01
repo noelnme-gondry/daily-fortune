@@ -48,7 +48,13 @@ export async function showReader(selected) {
   const name = person.name || tr('나', 'Me');
   const label = name + ' · ' + tr(ANIMAL[sign] + '띠', animalName(sign));
   button.style.setProperty('--reader-image', `url('/myod/zodiac/${ANIMAL_SLUG[sign]}.webp')`);
-  button.textContent = label + ' ▾';
+  const reader = document.createElement('span');
+  reader.textContent = name;
+  const zodiac = document.createElement('span');
+  zodiac.className = 'reader-zodiac';
+  zodiac.textContent = label.slice(name.length);
+  reader.append(zodiac);
+  button.replaceChildren(reader, ' ▾');
   button.title = label;
   button.setAttribute('aria-label', label + tr(' 기준으로 보는 중. 사람 변경', ' selected. Change person'));
   button.hidden = false;

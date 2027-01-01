@@ -29,7 +29,7 @@ export function receipt(p) {
   return `<div class="rd-receipt">
     ${photo(p.id)}
     <div><b data-order-name>${esc(p.name)}</b><span data-selected-books hidden></span><span>1회 결제 · 웹 열람과 PDF</span></div>
-    <strong data-order-price>${p.price}원</strong>
+    <strong data-order-price aria-live="polite" aria-atomic="true">${p.price}원</strong>
   </div>`;
 }
 
@@ -41,7 +41,7 @@ export function readingDetail(p, ctx, checkout) {
   const { title, year } = bookPromotion(ctx.today);
   const story = stories[id];
   const headline = book ? title : guide?.title || story.headline.join(' ');
-  const promise = book ? story.copy + ` 강화판은 한 권에 ${EDITION_EXTRA}원씩 추가할 수 있어요.` : story.detail ?? story.copy;
+  const promise = story.detail ?? story.copy;
   const action = guide ? '내 생일로 무료 미리보기' : book ? '내 운세책 주문하기' : '두 사람 생일 넣기';
   const sample = book ? bookContents(p, ctx.today) : guide ? questionSamples(p, ctx.today) : compatibilitySamples(ctx.today);
   return `<div class="rd-page" data-cover="${id}" data-fortune-product="${id}" data-start="${ctx.todayISO}"${book ? ` data-reading-year="${year}"` : ''}>
@@ -50,14 +50,14 @@ export function readingDetail(p, ctx, checkout) {
       <a href="/shop/orders/">${uiIcon('book')} 구매 보관함</a>
     </nav>
     <header class="rd-hero">
-      <div class="print-art">${cover(p, year, false)}<span class="print-stamp">${story.badge || '24개월'}</span></div>
+      <div class="print-art">${cover(p, year, false)}</div>
       <div class="rd-intro">
-        <div class="print-label"><strong>${esc(name)}</strong> ${book ? `<span data-book-price>${price}원 · PDF 소장</span>` : `${price}원 · PDF 소장`}</div>
+        <div class="print-label"><strong>${esc(name)}</strong> ${book ? `<span data-book-price>${price}원 · 1회 결제 · PDF</span>` : `${price}원 · 1회 결제 · PDF`}</div>
         <h1${guide ? ' data-question-title' : ''}>${esc(headline)}</h1>
         <p>${esc(promise)} ${guide ? ageQuestion(id) : ''}</p>
         <div class="rd-actions">
           <a data-head-purchase href="#report-start">${action}<span aria-hidden="true">↓</span></a>
-          <a ${book ? 'class="open-edition" href="#book-contents"' : 'href="#reading-sample"'}>${book ? '목차 보기' : '견본 보기'}</a>
+          <a ${book ? 'class="open-edition" href="#book-contents"' : 'href="#reading-sample"'}>무료 견본</a>
         </div>
       </div>
     </header>

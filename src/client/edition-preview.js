@@ -13,6 +13,7 @@ import { track } from './analytics.js';
 import { comparisonMonths, featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
 import { bookBirthError, bundleYear } from '../domain/book-edition.js';
 import { bindMonthJump, lunarMonthLock, solarMonthLocks } from './month-lock.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 import { inLibrary } from './book-popup.js';
 import { rememberBookArea } from './book-approach.js';
 
@@ -51,14 +52,18 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
   if (compare) annualSample(marker, months, peak, year);
   function choose(n) {
     const locked = onSale && n !== peak.m;
-    const body = text => esc(locked ? lockedLine(text) : text);
+    const excerptText = text => esc(labelPreview ? text.replace(/^\d+월 \d+점 · /, '') : text);
+    const body = text => excerptText(locked ? lockedLine(text) : text);
     const m = months[n-1];
     const [top,low] = featuredAreas(m);
     const featured = area ? rows[n-1] : top;
+    const offer = onSale && labelPreview && !locked
+      ? `<p class="sample-next">이달의 풀이 전문은 무료예요. 운세책에는 열두 달의 점수와 주요 분야 해설이 담겨요.
+        <a data-sample-order href="#report-start">내 운세책 주문서 · ${fortuneProduct('bundle').price}원</a></p>` : '';
     excerpt.innerHTML = `<h3>${tr(n+'월','Month '+n)} · ${esc(featured.name)} ${featured.score}${tr('점',' pts')}</h3>
       <p>${body(featured.text)}</p>
       ${area?'':`<h4>${esc(low.name)} · ${low.score}${tr('점',' pts')}</h4><p>${body(low.text)}</p>`}
-      ${locked ? lock(n, area, Boolean(labelPreview)) : ''}
+      ${locked ? lock(n, area, Boolean(labelPreview)) : offer}
       <details data-month-scores><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
@@ -66,11 +71,15 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
       const pair = comparisonMonths(rows,n);
       root.querySelector('[data-full-months]').innerHTML = (onSale ? [peak] : pair)
         .map(row=>`<h4>${row.m}월 ${esc(row.name)}</h4><p>${esc(row.text)}</p>`).join('');
-      root.querySelector('.sample-pair').innerHTML = pair.map((row,i) =>
-        `<section class="pair-${i}"><h4>${row.m}월 · ${row.score}점</h4><p>${esc(onSale && row.m !== peak.m ? lockedLine(row.text) : firstSentence(row.text))}</p></section>`).join('');
+      root.querySelector('.sample-pair').innerHTML = pair.map((row,i) => {
+        const summary = onSale && row.m !== peak.m ? lockedLine(row.text) : firstSentence(row.text);
+        const purpose = !i ? '선택한 달' : row === peak ? '가장 높은 달' : '가장 낮은 달';
+        return `<section class="pair-${i}"><small>${purpose}</small><h4>${row.m}월 · ${row.score}점</h4>
+          <p>${excerptText(summary)}</p></section>`;
+      }).join('');
     }
     bindMonthJump(excerpt, root);
-    if (locked && labelPreview) labelPreview(excerpt);
+    if ((locked || offer) && labelPreview) labelPreview(excerpt);
     else if (locked) rememberBookArea(excerpt.querySelector('.month-lock a'), () => featured.key, year);
   }
   if (area) {
@@ -83,7 +92,7 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
   }
   const title = area ? year+'년 '+peak.name : tr(year+'년 월별 총운',year+' monthly scores');
   root.append(monthStrip(rows, initial || peak.m, choose, title,
-    compare ? monthPair(months, year, chart.birth, excerpt) : undefined), excerpt);
+    compare ? monthPair(months, year, chart.birth, excerpt) : undefined, Boolean(labelPreview)), excerpt);
   choose(initial || peak.m);
   return root;
 }
@@ -236,7 +245,7 @@ export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
   };
   // 같은 상품 안에서는 별칭 경로와 fresh 쿼리를 유지한다. 인물과 선택된 달은 현재 DOM에만 둔다.
   if (checkout) {
-    const currentLink = '.month-lock a[href="#report-start"]';
+    const currentLink = '.month-lock a[href="#report-start"], [data-sample-order]';
     let resume;
     form.addEventListener('input', event => {
       if (event.target.id !== 'purchase-year') resume = null;
@@ -299,9 +308,9 @@ export function mountPreviews(product, form, pair, bulk, showQuantityIssue) {
     const blocked = form.inert || form.hidden || bulk?.many();
     const toYear = Number(form.querySelector('#purchase-year')?.value);
     const caption = () => {
-      if (missing) return '운세책 미리보기';
+      if (missing) return '무료 운세책 미리보기';
       const names = slots.map((s,i)=>readForm(form,s).name || (i?'상대':'나')).join(' × ');
-      return names + (pair ? ' · 궁합 미리보기' : ' · 운세책 미리보기') + (selected ? ' · ' + selected.textContent : '');
+      return names + (pair ? ' · 무료 궁합 미리보기' : ' · 무료 운세책 미리보기') + (selected ? ' · ' + selected.textContent : '');
     };
     // blur 때 발생하는 change가 누르던 버튼을 교체하지 않도록 이름은 별도로 표시한다.
     const key = !blocked && chapter && !missing && JSON.stringify([

@@ -20,7 +20,12 @@ test('분야 선택, 월별 풀이와 모바일 복귀', async ({page})=>{
     const sizes = await tiles.evaluateAll(nodes=>nodes.map(n=>[n.offsetWidth,n.offsetHeight,n.scrollWidth]));
     expect(Math.max(...sizes.map(s=>s[0]))-Math.min(...sizes.map(s=>s[0]))).toBeLessThanOrEqual(1);
     expect(new Set(sizes.map(s=>s[1])).size).toBe(1);
-    for(const [w,,scroll] of sizes) expect(scroll).toBeLessThanOrEqual(w+1);
+    for(const [w,h,scroll] of sizes) {
+      expect(scroll).toBeLessThanOrEqual(w+1);
+      expect(Math.min(w,h)).toBeGreaterThanOrEqual(44);
+    }
+    const summary = await page.locator('#reading-summary .report-head').boundingBox();
+    expect(summary.y + summary.height).toBeLessThanOrEqual((await tiles.first().boundingBox()).y);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   }
   await page.setViewportSize({width:390,height:844});
@@ -38,6 +43,12 @@ test('분야 선택, 월별 풀이와 모바일 복귀', async ({page})=>{
   }
   await page.goBack();
   await expect(page.locator('#reading-social')).toBeVisible();
+  const social = page.locator('#reading-social');
+  await expect(social.locator('[data-daily-action]')).toBeVisible();
+  const basis = social.locator('[data-daily-basis]');
+  await expect(basis).toBeHidden();
+  await social.locator('.daily-evidence summary').press('Enter');
+  await expect(basis).toBeVisible();
   if(process.env.FORTUNE_REVIEW_DIR) {
     await page.locator('.seven-picks a[href="#reading-love"]').click();
     await page.locator('.seven-readings').screenshot({style:'.site-head{visibility:hidden}',path:process.env.FORTUNE_REVIEW_DIR+'/mobile.png'});

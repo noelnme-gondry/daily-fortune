@@ -265,8 +265,7 @@ async function mountProduct(root) {
   function showPairNotice(match) {
     if (!pair) return;
     $('[data-pair-match]').hidden = !match;
-    if (match) pay.setAttribute('aria-describedby', 'pair-match');
-    else pay.removeAttribute('aria-describedby');
+    pay.setAttribute('aria-describedby', match ? 'pair-match purchase-consent' : 'purchase-consent');
   }
   function populate(slot, p, collapse) {
     loadedProfiles.set(slot, p);
