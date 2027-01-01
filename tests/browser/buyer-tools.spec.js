@@ -72,9 +72,16 @@ test('저장된 사람의 무료 비교 이어보기는 선택한 뒤에만 나�
   await page.locator('[data-purchase-submit]').click();
   await page.getByRole('button',{ name:'이 기기에 7일간 비교 저장' }).click();
   await expect(page.getByRole('button',{ name:'이어보기 지우기' })).toBeVisible();
+  // 브라우저를 다시 연 경우처럼 IndexedDB만 남긴다.
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto('/today/');
   const item = page.locator('[data-resume-comparison]');
   await expect(item.locator('a')).toHaveAttribute('href','/shop/money/#report-start');
+  await expect(page.locator('.seven-readings [data-resume-comparison]')).toHaveCount(0);
+  await item.locator('a').click();
+  await expect(page.locator('[data-initial-comparison] table')).toBeVisible({timeout:30000});
+  await expect(page.locator('#a-name')).toHaveValue('새해');
+  await page.goto('/today/');
   await item.getByRole('button').click();
   await expect(item).toHaveCount(0);
   const choices = await page.evaluate(async () => {

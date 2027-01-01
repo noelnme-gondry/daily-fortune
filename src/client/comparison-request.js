@@ -1,4 +1,4 @@
-import { pendingProfileChanges, readingVisit, sameProfile, sessionLoad } from './profile.js';
+import { pendingProfileChanges, readingVisit, sameProfile, sessionLoad, sessionSave } from './profile.js';
 import { isEdition } from '../content/editions.js';
 import { productPath } from '../site/product-path.js';
 import { isoDate, todayKST } from '../engine/core.js';
@@ -20,6 +20,10 @@ export function requestComparison(link, id, person) {
         link.href !== location.origin + route(id)) return;
     try {
       sessionStorage.removeItem(key);
+      // 브라우저 재시작 후 기기에서 복원한 인물도 직접 클릭한 탭에서만 이어 본다.
+      // 이미 다른 입력이 남은 탭이나 저장을 끈 경우에는 기존 입력을 덮어쓰지 않는다.
+      if (!sessionLoad('a') && person?.profileId && !pendingProfileChanges() &&
+          sessionStorage.getItem('ohaeng:save-device') !== 'false') sessionSave('a', person);
       if (!matches(person)) return;
       const visit = readingVisit(true);
       if (visit) sessionStorage.setItem(key, JSON.stringify({ visit, id, from: location.pathname, at: Date.now() }));

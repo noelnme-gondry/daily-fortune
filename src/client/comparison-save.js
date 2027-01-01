@@ -51,7 +51,7 @@ export function mountComparisonSave(target, id, person) {
 }
 
 export async function resumeComparison(out, person) {
-  const anchor = out.querySelector('.m-month-offer, .q-next, [data-result-summary]');
+  const anchor = out.querySelector('.seven-readings') || out.querySelector('.m-month-offer, [data-result-summary]');
   if (!anchor) return;
   const profile = await currentProfile(person);
   const state = await comparisonFor(profile);
