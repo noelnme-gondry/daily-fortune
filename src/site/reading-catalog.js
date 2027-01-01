@@ -80,9 +80,11 @@ function shoppingPaths(year) {
   </details>`;
 }
 
+export const questionProducts = ['bundle', ...editionIds, 'compatibility'].map(fortuneProduct);
+
 export function questionCatalog(today) {
   const year = bundleYear(today);
-  const products = ['bundle', ...editionIds, 'compatibility'].map(fortuneProduct);
+  const products = questionProducts;
   const single = fortuneProduct(editionIds[0]).price;
   const pairPrice = fortuneProduct(bundleId([editionIds[0]])).price.toLocaleString('ko-KR');
   return `<div class="reading-store">

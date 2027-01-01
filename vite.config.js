@@ -1,3 +1,4 @@
+import { searchFiles, serveSearchFile } from './src/site/search-files.js';
 import { monthExcerpts } from './src/domain/tojeong-plain.js';
 import { tojeongReadings } from './src/content/tojeong-readings.js';
 import { defineConfig } from 'vite';
@@ -9,14 +10,6 @@ function fortuneCommerce() {
 }
 
 // 개발 서버: 페이지 HTML을 운영과 같은 렌더러(src/site/render.js)로 즉석 생성한다.
-const TEXT_ROUTES = {
-  '/sitemap.xml': ['sitemap', 'application/xml'],
-  '/robots.txt': ['robots', 'text/plain'],
-  '/rss.xml': ['rss', 'application/rss+xml'],
-  '/llms.txt': ['llms', 'text/plain'],
-  '/llms-full.txt': ['llmsFull', 'text/plain'],
-};
-
 function sitePages() {
   return {
     name: 'ohaeng-site-pages',
@@ -25,18 +18,14 @@ function sitePages() {
         const url = new URL(req.url, 'http://localhost');
         const path = url.pathname;
         if (path.startsWith('/@') || path.startsWith('/src/') || path.startsWith('/node_modules/')) return next();
-        if (!TEXT_ROUTES[path] && /\.[a-z0-9]+$/i.test(path)) return next();
+        if (!searchFiles.has(path) && !path.endsWith('/index.html') && !path.endsWith('/404.html') && /\.[a-z0-9]+$/i.test(path)) return next();
         try {
           const { createSite } = await server.ssrLoadModule('/src/site/render.js');
           const port = server.config.server.port || 5173;
           const site = createSite({ site: `http://localhost:${port}`, assets: { css: '/src/styles/main.css', js: '/src/client/main.js' } });
-          if (TEXT_ROUTES[path]) {
-            const [fn, type] = TEXT_ROUTES[path];
-            res.setHeader('Content-Type', `${type}; charset=utf-8`);
-            return res.end(site[fn]());
-          }
+          if (searchFiles.has(path)) return await serveSearchFile(site, path, res);
           if (handleLanguage(req, res, site)) return;
-          if (!path.endsWith('/')) {
+          if (!path.endsWith('/') && (site.has(path + '/') || site.redirect(path + '/'))) {
             res.statusCode = 301;
             res.setHeader('Location', `${path}/${url.search}`);
             return res.end();
@@ -50,6 +39,7 @@ function sitePages() {
           const lang = path.startsWith('/en/') ? 'en' : 'ko';
           let html = path === '/share/' || path === '/en/share/' ? site.renderShare(url.searchParams, lang) : site.render(path);
           res.statusCode = html ? 200 : 404;
+          if (!html) res.setHeader('X-Robots-Tag', 'noindex');
           // 쿼리가 붙은 '/?a=b'를 넘기면 Vite가 파일 '/'로 읽어 디스크 전체를 감시하다 죽는다. 경로만 넘긴다.
           html = await server.transformIndexHtml(path, html || site.notFound(lang));
           res.setHeader('Content-Type', 'text/html; charset=utf-8');

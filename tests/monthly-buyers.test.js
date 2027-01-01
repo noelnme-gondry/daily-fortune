@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthlyBuyers, paymentLedger } from '../scripts/monthly-buyers.mjs';
-import { campaignChannel, orderAttribution } from '../src/domain/campaign.js';
+import { campaignChannel, discoveryChannel, orderAttribution } from '../src/domain/campaign.js';
 import { friendInvitation, nextMonthFile } from '../src/domain/month-invitation.js';
 
 const id = n => 'fortune_' + String(n).padStart(36, '0');
@@ -55,4 +55,26 @@ test('친구 초대와 달력은 주문·프로필을 담지 않고 연말에도
   const file = nextMonthFile(source,{ y:2027, m:12 },new Date('2027-12-01T00:00:00Z'));
   assert.match(file,/DTSTART;VALUE=DATE:20280101\r\nDURATION:P1D/);
   assert.doesNotMatch(file + url, /secret|orderId|RRULE|member/);
+});
+
+test('검색·AI 유입은 알려진 도메인만 분류하고 선택에 동의한 순구매만 집계한다', () => {
+  const search = discoveryChannel('', 'https://m.search.naver.com/search.naver?query=secret');
+  const ai = discoveryChannel('', 'https://chatgpt.com/c/secret');
+  assert.equal(search, 'search_referral');
+  assert.equal(ai, 'ai_referral');
+  assert.equal(discoveryChannel('?utm_source=chatgpt.com', ''), ai);
+  for (const url of ['https://google.com.attacker.invalid/', 'https://www.google.com@other.invalid/', 'https://unse.example/', 'invalid', '']) {
+    assert.equal(discoveryChannel('', url), null);
+  }
+  for (const query of ['?gclid=123', '?msclkid=x', '?n_ad=1', '?utm_medium=cpc', '?utm_campaign=jan27&utm_source=naver']) {
+    assert.equal(discoveryChannel(query, 'https://www.google.com/'), null);
+  }
+  const pg = paymentLedger(header + [1, 2, 3].map(i => line(i, '2027-01-12')).join(''));
+  const orders = [search, ai, ai].map((campaignChannel, i) => record(i + 1, 'owner' + i,
+    orderAttribution({ campaignChannel, campaignConsent: i < 2 })));
+  const report = monthlyBuyers('2027-01', pg, orders, true);
+  assert.equal(report.channels.search_referral.first, 1);
+  assert.equal(report.channels.ai_referral.first, 1);
+  assert.equal(report.channels.unknown.first, 1);
+  assert.doesNotMatch(JSON.stringify(orders), /secret|chatgpt|naver/);
 });

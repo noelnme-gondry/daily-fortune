@@ -1,4 +1,4 @@
-import { campaignChannel, acquisitionChannel } from '../domain/campaign.js';
+import { campaignChannel, discoveryChannel, acquisitionChannel } from '../domain/campaign.js';
 import { popupPreview } from '../domain/book-popup.js';
 import { tr } from '../i18n/runtime.js';
 
@@ -27,7 +27,7 @@ export function rememberChannel(channel) {
 }
 export function initCampaign() {
   if (!allowed()) return;
-  const source = campaignChannel(location.search);
+  const source = campaignChannel(location.search) || discoveryChannel(location.search, document.referrer);
   if (source) rememberChannel(source);
   const channel = read();
   if (!channel) return;

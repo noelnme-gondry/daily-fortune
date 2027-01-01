@@ -145,7 +145,7 @@ server.js       Railway 운영 서버
 tests/          node:test 테스트
 ```
 
-## 페이지 구조 (SEO · AEO · GEO)
+## 페이지 구조 (SEO · AAO · AEO · GEO)
 
 | 경로 | 내용 |
 |------|------|
@@ -165,11 +165,17 @@ tests/          node:test 테스트
 | `/guides/` `/guides/{주제}/` | 출생 시각·점수·궁합·토정비결 이용 가이드와 실제 계산 사례 |
 | `/editorial/` `/contact/` | 작성·출처·수정 정책, 운영자·문의와 오류 제보 |
 
-- **SEO**: 페이지마다 고유한 `title`·`description`·`canonical`, Open Graph·Twitter 카드, 이동 경로, 내부 링크(푸터 메뉴·관련 페이지), `sitemap.xml`, 의미 있는 h1~h2 구조. 검색 수집용 파일은 화면 메뉴에 노출하지 않습니다. 404는 실제 404 상태 코드로 응답합니다.
-- **AEO(답변 엔진)**: 각 페이지 첫 문단을 질문에 바로 답하는 정의형 문장으로 쓰고, 핵심 정리 표와 질문형 FAQ(`FAQPage` 구조화 데이터)를 둡니다.
-- **GEO(생성형 엔진)**: `llms.txt`·`llms-full.txt`로 사이트 요약과 핵심 사실을 제공하고, `robots.txt`에서 GPTBot·ClaudeBot·PerplexityBot·Google-Extended·Yeti(네이버) 등을 명시적으로 허용합니다. 계산 규칙을 `/about/`에 공개해 인용 가능한 근거를 둡니다.
-- **구조화 데이터(JSON-LD @graph)**: Organization, WebSite, WebPage, BreadcrumbList, WebApplication(계산기), Article(백과·띠), FAQPage, DefinedTermSet(용어 사전), HowTo(사주 보는 법), ItemList, Dataset(만세력).
-- **네이버**: `naver-site-verification` 메타 유지, `rss.xml`(사주 백과 피드) 제공.
+한국어와 영어의 공개 대표 주소를 HTML과 사이트맵에서 서로 연결합니다. 상품은 실제 단품 가격과 구매 단위, 한글 PDF 제공 범위를 표시합니다. 구조화 데이터는 계산기, 기사, 목록, 만세력 자료, 상품, 문답을 해당 화면의 내용과 연결합니다.
+
+| 공개 파일 | 수록 내용 |
+| --- | --- |
+| `/sitemap.xml` | 대표 URL별 편집일과 한국어·영어·기본 언어 연결 |
+| `/robots.txt` | 검색·AI 수집 허용 범위와 사이트맵 위치 |
+| `/rss.xml` · `/en/rss.xml` | 언어별 사주 백과와 이용 가이드 |
+| `/llms.txt` · `/en/llms.txt` | 서비스 이용 범위, 가격, 계산 근거와 대표 자료 |
+| `/llms-full.txt` · `/en/llms-full.txt` | 공개 페이지별 설명과 출처, 주요 문답, 계산법과 용어 사전 |
+
+상세한 [검색 노출 기준과 검증 방법](docs/search-positioning.md)을 참고하세요. AI용 텍스트는 보조 자료이며 특정 서비스의 색인과 인용을 보장하지 않습니다. 계정 소유권 확인은 네이버와 Google의 환경 변수로 설정합니다.
 
 ### 날짜와 연도
 

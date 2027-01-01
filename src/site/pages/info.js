@@ -5,6 +5,7 @@ import { ABOUT, PRIVACY, SITE } from '../../content/pages.js';
 import { esc } from '../util.js';
 import { hero } from './tools.js';
 import { purchasePrivacy, purchaseTerms } from '../purchase-privacy.js';
+import { tojeongAccess } from '../../content/tojeong-access.js';
 import { TOJEONG } from '../../content/tojeong.js';
 import { PUBLISHER } from '../../content/publisher.js';
 import { tr } from '../../i18n/runtime.js';
@@ -12,6 +13,11 @@ import { tr } from '../../i18n/runtime.js';
 const publisherLinks = (currentPath) => `<section class="prose" id="contact"><h2>${tr('운영·문의', 'Operator and contact')}</h2><p>${esc(PUBLISHER.name)} · <a href="mailto:${PUBLISHER.email}">${PUBLISHER.email}</a></p>${currentPath === '/contact/' ? '' : `<p><a href="/contact/">${tr('오류 제보·개인정보 문의 안내', 'Corrections and privacy enquiries')}</a> · <a href="/editorial/">${tr('콘텐츠 작성·출처 기준', 'Editorial and source policy')}</a></p>`}</section>`;
 
 export function about(ctx) {
+  const sections = ABOUT.sections.map(section => {
+    if (section.id === 'tojeong') return { ...section, items: [...section.items, tojeongAccess(ctx.cfg?.paidReadings).scope] };
+    if (!ctx.cfg?.paidReadings && section === ABOUT.sections[0]) return { ...section, items: section.items.slice(1) };
+    return section;
+  });
   return {
     path: '/about/', title: ABOUT.title, description: `${SITE.name}${siteText("의 무료 이용 범위와 사주 계산 규칙을 안내합니다. 사주 신년운세와 토정비결의 차이, 절기 기준 원국, 용신과 운세 점수 계산 근거를 확인하세요.")}`,
     crumbs: [[siteText('소개 · 계산 방법'), '/about/']], section: '/about/', pageType: 'AboutPage', ogType: 'article',
@@ -23,7 +29,7 @@ export function about(ctx) {
         ['limits', tr('해석의 한계', 'Limitations')],
         ['contact', tr('운영자 문의', 'Contact')],
       ])}
-      ${ABOUT.sections.map((s) => `<section class="prose"${s.id ? ` id="${esc(s.id)}"` : ''}><h2>${esc(s.h)}</h2><ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}
+      ${sections.map((s) => `<section class="prose"${s.id ? ` id="${esc(s.id)}"` : ''}><h2>${esc(s.h)}</h2><ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}
       <p class="note">${siteText("토정비결 설명 출처: ")}<a href="https://encykorea.aks.ac.kr/Article/E0059207" target="_blank" rel="noopener">${siteText("한국민족문화대백과사전 · 토정비결")}</a></p><section class="prose"><h2>${siteText("사용 데이터와 라이브러리")}</h2><ul><li>${siteText("절기·간지 계산: lunar-javascript (천문 알고리즘 기반)")}</li><li>${siteText("한국 음력 변환: korean-lunar-calendar (한국천문연구원 음력 기준)")}</li><li>${siteText("사주 해설 문장: ")}${esc(SITE.publisher)} · ${tr("사이트의 콘텐츠 데이터와 계산 관계에 따라 제공. 개별 문헌의 직접 인용과 구분합니다.", "Provided from the site’s content data and calculated relationships, distinct from direct quotations from individual texts.")}</li><li>${siteText("토정비결 해설: ")}<a href="${TOJEONG.source}" target="_blank" rel="noopener">molpass/mcp-tojeong</a>${siteText("의 MIT 공개 한글 판본. ")}${esc(TOJEONG.editionNote)}</li></ul></section>
       ${publisherLinks()}<p class="note">${esc(ABOUT.note)}</p><p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate}</p></article>`,
   };

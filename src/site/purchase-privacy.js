@@ -20,8 +20,8 @@ export function purchasePrivacy(inCheckout = false) {
     <section><h3>${tr('선택 기능과 방문 경로', 'Optional tools and referral channels')}</h3>
       <p>${tr('저장한 사람의 강화판 비교를 이어 보려면 직접 저장하세요. 이 기기의 인물 목록에 분야와 시각만 추가하고 7일 뒤부터 사용하지 않습니다. 이어보기 지우기나 인물 삭제로 지울 수 있습니다. 달력 파일에는 다음 달 날짜와 무료 도구 주소만 담깁니다.',
         'You can opt to save a comparison with a saved profile. The category and time stay on this device for up to seven days of use. Remove the shortcut or delete the profile to clear it. Calendar files include only the date and a public link.')}</p>
-      <p>${tr('알려진 유입 경로 분류는 현재 탭에서 최대 7일 동안 사용합니다. 주문서에서 별도로 동의할 때만 그 분류를 주문과 함께 보관해 구매 경로를 집계합니다. 동의하지 않아도 결제할 수 있습니다. 선택 설문은 고른 항목으로만 집계하며 이름이나 생년월일을 보내지 않습니다.',
-        'A known channel label may be used in this tab for up to seven days. Only if you opt in at checkout will it be stored with your order for aggregated reporting. You can pay without opting in. The optional survey records your choice without a name or date of birth.')}</p>
+      <p>${tr('검색·AI 답변 서비스 등 알려진 유입 경로는 현재 탭에서 최대 7일 동안 분류만 사용합니다. 방문 경로 집계에 검색어, 질문 내용, 이전 페이지 주소를 저장하지 않습니다. 주문서에서 별도로 동의할 때만 그 분류를 주문과 함께 보관해 구매 경로를 집계합니다. 동의하지 않아도 결제할 수 있습니다. 선택 설문은 고른 항목으로만 집계하며 이름이나 생년월일을 보내지 않습니다.',
+        'This tab may keep a channel label such as search or AI referral for up to seven days. Channel reporting does not store search terms, prompts or the referring URL. Only if you opt in at checkout will it be stored with your order for aggregated reporting. You can pay without opting in. The optional survey records your choice without a name or date of birth.')}</p>
       <p>${tr('기기 간 PDF 전송이나 가족 초대가 제공되는 경우 코드는 서버 메모리에서 최대 5분간 한 번만 유효합니다. 승인한 한 권만 전달됩니다. 초대받아 직접 등록하면 구매자 보관함에도 이름과 출생 정보가 담긴 운세책이 남습니다.',
         'Where available, one-time transfer or family invitation codes last up to five minutes in server memory. Only one approved book is delivered. When you accept an invitation, the purchaser also keeps access to the book containing your name and birth details.')}</p>
     </section>

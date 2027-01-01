@@ -1,3 +1,4 @@
+import { editorialIndex } from '../editorial-index.js';
 import { bundleYear } from '../../domain/book-edition.js';
 import { bookReadEnd } from '../book-popup.js';
 import { isEnglish, tr } from '../../i18n/runtime.js';
@@ -40,6 +41,7 @@ export function hub(ctx) {
     title: tr('띠별 운세 안내 — 오늘·내일·신년·삼재·궁합 고르기', 'Zodiac reading guide — daily, annual, Samjae and compatibility'),
     description: tr('띠별 오늘·내일 운세, 연간 운세, 삼재와 궁합의 차이를 확인하고 필요한 자료를 고르세요. 출생 연도와 입춘 기준, 개인 사주와 띠별 해석의 차이도 설명합니다.', 'Choose between daily and annual zodiac readings, Samjae and compatibility. Learn about birth-year boundaries, Ipchun and the difference from a full birth chart.'),
     crumbs: [[siteText('띠별 운세'), '/tti/']],
+    ...editorialIndex(ctx, siteText('띠별 운세'), choices),
     body: `<article class="article" data-zodiac-guide>${hero(tr('어떤 띠별 운세를 찾으세요?', 'Which zodiac reading do you need?'), tr('하루의 해석, 한 해의 월별 흐름, 삼재 연도와 궁합 관계표는 서로 다른 질문에 답합니다. 필요한 자료를 고른 뒤 해석이 적용되는 범위를 함께 확인하세요.', 'Daily readings, annual monthly views, Samjae years and compatibility answer different questions. Choose a resource and check what its interpretation covers.'))}
       <div class="cards">${choices.map(([href, title, text]) => `<a class="card link-card" href="${href}"><b>${esc(title)}</b><span>${esc(text)}</span></a>`).join('')}</div>
       <section class="prose"><h2>${tr('1월·2월 초 출생이라면 띠의 경계를 확인하세요', 'Check the year boundary for January and early-February births')}</h2><p>${tr('이 서비스의 띠는 명리의 입춘 경계를 사용합니다. 양력 1월 1일이나 음력 설날 기준의 띠와 다를 수 있으므로, 경계 무렵 출생자는 날짜와 시각을 확인하세요. 출생 연도 숫자만 보고 정하지 않습니다.', 'This service uses the Ipchun boundary. It can differ from January 1 or Lunar New Year conventions. If you were born near the boundary, check the date and time rather than choosing by the year number alone.')} <a href="/manseryeok/">${tr('만세력에서 내 띠 확인하기', 'Check my sign in the birth chart')}</a> · <a href="/guides/ipchun-boundary/">${tr('입춘 경계 읽는 법', 'Read the Ipchun boundary guide')}</a></p><p>${Object.values(ZODIAC_BIRTH_GUIDES).map(birthGuideLink).join(' · ')}</p></section>
@@ -196,9 +198,10 @@ export function samjae(ctx) {
     ${factTable([[tr('입춘 직전', 'Just before Ipchun'), stageList(samjaeYear(ipchun.date.y - 1))], [tr('입춘부터', 'From Ipchun'), stageList(samjaeYear(ipchun.date.y))]])}
     <p>${tr('삼재는 출생 띠와 대상 연도의 지지를 대조합니다. 해당 연도 띠별 운세에서 삼재 여부와 달별 해석을 함께 확인할 수 있습니다.', 'Samjae compares your birth sign with the target year branch. See each sign’s Samjae status alongside its monthly outlook.')} <a href="/tti/${ipchun.date.y}/">${tr(`${ipchun.date.y}년 12띠 운세표`, `All twelve signs for ${ipchun.date.y}`)}</a></p>
     <p><a href="/guides/ipchun-boundary/">${tr('입춘 전후로 내 띠 확인하는 법', 'How to check your sign around Ipchun')}</a></p></section>` : '';
+  const signNames = entries => entries.map(s => `${animalName(s.tti)}${siteText('띠')}`).join(tr('·', ', '));
+  const stage = entries => entries[0].name;
   let title = c.title;
   if (ctx.lang !== 'en') {
-    const signNames = (entries) => entries.map(s => `${animalName(s.tti)}띠`).join('·');
     const currentSigns = signNames(thisY), nextSigns = signNames(nextY);
     title = currentSigns === nextSigns
       ? `${year}·${year + 1}년 ${c.title} | ${currentSigns}는 언제 끝날까?`
@@ -208,7 +211,11 @@ export function samjae(ctx) {
   for (let y = ctx.today.y - 1; y <= ctx.today.y + 10; y++) years.push(y);
   const groups = [[8, 0, 4], [5, 9, 1], [2, 6, 10], [11, 3, 7]];
   const page = {
-    path: '/tti/samjae/', title, h1: c.h1, description: `${ctx.today.y}${siteText("년·")}${ctx.today.y + 1}${siteText("년 삼재 띠와 들삼재·눌삼재·날삼재를 한눈에 확인하세요. 띠별 삼재 연도표와 삼재의 뜻, 대처법을 정리했습니다.")}`,
+    path: '/tti/samjae/', title, h1: c.h1,
+    description: tr(
+      `${year}년 ${stage(thisY)}는 ${signNames(thisY)}, ${year + 1}년 ${stage(nextY)}는 ${signNames(nextY)}입니다. 입춘 기준과 띠별 삼재 연도표를 확인하세요.`,
+      `${stage(thisY)} in ${year} — ${signNames(thisY)}. ${stage(nextY)} in ${year + 1} — ${signNames(nextY)}. Check the Ipchun boundary and the cycle by sign.`,
+    ),
     crumbs: [[siteText('띠별 운세'), '/tti/'], [siteText('삼재'), '/tti/samjae/']], section: '/tti/', ogType: 'article',
   };
   page.ld = [article(ctx, page), faqLd(c.faq)];
@@ -292,12 +299,10 @@ export function compat(ctx) {
   return page;
 }
 
-function ttiDayList(o, period) {
-  const detailPath = t => `/tti/${period}/${ANIMAL_SLUG[t]}/`;
-  const rows = [...Array(12).keys()].map((t) => ttiDay(t, o));
-  const items = rows.map((r) => {
+function ttiDayList(rows, period) {
+  const items = rows.map(({ reading: r, href, name }) => {
     const copy = isEnglish() ? null : myodZodiacSummary(r, period);
-    return `<li class="tti-row" data-animal="${ANIMAL_SLUG[r.tti]}"><a href="${detailPath(r.tti)}" class="tti-name" data-ga-cta="zodiac_week_detail">${animalIcon(r.tti)}${siteValue(r.animal)}${siteText("띠")}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline">${esc(copy?.title ?? r.headline)}</strong><br><span>${esc(copy?.outlook ?? r.outlook)}</span></p></li>`;
+    return `<li class="tti-row" data-animal="${ANIMAL_SLUG[r.tti]}"><a href="${href}" class="tti-name" data-ga-cta="zodiac_week_detail">${animalIcon(r.tti)}${name}</a><span class="num tti-score">${r.score}</span>${bandChip(r.score)}<p><strong class="tti-reading-headline">${esc(copy?.title ?? r.headline)}</strong><br><span>${esc(copy?.outlook ?? r.outlook)}</span></p></li>`;
   }).join('');
   const list = `<ol class="tti-list">${items}</ol>`;
   return '<div data-my-sign></div>' + list;
@@ -312,15 +317,21 @@ export function dailyList(ctx, period) {
     ? tr('내 띠를 누르면 내일의 금전운·직장운·연애운 등 일곱 분야와 앞으로 7일의 흐름을 볼 수 있어요.', 'Choose your sign for seven readings, including money, work and love, and the outlook for the next seven days.')
     : TTI_COPY.today.lead;
   const path = `/tti/${period}/`;
+  const rows = ANIMAL_SLUG.map((slug, t) => ({
+    reading: ttiDay(t, date), href: `${path}${slug}/`, name: `${animalName(t)}${siteText('띠')}`,
+  }));
   return {
     path,
     title: tomorrow ? tr(`[무료] 띠별 내일의 운세 (${date.m}월 ${date.d}일) — 12띠 내일 운세`, `${heading} (${date.m}/${date.d}) — All 12 Signs`)
       : `${siteText("[무료] 띠별 오늘의 운세 (")}${date.m}${siteText("월 ")}${date.d}${siteText("일) — 12띠 오늘 운세")}`,
     h1: heading, section: '/tti/', daily: true, ttiDate: isoDate(date),
-    description: tomorrow ? tr(`${fmtDate(date)} 띠별 내일의 운세. 열두 띠의 내일 점수와 풀이, 행운의 색과 숫자를 확인하세요.`, `${fmtDate(date)} zodiac readings for tomorrow. See each sign’s score, interpretation, lucky color and number.`)
-      : `${fmtDate(date)}${siteText(" 띠별 오늘의 운세. 쥐띠·소띠·호랑이띠·토끼띠·용띠·뱀띠·말띠·양띠·원숭이띠·닭띠·개띠·돼지띠의 오늘 점수와 해설, 행운의 색과 숫자를 확인하세요.")}`,
+    description: tr(
+      `${fmtDate(date)} 띠별 ${day}의 운세입니다. 열두 띠의 점수와 풀이를 비교하고 내 띠를 골라 금전·직장·연애 등 일곱 분야와 7일 흐름을 살펴보세요.`,
+      `${fmtDate(date)} — Compare ${tomorrow ? 'tomorrow’s' : 'today’s'} scores for all twelve zodiac signs. Choose your sign for seven areas of life and a seven-day outlook.`,
+    ),
+    ...editorialIndex(ctx, heading, rows.map(r => [r.href, r.name])),
     crumbs: [[siteText('띠별 운세'), '/tti/'], [heading, path]],
-    body: `${hero(`${heading} · ${date.m}${siteText("월 ")}${date.d}${siteText("일")}`, lead)}${dayBox(date, day)}${ttiDayList(date, period)}${bookReadEnd}<p class="cta"><a class="btn" href="/${period}/">${tomorrow ? tr('내 사주로 내일의 운세 보기', 'Read my personal fortune for tomorrow') : siteText("내 사주로 오늘의 운세 보기")}</a></p>`,
+    body: `${hero(`${heading} · ${date.m}${siteText("월 ")}${date.d}${siteText("일")}`, lead)}${dayBox(date, day)}${ttiDayList(rows, period)}${bookReadEnd}<p class="cta"><a class="btn" href="/${period}/">${tomorrow ? tr('내 사주로 내일의 운세 보기', 'Read my personal fortune for tomorrow') : siteText("내 사주로 오늘의 운세 보기")}</a></p>`,
   };
 }
 
@@ -365,11 +376,14 @@ export function animalDay(t, ctx, tomorrow = false) {
   const m = ttiMatches(t);
   const y = ctx.today.y;
   const births = ttiYear(t, y).cohorts.filter((c) => c.age >= 6 && c.age <= 90).map((c) => c.birthYear);
-  const first = (isEnglish() ? r.text : myodZodiacSummary(r,period).story).split(/(?<=[.!?])\s+/)[0];
-  return {
-    path: `/tti/${period}/${slug}/`, section: '/tti/', dailySign: slug, ttiDate: isoDate(date),
+  const first = (isEnglish() ? r.outlookBody : myodZodiacSummary(r, period).story).split(/(?<=[.!?])\s+/)[0];
+  const page = {
+    path: `/tti/${period}/${slug}/`, section: '/tti/', ogType: 'article', dailySign: slug, ttiDate: isoDate(date),
     title: tr(`${animal}띠 ${word}의 운세 — ${date.m}월 ${date.d}일 ${r.score}점`, `${dailyTitle} — ${date.m}/${date.d} · ${r.score} points`),
-    description: `${fmtDate(date)} ${animal}${siteText("띠 ")}${word}${siteText("의 운세 ")}${r.score}${siteText("점. ")}${first}${siteText(" 12띠 중 ")}${rank}${siteText("위이며, 앞으로 7일 흐름과 행운의 색·숫자, 잘 맞는 띠를 함께 확인하세요.")}`,
+    description: tr(
+      `${fmtDate(date)} ${dailyTitle}는 ${r.score}점으로 12띠 중 ${rank}위입니다. ${first}`,
+      `${fmtDate(date)} — ${dailyTitle} scores ${r.score} points, ranked ${rank} of 12. ${first}`,
+    ),
     crumbs: [[siteText('띠별 운세'), '/tti/'], [tomorrow ? tr('띠별 내일의 운세', 'Tomorrow’s Zodiac Fortune') : TTI_COPY.today.h1, `/tti/${period}/`], [`${animal}${siteText("띠 ")}${word}${siteText(" 운세")}`, `/tti/${period}/${slug}/`]],
     body: `<div class="m-daily" data-sign="${slug}" style="--hat:url('/myod/zodiac/${slug}.webp')">${hero(dailyTitle, tr(`${fmtDate(date)} · ${r.score}점 · 12띠 중 ${rank}위`, `${fmtDate(date)} · ${r.score} points · Ranked ${rank} of 12`))}</div>
       <article class="box card">${ttiDailyDetail(t, date, period)}</article>
@@ -394,4 +408,6 @@ export function animalDay(t, ctx, tomorrow = false) {
       <nav class="chips" aria-label="${siteText("다른 띠 ")}${word}${siteText(" 운세")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}"${i === t ? ' aria-current="page"' : ''} href="/tti/${period}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
       <a class="btn ghost" href="/tti/${period}/">${tomorrow ? tr('내일의 12띠 운세로 돌아가기', 'Back to tomorrow’s twelve signs') : siteText("12띠 오늘의 운세로 돌아가기")}</a>`,
   };
+  page.ld = [{ ...article(ctx, page), datePublished: ctx.todayISO, temporalCoverage: isoDate(date) }];
+  return page;
 }

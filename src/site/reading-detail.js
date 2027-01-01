@@ -42,6 +42,7 @@ export function readingDetail(p, ctx, checkout) {
   const story = stories[id];
   const headline = book ? title : guide?.title || story.headline.join(' ');
   const promise = story.detail ?? story.copy;
+  const unit = book ? '한 사람' : guide ? '24개월' : '두 사람 합계';
   const action = guide ? '내 생일로 무료 미리보기' : book ? '내 운세책 주문하기' : '두 사람 생일 넣기';
   const sample = book ? bookContents(p, ctx.today) : guide ? questionSamples(p, ctx.today) : compatibilitySamples(ctx.today);
   return `<div class="rd-page" data-cover="${id}" data-fortune-product="${id}" data-start="${ctx.todayISO}"${book ? ` data-reading-year="${year}"` : ''}>
@@ -52,7 +53,7 @@ export function readingDetail(p, ctx, checkout) {
     <header class="rd-hero">
       <div class="print-art">${cover(p, year, false)}</div>
       <div class="rd-intro">
-        <div class="print-label"><strong>${esc(name)}</strong> <span${book ? ' data-book-price' : ''}>${price}원 · 1회 결제 · PDF</span></div>
+        <div class="print-label"><strong>${esc(name)}</strong> <span${book ? ' data-book-price' : ''}>${unit} ${price}원 · 1회 결제 · PDF</span></div>
         <h1${guide ? ' data-question-title' : ''}>${esc(headline)}</h1>
         <p>${esc(promise)} ${guide ? ageQuestion(id) : ''}</p>
         <div class="rd-actions">

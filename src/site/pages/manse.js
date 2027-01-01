@@ -2,15 +2,29 @@ import { animalName, weekdayName } from '../../i18n/terms.js';
 import { tr } from '../../i18n/runtime.js';
 import { siteText, displayPillar, siteValue } from '../copy.js';
 // 만세력 표: 연도별(24절기·월건) / 월별(날짜별 일진·음력·절기)
+import { JEOL } from '../../engine/calendar.js';
 import { MANSE_COPY } from '../../content/pages.js';
-import { STEM_EL, addDays, buildChart, daysIn, dow, pillarLabel, pillarH, dayPillar, monthPillar, yearPillar, lunarOf, solarTerms, toUTC } from '../../engine/index.js';
+import { STEM_EL, addDays, buildChart, daysIn, dow, isoDate, pillarLabel, pillarH, dayPillar, monthPillar, yearPillar, lunarOf, solarTerms, toUTC } from '../../engine/index.js';
 import { hero } from './tools.js';
 import { factTable } from '../util.js';
 import { yearGuide } from '../year-guide.js';
 
+function calendarDataset(ctx, path, name, description, temporalCoverage) {
+  return {
+    '@type': 'Dataset', name, description, temporalCoverage,
+    url: `${ctx.site}${path}`, inLanguage: tr('ko-KR', 'en'),
+    creator: { '@id': `${ctx.site}/#org` }, isAccessibleForFree: true,
+  };
+}
+
 export function manseYear(y, ctx) {
   const c = MANSE_COPY.year(y);
+  const path = `/manseryeok/${y}/`;
   const terms = solarTerms(y);
+  const spring = terms.find(term => term.name === '입춘');
+  const description = tr(
+    `${y}년 입춘은 한국 시각 ${spring.date.m}월 ${spring.date.d}일 ${spring.time}입니다. 만세력에서 24절기 시각과 월별 간지, 날짜별 일진과 음력을 확인하세요.`,
+    `The ${y} saju year starts at Ipchun on February ${spring.date.d} at ${spring.time} KST. See all 24 solar terms, monthly pillars and daily lunar calendars.`);
   const months = Array.from({ length: 12 }, (_, i) => {
     const m = i + 1;
     const current = ctx.today.y === y && ctx.today.m === m;
@@ -21,9 +35,9 @@ export function manseYear(y, ctx) {
       <span><span class="hz el-${STEM_EL[mp.s]}">${pillarH(mp)}</span> ${displayPillar(mp)}</span></a>`;
   }).join('');
   return {
-    path: `/manseryeok/${y}/`, title: c.title, description: `${y}${siteText("년(")}${pillarLabel(yearPillar(y))}${siteText("년) 만세력. 24절기 절입 시각과 월별 월건, 날짜별 일진과 음력을 확인하세요.")}`,
+    path, title: c.title, description,
     crumbs: [[siteText('만세력'), '/manseryeok/'], [`${y}${siteText("년")}`, `/manseryeok/${y}/`]], section: '/manseryeok/', ogType: 'article',
-    ld: [{ '@type': 'Dataset', name: `${y}${siteText("년 만세력")}`, description: c.lead, inLanguage: siteText('ko-KR'), creator: { '@id': `${ctx.site}/#org` }, temporalCoverage: `${y}-01-01/${y}-12-31`, isAccessibleForFree: true, license: `${ctx.site}/about/` }],
+    ld: [calendarDataset(ctx, path, c.h1, c.lead, `${y}-01-01/${y}-12-31`)],
     supplement: yearGuide(y, ctx, `/manseryeok/${y}/`),
     body: `${hero(c.h1, c.lead, `${pillarLabel(yearPillar(y))}${siteText("년 · ")}${animalName(yearPillar(y).b)}${siteText("띠")}`)}
       <section class="box-sec manse-picker">
@@ -57,8 +71,10 @@ function december2026Reference(terms) {
 
 export function manseMonth(y, m, ctx) {
   const c = MANSE_COPY.month(y, m);
+  const path = `/manseryeok/${y}/${m}/`;
   const n = daysIn(y, m);
   const terms = solarTerms(y).filter((t) => t.date.m === m);
+  const entry = terms.find(t => t.name === JEOL[m - 1]);
   const rows = [], jumps = [];
   for (let d = 1; d <= n; d++) {
     const o = { y, m, d };
@@ -88,13 +104,14 @@ export function manseMonth(y, m, ctx) {
   const prev = m === 1 ? [y - 1, 12] : [y, m - 1];
   const next = m === 12 ? [y + 1, 1] : [y, m + 1];
   const lead = tr(
-    `${y}년 ${m}월 15일의 월주는 ${pillarLabel(mp)}입니다. 달력의 월주 칸은 각 날짜의 한국 시각 정오를 기준으로 합니다. 절입일에 태어났다면 아래 절입 시각과 실제 출생 시각을 비교하세요. 같은 날에도 절입 전과 후의 월주가 다를 수 있습니다.`,
-    `The month pillar on ${y}-${String(m).padStart(2, '0')}-15 is ${pillarLabel(mp)}. Each row uses noon in Korea. On a month-changing solar term, compare the listed time with the birth time: the month pillar can change within that date.`,
+    `${y}년 ${m}월은 ${entry.date.d}일 ${entry.time} ${siteValue(entry.name)}에 월주가 ${pillarLabel(mp)}로 바뀝니다. 일진과 음력 날짜 옆의 월주 칸은 한국 시각 정오 기준입니다. 절입일에 태어났다면 실제 출생 시각과 절입 시각을 비교하세요.`,
+    `The month pillar changes to ${pillarLabel(mp)} at ${siteValue(entry.name)} on ${y}-${String(m).padStart(2, '0')}-${String(entry.date.d).padStart(2, '0')} at ${entry.time} KST. Rows show day pillars, lunar dates and the month pillar at noon in Korea. For a birth on that date, compare the birth time with the transition time.`,
   );
   const inRange = (yy) => ctx.years.includes(yy);
   const reference = y === 2026 && m === 12 ? december2026Reference(terms) : '';
   return {
-    path: `/manseryeok/${y}/${m}/`, title: c.title, description: tr(`${y}년 ${m}월 만세력. 날짜별 일진, 음력 날짜, 정오의 월주를 확인하세요. ${terms.map(t => siteValue(t.name)).join('·')}의 한국 시각과 월주가 바뀌는 절입 전후의 간지를 한 표로 볼 수 있습니다.`, `Calendar for ${y}-${String(m).padStart(2, '0')}, with daily pillars, lunar dates and noon month pillars. See local Korean times for ${terms.map(t => siteValue(t.name)).join(' and ')} and the month pillars on either side of the transition.`),
+    ld: [calendarDataset(ctx, path, c.h1, lead, `${isoDate({ y, m, d: 1 })}/${isoDate({ y, m, d: n })}`)],
+    path, title: c.title, description: tr(`${y}년 ${m}월 만세력. 날짜별 일진, 음력 날짜, 정오의 월주를 확인하세요. ${terms.map(t => siteValue(t.name)).join('·')}의 한국 시각과 월주가 바뀌는 절입 전후의 간지를 한 표로 볼 수 있습니다.`, `Calendar for ${y}-${String(m).padStart(2, '0')}, with daily pillars, lunar dates and noon month pillars. See local Korean times for ${terms.map(t => siteValue(t.name)).join(' and ')} and the month pillars on either side of the transition.`),
     crumbs: [[siteText('만세력'), '/manseryeok/'], [`${y}${siteText("년")}`, `/manseryeok/${y}/`], [`${m}${siteText("월")}`, `/manseryeok/${y}/${m}/`]], section: '/manseryeok/', ogType: 'article',
     body: `${hero(c.h1, lead)}${reference}
       <nav class="manse-jumps" aria-label="${tr('달력 날짜 바로 가기', 'Jump to a calendar date')}">${jumps.join('')}</nav>

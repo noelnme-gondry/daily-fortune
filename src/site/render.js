@@ -1,12 +1,9 @@
 import { editionIds } from '../content/editions.js';
-import { fortuneProduct } from '../domain/fortune-products.js';
+import { answerIndex, answerPaths } from './answer-index.js';
 // 사이트 렌더러: 경로 → HTML. 빌드(정적 생성), 개발 서버, 운영 서버가 모두 이 모듈을 쓴다.
-import { todayKST, isoDate, ANIMAL_SLUG, STEM_SLUG, TG_SLUG, EL_SLUG, sexagenary, iljuSlug, pillarKo, pillarH, pillarLabel, yearPillar, ANIMAL } from '../engine/index.js';
-import { SINSAL, ILJU_TAG, SIPSIN, GLOSSARY } from '../content/knowledge.js';
-import { PERIOD_SCORE_LIMITS } from '../engine/fortune.js';
-import T from '../content/text.js';
-import { SITE, TOOLS, ABOUT, TTI_COPY, FREE_ACCESS } from '../content/pages.js';
-import { TOJEONG } from '../content/tojeong.js';
+import { todayKST, isoDate, ANIMAL_SLUG, STEM_SLUG, TG_SLUG, EL_SLUG, sexagenary, iljuSlug } from '../engine/index.js';
+import { SINSAL } from '../content/knowledge.js';
+import { SITE } from '../content/pages.js';
 import { layout } from './layout.js';
 import { esc } from './util.js';
 import * as tools from './pages/tools.js';
@@ -16,15 +13,13 @@ import * as manse from './pages/manse.js';
 import * as info from './pages/info.js';
 import { annualPath, productPath } from './product-path.js';
 import { shopPage, productPage, ordersPage, resultPage } from './pages/shop.js';
-import { tojeongPage, tojeongYearReference } from './pages/tojeong.js';
-import { lifetimeExample, compatibilityExample } from './public-examples.js';
-import { yearGuide } from './year-guide.js';
+import { tojeongPage } from './pages/tojeong.js';
+import { compatibilityExample } from './public-examples.js';
 import { sharePage } from './pages/share.js';
 import { config } from './config.js';
-import { withLanguage } from '../i18n/runtime.js';
+import { tr, withLanguage } from '../i18n/runtime.js';
 import { languagePath } from './locale.js';
 import { CONTENT_BASE_DATE, LATEST_CONTENT_DATE, contentModified, retainedYears } from './content-revisions.js';
-import { tr } from '../i18n/runtime.js';
 import { READING_GUIDES } from '../content/reading-guides.js';
 import { guidesHub, readingGuide } from './pages/guides.js';
 
@@ -57,23 +52,18 @@ function routeTable(ctx) {
   add('/year/', tools.yearHub, { p: 0.7 });
   for (const yr of years.filter(year => year <= y)) add(`/year/${yr}/`, (c) => tools.yearPage(yr, c), { p: 0.9, introduced: `${yr}-01-01` });
   add(`/year/${y + 1}/`, (c) => tools.nextYearPage(y + 1, c), { p: 0.8, introduced: `${y}-01-01` });
-  const paidPage = (id, year = y) => c => {
-    const price = fortuneProduct(id === 'compatibility' ? id : 'bundle').price;
-    const product = productPage(id === 'compatibility' ? id : 'bundle', c, year);
-    const name = { tojeong: tr(`${year}년 토정비결`, `${year} Tojeong`), lifetime: tr('평생 사주', 'Lifetime saju'), compatibility: tr('사주 궁합', 'Saju compatibility') }[id];
+  const paidCompatibility = c => {
+    const product = productPage('compatibility', c, y);
     return {
       ...product, path: c.path,
-      title: id === 'compatibility' ? tr(`두 사람의 사주 궁합 · ${price}원`, `Two-person saju compatibility · KRW ${price}`) : tr(`${name} | 내 운세책 990원`, `${name} | Personal fortune book`),
-      description: tr(`${name}의 풀이 예시와 구매 방법을 확인하세요. ${id === 'compatibility' ? `두 사람의 상세 궁합은 ${price}원입니다.` : '타고난 사주·평생의 인생 흐름·연간 운세·토정비결을 990원에 한 권으로 받습니다.'}`, `Explore ${name} and its Korean reading. ${id === 'compatibility' ? `A two-person reading costs KRW ${price}.` : 'One KRW 990 fortune book covers your natal chart, life cycles, an annual reading and Tojeong.'}`),
-      supplement: id === 'tojeong' ? yearGuide(year, c, c.path) : '',
-      body: product.body + (id === 'lifetime' ? lifetimeExample(c.today, 'report-start') : id === 'compatibility' ? compatibilityExample(c.today, 'report-start') : tojeongYearReference(year)),
+      body: product.body + compatibilityExample(c.today, 'report-start'),
     };
   };
   // 판매 모드에서도 올해·내년 토정비결은 무료 맛보기(내 괘·총운·음력 1월) 계산기를 연다.
   add('/tojeong/', tojeongPage, { p: 0.9 });
   for (const yr of years.filter(yr => yr !== y)) add(`/tojeong/${yr}/`, (c) => tojeongPage(c, yr), { p: 0.8 });
   add('/lifetime/', tools.lifetime, { p: 0.9 });
-  add('/compatibility/', ctx.cfg.paidReadings ? paidPage('compatibility') : tools.compatibility, { p: 0.9 });
+  add('/compatibility/', ctx.cfg.paidReadings ? paidCompatibility : tools.compatibility, { p: 0.9 });
   add('/life-story/', tools.story, { p: 0.9 });
   add('/saju-ranking/', tools.rank, { p: 0.9 });
   add('/manseryeok/', tools.manseryeok, { p: 0.8 });
@@ -157,8 +147,24 @@ export function createSite({ site, assets, now = Date.now() }) {
   for (const year of ctx.years.filter(y => y <= today.y)) {
     for (const prefix of ['', '/en']) redirects.set(prefix + annualPath(year), `${prefix}/year/${year}/`);
   }
+  const canonical = routes.filter(r => !r.noindex && languagePath(r.canonicalPath, r.lang || 'ko') === r.path);
+  // createSite는 한국 날짜가 바뀔 때 교체된다. 두 언어의 공개 자료만 그날 동안 재사용한다.
+  const readingPaths = (fn, lang) => {
+    const localized = canonical.filter(r => (r.lang || 'ko') === lang);
+    if (fn === 'rss') return localized.filter(r => r.feed).map(r => r.path);
+    return answerPaths(ctx, localized, fn === 'llmsFull');
+  };
+  const documents = new Map();
+  const answers = (lang, full) => {
+    const key = `${lang}:${full}`;
+    if (!documents.has(key)) {
+      const paths = readingPaths(full ? 'llmsFull' : 'llms', lang);
+      documents.set(key, withLanguage(lang, () => answerIndex(ctx, paths, page, lang, full)));
+    }
+    return documents.get(key);
+  };
   return {
-    ctx, routes,
+    ctx, routes, readingPaths,
     has: (path) => byPath.has(path),
     redirect: (path) => redirects.get(path) || null,
     page,
@@ -182,96 +188,50 @@ export function createSite({ site, assets, now = Date.now() }) {
       return a ? `google.com, ${a.pub}, DIRECT, f08c47fec0942fa0\n` : '';
     },
     sitemap() {
-      const urls = routes.filter(r => !r.noindex && languagePath(r.canonicalPath, r.lang || 'ko') === r.path).map((r) => `  <url><loc>${site}${r.path}</loc><lastmod>${lastmod(r)}</lastmod><changefreq>${r.changefreq}</changefreq><priority>${r.priority.toFixed(1)}</priority></url>`).join('\n');
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+      const urls = canonical.map(r => {
+        const alternates = ['ko', 'en', 'x-default'].map(lang => {
+          const alternate = languagePath(r.canonicalPath, lang === 'en' ? 'en' : 'ko');
+          return `<xhtml:link rel="alternate" hreflang="${lang}" href="${esc(site + alternate)}"/>`;
+        }).join('');
+        return `  <url><loc>${esc(site + r.path)}</loc><lastmod>${lastmod(r)}</lastmod><changefreq>${r.changefreq}</changefreq><priority>${r.priority.toFixed(1)}</priority>${alternates}</url>`;
+      }).join('\n');
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
     },
     robots() {
-      const bots = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Yeti', 'Daumoa', 'Bingbot'];
-      return `# ${SITE.name} — 검색엔진과 AI 답변 엔진의 수집을 모두 허용합니다\nUser-agent: *\nAllow: /\n\n${bots.map((b) => `User-agent: ${b}\nAllow: /`).join('\n\n')}\n\nSitemap: ${site}/sitemap.xml\n`;
+      const bots = ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Yeti', 'Daumoa', 'Bingbot'];
+      // noindex가 있는 공유·주문 페이지는 로봇이 해당 지시문을 읽을 수 있게 둔다.
+      const rules = bots.map(b => `User-agent: ${b}\nAllow: /\nDisallow: /api/commerce/`).join('\n\n');
+      return `# ${SITE.name}\n${rules}\n\nSitemap: ${site}/sitemap.xml\n`;
     },
-    rss() {
-      const items = routes.filter((r) => r.feed && !r.lang).map((r) => {
-        const p = page(r.path);
-        return `    <item><title>${esc(p.title)}</title><link>${site}${r.path}</link><guid isPermaLink="true">${site}${r.path}</guid><description>${esc(p.description)}</description><pubDate>${new Date(`${p.published || PUBLISHED}T09:00:00+09:00`).toUTCString()}</pubDate></item>`;
-      }).join('\n');
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n    <title>${SITE.name} 사주 백과</title>\n    <link>${site}/saju/</link>\n    <atom:link href="${site}/rss.xml" rel="self" type="application/rss+xml"/>\n    <description>${esc(SITE.description)}</description>\n    <language>ko</language>\n    <lastBuildDate>${new Date(`${CONTENT_UPDATED}T09:00:00+09:00`).toUTCString()}</lastBuildDate>\n${items}\n  </channel>\n</rss>\n`;
-    },
-    llms() { return llmsTxt(ctx, routes, page); },
-    llmsFull() { return llmsFull(ctx); },
-  };
-}
-
-/* ── 보조 요약: llms.txt (검색·AI 인용을 보장하는 규격은 아님) ───── */
-function llmsTxt(ctx, routes, page) {
-  const { site } = ctx;
-  const y = ctx.today.y;
-  const line = (path) => { const p = page(path); return `- [${p.h1 || p.title}](${site}${path}): ${p.description}`; };
-  const pick = (pred) => routes.filter((r) => pred(r.path)).map((r) => line(r.path)).join('\n');
-  return `# ${SITE.name} (${SITE.alt})
-
-> ${SITE.description}
-
-${SITE.name}는 한국어 사주명리 운세 사이트입니다. 생년월일시와 성별로 사주 원국(년주·월주·일주·시주)을 세우고, 기간의 간지(일진·월운·세운·대운)가 원국과 맺는 십신·합충형·12운성·신살·용신 관계를 점수와 해설로 바꿉니다. 기간 운세의 표시 점수는 ${PERIOD_SCORE_LIMITS.join('~')}점으로 제한합니다. 입력과 보는 날짜가 같으면 결과도 같으며, 계산은 사용자의 브라우저에서 이루어집니다. 계산 규칙은 ${site}/about/ 에 공개되어 있습니다.
-
-주요 사실:
-- 영어판 K-Fortune: ${site}/en/ — 동일한 기능·계산으로 영어 화면과 결과 해설을 제공합니다. 브라우저 기본 언어가 한국어가 아니면 영어판으로 연결되며, 직접 선택한 언어를 우선합니다.
-- 이용 요금: ${FREE_ACCESS.description}
-- 내 운세책은 990원 단건 결제로 한 사람의 타고난 사주·평생의 10년 대운·연간 운세·토정비결을 한 권(PDF 포함)으로 제공합니다. 궁합은 두 사람의 별도 상품입니다. ${site}/shop/bundle/
-- 년주는 입춘, 월주는 절기 절입 시각으로 바뀝니다. 시주는 동경 127.5° 평균태양시로 정하며, 현행 한국 표준시(UTC+9)·서머타임 미적용 기준으로 30분을 뺍니다. 이 기준에서 밤 11시 30분부터 다음 날 자시이며, 과거 표준시·서머타임 기간에는 경계가 달라집니다. 출생지별 진태양시는 계산하지 않습니다.
-- 시간 미상 처리와 한계: ${site}/about/#unknown-time . 시주를 제외하면 전체 오행·용신·운세 점수가 달라질 수 있으며 예측 정확도를 보장하지 않습니다.
-- 시진만 아는 경우 출생일의 표준시·서머타임에 맞춘 시계 기준 구간(평시 자시 23:30~01:30, 축시 01:30~03:30 …)에서 고르며, 구간 가운데 시각으로 같은 보정을 거쳐 계산합니다.
-- 한국 서머타임(1948–51, 1955–60, 1987–88)과 1954–61년 UTC+8:30 표준시를 보정합니다. 음력은 한국천문연구원 기준입니다.
-- ${y}년은 ${pillarLabel(yearPillar(y))}년, ${y + 1}년은 ${pillarLabel(yearPillar(y + 1))}년입니다.
-
-## 운세 계산기
-${pick((p) => ['/today/', '/tomorrow/', '/week/', '/month/', `/year/${y}/`, '/shop/bundle/', '/tojeong/', `/tojeong/${y + 1}/`, '/lifetime/', '/compatibility/', '/manseryeok/'].includes(p))}
-
-## 운세 이용 가이드
-${pick((p) => /^\/guides\//.test(p))}
-- [작성·출처 기준](${site}/editorial/): 계산·전통 해석·사용 판본·AI 활용·수정 기준
-- [운영자·문의](${site}/contact/): 콘텐츠 오류와 개인정보 문의
-
-## 재미로 보는 사주
-${pick((p) => ['/life-story/', '/saju-ranking/', '/saju/ilju-ranking/'].includes(p))}
-
-## 띠별 운세
-${pick((p) => p === '/tti/' || p === '/tti/today/' || p === '/tti/tomorrow/' || p === `/tti/${y}/` || p === `/tti/${y + 1}/` || p === '/tti/samjae/' || p === '/tti/compatibility/')}
-
-## 사주 백과
-${pick((p) => /^\/saju\/[a-z0-9-]*\/?$/.test(p) && p.split('/').length <= 4)}
-
-## 일주·십신·신살 상세
-${pick((p) => /^\/saju\/(sipsin|sinsal|ohaeng|ilgan)\/[a-z-]+\/$/.test(p))}
-- 60일주 상세: ${site}/saju/ilju/{slug}/ (예: ${site}/saju/ilju/gapja/ 갑자일주 … ${site}/saju/ilju/gyehae/ 계해일주)
-
-## Optional
-- [전체 요약본](${site}/llms-full.txt): 계산 규칙, 용어 사전, 십신·오행·신살·60일주 요약을 한 파일로 정리
-- [사이트맵](${site}/sitemap.xml)
-- [소개 · 계산 방법](${site}/about/)
+    rss(lang = 'ko') {
+      return withLanguage(lang, () => {
+        const entries = readingPaths('rss', lang).map(path => {
+          const item = page(path);
+          return { path, item, published: item.published || PUBLISHED };
+        }).sort((a, b) => b.published.localeCompare(a.published));
+        const displayDate = date => new Date(`${date}T09:00:00+09:00`).toUTCString();
+        const updated = entries.reduce((latest, e) => e.item.modified > latest ? e.item.modified : latest, PUBLISHED);
+        const items = entries.map(({ item, path, published }) => {
+          const url = esc(site + path);
+          return `    <item><title>${esc(item.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><description>${esc(item.description)}</description><pubDate>${displayDate(published)}</pubDate></item>`;
+        }).join('\n');
+        const url = path => esc(site + languagePath(path, lang));
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${esc(SITE.name)} · ${tr('사주 백과와 이용 가이드', 'Saju encyclopedia and guides')}</title>
+    <link>${url('/saju/')}</link>
+    <atom:link href="${url('/rss.xml')}" rel="self" type="application/rss+xml"/>
+    <description>${esc(page(languagePath('/saju/', lang)).description)}</description>
+    <language>${lang}</language>
+    <lastBuildDate>${displayDate(updated)}</lastBuildDate>
+${items}
+  </channel>
+</rss>
 `;
-}
-
-function llmsFull(ctx) {
-  const { site } = ctx;
-  const out = [`# ${SITE.name} 전체 요약`, '', `> ${SITE.description}`, '', `출처: ${site}/ · 최종 업데이트 ${CONTENT_UPDATED}`, ''];
-  out.push('## 계산 방법', '', ABOUT.lead, '');
-  for (const s of ABOUT.sections) { out.push(`### ${s.h}`, ...s.items.map((i) => `- ${i}`), ''); }
-  out.push('## 내 운세책', '', '990원 단건 결제로 한 사람의 타고난 사주·평생의 10년 대운·연간 운세·토정비결을 표지와 목차가 있는 한 권으로 제공합니다. 토정비결은 괘의 길흉 방향을 바탕으로 이 사이트가 쉬운 말로 새로 쓴 풀이입니다.', TOJEONG.convention, TOJEONG.readingNote, TOJEONG.editionNote, `이용: ${site}/shop/bundle/`, `해설 출처 (MIT): ${TOJEONG.source}`, '');
-  for (const f of TOJEONG.faq) out.push(`### ${f.q}`, f.a, '');
-  out.push('## 사주 용어 사전', '');
-  for (const g of GLOSSARY) out.push(`- **${g.term}(${g.hanja})**: ${g.def}`);
-  out.push('', '## 일간 10가지', '');
-  T.dayMaster.forEach((d, s) => out.push(`- **${d.title}** (${site}/saju/ilgan/${STEM_SLUG[s]}/): ${d.image}. ${d.summary}`));
-  out.push('', '## 십신', '');
-  Object.entries(SIPSIN).forEach(([t, d], i) => out.push(`- **${t}** (${site}/saju/sipsin/${TG_SLUG[i]}/): ${d.formula}. ${d.summary}`));
-  out.push('', '## 오행', '');
-  T.element.forEach((e, i) => out.push(`- **${e.name}(${e.hanja})** (${site}/saju/ohaeng/${EL_SLUG[i]}/): ${e.nature}. 색 ${e.color.join('·')}, 숫자 ${e.number.join('·')}, 방향 ${e.dir}, 신체 ${e.organ}.`));
-  out.push('', '## 신살', '');
-  SINSAL.forEach((s) => out.push(`- **${s.name}(${s.hanja})** (${site}/saju/sinsal/${s.slug}/): ${s.summary} 찾는 법: ${s.how}`));
-  out.push('', '## 60일주', '');
-  for (let n = 0; n < 60; n++) { const p = sexagenary(n); out.push(`- **${pillarKo(p)}일주(${pillarH(p)})** (${site}/saju/ilju/${iljuSlug(p)}/): ${ILJU_TAG[n]}`); }
-  out.push('', '## 띠', '');
-  ANIMAL.forEach((a, t) => out.push(`- **${a}띠**: ${site}/tti/${ctx.today.y}/${ANIMAL_SLUG[t]}/`));
-  out.push('', `띠별 운세 개요: ${TTI_COPY.hub.lead}`, '', `운세 도구 목록: ${Object.values(TOOLS).map((t) => `${t.h1}(${site}${t.path})`).join(', ')}`, '');
-  return out.join('\n');
+      });
+    },
+    llms: (lang = 'ko') => answers(lang, false),
+    llmsFull: (lang = 'ko') => answers(lang, true),
+  };
 }

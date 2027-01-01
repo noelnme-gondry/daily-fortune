@@ -1,3 +1,4 @@
+import { searchFiles } from '../src/site/search-files.js';
 // vite build 다음 단계: 모든 경로를 정적 HTML로 미리 생성하고 sitemap·robots·rss·llms.txt를 쓴다.
 // 운영 서버(server.js)는 날짜가 바뀌어도 맞도록 같은 렌더러로 즉석 생성하지만, 정적 호스팅에서도 동작하도록 파일을 남긴다.
 import fs from 'node:fs';
@@ -22,12 +23,10 @@ const write = (rel, body) => {
 let n = 0;
 for (const r of site.routes) { write(path.join(r.path, 'index.html'), site.render(r.path)); n++; }
 write('404.html', site.notFound());
-write('sitemap.xml', site.sitemap());
-write('robots.txt', site.robots());
-write('rss.xml', site.rss());
-write('llms.txt', site.llms());
-write('llms-full.txt', site.llmsFull());
-if (site.adsTxt()) write('ads.txt', site.adsTxt());
+for (const [url, [fn, , lang]] of searchFiles) {
+  const body = site[fn](lang);
+  if (body) write(url.slice(1), body);
+}
 write('share/index.html', site.renderShare(null));
 write('en/share/index.html', site.renderShare(null, 'en'));
 write('en/404.html', site.notFound('en'));
