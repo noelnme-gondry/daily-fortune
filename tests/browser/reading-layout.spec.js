@@ -14,7 +14,17 @@ for (const prefix of ['', '/en']) {
       await page.goto(prefix + '/privacy/');
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await expect(page.locator('#fortune-purchase h3')).toHaveCount(4);
+      await expect(page.locator('#fortune-purchase h3')).toHaveText(prefix ? [
+        'Details used for readings', 'Saved date comparisons', 'Payments and orders',
+        'Cookies and report access', 'Delivery, cancellations and refunds',
+      ] : [
+        '풀이에 사용하는 정보', '이 기기에 저장한 비교', '결제와 주문 기록',
+        '쿠키와 구매 보관함', '상품 제공과 취소·환불',
+      ]);
+      const terms = page.locator('#fortune-purchase #order-terms');
+      await expect(terms).toBeVisible();
+      await expect(terms).toContainText(prefix ? 'Unused credits' : '미사용 선택권');
+      await expect(terms).toContainText(prefix ? 'no automatic deletion date' : '자동 삭제 기한');
       await page.goto(prefix + '/saju/');
       const card = page.locator('main > .cards a.link-card').first();
       await expect(card).toBeVisible();
