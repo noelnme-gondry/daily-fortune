@@ -83,7 +83,7 @@ export function initTtiNavigation() {
       menu.scrollLeft = offsetLeft + (offsetWidth - menu.clientWidth) / 2;
     }
   }
-  if (globalThis.ResizeObserver) new ResizeObserver(revealCurrent).observe(menu);
+  if (globalThis.ResizeObserver) new globalThis.ResizeObserver(revealCurrent).observe(menu);
   document.fonts?.ready.then(revealCurrent);
   revealCurrent();
   let renderedPage = location.pathname + location.search;
