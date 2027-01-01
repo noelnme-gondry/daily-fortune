@@ -104,7 +104,18 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     full.className = 'daily-overall card';
     full.setAttribute('aria-labelledby', 'daily-overall-title');
     full.innerHTML = `<header class="daily-cat-head"><h3 id="daily-overall-title">총운</h3><b class="num">${report.overall.score}점</b></header>`;
-    if (notes) full.append(notes);
+    if (notes) {
+      // 먼저 한 문장으로 요약하고, 이어지는 근거는 총운에서 빠짐없이 읽는다.
+      const lead = text.querySelector('h2 + p');
+      const [first, ...rest] = lead.textContent.split(/(?<=[.!?])\s+/);
+      if (rest.length) {
+        lead.textContent = first;
+        const detail = document.createElement('p');
+        detail.textContent = rest.join(' ');
+        notes.querySelector('h3').after(detail);
+      }
+      full.append(notes);
+    }
     full.append(note, summary.querySelector('.lucky'));
     for (const block of out.querySelectorAll('.m-symbols')) fold(block.parentElement, '행운의 색과 숫자', block);
     const top = report.cats.reduce((a,b)=>a.score>=b.score?a:b);

@@ -1,8 +1,44 @@
 import { test, expect } from '@playwright/test';
-import { CATS } from '../../src/engine/index.js';
+import { buildChart, CATS, day } from '../../src/engine/index.js';
+import { januarySite } from '../helpers/january.js';
 test.use({storageState:{cookies:[], origins:[]}});
 
 test.beforeEach(async ({context}) => context.route('https://**/*',r=>r.abort()));
+
+test('320px 일간 요약은 두 줄의 점수를 가리지 않고 총운에 근거를 보존한다', async ({page,baseURL})=>{
+  const at = '2027-01-01T12:00:00+09:00';
+  const site = januarySite({site:baseURL,at});
+  await page.clock.setFixedTime(new Date(at));
+  await page.setViewportSize({width:320,height:568});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route(baseURL + '/today/',route=>route.fulfill({contentType:'text/html',body:site.render('/today/')}));
+  await page.goto('/today/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready','true');
+  const profile = {name:'가상봄',y:1993,m:6,d:7,gender:'F',calendar:'solar',noTime:true};
+  await page.fill('#a-name',profile.name);
+  await page.fill('#a-y',String(profile.y));
+  for (const key of ['m','d']) await page.selectOption('#a-'+key,String(profile[key]));
+  await page.check('[name=a-gender][value=F]');
+  await page.check('#a-notime');
+  await page.click('#tool-form [type=submit]');
+  const picks = page.locator('.seven-picks a');
+  await expect(picks).toHaveCount(8);
+  await page.evaluate(()=>document.fonts.ready);
+  expect(await picks.evaluateAll(links=>{
+    const bottom = document.querySelector('.m-bottom').getBoundingClientRect().top;
+    return links.every(link=>{
+      const r = link.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && r.bottom <= bottom &&
+        link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    });
+  })).toBe(true);
+  const { overall } = day(buildChart(profile),{y:2027,m:1,d:1});
+  await expect(page.locator('#reading-summary h2[data-result-heading]')).toHaveText(overall.headline);
+  await picks.first().click();
+  const lines = page.locator('#reading-summary .report-text > p, #daily-overall .overall-basis p:not([data-overall-basis])');
+  expect((await lines.allTextContents()).join(' ')).toBe(overall.outlook);
+  await expect(page.locator('#daily-overall [data-overall-basis]')).toHaveText(overall.text);
+});
 
 test('분야 선택, 월별 풀이와 모바일 복귀', async ({page})=>{
   await page.goto('/today/');

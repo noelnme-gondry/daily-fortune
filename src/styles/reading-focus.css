@@ -85,3 +85,13 @@
   #result.letter-day .seven-readings > article:not([hidden]) { padding:16px; }
   #result.letter-day .seven-picks a { gap:0; min-height:56px; }
 }
+@media(max-width:860px) {
+  /* 하단 메뉴 여백은 이미 문서의 scroll-padding에 포함된다. */
+  #result.letter-day .seven-picks a { scroll-margin-block:4px; }
+}
+@media(max-width:480px) and (max-height:640px) {
+  #result.letter-day #reading-summary { gap:8px; padding:16px 12px 8px; }
+  #result.letter-day #reading-summary .postmark img { width:40px; height:40px; }
+  #result.letter-day .report-text h2 { font-size:22px; margin:8px 0 4px; }
+  #result.letter-day .seven-picks a { min-height:52px; padding:4px 0; }
+}
