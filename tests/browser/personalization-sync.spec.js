@@ -483,7 +483,9 @@ test('두 가지 운 · 연간 조합을 열면 점수와 이유를 보고 같�
   await expect(result).toContainText('연애운은 12월에 92점으로 가장 높지만, 그달 금전운은 77점이에요.');
   const lines = chart.locator('svg[aria-hidden=true] polyline');
   await expect(lines).toHaveCount(2);
-  await expect(lines.first()).toHaveAttribute('stroke-dasharray','5 4');
+  await expect(lines.first()).toHaveAttribute('stroke-dasharray','4 5');
+  await expect(lines.first()).toHaveCSS('stroke-linecap','round');
+  await expect(lines.last()).toHaveCSS('stroke-dasharray','none');
   const scores = await lines.evaluateAll(paths => paths.map(path =>
     Array.from(path.points, point => 100 - point.y)));
   const months = yearMonths(buildChart({...first, gender:'F',time:null}),2027,{areaReadings:true});

@@ -375,14 +375,14 @@
 #result .pair-fields select{font:700 16px/1.2 var(--f-body);border:none;background:var(--paper);color:var(--ink);min-width:0;height:44px;letter-spacing:-.045em;cursor:pointer;padding:0}
 #result .pair-fields b{font-size:17px;font-weight:800;letter-spacing:-.04em}
 #result .pair-fields div:before{content:"";width:9px;height:9px;background:var(--accent);border-radius:50%}
-#result .pair-fields div+div:before{background:var(--paper);border:2px solid var(--ink);border-radius:0}
-#result .month-view .strip-bars svg{position:absolute;width:100%;height:var(--plot);inset:0;overflow:visible;pointer-events:none;z-index:1;fill:none;stroke:var(--ink);stroke-width:1.75}
+#result .pair-fields div+div:before{background:var(--paper);border:2px solid var(--ink-2);border-radius:0}
+#result .month-view .strip-bars svg{position:absolute;width:100%;height:var(--plot);inset:0;overflow:visible;pointer-events:none;z-index:1;fill:none;stroke:var(--ink-2);stroke-width:2}
 #result .month-view .strip-bars polyline+polyline{stroke:var(--accent);stroke-width:2.5}
 #result .month-view .strip-bars:has(svg) i{width:100%;height:var(--plot);background:none;opacity:1;position:relative}
 #result .month-view .strip-bars:has(svg) i:before,#result .month-view .strip-bars:has(svg) i:after{
   content:"";position:absolute;left:50%;transform:translate(-50%,50%);z-index:2;box-sizing:border-box
 }
-#result .month-view .strip-bars:has(svg) i:before{bottom:calc(var(--other) * 1%);width:9px;height:9px;border:2px solid var(--ink);background:var(--paper)}
+#result .month-view .strip-bars:has(svg) i:before{bottom:calc(var(--other) * 1%);width:9px;height:9px;border:2px solid var(--ink-2);background:var(--paper)}
 #result .month-view .strip-bars:has(svg) i:after{bottom:calc(var(--score) * 1%);width:7px;height:7px;background:var(--accent);border-radius:50%}
 #result .month-view .strip-bars:has(svg) [aria-pressed=true] i{background:var(--accent-soft)}
 #result .month-view .strip-bars:has(svg) [aria-pressed=true] i:before{width:12px;height:12px;border-width:2px}

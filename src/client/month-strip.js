@@ -4,7 +4,7 @@ import { tr } from '../i18n/runtime.js';
 function comparisonLines(values) {
   const points = key => values.map((row, i) => `${i * 10 + 5},${100-row[key]}`).join(' ');
   return `<svg viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true">
-    <polyline points="${points('other')}" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+    <polyline points="${points('other')}" stroke-dasharray="4 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <polyline points="${points('score')}" vector-effect="non-scaling-stroke"/>
   </svg>`;
 }
