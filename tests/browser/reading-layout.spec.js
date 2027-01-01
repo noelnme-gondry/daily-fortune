@@ -16,10 +16,10 @@ for (const prefix of ['', '/en']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await expect(page.locator('#fortune-purchase h3')).toHaveText(prefix ? [
         'Details used for readings', 'Saved date comparisons', 'Payments and orders',
-        'Cookies and report access', 'Delivery, cancellations and refunds',
+        'Cookies and report access', 'Optional tools and referral channels', 'Delivery, cancellations and refunds',
       ] : [
         '풀이에 사용하는 정보', '이 기기에 저장한 비교', '결제와 주문 기록',
-        '쿠키와 구매 보관함', '상품 제공과 취소·환불',
+        '쿠키와 구매 보관함', '선택 기능과 방문 경로', '상품 제공과 취소·환불',
       ]);
       const terms = page.locator('#fortune-purchase #order-terms');
       await expect(terms).toBeVisible();

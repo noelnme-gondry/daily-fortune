@@ -16,6 +16,7 @@ import { readingControls, applyReadingPreferences, wireReadingPreferences } from
 import { chartCard, dayView, weekView, monthView, yearView, manseOverview, manseView } from './views.js';
 import { resultShareHtml, wireShare } from './share.js';
 import { shareUrl, characterCode, periodShareTitle, cleanName } from '../site/share-codec.js';
+import { rememberChannel } from './campaign.js';
 import { track, trackInputStart } from './analytics.js';
 import { syncTime, fillForm, readForm, check, inputErrorField, wireBirthForm } from './birth-form.js';
 import { renderResultWithPartnerAd, clearResultWithPartnerAd } from './partner-ad.js';
@@ -102,7 +103,7 @@ export async function mount(root) {
   const publicReading = compact ? root.parentElement.querySelector('.m-public-reading') : null;
   const handoff = daily ? zodiacHandoff(location.search, location.hash) : null;
   // 띠별 상세에서 넘어온 입력·계산·결과는 entry_point=zodiac으로 묶어 집계한다(주소 쿼리는 GA로 보내지 않는다).
-  if (handoff) originEntry = 'zodiac';
+  if (handoff) { originEntry = 'zodiac'; if (document.body.hasAttribute('data-paid-readings')) rememberChannel('zodiac'); }
   trackInputStart(form, mode, originEntry);
   const out = $('#result', root);
   const hasComparison = mode === 'month' && !isEnglish() && document.body.hasAttribute('data-questions');
@@ -309,9 +310,9 @@ export async function mount(root) {
       out.append(banner);
     }
     if (myodEnabled()) arrangeLetter(out, mode, ca, res, source.endsWith('_restore') && annualReturn);
-    if (hasComparison) mountFreeComparison(out, ca, today, comparison);
+    if (hasComparison) mountFreeComparison(out, ca, today, comparison, a);
     if (compact && daily && !isEnglish() && document.body.hasAttribute('data-questions') && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
-      dailyQuestions(out, ca, today);
+      dailyQuestions(out, ca, today, a);
       initCommerceLists();
     }
     if (!compact) applyReadingPreferences(out);
@@ -345,8 +346,16 @@ export async function mount(root) {
       if (hideNames && anonymous) $('.share-anonymous input', bar).checked = true;
       wireShare(bar, share, anonymous);
     }
+    if (mode === 'today' && !isEnglish() && document.body.hasAttribute('data-questions')) {
+      import('./comparison-save.js').then(m => m.resumeComparison(out, a)).catch(() => {});
+    }
     const ev = { tool: mode, calc_origin: source, entry_point: originEntry, reading_date: readingDate };
     track('calc_result', ev);
+    if (originEntry === 'zodiac') {
+      const route = source === 'form' ? 'manual' : source === 'device_restore' ? 'device' :
+        source === 'session_restore' ? 'session' : 'other';
+      track('zodiac_personal_result', { result_route: route, tool: mode });
+    }
     if (source === 'form') track('calc_complete', ev);
     // 기존 이벤트 이름은 유지하되 개인 결과·등급은 분석 도구로 보내지 않는다.
     if (mode === 'story') track('story_result');

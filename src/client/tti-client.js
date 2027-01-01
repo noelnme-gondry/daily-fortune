@@ -1,4 +1,5 @@
 // 띠 연도 페이지: 출생 연도를 고르면 서버가 넣어 둔 연생별 월간 흐름을 보여 준다(사주 엔진을 불러오지 않는다).
+import { track } from './analytics.js';
 import { monthStrip } from './month-strip.js';
 import { myodEnabled } from '../domain/design-experiment.js';
 import { tr } from '../i18n/runtime.js';
@@ -24,7 +25,8 @@ export async function mountTti() {
   const flow = document.querySelector('[data-monthly-flow]');
   const controls = document.createElement('div');
   const article = select.closest('article');
-  const links = '.cta a';
+  const personal = document.querySelector('[data-cohort-personal]');
+  const links = '.cta a, [data-cohort-personal] a';
   if (myodEnabled()) {
     // 브라우저의 양식 자동 복원과 별개로 이 방문에서 보던 출생 연도와 월을 함께 복원한다.
     select.autocomplete = 'off';
@@ -37,12 +39,14 @@ export async function mountTti() {
     controls.className = 'sign-months';
     const label = select.closest('label');
     flow.parentElement.prepend(label,controls);
+    if (personal) controls.after(personal);
     flow.parentElement.classList.add('annual-sign');
     const table = flow.parentElement.querySelector('details[open]');
     if (table) table.open = false;
   }
   function update() {
     const cohort = data.cohorts[select.value];
+    if (personal) personal.hidden = !cohort;
     const peer = cohort && [Number(select.value) - 60, Number(select.value) + 60].find(year => data.cohorts[year]);
     cycle.hidden = !peer;
     cycle.textContent = peer ? tr(
@@ -96,6 +100,12 @@ export async function mountTti() {
     update();
   });
   select.addEventListener('change', () => { manual = touched = true; update(); });
+  function chosen() {
+    if (!data.cohorts[select.value]) return;
+    track('zodiac_cohort_selected');
+    select.removeEventListener('change', chosen);
+  }
+  if (personal) select.addEventListener('change', chosen);
   function restore() {
     const state = myodEnabled() && returnMonth('zodiac');
     if (!state || !select.options[state.option]) return;

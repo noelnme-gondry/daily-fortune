@@ -8,19 +8,20 @@ import { bookOrderTerms, linkEditionOffer, wireBundlePurchase, won } from './bun
 import { bookBirthError, knownOrderYear } from '../domain/book-edition.js';
 import { mountCredits } from './bundle-credits.js';
 import { prepareBookReader, wireCurrentMonth } from './book-reader.js';
-import { mountSamples, personalSample, putReaderFirst, nextQuestion } from './questions.js';
+import { mountSamples, personalSample, putReaderFirst, nextQuestion, openRequestedComparison } from './questions.js';
 import { mountReadingCatalog } from './reading-catalog.js';
 import { mountWorksheet } from './edition-reader.js';
 import { validOrderId, LEGACY_BUNDLE_READINGS, fortuneProduct, bundleExtras, isQuestionProduct, matchesNewOrder, matchesPayment } from '../domain/fortune-products.js';
 import { birthDateError } from '../domain/birth-input.js';
 import { readForm, fillForm, wireBirthForm, syncTime, check } from './birth-form.js';
-import { listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference,
+import { linkComparisonOrder, clearPaidComparison, listPeople, profileLabel, sessionLoad, sessionSave, load, withProfileReference,
   sameProfile, removedProfile, revisedProfile, syncProfileChanges, pendingProfileChanges } from './profile.js';
 import { esc } from '../site/util.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
 import { trackOrderReview, trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
 import { checkoutPost, UnconfirmedOrder, requestOrderCheck, actionLink, restartNotice,
-  needsNewOrder, orderStatus, reviewNotice, receiptHelp } from './checkout-status.js';
+  needsNewOrder, orderStatus, reviewNotice, receiptHelp, takePreviousItems, appStorageHint } from './checkout-status.js';
+import { prepareWindow, watchQuote } from './checkout-metrics.js';
 import { requestWithRecovery } from './payment-window.js';
 import { rememberPurchase } from './book-popup.js';
 import { showOwnership } from './order-recovery.js';
@@ -74,6 +75,7 @@ async function readPaymentConfig() {
   return { ...result, methods, enabled: NICEPAY_PAYMENT_METHODS.some(m => methods.includes(m.id)) };
 }
 function fillPaymentMethods(select, config) {
+  if (config.enabled) appStorageHint(select);
   const methods = NICEPAY_PAYMENT_METHODS.filter(m => config.methods?.includes(m.id));
   select.innerHTML = methods.length ? methods.map(m => `<option value="${m.id}">${m.label}</option>`).join('') : '<option value="">결제 준비 중</option>';
   select.disabled = !config.enabled || !methods.length;
@@ -86,8 +88,13 @@ function explainCreditOrder(issue) {
   link.textContent = '기존 선택권 주문 확인하기';
   $('[data-purchase-error]').append(' ', link);
 }
-function explainRefresh(message, order) {
-  error(message);
+function explainRefresh(issue, order) {
+  const expired = { productId: order.productId, quantity: order.quantity, status: 'PENDING', canPay: false, reason: issue.reason };
+  if (needsNewOrder(expired)) {
+    restartNotice($('[data-purchase-error]'), expired, newOrderUrl(order.productId, order.credits));
+    return;
+  }
+  error(issue.message);
   const link = document.createElement('a');
   const extras = bundleExtras(order.productId);
   link.href = newOrderUrl(order.productId, order.credits);
@@ -101,10 +108,10 @@ function explainMismatch(amount) {
   link.textContent = '구매 보관함에서 확인';
   $('[data-purchase-error]').append(link);
 }
-async function payOrder(id, method, productId, expectedAmount, quantity = 1, stillConfirmed = () => true) {
+async function payOrder(timing, id, method, productId, expectedAmount, quantity = 1, stillConfirmed = () => true) {
   let stage = 'sdk_load';
   try {
-    const sdk = await nicepaySdk();
+    const sdk = await timing.sdkAfterOrder();
     if (!stillConfirmed()) return;
     stage = 'payment_prepare';
     const payment = await checkoutPost(api, { method }, id);
@@ -113,6 +120,7 @@ async function payOrder(id, method, productId, expectedAmount, quantity = 1, sti
     stage = 'payment_window';
     trackCommerceStep('add_payment_info', productId, method, quantity);
     // SDK에 결제수단을 넘긴 시점이다. 결제창 표시 성공이나 승인으로 간주하지 않는다.
+    timing.requested();
     return await requestWithRecovery(sdk, payment,
       () => api(`/orders/${encodeURIComponent(id)}`, undefined, AbortSignal.timeout(10000)),
       code => trackCheckoutError(productId, stage, code), error);
@@ -154,6 +162,20 @@ async function mountProduct(root) {
   const reviewHistory = detail || careerPreview || pair;
   const status = $('[data-purchase-status]');
   let previewRequest, previewReady = false, needsLookup = false;
+  const quoteVisible = watchQuote();
+  const previewStop = $('[data-preview-stop]'), previewProgress = $('[data-preview-progress]');
+  function stopPreview(message) {
+    if (!previewRequest) return;
+    previewRequest.abort();
+    previewRequest = null;
+    busy = false;
+    previewStop.hidden = true;
+    previewProgress.hidden = !message;
+    previewProgress.textContent = message || '';
+    update();
+    if (message && !review.hidden) preview.focus({ preventScroll: true });
+  }
+  previewStop.addEventListener('click', () => stopPreview('견본을 기다리지 않고 주문을 계속하거나 다시 미리 볼 수 있어요.'));
   if (careerPreview) {
     review.classList.add('m-payment');
     const heading = document.createElement('header');
@@ -181,7 +203,23 @@ async function mountProduct(root) {
     heading.querySelector('h2').after(price);
   }
   const method = $('#purchase-method');
-  const bulk = id === 'bundle' ? wireBundlePurchase(form) : null;
+  const previous = id === 'bundle' && takePreviousItems();
+  const bulk = id === 'bundle' ? wireBundlePurchase(form, previous?.quantity) : null;
+  let restoreExtras = previous && bundleExtras(previous.productId);
+  if (previous) {
+    const notice = document.createElement('p');
+    notice.className = 'hint';
+    notice.dataset.restoredItems = '';
+    const titles = restoreExtras.map(key => fortuneProduct(key).name).join(' · ');
+    const amount = bulk.price().quantity > 1 ? bulk.price().total : fortuneProduct(previous.productId).price;
+    notice.textContent = restoreExtras.length && !extra
+      ? '이전 강화판을 지금은 함께 주문할 수 없어요. 운세책부터 다시 선택해 주세요.'
+      : `이전 구성 · ${titles ? '운세책 + ' + titles : '선택권 ' + previous.quantity + '개'} (${won(amount)}). 주문 대상과 풀이 연도, 최종 금액을 다시 확인해 주세요.`;
+    form.querySelector('h2').after(notice);
+    const clearRestore = () => { restoreExtras = null; notice.remove(); };
+    bulk.quantity.addEventListener('input', clearRestore, { once: true });
+    form.addEventListener('preview-refresh', clearRestore, { once: true });
+  }
   // 이 방문에서 고른 연도와 인원만 잇는다. 인적 사항·동의·결제 정보는 넣지 않는다.
   const orderState = () => bulk?.orderState() ?? null;
   const approach = wireProductSamples(root);
@@ -252,6 +290,7 @@ async function mountProduct(root) {
     showPairNotice(false);
     confirmed = null;
     previewReady = false;
+    previewProgress.hidden = true;
     if (extra) resetChoices(false);
     form.hidden = false; review.hidden = true;
     form.dispatchEvent(new window.Event('preview-refresh'));
@@ -284,6 +323,9 @@ async function mountProduct(root) {
     submit.disabled = needsLookup || busy || submit.hidden;
     preview.disabled = busy;
     if (extra) extra.disabled = busy;
+    if (config.enabled && !needsLookup && confirmed) quoteVisible(pay, confirmed.productId);
+    else if (config.enabled && !needsLookup && bulk?.many()) quoteVisible(bulk.submit, id, bulk.price().quantity);
+    else quoteVisible(null);
     $('[data-purchase-edit]').disabled = busy;
   }
   const resetChoices = extra && editionChoices(extra, review, options, productId => {
@@ -295,7 +337,8 @@ async function mountProduct(root) {
   function showExtras() {
     if (confirmed && extra && !extra.hidden) {
       feature(sample?.area || approach?.area, confirmed.people[0]);
-      confirmed.productId = resetChoices(true);
+      confirmed.productId = resetChoices(true, restoreExtras || []);
+      restoreExtras = null;
     }
   }
   function inputStarted() {
@@ -333,7 +376,7 @@ async function mountProduct(root) {
       }
     }
     if (affected) {
-      if (previewRequest) { previewRequest.abort(); previewRequest = null; busy = false; }
+      stopPreview();
       $('[data-purchase-details]').replaceChildren();
       $('[data-question-preview]')?.replaceChildren();
       if (history.state?.readingReview) history.replaceState(orderState(), '', '#report-start');
@@ -363,11 +406,7 @@ async function mountProduct(root) {
   // 뒤로 가면 입력은 남기고 가격과 추가 상품은 다시 확인한다.
   if (reviewHistory) window.addEventListener('popstate', () => {
     // 무료 견본 요청만 중단한다. 주문·결제 결과를 확인하는 동안에는 재시도를 허용하지 않는다.
-    if (previewRequest && !history.state?.readingReview) {
-      previewRequest.abort();
-      previewRequest = null;
-      busy = false;
-    }
+    if (!history.state?.readingReview) stopPreview();
     if (busy) return;
     if (!confirmed) {
       if (history.state?.readingReview) {
@@ -433,11 +472,12 @@ async function mountProduct(root) {
       const input = { productId: id, quantity: quote.quantity, targetYear: Number(root.dataset.readingYear) || undefined, tojeongYear: +$('#purchase-year').value, purchaseConsent: true, consentVersion: '2026-12-01' };
       // 선택권은 승인 뒤 새로 주문하면 별도 구매가 된다. 같은 조건의 재시도는 원주문만 사용한다.
       const key = JSON.stringify(input);
+      const timing = prepareWindow(nicepaySdk, creditRetry?.key === key);
       const order = creditRetry?.key === key ? creditRetry.order : await checkoutPost(api, input);
       if (!matchesNewOrder(order, input, quote.total)) throw new OrderMismatch();
       creditRetry = { key, order };
       orderCreated = true;
-      const ended = await payOrder(order.id, selectedMethod, id, quote.total, quote.quantity);
+      const ended = await payOrder(timing, order.id, selectedMethod, id, quote.total, quote.quantity);
       if (ended) {
         creditRetry = null;
         restartNotice(issue, ended, ended.status === 'CANCELLED' ? '#purchase-quantity' : newOrderUrl(id, true));
@@ -452,7 +492,7 @@ async function mountProduct(root) {
       }
       else if (e.refreshReading) {
         creditRetry = null;
-        explainRefresh(e.message, { productId: id, credits: true });
+        explainRefresh(e, { productId: id, credits: true, quantity: quote.quantity });
       }
       else error(e.status >= 500 || e instanceof TypeError
         ? '결제를 준비하지 못했어요. 결제 내역이 없다면 잠시 후 다시 시도해 주세요.' : e.message);
@@ -561,28 +601,38 @@ async function mountProduct(root) {
     }
     const request = new AbortController();
     previewRequest = request;
+    previewStop.hidden = previewProgress.hidden = false;
+    previewProgress.textContent = '무료 견본을 불러오고 있어요.';
+    const timer = setTimeout(() => {
+      if (request !== previewRequest) return;
+      stopPreview('10초 동안 응답이 없어 견본 요청을 중단했어요. 다시 미리 보거나 주문을 계속해 주세요.');
+      trackCheckoutError(id, 'preview', 'request_failed');
+    }, 10000);
     const recovery = root.querySelector('.order-recovery');
     busy = true; update();
     if (!recovery) error('');
     try {
       const p = await api('/preview', { ...reviewed, productId: id, privacyConsent: true, ...(sample ? { previewArea: sample.area } : {}) }, request.signal);
       if (pendingProfileChanges()) await syncProfileChanges();
-      if (request.signal.aborted || reviewed !== confirmed || pendingProfileChanges()) return;
+      if (request !== previewRequest || request.signal.aborted || reviewed !== confirmed || pendingProfileChanges()) return;
       summary.hidden = false; summary.textContent = p.summary;
       if (sample) sample.show(p.excerpt);
       track('report_preview_ready', { product_id: id, ...(sample ? { area: sample.area } : {}) });
       previewReady = true;
       trackCommerceStep('begin_checkout', id);
     } catch (e) {
-      if (request.signal.aborted) return;
+      if (request !== previewRequest || request.signal.aborted) return;
       trackCheckoutError(id, 'preview', errorCode(e));
-      if (!recovery) error(e.message);
+      const message = e instanceof TypeError ? '견본을 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.' : e.message;
+      if (!recovery) error(message);
       else {
         summary.hidden = false;
-        summary.textContent = e.message;
+        summary.textContent = message;
       }
     } finally {
+      clearTimeout(timer);
       if (previewRequest === request) {
+        previewStop.hidden = previewProgress.hidden = true;
         previewRequest = null;
         busy = false;
         update();
@@ -621,11 +671,13 @@ async function mountProduct(root) {
     trackCommerceStep('payment_attempt', productId, method.value, 1, previewReady);
     let orderCreated = false, redirecting = false, ownership;
     try {
+      const timing = prepareWindow(nicepaySdk);
       const order = await checkoutPost(api, { ...confirmed, ...terms, ...(differentPerson && { differentPerson }), privacyConsent: true, purchaseConsent: true, consentVersion: '2026-11-26' });
       orderCreated = true;
       if (pendingProfileChanges()) await syncProfileChanges();
       if (!stillConfirmed()) return;
       if (order.status === 'PAID') {
+        if (isQuestionProduct(productId)) linkComparisonOrder(order.id, submitted.people[0]);
         track('purchased_reading_reopen', { product_id: productId });
         const reading = bundleExtras(order.productId).includes(productId) ? '&reading=' + productId : '';
         location.assign(`/shop/result/?orderId=${encodeURIComponent(order.id)}${reading}`);
@@ -633,7 +685,8 @@ async function mountProduct(root) {
         return;
       }
       if (!matchesNewOrder(order, submitted, agreedAmount)) throw new OrderMismatch();
-      const ended = await payOrder(order.id, method.value, productId, agreedAmount, 1, stillConfirmed);
+      if (isQuestionProduct(productId)) linkComparisonOrder(order.id, submitted.people[0]);
+      const ended = await payOrder(timing, order.id, method.value, productId, agreedAmount, 1, stillConfirmed);
       if (ended && stillConfirmed()) restartNotice($('[data-purchase-error]'), ended, newOrderUrl(productId));
     } catch (e) {
       if (submitted !== confirmed) return;
@@ -642,7 +695,7 @@ async function mountProduct(root) {
       else if (!orderCreated) trackCheckoutError(productId, 'order_create', errorCode(e));
       if (e instanceof UnconfirmedOrder) waitForOrder(e);
       else if (e instanceof OrderMismatch) explainMismatch(agreedAmount);
-      else if (e.refreshReading) explainRefresh(e.message, submitted);
+      else if (e.refreshReading) explainRefresh(e, submitted);
       else error(e.message);
     }
     finally {
@@ -671,12 +724,14 @@ async function mountProduct(root) {
     form.hidden = false;
   }
   form.inert = false;
-  if (careerPreview && location.hash === '#family') bulk.keepQuantityVisible();
+  if (previous) $('#report-start').scrollIntoView({ block: 'start' });
+  if (careerPreview && (location.hash === '#family' || previous?.quantity > 1)) bulk.keepQuantityVisible();
   if (reviewHistory && location.hash === '#order-review') {
     history.replaceState(orderState(), '', '#report-start');
     form.scrollIntoView({ block: 'start' });
   }
   if (question && !panel('a').open) putReaderFirst(root);
+  if (question) openRequestedComparison(root, id, loadedProfiles.get('a'));
   if (myodEnabled() && (pair || careerPreview)) import('./edition-preview.js').then(m=>m.mountPreviews(root,form,pair,bulk,showQuantityIssue)).catch(()=>{});
   // 입력·무료 견본은 계속 쓸 수 있다. 조회가 끝나기 전에는 추가 상품도 노출하지 않는다.
   const paymentFields = (careerPreview || question || detail)
@@ -808,7 +863,7 @@ async function mountOrders(root, retry = false) {
   }
   rememberPurchase(orders);
   const credits = o => o.credits && o.status === 'PAID' ? `<p class="credit-line"><strong>남은 선택권 ${o.remaining}개</strong> · ${o.usableQuantity ?? o.quantity}개 중 ${o.used}개 사용</p>` : '';
-  const action = o => o.status !== 'PAID' ? '주문 상태 확인' : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
+  const action = o => o.status !== 'PAID' ? (o.canPay && !o.reason ? '주문 상태 확인 · 결제 이어가기' : '주문 상태 확인') : o.credits ? (o.remaining > 0 ? '사람 등록·PDF 받기' : '풀이 보기·PDF 받기') : '운세 보기·다운로드';
   root.innerHTML = orders.length ? orders.map(o => {
     const reference = esc(orderReference(o));
     const terms = bookOrderTerms(o);
@@ -823,6 +878,7 @@ async function mountOrders(root, retry = false) {
 async function mountResult() {
   const id = new URLSearchParams(location.search).get('orderId')?.trim();
   const status = $('[data-purchase-result-status]');
+  const quoteVisible = watchQuote();
   const note = $('[data-purchase-result-note]');
   status.setAttribute('role', 'status');
   const help = '<a href="/shop/orders/">구매 보관함</a> · <a href="/contact/">구매 문의</a>';
@@ -876,6 +932,7 @@ async function mountResult() {
     if (order) await display(order);
   }
   async function display(order) {
+    quoteVisible(null);
     $('[data-purchase-result-title]').textContent = order.title;
     reference.textContent = orderReference(order);
     const terms = bookOrderTerms(order);
@@ -998,6 +1055,7 @@ async function mountResult() {
       if (confirm) confirm.disabled = true;
       retry.disabled = method.disabled = true;
       selectedMethod = method.value;
+      const timing = prepareWindow(nicepaySdk, true);
       const issue = $('[data-purchase-error]');
       // 대기 주문 재검사로 확인란을 교체하더라도 공통 안내 영역은 보존한다.
       if (field.contains(issue)) retry.after(issue);
@@ -1038,7 +1096,7 @@ async function mountResult() {
       }
       trackCommerceStep('payment_attempt', order.productId, selectedMethod, order.quantity);
       try {
-        const ended = await payOrder(id, selectedMethod, order.productId, order.amount, order.quantity);
+        const ended = await payOrder(timing, id, selectedMethod, order.productId, order.amount, order.quantity);
         if (ended) {
           field.remove();
           retry.remove();
@@ -1054,7 +1112,7 @@ async function mountResult() {
           status.focus();
         } else if (e.refreshReading || e.creditOrder) {
           if (e.creditOrder) explainCreditOrder(e);
-          else explainRefresh(e.message, order);
+          else explainRefresh(e, order);
           retry.after(issue);
           field.remove();
           retry.remove();
@@ -1084,6 +1142,7 @@ async function mountResult() {
       }
     });
     note.after(field, retry);
+    quoteVisible(retry, order.productId, order.quantity, true, order.amount);
   }
   await refresh();
 }
@@ -1142,6 +1201,15 @@ async function readPaidReport(url, productId) {
 async function showPaidOrder(order, details) {
   const id = order.id;
   const next = $('[data-after-purchase]');
+  function readyForAccess() {
+    rememberPurchase(order);
+    if (isQuestionProduct(order.productId)) {
+      clearPaidComparison(order, [order.productId, ...bundleExtras(order.productId)]).catch(() => {});
+    }
+    if ($('[data-handoff="approve"]')) {
+      import('./handoff.js').then(m => m.handoffPanel(order)).catch(() => {});
+    }
+  }
   next.hidden = true;
   const base = `/api/commerce/orders/${encodeURIComponent(id)}/report`;
   let url = base;
@@ -1153,7 +1221,7 @@ async function showPaidOrder(order, details) {
     const index = Number(search.get('member'));
     viewing = order.members.find(m => m.index === index)?.index;
     if (!viewing) {
-      rememberPurchase(order);
+      readyForAccess();
       mountCredits(order, { api, error, viewing });
       next.hidden = false;
       await trackPurchase(order);
@@ -1172,7 +1240,7 @@ async function showPaidOrder(order, details) {
   if (order.productId === 'bundle') url += `?reading=${legacyReading.id}${memberParam}`;
   // 승인 확인과 본문 응답까지 성공한 후에만 구매 완료·다운로드를 표시한다.
   const { html, restore, book } = await readPaidReport(url, order.productId);
-  rememberPurchase(order);
+  readyForAccess();
   if (viewing) {
     mountCredits(order, { api, error, viewing });
     const who = order.members.find(m => m.index === viewing);

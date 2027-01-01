@@ -3,6 +3,12 @@ import { compareDates, topDates, timingDays } from '../domain/timing.js';
 import { canCompareDay, TIMING_DAYS } from '../domain/timing-window.js';
 import { esc } from '../site/util.js';
 import T from '../content/text.js';
+import { isEdition, editions } from '../content/editions.js';
+import { studentEdition } from '../content/student-editions.js';
+import { lifeStage } from '../domain/life-stage.js';
+import { laterLabel } from '../domain/later-voice.js';
+import { requestComparison } from './comparison-request.js';
+import { productPath } from '../site/product-path.js';
 import { bindBookmarkAction, bookmarkState, readBookmark, sameBookmark, saveBookmark, watchBookmark } from './timing-bookmark.js';
 
 // 월간 결과는 다시 계산할 때 교체된다. 현재 표시 중인 버튼에만 변경을 알린다.
@@ -21,7 +27,7 @@ export function comparisonDraft(out) {
   } };
 }
 
-export function mountFreeComparison(out,chart,today,draft) {
+export function mountFreeComparison(out,chart,today,draft,person) {
   const detail = out.querySelector('#calendar-day-detail');
   if (!detail) return;
   const wrapper = document.createElement('details');
@@ -40,7 +46,7 @@ export function mountFreeComparison(out,chart,today,draft) {
       days.push(timingDays(chart,parseReadingDate(date),1)[0]);
     }
     days.sort((a,b)=>a.date.localeCompare(b.date));
-    mountTimingReader(wrapper,days,stamp,true,draft?.choice,state);
+    mountTimingReader(wrapper,days,stamp,true,draft?.choice,state,{ person, stage: lifeStage(chart.birth, today) });
   }
   wrapper.addEventListener('toggle', populate);
   if (draft ? draft.open : location.hash === '#compare') {
@@ -49,7 +55,7 @@ export function mountFreeComparison(out,chart,today,draft) {
   }
 }
 
-export function mountTimingReader(doc, days, today = isoDate(todayKST()), canPin = true, draft, state) {
+export function mountTimingReader(doc, days, today = isoDate(todayKST()), canPin = true, draft, state, context) {
   const root = doc.querySelector('[data-timing-compare]');
   if (!root || !days.length) return;
   const keys = Object.keys(days[0].areas);
@@ -137,6 +143,16 @@ export function mountTimingReader(doc, days, today = isoDate(todayKST()), canPin
           return `<h3>${esc(d.label)} · ${item.score}점</h3><p>${esc(item.outlook)} ${esc(item.reason)}</p>`;
         })
         .join('')}`;
+    if (!context || !isEdition(key)) return;
+    const { stage, person } = context;
+    const spec = stage === 'student' ? studentEdition(key) : editions[key];
+    const title = key === 'career' && !stage ? '지원할 때와 평가받을 때' : spec.pair.join(' · ');
+    const next = document.createElement('a');
+    next.href = productPath(key, true) + '#report-start';
+    next.dataset.questionLink = key;
+    next.textContent = (stage === 'later' ? laterLabel(key, title) : title) + (key === 'career' ? ', 두 절기 무료 비교 →' : ', 두 달 무료 비교 →');
+    requestComparison(next, key, person);
+    answer.append(next);
   }
   function bestPair(choice) {
     eligible = (upcoming.checked ? remaining : days).filter((d) => {

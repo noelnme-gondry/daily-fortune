@@ -88,6 +88,10 @@ test('운세책은 표지·목차와 네 파트를 담고 목차의 모든 링�
   const links = [...html.matchAll(/<a href="#([^"]+)"/g)].map(m => m[1]);
   assert.ok(links.length > 20);
   for (const anchor of links) assert.ok(html.includes(`id="${anchor}"`), anchor);
+  assert.ok(links.includes('year-plan'));
+  const plan = html.split('<ol class="book-year-plan">')[1].split('</ol>')[0];
+  assert.deepEqual([...plan.matchAll(/href="#solar-month-(\d+)"/g)].map(m => +m[1]), Array.from({ length: 12 }, (_, i) => i + 1));
+  assert.equal((plan.match(/총운 \d+(?:\.\d+)?점/g) || []).length, 12);
   // 대운 9개가 모두 목차와 본문에 있고 지금 시기가 표시된다.
   assert.equal((html.match(/class="book-cycle[^"]*" id="cycle-/g) || []).length, 9);
   assert.match(html, /지금 이 시기/);

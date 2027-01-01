@@ -1,3 +1,6 @@
+import { installHandoff } from './handoff.js';
+import { handoffOptions } from '../domain/handoff.js';
+import { orderAttribution } from '../domain/campaign.js';
 import { isEdition } from '../content/editions.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { todayKST, isoDate } from '../engine/core.js';
@@ -277,19 +280,22 @@ export function createCommerceService({ config, store, gateway, now = Date.now }
           ...(scope ? { adviceHistory: adviceKey(earlier.history) } : {}),
           ...(normalized.productId === 'compatibility' ? { pairKeys: fingerprints, calendarChecked: true } : {}),
           fingerprint: fingerprints[0], state, status: 'PENDING', createdAt, mode: config.mode, clientId: config.clientId,
+          ...orderAttribution(input),
           consentVersion: ['2026-12-01', '2026-11-26', '2026-11-23'].includes(input.consentVersion) ? input.consentVersion : '2026-11-16',
         };
         await db.put(order);
         return order;
       });
     },
-    async callback(body, state) {
+    async callback(body, state, verifiedReturn) {
       ready();
       const { owner } = await store.get(body.orderId);
       return lock(`owner:${owner}`, async db => {
         const o = await owned(body.orderId, owner, db);
         requireSameShop(o);
         if (typeof state !== 'string' || !matchesSignature(sha256(state), sha256(o.state))) throw new PurchaseError('결제 요청을 확인할 수 없습니다.', 403);
+        // 외부 복귀 요청의 state가 맞을 때만 주문 화면으로 연결한다. 열람은 원 브라우저에서 다시 검증한다.
+        verifiedReturn?.(o.id);
         if (body.authResultCode !== '0000') throw new PurchaseError('결제가 완료되지 않았습니다. 구매 보관함에서 다시 시도해 주세요.');
         if (body.clientId !== config.clientId || String(body.amount) !== String(o.amount) || typeof body.authToken !== 'string' || !matchesSignature(body.signature, sha256(`${body.authToken}${body.clientId}${body.amount}${config.secretKey}`))) throw new PurchaseError('결제 인증 정보가 일치하지 않습니다.', 409);
         if (typeof body.tid !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(body.tid) || (o.tid && o.tid !== body.tid)) throw new PurchaseError('결제 거래번호를 확인해 주세요.', 409);
@@ -455,7 +461,8 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
   router.use((req, res, next) => (/^\/orders\/[^/]+\/members$/.test(req.path) ? rosterJson : json)(req, res, next));
   // 외부 POST에는 Lax 쿠키가 없다. 주문 state와 서명으로 인증하며 구매자 쿠키를 바꾸지 않는다.
   router.post('/nicepay/return', express.urlencoded({ extended: false, limit: '16kb' }), async (req, res) => {
-    try { const id = await service.callback(req.body, req.query.state); res.redirect(303, `/shop/result/?orderId=${encodeURIComponent(id)}`); }
+    let verifiedId;
+    try { const id = await service.callback(req.body, req.query.state, id => { verifiedId = id; }); res.redirect(303, `/shop/result/?orderId=${encodeURIComponent(id)}`); }
     catch (e) {
       // 콜백 본문·인증 토큰·서명·상점 키·PG 원문은 로그에 남기지 않는다.
       const event = { orderId: validOrderId(req.body?.orderId) ? req.body.orderId : undefined, status: e instanceof PurchaseError ? e.status : 500 };
@@ -464,6 +471,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
       if (Number.isInteger(e.httpStatus)) event.httpStatus = e.httpStatus;
       reportPaymentError(event);
       if (validOrderId(e.creditOrder)) return res.redirect(303, `/shop/result/?orderId=${encodeURIComponent(e.creditOrder)}`);
+      if (verifiedId && (!e.refreshReading || e.reason)) return res.redirect(303, `/shop/result/?orderId=${encodeURIComponent(verifiedId)}`);
       res.redirect(303, e.refreshReading ? '/shop/orders/?payment=refresh' : '/shop/orders/?payment=check');
     }
   });
@@ -481,6 +489,7 @@ export function createCommerceRouter({ config = nicepayConfig(), store, gateway,
     }
     next();
   });
+  installHandoff(router, service, handoffOptions(process.env));
   const storageReady = storageProbe(orders, reportPaymentError, probeTimeout);
   router.get('/config', async (req, res) => {
     const offline = config.enabled && !await storageReady();

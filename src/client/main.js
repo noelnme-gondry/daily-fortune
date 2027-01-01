@@ -9,6 +9,7 @@ import { initPartnerAd, initAdSlotTracking } from './partner-ad.js';
 import { initAdExperiment } from './ad-experiment.js';
 import { initMobileHeader } from './mobile-header.js';
 import { initLanguage, isCheckingPayment } from './language.js';
+import { initCampaign } from './campaign.js';
 import { initTheme } from './theme.js';
 import { initProfileNavigation } from './profile-navigation.js';
 import { initCommerceLists, trackShopPage } from './purchase-analytics.js';
@@ -17,6 +18,7 @@ import { initMyod } from './myod.js';
 import { initBookPopup } from './book-popup.js';
 
 initTheme();
+if (document.body.hasAttribute('data-paid-readings')) initCampaign();
 initLanguage();
 // 결제사에서 복귀했다는 안내는 목록 조회의 성공·실패와 관계없이 먼저 표시한다.
 const paymentCheck = document.querySelector('[data-payment-check]');
@@ -96,4 +98,13 @@ if (tool) {
     const status = tool.querySelector('[data-tool-loading]') || document.getElementById('result');
     if (status) status.textContent = tr('계산기를 불러오지 못했습니다. 새로고침해 주세요.', 'Could not load the calculator. Please refresh the page.');
   });
+}
+
+if (document.documentElement.lang === 'ko' && document.body.hasAttribute('data-paid-readings') &&
+    document.querySelector('.rd-sample, [data-after-purchase], #tool[data-tool="month"]')) {
+  import('./buyer-tools.js').then(m => m.initBuyerTools()).catch(() => {});
+}
+
+if (document.querySelector('[data-handoff="receive"]')) {
+  import('./handoff.js').then(m => m.handoffPanel()).catch(() => {});
 }

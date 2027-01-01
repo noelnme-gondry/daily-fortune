@@ -76,6 +76,9 @@ test('직접 도달과 저장 거부는 내부 클릭으로 간주하지 않는�
 test('새 탭의 상품 도착은 출발 버튼에 귀속하거나 원래 탭의 최초 도착으로 세지 않는다', async ({ page, context }) => {
   await page.goto('/?name=private');
   const banner = page.locator('.m-banner');
+  await page.evaluate(() => document.fonts.ready);
+  await banner.scrollIntoViewIfNeeded();
+  await expect.poll(() => hits(page, 'premium_route_view')).toContain('/|banner|book');
   const [other] = await Promise.all([context.waitForEvent('page'), banner.click({ modifiers: ['ControlOrMeta'] })]);
   // 새 탭의 빈 문서와 브라우저 언어에 따른 리디렉션이 끝난 뒤 상품 페이지에서만 읽는다.
   await other.waitForURL(url => ['/shop/bundle/', '/en/shop/bundle/'].includes(url.pathname), { waitUntil: 'domcontentloaded' });

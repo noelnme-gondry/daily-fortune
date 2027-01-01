@@ -1,9 +1,28 @@
 import T from '../content/text.js';
+import { requestedTojeongYear } from '../domain/book-edition.js';
 import { takeBookArea } from './book-approach.js';
 import { track } from './analytics.js';
 import { updateLanguageLinks } from './language.js';
 
+function lunarEntry(product, book) {
+  const field = product.querySelector('#purchase-year');
+  if (!field?.options) return;
+  const years = Array.from(field.options, option => Number(option.value));
+  if (!requestedTojeongYear(location.search, years) || new URLSearchParams(location.search).has('extra')) return;
+  const host = document.createElement('div');
+  host.dataset.lunarEntry = '';
+  book.querySelector('#book-contents-title').after(host);
+  function update() {
+    const sample = book.querySelector(`[data-lunar-sample="${field.value}"]`);
+    if (sample) host.replaceChildren(sample.content.cloneNode(true));
+    else host.replaceChildren();
+  }
+  field.addEventListener('change', update);
+  update();
+}
+
 function wireBookContents(product, book) {
+  lunarEntry(product, book);
   const chapters = [...book.querySelectorAll('[data-book-chapter]')];
   const fields = book.querySelector('[data-book-fields]');
   const fieldButtons = [...fields.querySelectorAll('button')];

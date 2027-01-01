@@ -36,7 +36,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     marker.innerHTML = `<p class="hint">${tr('월별 점수는 ‘이달’과 같이 월운 65%와 세운 35%로 계산해요. 일진은 달력의 날짜별 점수에 반영돼요.', 'As in the monthly view, each score combines the monthly cycle (65%) and the annual cycle (35%). Daily cycles affect the individual dates on the calendar.')}</p>`;
     import('./edition-preview.js').then(m => {
       if (!marker.isConnected) return;
-      const reader = m.monthReader(chart, report.year, { initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
+      const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
       marker.append(reader);
       if (monthReturn?.expanded) reader.querySelector('details').open = true;
       if (monthReturn) focusAnnualReturn(out, monthReturn);

@@ -285,3 +285,17 @@
  :root[data-design=B] body .edition-preview{padding:12px}
  .edition-preview .month-strip{margin-inline:-7px}
 }
+
+.zodiac-annual-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+[data-cohort-personal]:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px;
+  background: var(--sunk); padding: 10px 14px; border-radius: 12px; font-size: 15px; word-break: keep-all;
+}
+[data-cohort-personal] a { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-weight: 800; }
+
+.zodiac-share { margin: 12px 0; word-break: keep-all; }
+.zodiac-share summary { font-weight: 750; cursor: pointer; padding: 10px 0; min-height: 44px; }
+.zodiac-share[open] { padding: 0 14px 14px; background: var(--sunk); border-radius: 12px; }
+.zodiac-share p { font-size: 15px; margin: 0 0 10px; }
+.zodiac-share button { min-height: 44px; }
+.zodiac-share .toast { display: block; }

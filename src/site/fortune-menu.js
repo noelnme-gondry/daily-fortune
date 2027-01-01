@@ -1,6 +1,6 @@
 import { portrait } from './reading-presentation.js';
 import { editionIds } from '../content/editions.js';
-import { fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 import { bookPromotion } from './book-promotion.js';
 import { uiIcon } from './icons.js';
 import { esc } from './util.js';
@@ -18,7 +18,7 @@ export function paidShortcuts(today, { menuPath } = {}) {
     <div${home ? ` data-commerce-list="home_reports" data-commerce-item="${book.id}"` : ''}>
       <a class="quick-book${home ? ' m-banner' : ''}" href="${path}"${home ? ' data-commerce-select' : current(path, menuPath)}>
         <span class="m-cover" data-edition="${year}" aria-hidden="true">${year}</span>
-        <span><b>${book.name} <em>${book.price}원</em></b><span>강화판 한 권당 +${EDITION_EXTRA}원</span></span>
+        <span><b>운세책 PDF <em>${book.price}원</em></b><span>${year}년판 · 한 사람</span></span>
         <span class="quick-arrow" aria-hidden="true">↗</span>
       </a>
     </div>

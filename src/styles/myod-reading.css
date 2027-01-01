@@ -323,3 +323,21 @@ body[data-page*="/tti/"] :is(.box-sec:has(.monthly-flow), .monthly-flow article)
 body[data-page*="/tti/"] .monthly-flow :is(section, p, header) {
   min-width:0; overflow-wrap:anywhere;
 }
+
+.annual-sample, .lunar-entry, .lunar-review { margin-block:14px; padding:14px 16px; border-radius:16px; background:var(--accent-soft); color:var(--ink); word-break:keep-all; overflow-wrap:anywhere; }
+.annual-sample summary, .lunar-review summary { cursor:pointer; font-weight:800; }
+.annual-sample h3 { font-size:18px; margin:14px 0 8px; }
+.annual-sample p, .lunar-entry p { margin:6px 0; font-size:15px; }
+.lunar-review .lunar-entry { padding:0; margin:12px 0 0; }
+.annual-sample a, .m-book-page article a, .timing [data-question-link], .month-lock [data-jump-month] {
+  display:block; width:fit-content; max-width:100%; padding-block:10px; min-height:44px; color:var(--accent); font-weight:750; text-decoration:underline; text-underline-offset:3px; word-break:keep-all; overflow-wrap:anywhere;
+}
+.month-lock [data-jump-month] { padding-inline:0; background:none; border:0; cursor:pointer; text-align:left; font:inherit; font-weight:700; }
+.sample-stage { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-weight:700; }
+.sample-stage select.input { max-width:100%; width:auto; min-height:44px; }
+.sample-worksheet { background:var(--paper); color:var(--ink); padding:12px 14px; border-radius:14px; margin-top:14px; }
+.sample-worksheet summary { cursor:pointer; font-weight:800; word-break:keep-all; }
+.sample-worksheet label { display:block; font-size:14px; font-weight:600; margin-top:12px; }
+.sample-worksheet b { display:inline-block; color:var(--accent); font-variant-numeric:tabular-nums; }
+.sample-worksheet input { display:block; width:100%; min-width:0; min-height:36px; accent-color:var(--accent); }
+.sample-worksheet output { display:block; background:var(--sunk); border-radius:10px; padding:10px; margin:8px 0; font-weight:700; word-break:keep-all; }

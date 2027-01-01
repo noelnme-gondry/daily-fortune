@@ -20,6 +20,22 @@ export function bookSample(root, review, origin) {
   const handed = fieldKey(root.querySelector('[data-book-field][aria-pressed=true]')) ||
     root.querySelector('.book-from-today')?.dataset.bookDefault?.replace('annual-', '');
   let area, observer;
+  const lunar = root.querySelector('[data-lunar-entry]');
+  if (lunar?.firstElementChild) {
+    const first = document.createElement('details');
+    first.className = 'lunar-review';
+    first.innerHTML = '<summary>4부 토정비결 · 음력 1월 견본 보기</summary>';
+    first.addEventListener('toggle', () => {
+      if (first.open && lunar.firstElementChild) first.replaceChildren(first.querySelector('summary'), lunar.firstElementChild.cloneNode(true));
+    });
+    root.querySelector('#purchase-year').addEventListener('change', () => {
+      first.open = false;
+      first.hidden = !lunar.firstElementChild;
+      first.replaceChildren(first.querySelector('summary'));
+    });
+    review.querySelector('[data-purchase-details]').after(first);
+    first.after(panel);
+  } else review.querySelector('[data-purchase-details]').after(panel);
   function select(key, month) {
     if (!Object.hasOwn(T.catName, key)) return;
     area = key;
@@ -49,7 +65,6 @@ export function bookSample(root, review, origin) {
   root.querySelector('[data-purchase-person=a]')?.addEventListener('input', resetMonth);
   document.addEventListener('profile-selected', resetMonth);
   document.addEventListener('profiles-changed', resetMonth);
-  review.querySelector('[data-purchase-details]').after(panel);
   return {
     get area() { return area; },
     reset() {
@@ -85,9 +100,12 @@ export function bookSample(root, review, origin) {
 }
 
 // 주문 대상이 정해지면 나이별 안내 예시를 실제로 받는 판본의 질문으로 바꾼다.
-export function editionQuestionsFor(person, today = todayKST()) {
+function editionStage(person, today) {
   const birth = person.calendar === 'lunar' ? solarOfLunar(person.y, person.m, person.d, person.leap) : person;
-  const stage = lifeStage(birth, today);
+  return lifeStage(birth, today);
+}
+export function editionQuestionsFor(person, today = todayKST()) {
+  const stage = editionStage(person, today);
   return id => {
     if (stage === 'student') return studentEdition(id).title;
     const title = editions[id].title;
@@ -114,12 +132,20 @@ export function featureEdition(extra, options, origin) {
   }
   // 검토 단계에 다시 들어올 때, 마지막으로 본 분야만 먼저 배치한다. 선택값은 매번 초기화한다.
   return (area, person) => {
-    const question = editionQuestionsFor(person);
+    const today = todayKST();
+    const stage = editionStage(person, today);
+    const question = editionQuestionsFor(person, today);
     for (const input of options) {
       const label = input.closest('label').querySelector('span');
       const line = document.createElement('small');
       line.textContent = question(input.value);
-      label.replaceChildren(label.querySelector('b'), line);
+      const spec = stage === 'student' ? studentEdition(input.value) : editions[input.value];
+      const tool = input.value === 'career' && !spec.student ? '지원·면접 후보일' : spec.tool;
+      const detail = document.createElement('small');
+      const overlap = spec.axes && !spec.student ? `같은 달의 ${spec.pair.join('·')} 점수는 기본 책과 같아요. ` : '';
+      const text = overlap + '24개월 비교 · ' + tool + (spec.fields ? ' · 직접 입력은 웹에서만' : '');
+      detail.textContent = stage === 'later' ? laterLabel(input.value, text) : text;
+      label.replaceChildren(label.querySelector('b'), line, detail);
     }
     const option = origin?.option || options.find(field => field.value === area) || options[0];
     const featured = option.closest('.q-extra-row');
@@ -157,9 +183,9 @@ export function editionChoices(extra, review, options, changed) {
     changed(render());
     track('edition_extra_change', { product_id: target.value, selected: target.checked ? 'yes' : 'no' });
   });
-  return function reset(visible) {
-    if (more) more.open = false;
-    for (const option of options) option.checked = false;
+  return function reset(visible, restored = []) {
+    for (const option of options) option.checked = restored.includes(option.value);
+    if (more) more.open = options.some(option => option.checked && more.contains(option));
     if (visible) track('edition_extra_view', { product_id: 'bundle' });
     return render();
   };

@@ -68,7 +68,10 @@ export function wireShare(el, original, anonymous = null) {
     el.querySelector('.share-scope span').textContent = chart
       ? tr('링크에는 일주, 이미지에는 일주와 해설이 담겨요. 생년월일시와 전체 원국, 일간 강약은 빠져요.',
         'The link shows your day pillar. The image adds its reading. Both omit birth details, your full chart and Day Master strength.')
-      : tr('공유 링크에 생년월일시는 담기지 않아요.', 'Shared links omit birth dates and times.');
+      : original.kind === 'year'
+        ? tr('링크에 운세 연도, 총점과 한 줄 풀이가 보여요. 이미지에는 상위 세 분야 점수도 보여요. 생년월일시와 구매한 PDF는 빠져요.',
+          'The link shows the reading year, overall score and headline. The image adds the three highest area scores. Both omit birth details and purchased PDFs.')
+        : tr('공유 링크에 생년월일시는 담기지 않아요.', 'Shared links omit birth dates and times.');
     const preview = () => {
       const scope = anonymous && !toggle.checked ? tr('이름 포함', 'Names included') : tr('이름 제외', 'No names');
       el.querySelector('.share-preview').textContent = selected().title;

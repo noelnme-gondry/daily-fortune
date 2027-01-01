@@ -3648,6 +3648,8 @@ for (const [width,height] of [[320,568],[390,844],[1440,900]]) test.describe('ê°
       await expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready','true');
       await page.locator('.rd-actions a[href="#reading-sample"]').press('Enter');
       await expect(page.locator('#reading-sample')).toBeFocused();
+      await key('Tab');
+      await expect(page.locator('[data-sample-stage]')).toBeFocused();
       for (let i=0; i<3; i++) {
         await key('Tab');
         const button = page.locator('[data-sample-index]').nth(i);
@@ -3655,6 +3657,10 @@ for (const [width,height] of [[320,568],[390,844],[1440,900]]) test.describe('ê°
         await key('Enter');
         await expect(button).toHaveAttribute('aria-pressed','true');
         await expect(page.locator('[data-sample-sheet]').nth(i)).toBeVisible();
+      }
+      if (id === 'move') {
+        await key('Tab');
+        await expect(page.locator('[data-exercise] summary')).toBeFocused();
       }
       const path = `/shop/bundle/?extra=${id}#report-start`;
       for (const direction of ['Tab','Shift+Tab']) {

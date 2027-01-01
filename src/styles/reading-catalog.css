@@ -180,3 +180,46 @@ html:has(.print-preview[open]) { overflow: hidden; }
   .print-flow { padding: 13px; }
   .print-flow .q-score { grid-template-columns: 6em 1fr 3em; }
 }
+
+/* 상품을 읽기 전에 필요한 범위와 한 번에 낼 금액을 비교한다. */
+.print-prices summary, .catalog-two summary {
+  cursor: pointer; padding-block: 10px; min-height: 44px; line-height: 1.5; font-size: 15px; font-weight: 700;
+}
+.print-prices[open] { padding-bottom: 10px; }
+.catalog-paths, .catalog-two > div, .catalog-topics > div {
+  display: grid; gap: var(--path-gap, 8px); grid-template-columns: repeat(3,minmax(0,1fr)); word-break: keep-all; overflow-wrap: anywhere;
+}
+.catalog-paths { --path-gap: clamp(6px,1.5vw,14px); align-items: start; margin-block: 4px; }
+.catalog-paths > div > a, .catalog-topics summary, .catalog-two a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border-radius: 14px; padding: clamp(12px,2vw,22px) 3px; line-height: 1.4; text-align: center;
+  text-decoration: none; font-size: clamp(.875rem,3.9vw,1.25rem); letter-spacing: -.04em; color: var(--ink-print);
+}
+.catalog-paths > div:first-child > a { background: #2546d8; color: white; }
+.catalog-paths > div:last-child > a { background: #f9cce0; }
+.catalog-topics summary { list-style: none; cursor: pointer; background: #c7eee0; }
+.catalog-topics summary::-webkit-details-marker { display: none; }
+.catalog-paths strong { font-size: 1.18em; font-weight: 900; }
+.catalog-paths small { font-size: clamp(.75rem,3.3vw,.95rem); font-weight: 650; }
+.catalog-topics small::after { content: " +"; }
+.catalog-topics[open] small::after { content: " −"; }
+.catalog-topics > div {
+  /* 가운데 한 칸 아래에서 시작해 양쪽 카드의 끝까지 펼친다. */
+  width: calc(300% + 2 * var(--path-gap)); margin: var(--path-gap) 0 0 calc(-100% - var(--path-gap));
+  grid-template-columns: repeat(auto-fit,minmax(min(124px,100%),1fr));
+}
+.catalog-topics a {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; padding: 8px 4px; gap: 0 5px;
+  min-height: 46px; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  font-size: 14px; border-radius: 12px; text-decoration: none;
+}
+.catalog-two { color: var(--ink); border-bottom: 1px solid var(--line); }
+.catalog-two > div { grid-template-columns: repeat(2,minmax(0,1fr)); margin-bottom: 12px; }
+.catalog-two p { margin: 0 0 10px; word-break: keep-all; line-height: 1.55; font-size: 15px; }
+.catalog-two a { height: 100%; color: inherit; border: 1px solid var(--line); background: var(--paper); font-size: clamp(14px,3.5vw,17px); }
+.catalog-two strong { color: var(--accent); }
+:is(.catalog-paths, .catalog-two) :is(a,summary):hover, .print-prices summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 360px) {
+  .print-prices summary, .catalog-two summary { font-size: 14px; }
+  .catalog-two a { font-size: 13px; }
+}

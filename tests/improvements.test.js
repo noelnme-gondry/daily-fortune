@@ -117,7 +117,12 @@ test('KST 새해 직전·직후: 경로·메뉴·메타·사이트맵·띠 출�
   assert.ok(next.has('/year/2026/')); assert.ok(next.has('/year/2028/'));
   assert.ok(!next.has('/year/2029/'));
   assert.match(next.render('/tti/2028/rat/'), /2028년 1~12월 운세/);
-  assert.match(next.render('/'), /2028년 신년운세/);
+  const home = next.render('/');
+  assert.ok(old.render('/').includes('href="/year/2027/">2027년 무료 신년운세 · 12띠 비교'));
+  assert.ok(home.includes('href="/year/2028/">2028년 무료 신년운세 · 12띠 비교'));
+  assert.ok(home.includes('href="/year/2027/" data-ga-cta="home_annual"'));
+  assert.ok(home.includes('2027년 신년운세·토정비결을 PDF'));
+  assert.ok(!home.includes('2028년 신년운세·토정비결을 PDF'));
   assert.match(next.sitemap(), /\/tti\/2028\/rat\//);
   assert.match(next.sitemap(), /\/year\/2026\//);
   assert.ok(next.has('/tti/today/rat/'));

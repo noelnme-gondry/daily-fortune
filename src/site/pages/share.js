@@ -22,7 +22,9 @@ import { READING_HEADLINES } from '../../content/reading-headlines.js';
 import { READING_ACTIONS } from '../../content/reading-actions.js';
 import { readingHeadlines } from '../../domain/reading.js';
 import { publishedWeekHeadlines } from '../../domain/published-reading.js';
-import { TG, sexagenary, iljuSlug, pillarH, TIERS, parseISO } from '../../engine/index.js';
+import { animalName } from '../../i18n/terms.js';
+import { pairStories } from '../../content/myod-pairs.js';
+import { ANIMAL_SLUG, ttiCompat, TG, sexagenary, iljuSlug, pillarH, TIERS, parseISO } from '../../engine/index.js';
 import { SHARE_KINDS, cleanName, ADJ_FLAT, periodShareTitle, shareOwner } from '../share-codec.js';
 import { esc } from '../util.js';
 
@@ -100,7 +102,7 @@ function storyChar(code) {
 export function parseShare(q) {
   const k = q.get('k');
   const kind = SHARE_KINDS[k];
-  if (!kind) return null;
+  if (!Object.hasOwn(SHARE_KINDS, k)) return null;
   const name = cleanName(q.get('n'));
   const owner = shareOwner(name);
   const card = { kind: k, tool: kind.tool, label: kind.label, name, lines: [] };
@@ -125,6 +127,19 @@ export function parseShare(q) {
     if (!il) return null;
     card.kicker = `${owner} ${tr('일주', 'Day Pillar')}`; card.big = `${displayPillar(il.p)}${siteText("일주")}`; card.title = ILJU_TAG[il.n]; card.iljuIndex = il.n; card.hz = pillarH(il.p);
     card.more = [`/saju/ilju/${iljuSlug(il.p)}/`, `${displayPillar(il.p)}${siteText("일주 풀이 보기")}`];
+  } else if (k === 'zodiac') {
+    const a = ANIMAL_SLUG.indexOf(q.get('a')), b = ANIMAL_SLUG.indexOf(q.get('b'));
+    if (a < 0 || b < 0 || q.getAll('a').length !== 1 || q.getAll('b').length !== 1) return null;
+    const lo = Math.min(a,b), hi = Math.max(a,b);
+    const pair = ttiCompat(lo, hi);
+    const sign = i => tr(`${animalName(i)}띠`, animalName(i));
+    // 점수와 풀이를 공유 주소에서 받지 않고 공개 표와 똑같이 계산한다.
+    card.name = '';
+    card.kicker = `${sign(a)} × ${sign(b)}`;
+    card.big = tr(`${pair.score}점`, `${pair.score} pts`);
+    card.title = tr('두 띠로 보는 우리 궁합', 'Our zodiac match');
+    card.foot = tr(pairStories[`${ANIMAL_SLUG[lo]}-${ANIMAL_SLUG[hi]}`][0], pair.reading);
+    card.action = tr('우리 띠로 다시 보기', 'Try our signs');
   } else if (k === 'compat') {
     const s = int(q.get('s'), 0, 100), h = q.get('h'), n2 = cleanName(q.get('n2'));
     const headline = localizedHeadline(h, (lang) => withLanguage(lang, compatibilityShareTitles));
@@ -161,7 +176,7 @@ export function parseShare(q) {
   return card;
 }
 
-const OG = { story: '/og-story.png', rank: '/og-rank.png', compat: '/og-compat.png' };
+const OG = { zodiac: '/og-compat.png', story: '/og-story.png', rank: '/og-rank.png', compat: '/og-compat.png' };
 
 function tojeongDestination(card, ctx) {
   const y = card.targetYear, current = ctx.today.y;
@@ -185,7 +200,11 @@ function tojeongDestination(card, ctx) {
 
 export function sharePage(q, ctx) {
   const card = q ? parseShare(q) : null;
-  if (card?.kind === 'year' && !ctx.paths.has(card.tool)) card.tool = '/year/';
+  if (card?.kind === 'year') {
+    if (!ctx.paths.has(card.tool)) card.tool = '/year/';
+    else if (card.tool === `/year/${ctx.today.y + 1}/`) card.action = tr('열두 띠 무료로 비교하기', 'Compare all 12 signs for free');
+    else if (card.tool !== '/year/') card.action = tr('내 생일로 가장 좋은 달 찾기', 'Find my best month by birth date');
+  }
   if (card?.kind === 'tojeong') tojeongDestination(card, ctx);
   const generic = !card;
   const c = card || { kind: 'today', tool: '/', label: BRAND.name, kicker: tr('공유 결과를 불러올 수 없어요', 'This shared result is unavailable'), big: BRAND.name, title: siteText('생년월일시로 보는 나의 사주 운세'), lines: [] };
@@ -196,16 +215,19 @@ export function sharePage(q, ctx) {
     c.notice = tr(`한국어 궁합 PDF · 두 사람 합계 ${price}원`, `Compatibility PDF in Korean · KRW ${price} total for both people`);
   }
   const noticeId = paidMatch ? 'share-compat-notice' : 'share-year-notice';
-  const desc = paidMatch ? `${c.title} · ${c.notice}` : generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
+  const zodiac = c.kind === 'zodiac';
+  const desc = zodiac ? c.foot : paidMatch ? `${c.title} · ${c.notice}` : generic ? tr('링크에 유효한 결과가 없습니다. 보낸 분에게 원래 링크를 다시 받거나 내 운세를 열어보세요.', 'This link has no valid result. Ask the sender for the original link or open your own reading.') : `${c.title}${siteText(" · 나의 결과도 확인해 보세요. 생년월일시로 보는 무료 사주 운세, ")}${BRAND.name}.`;
   const tojeong = tojeongAccess(ctx.cfg?.paidReadings);
   const primary = card ? SHARE_KINDS[card.kind].tool : c.tool;
   const others = [['/life-story/', siteText('사주로 본 내 인생은?')], ['/saju-ranking/', siteText('내 사주 랭킹')], ['/today/', siteText('오늘의 운세')], ['/tojeong/', tojeong.label], ['/compatibility/', siteText('사주 궁합')]].filter(([h]) => h !== primary).slice(0, 4);
   const descriptions = new Map(Object.values(TOOLS).map(t => [t.path, t.lead.split(/(?<=[.!?])\s+/)[0]]));
   descriptions.set('/tojeong/', tojeong.scope);
   return {
+    // 띠 조합 링크는 검증한 두 띠 외에 수신 URL에 덧붙은 값들을 다시 공개하지 않는다.
+    ogPath: zodiac ? `/share/?k=zodiac&a=${q.get('a')}&b=${q.get('b')}` : generic ? '/share/' : undefined,
     path: '/share/', canonicalPath: c.tool, title, ogTitle: title, description: desc, noindex: true, noAds: true, crumbs: [], share: false,
     gaTitle: `${siteText("공유 카드 — ")}${SHARE_KINDS[c.kind] ? SHARE_KINDS[c.kind].label : siteText('일반')}`, ogImage: OG[c.kind] || '/og-default.png',
-    body: `<section class="share-land">
+    body: `<section class="share-land" data-shared-kind="${generic ? 'unknown' : c.kind}">
       <article class="share-card card" aria-label="${siteText("공유된 결과")}">
         <img class="brand-logo" src="${BRAND.logo}" alt="" width="48" height="48">
         <p class="sc-kicker">${esc(c.kicker)}</p>
@@ -218,7 +240,7 @@ export function sharePage(q, ctx) {
         ${c.notice ? `<p id="${noticeId}">${esc(c.notice)}</p>` : ''}
         <a class="btn" href="${c.tool}" data-ga-cta="share_landing"${c.notice ? ` aria-describedby="${noticeId}"` : ''}>${c.action ? esc(c.action) : generic ? siteText('내 운세 보기') : `${siteText("나의 ")}${esc(c.label)}${siteText(" 보기")}`}</a>
         ${c.more ? `<a class="btn ghost" href="${c.more[0]}">${esc(c.more[1])}</a>` : ''}
-        <p class="muted">${paidMatch ? tr('공유 링크에는 생년월일이 없어요. 궁합 미리보기와 주문 시에는 동의를 받아 두 사람의 출생 정보를 서버에서 처리해요.', 'The shared link contains no birth dates. With your consent, the server processes both people’s birth details for the preview and order.') : c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
+        <p class="muted">${zodiac ? tr('생일을 입력하지 않고 두 띠만 골라 무료로 비교해요.', 'Choose two signs for a free comparison without birth dates.') : paidMatch ? tr('공유 링크에는 생년월일이 없어요. 궁합 미리보기와 주문 시에는 동의를 받아 두 사람의 출생 정보를 서버에서 처리해요.', 'The shared link contains no birth dates. With your consent, the server processes both people’s birth details for the preview and order.') : c.kind === 'tojeong' ? tr('생년월일과 달력 종류로 계산합니다. 생년월일은 공유 링크에 담기지 않습니다.', 'Use your birth date and calendar type. Your birth date is not included in the shared link.') : siteText("생년월일시만 넣으면 바로 계산됩니다. 입력한 정보는 서버로 전송되지 않습니다.")}</p>
         <div class="cards">${others.map(([h, t]) => `<a class="card link-card" href="${h}"><b>${siteValue(t)}</b><span>${esc(descriptions.get(h))}</span></a>`).join('')}</div>
       </div>
     </section>`,

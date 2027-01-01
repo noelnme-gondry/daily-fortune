@@ -9,12 +9,34 @@ import { toEngine, sessionLoad, load } from './profile.js';
 import { check, readForm } from './birth-form.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
-import { featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
+import { comparisonMonths, featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
 import { bookBirthError, bundleYear } from '../domain/book-edition.js';
-import { lunarMonthLock, solarMonthLocks } from './month-lock.js';
+import { bindMonthJump, lunarMonthLock, solarMonthLocks } from './month-lock.js';
+import { inLibrary } from './book-popup.js';
+import { fortuneProduct } from '../domain/fortune-products.js';
 import { rememberBookArea } from './book-approach.js';
 
-export function monthReader(chart, year, { area, initial, labelPreview, tier } = {}) {
+// 이미 공개된 최고점 달에서만 한 쪽을 보여 주고, 나머지 달은 실제 목차에 있는 제목만 소개한다.
+function annualSample(marker, months, peak, year) {
+  const sample = document.createElement('details');
+  sample.className = 'annual-sample';
+  const price = fortuneProduct('bundle').price;
+  const today = todayKST();
+  const current = year > today.y ? 1 : today.m;
+  const other = months.find(month => month.m !== peak.m && month.m >= current);
+  const [field] = featuredAreas(peak);
+  const owned = inLibrary(year);
+  sample.innerHTML = `<summary>내 책에서 한 쪽 더 보기 · ${owned ? '구매 보관함' : '전체 PDF '+price+'원'}</summary>
+    <h3>${year}년 최고점인 ${peak.m}월 · ${peak.score}점</h3>
+    <p><b>${esc(field.name)} ${field.score}점</b> ${esc(field.text)}</p>
+    ${other ? `<p>책에서 이어 읽기 · ${other.m}월 ${esc(featuredAreas(other)[0].name)} 해설</p>` : ''}
+    <p>1부 타고난 나 · 2부 인생 흐름<br>3부 ${year}년 운세 · 4부 토정비결</p>
+    <a href="${owned ? '/shop/orders/' : '/shop/bundle/#book-contents'}">${owned ? '구매 보관함에서 확인하기' : '목차와 PDF 견본 보기 · '+price+'원'} →</a>`;
+  if (!owned) rememberBookArea(sample.querySelector('a'), () => field.key, year, peak.m);
+  marker.before(sample);
+}
+
+export function monthReader(chart, year, { area, initial, labelPreview, tier, marker } = {}) {
   const months = yearMonths(chart,year,{areaReadings:true});
   const rows = months.map(m => area ? {m:m.m,...m.cats.find(t=>t.key === area)} : m);
   const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
@@ -26,6 +48,7 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier } =
   const onSale = document.body.hasAttribute('data-paid-readings') && !isEnglish() &&
     tier !== 'full' && year === bundleYear(todayKST());
   const lock = onSale && solarMonthLocks(months, year);
+  if (onSale && marker && tier === 'locked') annualSample(marker, months, peak, year);
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const body = text => esc(locked ? lockedLine(text) : text);
@@ -39,14 +62,20 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier } =
       <details><summary>${tr('이달의 일곱 분야','All seven scores')}</summary>
       ${m.cats.map(t=>`<div class="edition-score"><b>${esc(t.name)}</b><meter min="0" max="100" value="${t.score}" aria-label="${esc(t.name)}"></meter>${t.score}</div>`).join('')}
       </details>`;
+    if (area) {
+      const pair = comparisonMonths(rows,n);
+      root.querySelector('[data-full-months]').innerHTML = (onSale ? [peak] : pair)
+        .map(row=>`<h4>${row.m}월 ${esc(row.name)}</h4><p>${esc(row.text)}</p>`).join('');
+      root.querySelector('.sample-pair').innerHTML = pair.map((row,i) =>
+        `<section class="pair-${i}"><h4>${row.m}월 · ${row.score}점</h4><p>${esc(onSale && row.m !== peak.m ? lockedLine(row.text) : firstSentence(row.text))}</p></section>`).join('');
+    }
+    bindMonthJump(excerpt, root);
     if (locked && labelPreview) labelPreview(excerpt);
     else if (locked) rememberBookArea(excerpt.querySelector('.month-lock a'), () => featured.key, year);
   }
   if (area) {
-    const low = rows.reduce((a,b) => a.score < b.score ? a : b);
-    const pair = [peak,low].sort((a,b)=>a.m-b.m);
-    root.innerHTML = `<div class="sample-pair">${pair.map((r,i)=>`<section class="pair-${i}"><h4>${r.m}월 · ${r.score}점</h4><p>${esc(firstSentence(r.text))}</p></section>`).join('')}</div>
-      <details class="book-sample-context sample-original"><summary>${onSale ? peak.m+'월 풀이 전문 읽기' : '두 달의 풀이 전문 읽기'}</summary>${(onSale ? [peak] : pair).map(r=>`<h4>${r.m}월 ${esc(r.name)}</h4><p>${esc(r.text)}</p>`).join('')}</details>`;
+    root.innerHTML = `<div class="sample-pair"></div>
+      <details class="book-sample-context sample-original"><summary>${onSale ? peak.m+'월 풀이 전문 읽기' : '두 달의 풀이 전문 읽기'}</summary><div data-full-months></div></details>`;
     const details = root.querySelector('details');
     details.addEventListener('toggle', () => {
       if (details.open) track('product_sample_read', { product_id:'bundle', sample_reading:'annual-'+area });

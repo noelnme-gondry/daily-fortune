@@ -5,7 +5,9 @@ import path from 'node:path';
 import { createSite } from '../src/site/render.js';
 import { siteUrl } from '../src/site/util.js';
 import { readAssets } from '../src/site/assets.js';
+import { checkPaymentMethods } from '../src/domain/payment-methods.js';
 
+checkPaymentMethods(process.env.NICEPAY_METHODS);
 const dist = path.resolve('dist');
 const assets = readAssets(dist);
 const url = siteUrl();

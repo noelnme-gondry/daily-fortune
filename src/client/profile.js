@@ -194,7 +194,7 @@ export async function removeSaved(who) {
   // 사주의 나·상대 삭제는 별도 토정비결 입력을 건드리지 않는다.
   await directory((data, s) => {
     for (const person of people) s.delete(person);
-    if (!who) { data.people = []; data.guidePending = false; }
+    if (!who) { data.people = []; delete data.comparisons; data.guidePending = false; }
   });
   for (const key of people.map(person => KEY[person])) {
     try { localStorage.removeItem(key); } catch { /* 접근 제한 */ }
@@ -295,6 +295,7 @@ export async function savePerson(profile, id) {
     const index = id ? data.people.findIndex(person => person.id === id) : -1;
     if (id && index < 0) throw new Error('Profile no longer exists');
     const next = entry(profile, id);
+    if (id && data.comparisons) delete data.comparisons[id];
     if (index < 0) data.people.push(next); else data.people[index] = next;
     for (const slot of ['a', 'b']) {
       const req = store.get(slot);
@@ -323,6 +324,7 @@ export async function selectPerson(id, slot = 'a') {
 export async function deletePerson(id) {
   await directory((data, store) => {
     data.people = data.people.filter(person => person.id !== id);
+    if (data.comparisons) delete data.comparisons[id];
     for (const slot of ['a', 'b']) {
       const req = store.get(slot);
       req.onsuccess = () => { if (req.result?.profileId === id) store.delete(slot); };
@@ -352,4 +354,49 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tojeongRevision(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncProfileChanges(); });
   document.addEventListener('submit', syncClear, true);
+}
+
+// 비교 기록은 저장한 사람과 같은 트랜잭션에서 확인·삭제한다. 입력값을 복사하지 않는다.
+export async function comparisonFor(profile, choice) {
+  const id = profile?.profileId;
+  if (!id || pendingProfileChanges()) return null;
+  return directory(data => {
+    const saved = data.people.find(person => person.id === id);
+    if (!saved || !sameProfile(profile, saved.profile)) return null;
+    const now = Date.now();
+    data.comparisons ??= {};
+    for (const [key, entry] of Object.entries(data.comparisons)) {
+      const age = now - entry?.at;
+      if (!(age >= 0 && age < 7 * 86400000)) delete data.comparisons[key];
+    }
+    if (choice === null) delete data.comparisons[id];
+    else if (choice) data.comparisons[id] = { choice, at: now };
+    return { choice: data.comparisons[id]?.choice || null };
+  });
+}
+
+// 같은 탭에서 결제를 시작한 사람과 주문이 일치할 때만 해당 비교를 닫는다.
+// 다른 사람의 같은 상품이나 보관함에서 다시 연 예전 주문은 건드리지 않는다.
+const comparisonOrder = 'myod:comparison-order';
+export function linkComparisonOrder(id, person) {
+  try {
+    sessionStorage.removeItem(comparisonOrder);
+    const profile = sessionLoad('a');
+    if (!id || !profile?.profileId || !sameProfile(person, profile) || pendingProfileChanges()) return;
+    const visit = readingVisit(true);
+    if (visit) sessionStorage.setItem(comparisonOrder, JSON.stringify({ id, visit }));
+  } catch { /* 결제는 계속한다. */ }
+}
+
+export async function clearPaidComparison(order, products) {
+  const link = JSON.parse(sessionStorage.getItem(comparisonOrder));
+  if (order.status !== 'PAID' || !link || link.id !== order.id) return;
+  sessionStorage.removeItem(comparisonOrder);
+  const profile = sessionLoad('a');
+  if (!profile?.profileId || !link.visit || link.visit !== readingVisit() || pendingProfileChanges()) return;
+  const id = profile.profileId;
+  await directory(data => {
+    const entry = data.comparisons?.[id];
+    if (entry && products.includes(entry.choice)) delete data.comparisons[id];
+  });
 }

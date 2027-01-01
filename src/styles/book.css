@@ -321,3 +321,19 @@ blockquote { margin: 16px 0; padding: 14px 18px; border: 0; border-radius: 14px;
  .fortune-book .book-jump a{padding:6px 0}
  .fortune-book .book-nav a{flex:auto}
 }
+
+.book-section .book-year-plan { list-style:none; padding:0; margin:16px 0 0; font-variant-numeric:tabular-nums; }
+.book-year-plan li { display:grid; grid-template-columns:4fr 1fr; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+.book-year-plan a { color:inherit; display:grid; grid-template-columns:0.6fr 1fr 1.35fr 1.35fr; gap:4px; align-items:center; font-size:14px; text-decoration:none; }
+.book-year-plan a b { color:var(--gold); text-decoration:underline; text-underline-offset:3px; }
+.book-year-plan small { color:var(--ink-2); font-size:11px; }
+@media screen and (max-width:640px) {
+  .book-year-plan li { grid-template-columns:1fr; }
+  .book-year-plan a { grid-template-columns:1fr 1fr; }
+  .book-year-plan small { display:none; }
+}
+@media print {
+  #year-plan { break-before:page; break-after:page; break-inside:avoid; }
+  .book-year-plan li { padding:9px 0; }
+  .book-section .book-year-plan a { font-size:12px; }
+}

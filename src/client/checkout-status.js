@@ -1,3 +1,6 @@
+import { bundleExtras, fortuneProduct, purchasePrice } from '../domain/fortune-products.js';
+import { campaignFields } from './campaign.js';
+
 // 결제창을 열기 전의 요청만 제한한다. 응답 유실은 취소나 승인 실패가 아니다.
 export class UnconfirmedOrder extends Error {
   constructor(id) {
@@ -10,7 +13,7 @@ export async function checkoutPost(api, input, orderId) {
   const path = orderId ? `/orders/${encodeURIComponent(orderId)}/payment` : '/orders';
   const signal = AbortSignal.timeout(20000);
   try {
-    return await api(path, input, signal);
+    return await api(path, orderId ? input : { ...input, ...campaignFields() }, signal);
   } catch (err) {
     if (signal.aborted || err instanceof TypeError) throw new UnconfirmedOrder(orderId);
     throw err;
@@ -54,11 +57,64 @@ export function orderStatus(order) {
   return { PAID: '결제 완료', CANCELLED: '취소됨', PENDING: '결제 대기' }[order.status] || '결제 확인 필요';
 }
 
+// 만료된 원주문에서 직접 고른 품목과 수량만 한 번 전달한다. 출생 정보·연도·결제 동의는 새로 확인한다.
+const previousKey = 'myod:previous-items';
+export function previousItems({ productId, quantity = 1 }) {
+  const extras = bundleExtras(productId);
+  if (!extras.length && (productId !== 'bundle' || quantity <= 1)) return;
+  if (!purchasePrice(fortuneProduct(productId), quantity)) return;
+  return { productId, quantity };
+}
+
+export function takePreviousItems() {
+  if (location.search !== '?fresh=1&restore=items') return;
+  // 이미 fresh=1인 주문서에서도 새 문서를 열고, 전달 표시를 즉시 지운다.
+  history.replaceState(null, '', '?fresh=1#report-start');
+  try {
+    const stored = sessionStorage.getItem(previousKey);
+    sessionStorage.removeItem(previousKey);
+    if (!stored) return;
+    const entry = JSON.parse(stored);
+    const age = Date.now() - entry.at;
+    if (Number.isFinite(age) && age >= 0 && age < 120000) return previousItems(entry);
+  } catch { /* 전달할 수 없으면 기본 주문서에서 다시 선택한다. */ }
+}
+
+function offerPreviousItems(container, order) {
+  if (!needsNewOrder(order)) return;
+  const items = previousItems(order);
+  if (!items) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sbtn';
+  button.textContent = '이전 구성 불러오기';
+  button.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem(previousKey, JSON.stringify({ ...items, at: Date.now() }));
+      location.assign('/shop/bundle/?fresh=1&restore=items#report-start');
+    } catch {
+      button.replaceWith('구성을 불러올 수 없어요. 상품을 다시 골라 주세요.');
+    }
+  });
+  container.append(' ', button);
+}
+
+export function appStorageHint(select) {
+  if (!/FBAN|FBAV|Instagram|KAKAOTALK|NAVER|Line\/|GSA\/|TikTok|; wv\)|WebView/i.test(navigator.userAgent)) return;
+  if (select.parentElement.querySelector('[data-app-storage]')) return;
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.dataset.appStorage = '';
+  hint.textContent = '이 앱에서 결제한 운세는 이 창에서 다시 볼 수 있어요. 결제 후 바로 PDF를 저장해 주세요.';
+  select.after(hint);
+}
+
 export function restartNotice(container, order, href) {
   const cancelled = order.status === 'CANCELLED';
   const message = cancelled ? '취소된 주문입니다.' : refreshReasons[order.reason];
   container.replaceChildren(message, ' 대상과 금액을 다시 확인해 주세요. ',
     actionLink(href, cancelled ? '새 주문 시작' : '오늘 기준으로 다시 보기'));
+  offerPreviousItems(container, order);
   container.hidden = false;
 }
 

@@ -35,7 +35,7 @@ export function rememberPurchase(order) {
   } catch { /* 저장 제한 */ }
 }
 
-function inLibrary(edition) {
+export function inLibrary(edition) {
   try { return bookYears()?.includes(Number(edition)); } catch { return false; }
 }
 

@@ -59,12 +59,17 @@ export function myodHome({ today: day, cfg }) {
     [`/year/${year}/`,sellingCurrent ? `${year}년 12띠 비교` : tr(`${year}년 무료 신년운세`, `Free ${year} outlook`)]];
   return `<div class="myod-only m-home">
     <div class="m-front">
-      ${shortcuts ? '<div class="m-lead">' : ''}
+      <div class="m-lead">
       <a class="m-hero" data-ga-cta="home_personal" href="${TOOLS.today.path}">
         <span class="m-photo"><em>GOOD<br>LUCK!</em><strong>${tr('오늘의 운세가<br>도착했어요', 'Today’s<br>fortune!')}</strong><small>${day.y}. ${day.m}. ${day.d}</small></span>
         <span class="m-start">${uiIcon('sparkle')} <span data-start-label>${tr('내 생일로 오늘 운세 열기','My free birth reading')}</span><b>↗</b></span>
       </a>
-      ${shortcuts ? paidShortcuts(day) + '</div>' : ''}
+      <a class="m-year-entry" href="/year/${day.y}/" data-ga-cta="home_annual">
+        <span>${tr('내게 가장 좋은 달은 언제일까?', 'Which month looks best for me?')}</span>
+        <b>${tr(`${day.y}년 무료로 보기`, `My free ${day.y} reading`)} <span aria-hidden="true">↗</span></b>
+      </a>
+      ${shortcuts ? paidShortcuts(day) : ''}
+      </div>
       <div class="m-signs">
         <div class="m-heading"><h2>${tr('띠로 바로 보기','My sign')}</h2><a data-ga-cta="home_zodiac_entry" href="/tti/today/">${tr('생일 입력 없이','No birth date needed')}</a></div>
         <div class="m-zodiac">${ANIMAL_SLUG.map((slug,i)=>`<a data-ga-cta="home_zodiac_entry" href="/tti/today/${slug}/"><span style="background-image:url('/myod/zodiac/${slug}.webp')"></span>${tr(animalName(i)+'띠',animalName(i))}${badge(i)}</a>`).join('')}</div>

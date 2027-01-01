@@ -252,10 +252,11 @@ export async function sendOrderPdf(order, html, res) {
   });
 }
 
-export async function sendMemberPdf(member, res) {
+export async function sendMemberPdf(member, res, { anonymous = false } = {}) {
   await withPrinter(res, async print => {
     const pdf = await print(page => personPdf(page, member));
     // 한글만 든 기본 filename은 '?'로 바뀌어 Chromium이 무시한다. 영문 대체 이름과 UTF-8 이름을 함께 보낸다.
+    if (anonymous) return res.attachment('myod-book.pdf').type('application/pdf').send(pdf);
     const name = memberPdfName(member);
     const encoded = encodeURIComponent(name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     res.set('Content-Disposition', `attachment; filename="fortune-person-${member.index}.pdf"; filename*=UTF-8''${encoded}`);

@@ -1,3 +1,5 @@
+import { handoffOptions } from '../domain/handoff.js';
+import { expandedBookAreas } from '../domain/book-preview.js';
 import { questionProductsEnabled } from '../domain/fortune-products.js';
 
 // 배포 환경 변수 (Railway Variables에서 설정)
@@ -9,6 +11,8 @@ export function config() {
   return {
     questions: questionProductsEnabled(typeof process === 'undefined' ? {} : process.env || {}),
     paidReadings: env('FORTUNE_PAID_READINGS') !== '0',
+    handoff: handoffOptions(typeof process === 'undefined' ? {} : process.env || {}),
+    monthlyAreas: expandedBookAreas(env('FORTUNE_BOOK_MONTHLY_AREAS')),
     gaId: /^G-[A-Z0-9]+$/i.test(env('GA_MEASUREMENT_ID').trim()) ? env('GA_MEASUREMENT_ID').trim() : '',
     adsense: adsOn ? {
       client: adClient,

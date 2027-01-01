@@ -270,7 +270,7 @@ test('콜백 실패 로그에는 주문번호·작업·PG 코드만 남기고 �
   const gateway = createNicepayGateway({ ...f.config, base: 'https://pg.example' }, async () => ({ ok: false, status: 401, json: async () => ({ resultCode: 'U100', resultMsg: 'private-provider-detail', authToken: f.auth.authToken, secretKey: f.config.secretKey }) }));
   const app = createCommerceRouter({ config: f.config, store: f.store, gateway, reportPaymentError: e => events.push(e) });
   const callback = await request(app, `/nicepay/return?state=${f.order.state}`, { method: 'POST', external: true, form: true, body: f.auth });
-  assert.equal(callback.headers.location, '/shop/orders/?payment=check');
+  assert.equal(callback.headers.location, '/shop/result/?orderId=' + f.order.id);
   assert.deepEqual(events, [{ orderId: f.order.id, status: 502, operation: 'approve', resultCode: 'U100', httpStatus: 401 }]);
   const text = JSON.stringify(events);
   for (const privateValue of [f.order.state, f.auth.authToken, f.auth.signature, f.config.clientId, f.config.secretKey, 'private-provider-detail']) assert.ok(!text.includes(privateValue));
@@ -545,4 +545,26 @@ test('만료·기준일 변경은 승인 시도 전만 안내하고 거래번호
   await f.store.put({ ...orders[2], tid:'maybe-paid' });
   assert.equal((await service.list(buyer)).find(row => row.id === id).reason, 'payment_review');
   await assert.rejects(service.payment(id, buyer), e => e.reason === 'payment_review' && !e.refreshReading);
+});
+
+test('취소한 결제창은 state와 상점을 확인하고 해당 주문만 다시 열며 권한은 원래 브라우저에 둔다', async t => {
+  const token = '7'.repeat(64), owner = sha256(token), cookie = 'fortune_buyer=' + token;
+  const f = await fixture(t, owner);
+  const app = createCommerceRouter({ config: f.config, store: f.store, gateway: {}, reportPaymentError() {} });
+  const cancel = state => request(app, '/nicepay/return?state=' + state, {
+    method:'POST', form:true, external:true, body:{ orderId:f.order.id, authResultCode:'9999' },
+  });
+  const wrong = await cancel('invalid');
+  assert.equal(wrong.headers.location, '/shop/orders/?payment=check');
+  const correct = await cancel(f.order.state);
+  assert.equal(correct.headers.location, '/shop/result/?orderId=' + f.order.id);
+  assert.equal(correct.headers['set-cookie'], undefined);
+  assert.equal((await request(app, '/orders/' + f.order.id)).status, 404);
+  assert.equal((await request(app, '/orders/' + f.order.id, { cookie })).json().canPay, true);
+  assert.equal((await f.store.get(f.order.id)).tid, undefined);
+  const switched = createCommerceRouter({ config:{ ...f.config, clientId:'other' }, store:f.store, gateway:{}, reportPaymentError() {} });
+  const blocked = await request(switched, '/nicepay/return?state=' + f.order.state, {
+    method:'POST', form:true, external:true, body:{ orderId:f.order.id, authResultCode:'9999' },
+  });
+  assert.equal(blocked.headers.location, '/shop/orders/?payment=check');
 });

@@ -1,5 +1,5 @@
 import { editionIds, isEdition } from '../content/editions.js';
-import { bundleId, fortuneProduct, EDITION_EXTRA } from '../domain/fortune-products.js';
+import { bundleId, fortuneProduct, purchasePrice, EDITION_EXTRA } from '../domain/fortune-products.js';
 import { bundleYear } from '../domain/book-edition.js';
 import { publicSamplePassages, sampleBirths } from './product-samples.js';
 import { ageQuestion, editionSheets, editionSampleLabel } from './questions.js';
@@ -54,6 +54,32 @@ function poster(p, year) {
   </article>`;
 }
 
+function shoppingPaths(year) {
+  const book = fortuneProduct('bundle'), pair = fortuneProduct('compatibility');
+  const editions = editionIds.map(fortuneProduct);
+  const two = purchasePrice(book, 2).total.toLocaleString('ko-KR');
+  const choice = (product, label, slot, hash = '') => `
+    <div data-commerce-list="shop_catalog" data-commerce-item="${product.id}">
+      <a href="${productPath(product.id, true)}${hash}" data-commerce-select data-ga-cta="${slot}">${label}</a>
+    </div>`;
+  return `<nav class="catalog-paths" aria-label="원하는 풀이 고르기">
+    ${choice(book, `<b>한 해 전체</b><strong>${book.price}원</strong><small>${year} 운세책 ↗</small>`, 'catalog_book')}
+    <details class="catalog-topics">
+      <summary><b>한 가지 고민</b><strong>${editions[0].price}원</strong><small>강화판 고르기</small></summary>
+      <div>${editions.map(p => choice(p, `<b>${esc(p.name.replace(' 강화판', ''))}</b> ${p.price}원 ↗`, 'catalog_topic')).join('')}</div>
+    </details>
+    ${choice(pair, `<b>둘의 궁합</b><strong>총 ${pair.price}원</strong><small>두 사람 사주 ↗</small>`, 'catalog_match')}
+  </nav>
+  <details class="catalog-two">
+    <summary>궁합과 가족 운세책은 어떻게 다른가요?</summary>
+    <p>가족 운세책은 결제 후 구매자가 한 사람씩 등록해요. 두 권 모두 구매한 브라우저의 보관함에 남아요. 각자 읽으려면 PDF를 따로 전해 주세요.</p>
+    <div>
+      ${choice(pair, `<b>둘의 관계를 함께 읽기</b>궁합 PDF 한 건<strong>두 사람 합계 ${pair.price}원 ↗</strong>`, 'compare_match')}
+      ${choice(book, `<b>각자 한 권씩 받기</b>개인별 운세책 PDF<strong>두 권 합계 ${two}원 ↗</strong>`, 'compare_family', '#family')}
+    </div>
+  </details>`;
+}
+
 export function questionCatalog(today) {
   const year = bundleYear(today);
   const products = ['bundle', ...editionIds, 'compatibility'].map(fortuneProduct);
@@ -63,12 +89,14 @@ export function questionCatalog(today) {
     <header class="question-intro">
       <h1>유료 운세</h1>
       <a href="/shop/orders/">${uiIcon('book')}구매 보관함</a>
-      <div class="print-prices">
+      <details class="print-prices">
+        <summary>운세책에 강화판을 더할 때 가격 보기</summary>
         <p>강화판 단품 ${single}원 <span>운세책에 추가하면 <b>권당 +${EDITION_EXTRA}원</b></span></p>
         <p>운세책 ${products[0].price}원 + 강화판 1권 <strong>총 ${pairPrice}원</strong></p>
         <small>한 사람의 운세책에만 추가할 수 있어요. 궁합은 별도예요.</small>
-      </div>
+      </details>
     </header>
+    ${shoppingPaths(year)}
     <nav class="print-index" aria-label="상품 바로가기">
       <button type="button" hidden aria-label="이전 상품 보기" aria-controls="print-topics">‹</button>
       <div id="print-topics">

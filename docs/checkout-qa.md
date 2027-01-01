@@ -245,3 +245,23 @@ npx playwright test tests/browser/zodiac-handoff.spec.js tests/browser/zodiac-fi
 ```sh
 npx playwright test tests/browser/myod-pairs.spec.js --workers=1
 ```
+
+## 결제수단과 복귀 확인
+
+`node --test tests/fortune-commerce.test.js tests/checkout-continuity.test.js`와 `npx playwright test tests/browser/checkout-continuity.spec.js`는 실제 결제사에 요청을 보내지 않는다. 브라우저 검사는 Chromium에서 사용자 에이전트를 바꾸고 SDK·주문 응답을 대체한다. iOS의 결제 앱 전환과 계약 상태는 이 결과만으로 확인할 수 없다.
+
+빌드할 때 `NICEPAY_METHODS`의 빈 값, 목록 중간의 빈 항목, 알 수 없는 수단을 거절한다. 설정을 생략하면 카드만 표시한다. 배포하는 상점마다 계약서와 상점 관리자에서 아래 표를 채운 뒤 테스트 상점의 허용 목록, `/api/commerce/config`의 `mode`, `enabled`, `methods`, 실제 주문서와 재시도 화면이 일치하는지 대조한다. 운영 결제를 진행하지 않는다.
+
+| 결제수단 | 계약 여부와 최소 결제액 | 990원 | 1,490원 |
+|---|---|---|---|
+| 카카오페이 `kakaopay` | 확인 전 | 확인 전 | 확인 전 |
+| 네이버페이 카드 `naverpayCard` | 확인 전 | 확인 전 | 확인 전 |
+| 신용·체크카드 `card` | 확인 전 | 확인 전 | 확인 전 |
+| 삼성페이 카드 `samsungpayCard` | 확인 전 | 확인 전 | 확인 전 |
+| 계좌이체 `bank` | 확인 전 | 확인 전 | 확인 전 |
+
+- 테스트 상점의 `sandbox` 표시를 확인한 뒤 iOS Safari, Android Chrome, 네이버·카카오 앱에서 지원되는 조합별로 결제창 표시와 승인 복귀, 사용자 취소, 기술 오류를 나눠 기록한다. 앱·기기가 지원하지 않는 조합은 그 이유를 적는다.
+- 취소 복귀는 원래 기기의 원주문에 도착해야 한다. 미승인과 재시도 가능 여부가 확인되면 결제수단을 바꿀 수 있다. 승인 여부가 불명확하면 상태 조회만 가능하다. 기기 변경, 쿠키 삭제, 잘못된 state에서 타인 주문을 열 수 없어야 한다.
+- 가족 수량과 추가판을 바꿔 표시 총액과 전달 금액을 대조한다. PG가 개별 하한선을 두는 경우 해당 가격을 허용하는 수단만 판매 목록에 넣는다.
+- `quote_view`는 결제 버튼의 절반 이상이 보였을 때 기록한다. 같은 탭에서 상품 구성·수량·금액과 신규 또는 재시도 구분이 같은 견적은 30분간 한 번만 센다. 세션 저장을 막은 환경은 현재 문서에서만 중복을 제거한다.
+- `checkout_timing`에서 동의 클릭부터 주문 준비(`order_ready_ms`), SDK 준비(`sdk_ready_ms`), SDK 호출 직전(`request_pay_ms`)까지의 경과 시간과 별도 결제 준비 API 구간(`prepare_ms`)의 중앙값과 95백분위수를 비교한다. 주문 생성과 SDK 다운로드는 병행하므로 두 시간을 합산하지 않는다. 호출 전 오류는 `purchase_error`에서 별도 확인한다. 결제창 표시와 실제 승인은 각각 기기와 결제사에서 확인한다.
