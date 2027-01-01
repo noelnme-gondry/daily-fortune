@@ -77,13 +77,16 @@ test('새 탭의 상품 도착은 출발 버튼에 귀속하거나 원래 탭의
   await page.goto('/?name=private');
   const banner = page.locator('.m-banner');
   const [other] = await Promise.all([context.waitForEvent('page'), banner.click({ modifiers: ['ControlOrMeta'] })]);
-  await other.waitForLoadState('domcontentloaded');
+  // 새 탭의 빈 문서와 브라우저 언어에 따른 리디렉션이 끝난 뒤 상품 페이지에서만 읽는다.
+  await other.waitForURL(url => ['/shop/bundle/', '/en/shop/bundle/'].includes(url.pathname), { waitUntil: 'domcontentloaded' });
+  await expect(other.locator('[data-fortune-product="bundle"], [data-sale-product="bundle"]')).toBeVisible();
   await expect.poll(() => arrivals(other)).toMatchObject([{ arrival_type: 'unattributed', destination: 'book' }]);
   expect((await arrivals(other))[0]).not.toHaveProperty('content_group');
   expect(await hits(other,'premium_entry')).toEqual([]);
   expect(await page.evaluate(() => window.hits.find(([name]) => name === 'premium_route_click')[1].link_open)).toBe('separate');
   await other.close();
   await banner.click();
+  await expect(page.locator('[data-fortune-product="bundle"]')).toBeVisible();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/|banner|book']);
 });
 
