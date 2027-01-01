@@ -94,7 +94,7 @@ export function createFortuneReport(input, today = todayKST()) {
 }
 
 // 만 65세부터는 강화판도 이 나이의 생활로 바꾼다. 직장·금전·학업은 구직·납품·시험을 전제한 원고라 따로 쓴 풀이를 넣는다.
-function forAge(html, id, chart, today, tg) {
+export function editionForAge(html, id, chart, today, tg) {
   if (lifeStage(chart.birth, today) !== 'later') return html;
   return ['health', 'social'].includes(id) ? laterHtml(html, tg, id) : laterEdition(html, id, chart.key, tg);
 }
@@ -127,7 +127,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
         if (previewOnly) return { product, normalized, title, summary: editionSummary(product.id, editionMonths(product.id, chart, today, 1)[0], lifeStage(chart.birth, today)) };
         const { html, summary, through, tg } = editionBook(product.id, chart, people[0], today, spokenIn(earlier));
         const steady = steadyEdition(html, chart.strong);
-        return { product, normalized, title, summary, through, reports: { book: forAge(steady, product.id, chart, today, tg) } };
+        return { product, normalized, title, summary, through, reports: { book: editionForAge(steady, product.id, chart, today, tg) } };
       }
       const student = lifeStage(chart.birth, today) === 'student';
       const title = `${name}의 직장운 · ${student ? '진로와 활동' : '옮길까, 남을까'}`;
@@ -136,7 +136,7 @@ export function renderReading(normalized, today, area, previewOnly = false, earl
       const summary = `${now.term}부터 ${now.end.m}월 ${now.end.d}일까지는 ‘${LABEL[now.label].name}’이에요. ${student ? '새 활동' : '옮기기'} ${now.move}점, 인정받기 ${now.rise}점입니다.`;
       if (previewOnly) return { product, normalized, title, summary };
       const through = isoDate(book.r.months.at(-1).end);
-      return { product, normalized, title, summary, through, reports: { book: forAge(steadyEdition(book.html, chart.strong), 'career', chart, today, editionGod(chart, now)) } };
+      return { product, normalized, title, summary, through, reports: { book: editionForAge(steadyEdition(book.html, chart.strong), 'career', chart, today, editionGod(chart, now)) } };
     }
     if (hasBook(product.id)) {
       const { targetYear, tojeongYear } = normalized;

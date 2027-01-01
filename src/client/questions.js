@@ -5,7 +5,11 @@ import { fortuneProduct, hasBook, bundleExtras } from '../domain/fortune-product
 import { buildChart } from '../engine/chart.js';
 import { todayKST } from '../engine/core.js';
 import { esc } from '../site/util.js';
-import { toEngine } from './profile.js';
+import { sameProfile, toEngine } from './profile.js';
+import { readForm } from './birth-form.js';
+import { requestComparison, takeComparison } from './comparison-request.js';
+import { mountComparisonSave } from './comparison-save.js';
+import { worksheet } from '../domain/editions.js';
 import { track } from './analytics.js';
 import { laterLabel, laterText } from '../domain/later-voice.js';
 import { lifeStage } from '../domain/life-stage.js';
@@ -14,7 +18,7 @@ import { productPath } from '../site/product-path.js';
 const price = id => fortuneProduct(id).price.toLocaleString('ko-KR') + '원';
 const link = (id, text, hash = '') => `<a href="${productPath(id,true)}${hash}" data-question-link="${id}">${text}<b>${price(id)}</b></a>`;
 
-export function dailyQuestions(root, chart, today) {
+export function dailyQuestions(root, chart, today, person) {
   for (const key of editionIds) {
     const article = root.querySelector('#reading-' + key);
     if (!article) continue;
@@ -25,42 +29,74 @@ export function dailyQuestions(root, chart, today) {
       <img src="/myod/${e.image}.webp" width="64" height="64" alt="">
       <strong>${name(e.title)}</strong><p>${esc(name(summary))}</p><b class="q-offer-price">24개월 PDF ${price(key)}</b>
       <a href="${productPath(key,true)}#report-start" data-question-link="${key}">${name(e.pair.join(' · '))} 무료 비교<span aria-hidden="true">→</span></a></aside>`);
+    if (person) requestComparison(article.querySelector('[data-question-link]'), key, person);
   }
 }
 
 // 견본은 실제 판본의 가상 인물이다. 대상을 다시 고를 때는 기존 탭과 선택 상태를 복원한다.
 const examples = new WeakMap();
-function selectSamples(root, spec) {
+function selectSamples(root, id, stage) {
   const states = examples.get(root);
   if (!states) return;
-  const next = spec.student ? states.student : states.adult;
-  if (states.current === next) return;
-  states.current.replaceWith(next);
-  states.current = next;
-  if (states.title) states.title.textContent = spec.title;
+  const next = states[stage];
+  states.picker.value = stage;
+  if (states.current !== next) {
+    states.current.replaceWith(next);
+    states.current = next;
+  }
+  const spec = stage === 'student' ? studentEdition(id) : editions[id];
+  const name = text => stage === 'later' ? laterLabel(id, text) : text;
+  if (states.title) states.title.textContent = name(spec.title);
   if (states.intro) {
     if (spec.student) states.intro.textContent = '학생판은 ' + spec.pair.join(' · ') + ' 두 항목을 24개월 동안 비교해요. ' + (spec.guide ?? '함께 활동할 친구나 선생님에게 무엇을 물어볼지 살펴보세요.');
+    else if (stage === 'later') states.intro.textContent = name(spec.pair.join(' · ') + ' 두 항목을 24개월간 비교해요. 함께 보는 내용은 ‘' + (id === 'career' ? '문의·방문 후보일' : spec.tool) + '’이에요.');
     else states.intro.replaceChildren(...states.original);
   }
   if (states.fine) states.fine.textContent = spec.student
-    ? '이번 절기부터 24개 구간을 봐요. 활동을 고를 때는 학교 일정과 준비할 시간을 먼저 확인하세요.' : states.note;
+    ? '이번 절기부터 24개 구간을 봐요. 활동을 고를 때는 학교 일정과 준비할 시간을 먼저 확인하세요.'
+    : stage === 'later' ? '이번 절기부터 24개 구간의 흐름을 비교해요. 실제 약속과 생활 여건을 먼저 확인하세요.' : states.note;
 }
 
 export function mountSamples(root, id) {
   const student = root.querySelector('[data-student-samples]')?.content.firstElementChild;
-  if (student) {
+  const later = root.querySelector('[data-later-samples]')?.content.firstElementChild;
+  const picker = root.querySelector('[data-sample-stage]');
+  if (student && later && picker) {
     const adult = root.querySelector('.q-example');
     const intro = root.querySelector('.rd-intro > p');
     const fine = id === 'career' && root.querySelector('.rd-sample .q-fine');
-    examples.set(root, { adult, student, current: adult, title: root.querySelector('[data-question-title]'),
+    examples.set(root, { adult, student, later, picker, current: adult, title: root.querySelector('[data-question-title]'),
       intro, original: intro && [...intro.childNodes], fine, note: fine?.textContent });
-    root.querySelector('#purchase-form')?.addEventListener('preview-refresh', () => selectSamples(root, editions[id]));
+    picker.addEventListener('change', () => selectSamples(root, id, picker.value));
+    root.querySelector('#purchase-form')?.addEventListener('preview-refresh', () => selectSamples(root, id, 'adult'));
     bindSamples(student, id);
+    bindSamples(later, id);
   }
   bindSamples(root, id);
 }
 
+function bindExercise(exercise) {
+  if (!exercise) return;
+  const stage = exercise.dataset.exercise;
+  const spec = stage === 'student' ? studentEdition('move') : editions.move;
+  const inputs = [...exercise.querySelectorAll('input')];
+  const labels = exercise.querySelectorAll('b');
+  function render() {
+    const values = inputs.map((input, i) => {
+      const amount = Number(input.value);
+      labels[i].textContent = amount.toLocaleString('ko-KR') + spec.units[i];
+      input.setAttribute('aria-valuetext', labels[i].textContent);
+      return amount;
+    });
+    const result = worksheet('move', values, null, spec)?.join(' · ') || '가상 값을 확인해 주세요.';
+    exercise.querySelector('output').textContent = stage === 'later' ? laterLabel('move', result) : result;
+  }
+  exercise.addEventListener('input', render);
+  render();
+}
+
 function bindSamples(root, id) {
+  bindExercise(root.querySelector('[data-exercise]'));
   const buttons = [...root.querySelectorAll('[data-sample-index]')];
   const sheets = [...root.querySelectorAll('[data-sample-sheet]')];
   function show(i) {
@@ -84,8 +120,32 @@ export function putReaderFirst(root) {
   }
 }
 
-export function personalSample(root, id, person) {
-  const target = root.querySelector('[data-question-preview]');
+export function openRequestedComparison(root, id, person) {
+  const form = root.querySelector('#purchase-form');
+  if (!takeComparison(id, person) || !sameProfile(readForm(form, 'a'), person)) return;
+  const panel = document.createElement('div');
+  panel.className = 'q-personal';
+  panel.dataset.initialComparison = '';
+  const submit = form.querySelector('[data-purchase-submit]');
+  const original = submit.textContent;
+  const hint = form.querySelector('.score-privacy');
+  const stop = new AbortController();
+  const remove = () => {
+    stop.abort();
+    panel.remove();
+    if (hint) hint.hidden = false;
+    submit.textContent = original;
+  };
+  if (hint) hint.hidden = true;
+  submit.before(panel);
+  submit.textContent = price(id) + ' · 주문 내용 확인';
+  for (const event of ['input', 'change', 'preview-refresh', 'submit']) form.addEventListener(event, remove, { signal: stop.signal });
+  for (const event of ['profile-selected', 'profiles-changed']) document.addEventListener(event, remove, { signal: stop.signal });
+  window.addEventListener('pagehide', remove, { signal: stop.signal });
+  personalSample(root, id, person, panel);
+}
+
+export function personalSample(root, id, person, target = root.querySelector('[data-question-preview]')) {
   const today = todayKST();
   const chart = buildChart(toEngine(person));
   const compared = editionComparison(id,chart,today), {periods,dates,years} = compared;
@@ -98,7 +158,7 @@ export function personalSample(root, id, person) {
     key: id, tg: compared.tg, up: compared.up, seed: chart.key, used: new Set([cause]),
   }) : compared.advice;
   const spec = lifeStage(chart.birth, today) === 'student' ? studentEdition(id) : editions[id];
-  selectSamples(root, spec);
+  selectSamples(root, id, spec.student ? 'student' : later ? 'later' : 'adult');
   const scope = id === 'career' ? '절기별' : '월별';
   const contents = id === 'career' && !spec.student ? '지원·면접 후보일' : spec.tool;
   target.innerHTML = `<strong class="q-outlook">${esc(summary)}</strong>
@@ -110,7 +170,10 @@ export function personalSample(root, id, person) {
       </tbody>
     </table>
     ${cause ? `<p>${esc(cause)}</p>` : ''}<p>${esc(advice)}</p><small>전체판 · 24개월 비교표와 ${esc(name(contents))}</small>`;
-  track('question_preview', { product_id: id });
+  if (target.isConnected) {
+    mountComparisonSave(target, id, person);
+    if (target.hasAttribute('data-initial-comparison') || !root.querySelector('[data-initial-comparison]')) track('question_preview', { product_id: id });
+  }
 }
 
 export function nextQuestion(next, order, reading) {

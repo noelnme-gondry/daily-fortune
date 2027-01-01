@@ -179,7 +179,7 @@ ${page.ogType === 'article' ? `<meta property="article:modified_time" content="$
 ${page.tool && ctx.assets.tool ? `<link rel="modulepreload" href="${ctx.assets.tool}">\n` : ''}<script type="application/ld+json">${ld}</script>
 ${cfg.gaId ? gaSnippet(cfg.gaId, page) : ''}${ads ? `<meta name="google-adsense-account" content="${attr(cfg.adsense.client)}">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${attr(cfg.adsense.client)}" crossorigin="anonymous"></script>\n` : ''}</head>
-<body${page.tool ? ' class="has-tool"' : ''} data-page="${attr(languagePath(page.path, ctx.lang))}"${cfg.paidReadings ? ' data-paid-readings' : ''}${cfg.questions ? ' data-questions' : ''}>
+<body${page.tool ? ' class="has-tool"' : ''} data-page="${attr(languagePath(page.path, ctx.lang))}"${cfg.paidReadings ? ' data-paid-readings' : ''}${cfg.paidReadings && cfg.monthlyAreas?.length ? ` data-monthly-areas="${attr(cfg.monthlyAreas.join(','))}"` : ''}${cfg.questions ? ' data-questions' : ''}>
 <a class="skip" href="#main">${tr('본문 바로가기', 'Skip to content')}</a>
 <header class="site-head">
   <div class="wrap head-row">

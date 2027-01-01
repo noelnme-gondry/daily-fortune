@@ -1,5 +1,5 @@
 // 공유 카드 주소 만들기·읽기. 생년월일시는 담지 않고 결과 요약(점수·제목·이름)만 담는다.
-import { bilingual, withLanguage, isEnglish, tr } from '../i18n/runtime.js';
+import { bilingual, withLanguage, tr } from '../i18n/runtime.js';
 import { addDays, dow, isoDate, parseReadingDate } from '../engine/core.js';
 import { ADJ } from '../content/story.js';
 
@@ -16,12 +16,13 @@ export const SHARE_KINDS = bilingual({
   year: { tool: '/year/', label: '신년운세' },
   life: { tool: '/lifetime/', label: '평생 운세' },
   compat: { tool: '/compatibility/', label: '사주 궁합' },
+  zodiac: { tool: '/tti/compatibility/', label: '띠 궁합' },
   story: { tool: '/life-story/', label: '사주로 본 내 인생' },
   rank: { tool: '/saju-ranking/', label: '사주 랭킹' },
   manse: { tool: '/manseryeok/', label: '만세력' },
   tojeong: { tool: '/tojeong/', label: '토정비결' },
 }, {
- today: { label: 'Daily fortune' }, tomorrow: { label: 'Tomorrow’s fortune' }, week: { label: 'Weekly fortune' }, month: { label: 'Monthly fortune' }, year: { label: 'Yearly fortune' }, life: { label: 'Lifetime fortune' }, compat: { label: 'Saju compatibility' }, story: { label: 'My saju life story' }, rank: { label: 'Saju ranking' }, manse: { label: 'Four Pillars calendar' }, tojeong: { label: 'Tojeong fortune' },
+ today: { label: 'Daily fortune' }, tomorrow: { label: 'Tomorrow’s fortune' }, week: { label: 'Weekly fortune' }, month: { label: 'Monthly fortune' }, year: { label: 'Yearly fortune' }, life: { label: 'Lifetime fortune' }, compat: { label: 'Saju compatibility' }, zodiac: { label: 'Zodiac compatibility' }, story: { label: 'My saju life story' }, rank: { label: 'Saju ranking' }, manse: { label: 'Four Pillars calendar' }, tojeong: { label: 'Tojeong fortune' },
 });
 const NAME_RE = /[^가-힣a-zA-Z0-9 ]/g;
 export const cleanName = (s) => String(s || '').replace(NAME_RE, '').trim().slice(0, 10);
@@ -39,8 +40,4 @@ export function periodShareTitle(kind, name, stamp) {
   return `${owner} ${label} · ${period}`;
 }
 
-export function shareUrl(origin, data) {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(data)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
-  return `${origin}${isEnglish() ? '/en' : ''}/share/?${q.toString()}`;
-}
+export { shareUrl } from './share-url.js';

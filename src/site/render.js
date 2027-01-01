@@ -173,7 +173,7 @@ export function createSite({ site, assets, now = Date.now() }) {
       return withLanguage(lang, () => {
         const localized = { ...ctx, lang };
         const p = sharePage(searchParams, localized);
-        if (searchParams && [...searchParams.keys()].length) p.ogPath = `/share/?${searchParams.toString()}`;
+        if (!p.ogPath && searchParams && [...searchParams.keys()].length) p.ogPath = `/share/?${searchParams.toString()}`;
         return layout(p, localized);
       });
     },

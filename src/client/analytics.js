@@ -2,6 +2,20 @@
 import { adExperimentParams } from './ad-experiment.js';
 import { todayKST, isoDate } from '../engine/core.js';
 
+const entryKey = 'myod:share-entry';
+const recent = at => Number.isFinite(at) && Date.now() >= at && Date.now() - at < 1800000;
+const mayRemember = () => typeof window.gtag === 'function' && !window.navigator?.globalPrivacyControl && window.navigator?.doNotTrack !== '1';
+const sharedKind = kind => ['year', 'zodiac'].includes(kind);
+const sentKey = kind => 'myod:share-sent:' + kind;
+function shareContext() {
+  const kind = document.querySelector('[data-shared-kind]')?.dataset.sharedKind;
+  if (!sharedKind(kind)) return {};
+  // 같은 탭에서 같은 종류를 방금 공유한 경우만 표시한다. 그 외 방문자의 신원은 추정하지 않는다.
+  let sender = false;
+  try { sender = mayRemember() && recent(Number(sessionStorage.getItem(sentKey(kind)))); } catch { /* 저장 제한 */ }
+  return { share_kind: kind, share_origin: sender ? 'recent_sender' : 'unknown' };
+}
+
 export function track(name, params = {}) {
   try {
     // 내부 계산 동작 이름이 GA 획득 source를 덮어쓰지 않게 한다.
@@ -10,17 +24,25 @@ export function track(name, params = {}) {
       safeParams.calc_origin ??= safeParams.source;
       delete safeParams.source;
     }
-    let entrySource;
-    if (name.startsWith('calc_')) {
+    if (typeof window.gtag !== 'function') return false;
+    if ((name.startsWith('calc_') || name === 'zodiac_pair_result') && mayRemember()) {
       try {
-        const entry = JSON.parse(sessionStorage.getItem('myod:share-entry'));
-        if (entry?.path === location.pathname && Date.now() - entry.at >= 0 && Date.now() - entry.at < 1800000) entrySource = 'shared_result';
+        const entry = JSON.parse(sessionStorage.getItem(entryKey));
+        if (entry?.path === location.pathname && recent(entry.at)) {
+          safeParams.entry_source = ['home_annual', 'zodiac_annual'].includes(entry.source) ? entry.source : 'shared_result';
+          if (sharedKind(entry.share_kind)) {
+            safeParams.share_kind = entry.share_kind;
+            safeParams.share_origin = entry.share_origin === 'recent_sender' ? 'recent_sender' : 'unknown';
+          }
+        }
       } catch { /* 저장 차단 */ }
     }
-    if (typeof window.gtag !== 'function') return false;
+    if (sharedKind(params.content_type) && mayRemember() && ['share_complete', 'share_handoff'].includes(name) &&
+        ['clipboard', 'native_api', 'kakao_sdk', 'external_window'].includes(params.completion_type)) {
+      try { sessionStorage.setItem(sentKey(params.content_type), String(Date.now())); } catch { /* 저장 제한 */ }
+    }
     window.gtag('event', name, {
       ...adExperimentParams(), measurement_version: '4', usage_date: isoDate(todayKST()), ...safeParams,
-      ...(entrySource ? { entry_source: entrySource } : {}),
     });
     return true;
   } catch (e) { return false; /* 분석 실패는 구매·계산을 막지 않는다. */ }
@@ -39,7 +61,7 @@ export function trackInputStart(form, tool, entryPoint = tool) {
 
 // 페이지 공통 클릭 이벤트: 카드·CTA·탭·FAQ
 export function initAutoEvents() {
-  if (document.querySelector('.share-cta')) track('share_landing_view', { content_type: 'shared_result' });
+  if (document.querySelector('.share-cta')) track('share_landing_view', { content_type: 'shared_result', ...shareContext() });
   document.addEventListener('click', (e) => {
     const summary = e.target.closest('#result details > summary');
     if (summary && !summary.parentElement.open) {
@@ -59,9 +81,12 @@ export function initAutoEvents() {
       // 공유 링크 등에 포함된 이름·결과 쿼리와 fragment를 보내지 않는다.
       const href = (a.getAttribute('href') || '').split(/[?#]/)[0];
       if (a.dataset.gaCta) {
-        track('select_content', { content_type: a.dataset.gaCta, item_id: href });
-        if (a.dataset.gaCta === 'share_landing') {
-          try { sessionStorage.setItem('myod:share-entry', JSON.stringify({ path: href, at: Date.now() })); } catch { /* 저장 제한 */ }
+        const source = a.dataset.gaCta;
+        const shared = source === 'share_landing' ? shareContext() : {};
+        track('select_content', { content_type: source, item_id: href, ...shared });
+        if (['share_landing', 'home_annual', 'zodiac_annual'].includes(source) && mayRemember() &&
+            !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && a.target !== '_blank') {
+          try { sessionStorage.setItem(entryKey, JSON.stringify({ path: href, source, at: Date.now(), ...shared })); } catch { /* 저장 제한 */ }
         }
       }
       else if (a.closest('.tabs')) track('select_content', { content_type: 'result_tab', item_id: href });

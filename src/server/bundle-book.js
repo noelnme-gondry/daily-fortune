@@ -9,7 +9,7 @@ import { longReading, decadeChange } from '../domain/life-judgment.js';
 import { monthlyTurn } from '../domain/period-shifts.js';
 import { monthContext, togetherAdvice, themeReading } from '../domain/book-context.js';
 import { natalPortrait } from '../domain/natal-portrait.js';
-import { bookPreview } from '../domain/book-preview.js';
+import { bookPreview, expandedBookAreas } from '../domain/book-preview.js';
 import { bookYearLabel } from '../domain/book-edition.js';
 import { giText, methodText, stemText, strengthText, yongRemember, yongText } from '../content/natal-causes.js';
 import { palaceReading } from '../content/palace-stages.js';
@@ -81,7 +81,7 @@ function toc(cycles, { y, days }, tojeong, student) {
   return `<nav class="book-toc" id="toc" aria-label="목차"><h2>목차</h2><p class="book-toc-first"><a href="#summary">바쁘다면 여기부터 · 한 장으로 보는 내 운세</a></p><ol class="book-toc-parts">
     <li><a href="#part-1"><b>1</b><span>타고난 나</span></a><ol>${item('nature', '성격과 기질')}${item('structure', '사주의 구조', '강약·격국·나를 돕는 기운')}${item('work', '일과 적성')}${item('wealth', '재물')}${item('love', student ? '친구와 마음 나누기' : '연애와 결혼')}${item('health', '건강')}</ol></li>
     <li><a href="#part-2"><b>2</b><span>인생 흐름</span></a><ol>${item('life-graph', '평생 운 그래프')}${cycles.map(d => item(`cycle-${d.startYear}`, `${d.age}~${d.ageTo}세 · ${d.pillarText} 대운`, `${verdictOf(d.score).label}${d.current ? ' · 지금' : ''}`)).join('')}</ol></li>
-    <li><a href="#part-3"><b>3</b><span>${y}년 운세</span></a><ol>${item('year-summary', '한눈에 보는 한 해')}${item('year-areas', '분야별 운')}${item('year-calendar', '좋은 날 달력', `${y}년 ${days.length}일`)}${item('year-months', '열두 달 운세')}</ol></li>
+    <li><a href="#part-3"><b>3</b><span>${y}년 운세</span></a><ol>${item('year-summary', '한눈에 보는 한 해')}${item('year-areas', '분야별 운')}${item('year-calendar', '좋은 날 달력', `${y}년 ${days.length}일`)}${item('year-plan', '한 장으로 보는 월별 계획표')}${item('year-months', '열두 달 운세')}</ol></li>
     ${tojeong ? `<li><a href="#part-4"><b>4</b><span>${tojeong.year}년 토정비결</span></a><ol>${item('tojeong-together', '사주와 토정비결 함께 읽기')}${item('tojeong-year', `${tojeong.code}괘 · 토정비결로 본 한 해`)}${item('tojeong-months', '음력 열두 달')}</ol></li>` : ''}
   </ol></nav>`;
 }
@@ -292,6 +292,17 @@ export function monthLead(top, low, prior) {
   return head + ' ' + tail;
 }
 
+// 양력 달 카드에서 실제로 뽑은 두 분야를 사용한다. 지난 달은 일정 후보로 권하지 않는다.
+function monthlyPlan(year, months, from) {
+  const rows = months.map(({ m, top, low, score }) => `<li>
+    <a href="#solar-month-${m}"><b>${m}월</b><span>총운 ${score}점</span>
+      <span>${esc(top.name)} ${top.score}점</span><span>${esc(low.name)} ${low.score}점</span></a>
+    <small>${m < from ? '돌아보기' : '내 일정'}</small></li>`).join('');
+  return section('year-plan', year + '년 월별 계획표',
+    `<p>양력 기준으로 달마다 점수가 가장 높은 분야와 낮은 분야를 하나씩 골랐어요. 달을 누르면 그달의 풀이로 이동합니다.</p>
+    <ol class="book-year-plan">${rows}</ol>`, '3부 · 한 장으로 보기');
+}
+
 function partYear(c, yb, scenes, edited, remaining, student) {
   const { from, bestMonths, lowMonths } = remaining;
   const scope = from.m > 1 || from.d > 1 ? `${from.m}월 ${from.d}일부터 연말까지` : '';
@@ -303,7 +314,7 @@ function partYear(c, yb, scenes, edited, remaining, student) {
     // 책을 사기 전에 지난 달은 날짜를 권하지 않고 돌아볼 거리로만 싣는다.
     const over = m.m < from.m;
     const good = cat => over ? '' : dayLine(monthDays(days, cat.key));
-    const extras = m.extras.map(x => monthArea(x, '이 분야 최고점', x.score < 45 ? 'bad' : x.score < 60 ? 'mid' : 'good', good(x))).join('');
+    const extras = m.extras.map(x => monthArea(x, x.supplement ? '이달의 풀이' : '이 분야 최고점', x.score < 45 ? 'bad' : x.score < 60 ? 'mid' : 'good', good(x))).join('');
     const helps = ['yong', 'hee'].includes(m.roleB) || (m.roleB === 'han' && m.score >= 60);
     const verdict = verdictOf(m.score).label.replace('시기', '달');
     const prior = yb.months[m.m-2];
@@ -341,6 +352,7 @@ function partYear(c, yb, scenes, edited, remaining, student) {
     + section('year-summary', '한눈에 보는 한 해', `<div class="book-year-head"><div><b>${yb.overall}</b><span>점</span></div><div><p class="book-lead">${esc(yb.headline)}</p>${badge(yb.overall)}</div></div>${p(`${yb.y}년은 ${pillarLabel(yb.pillar)}년입니다. 천간은 ${yb.tgS}(${ROLE_KO[yb.roleS]}), 지지는 ${yb.tgB}(${ROLE_KO[yb.roleB]})으로 들어옵니다. 지지의 주제는 ‘${lifeTheme(yb.tgB, student)}’입니다.`)}${p([emphasis,direction].filter(Boolean).join(' '))}${(() => { const r = [...yb.cats].sort((a, b) => b.score - a.score); return p(`연간 최고 ${r.filter(x=>x.score===r[0].score).map(x=>x.name).join('·')}(${r[0].score}점) · 최저 ${r.filter(x=>x.score===r.at(-1).score).map(x=>x.name).join('·')}(${r.at(-1).score}점)`); })()}${rels ? `<ul class="book-rels">${rels}</ul>` : ''}<p class="book-peaks"><span>좋은 달 <b>${monthsText(bestMonths) || '없음'}</b></span><span>60점 미만 중 낮은 달 <b>${monthsText(lowMonths) || '없음'}</b></span></p>`, '3-1')
     + section('year-areas', '분야별 운', (scope ? p(`날짜 추천과 월별 순위는 ${scope}의 점수를 기준으로 합니다.`) : '') + edited.areas.map(cat => `<article class="book-area"><header><h4>${esc(cat.name)}</h4>${badge(cat.score)}<b>${cat.score}점</b></header><div class="book-area-body"><div>${p(cat.text)}${stageText(c, yb, cat)}<p class="book-days"><b>${yb.y}년 좋은 날</b> ${bestDays(remaining.days, cat.key).map(x => `${x.m}월 ${dayLabel(x)}`).join(' · ')}</p></div>${columns(yb.months, m => m.cats.find(x => x.key === cat.key).score, m => m.m)}</div></article>`).join(''), '3-2')
     + section('year-calendar', '좋은 날 달력', (scope ? p('지난 날짜도 한 해를 돌아볼 수 있도록 함께 표시했습니다.') : '') + yearCalendar(yb), '3-3')
+    + monthlyPlan(yb.y, edited.months, from.m)
     + section('year-months', '열두 달 운세', `<p class="book-note">잘 맞는 날은 해당 분야의 일별 점수가 60점 이상인 날 중 최대 사흘, 쉬어 갈 날은 45점 미만인 날 중 최대 이틀입니다. 남은 날이 하루면 그날의 점수만 표시합니다.</p>${monthIndex(yb.months, 'solar')}<div class="book-month-list">${months}</div>`, '3-4');
 }
 
@@ -419,7 +431,7 @@ export function bundleBook({ chart: c, person, today, targetYear, tojeong, previ
     days: yb.days.filter(x => x.m > from.m || (x.m === from.m && x.d >= from.d)) };
   const decisions = new AdviceLedger([], spoken);
   // 약속한 견본과 실제 날짜를 먼저 배정한다. 대운과 괘에서는 같은 과제를 다시 쓰지 않는다.
-  const edited = editYear(yb, decisions, c, remaining);
+  const edited = editYear(yb, decisions, c, remaining, expandedBookAreas(process.env.FORTUNE_BOOK_MONTHLY_AREAS));
   const scenes = new AdviceLedger(decisions, spoken);
   const body = cover(c, person, profile, targetYear, today, tojeong) + `<nav class="book-jump book-nav" aria-label="운세책 빠른 이동"><a href="#toc">목차</a><a href="#summary">요약</a><a href="#part-1">타고난 나</a><a href="#part-2">인생 흐름</a><a href="#year-months">${targetYear}년 운세</a><a href="#tojeong-months">토정비결</a></nav>` + toc(cycles, yb, tojeong, student) + summaryPage(c, profile, cycles, yb, remaining, student)
     + `<div class="book-part">${partNature(c, person, profile, student)}</div><div class="book-part">${partLife(c, cycles, today, scenes)}</div><div class="book-part">${partYear(c, yb, scenes, edited, remaining, student)}</div>${tojeong ? `<div class="book-part">${partTojeong(tojeong, yb, c.hasTime, decisions, remaining, student)}</div>` : ''}`

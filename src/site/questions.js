@@ -3,7 +3,10 @@ import { studentCareerSample } from '../server/student-career.js';
 import { EDITION_EXTRA } from '../domain/fortune-products.js';
 import { editions, editionIds } from '../content/editions.js';
 import { laterLabel } from '../domain/later-voice.js';
-import { editionPlan } from '../domain/editions.js';
+import { editionComparison } from '../domain/edition-comparison.js';
+import { editionForAge } from '../server/fortune-report.js';
+import { steadyEdition } from '../content/edition-steady.js';
+import { editionPlan, worksheet } from '../domain/editions.js';
 import { isoDate } from '../engine/core.js';
 import { buildChart } from '../engine/chart.js';
 import { editionPassages } from '../server/edition-book.js';
@@ -57,20 +60,54 @@ function editionSample(id, chart, today, student) {
 
 export const editionSampleLabel = '가상 인물 예시 · 양력 1991.4.22 남성, 시간 모름';
 
-export function editionSheets(id, today, student = false) {
-  const chart = student ? buildChart({ calendar: 'solar', y: today.y - 12, m: 4, d: 22, gender: 'M', time: null }) : sample();
-  return id === 'career' ? careerSample(chart, today, student) : editionSample(id, chart, today, student);
+export function editionSheets(id, today, student = false, later = false) {
+  const chart = student || later ? buildChart({ calendar: 'solar', y: today.y - (student ? 12 : 68), m: 4, d: 22, gender: 'M', time: null }) : sample();
+  const sheets = id === 'career' ? careerSample(chart, today, student) : editionSample(id, chart, today, student);
+  if (!later) return sheets;
+  const { tg } = editionComparison(id, chart, today);
+  return sheets.map(([label, html], index) => {
+    const title = id === 'career' ? ['활동과 보람','물어볼 것','방문 일정'][index] : index === 1 ? '생활 예시' : label;
+    const text = editionForAge(steadyEdition(html, chart.strong), id, chart, today, tg);
+    return [title, text];
+  });
+}
+
+// 실제 웹 도구와 같은 계산식으로, 범위를 제한한 가상 숫자만 쓴다.
+function moveExercise(stage) {
+  const student = stage === 'student';
+  const spec = student ? studentEdition('move') : editions.move;
+  const name = text => stage === 'later' ? laterLabel('move', text) : text;
+  const values = student ? [40000, 60000, 50, 30, 20] : [700000, 800000, 90, 45, 20];
+  const cost = student ? [10000,100000,5000] : [300000,1500000,50000];
+  const ranges = [cost, cost, [5,150,5], [5,150,5], [1,31,1]];
+  return `<details class="sample-worksheet" data-exercise="${stage}">
+    <summary>${name(spec.tool)} · 가상 숫자로 체험</summary>
+    <p>슬라이더로 가상 값을 바꿔 보세요. 입력값은 저장하거나 전송하지 않아요.</p>
+    ${spec.fields.map((field,i) => {
+      const [min,max,step] = ranges[i];
+      return `<label>${name(field)} <b>${values[i].toLocaleString('ko-KR')}${spec.units[i]}</b>
+        <input type="range" min="${min}" max="${max}" step="${step}" value="${values[i]}" autocomplete="off" aria-label="${name(field)} (${spec.units[i]})"></label>`;
+    }).join('')}
+    <output aria-live="polite">${name(worksheet('move', values, null, spec).join(' · '))}</output>
+    <small>값을 직접 넣는 계산기는 구매 후 웹에서만 쓸 수 있어요. PDF에는 비교 기준과 작성란이 실려요.</small>
+  </details>`;
 }
 
 export function questionSamples(p, today) {
   const career = p.id === 'career';
-  const example = (samples, label) => `<div class="q-example rd-excerpt">
+  const example = (samples, label, stage = 'adult') => `<div class="q-example rd-excerpt">
       <span>${label}</span>
       <div role="group" aria-label="견본 선택">${samples.map(([title],i) => `<button type="button" aria-pressed="${!i}" aria-controls="sheet-${p.id}-${i}" data-sample-index="${i}">${title}</button>`).join('')}</div>
       <div aria-live="polite">${samples.map(([, html], i) => `<section id="sheet-${p.id}-${i}" data-sample-sheet${i ? ' hidden' : ''}>${html}</section>`).join('')}</div>
+      ${p.id === 'move' ? moveExercise(stage) : ''}
     </div>`;
-  return example(editionSheets(p.id, today), editionSampleLabel) + `
-    <template data-student-samples>${example(editionSheets(p.id, today, true), `학생 가상 인물 예시 · 양력 ${today.y - 12}.4.22 남성, 시간 모름`)}</template>
+  return `<label class="sample-stage">가상 견본 바꾸기 <select class="input" data-sample-stage>
+    <option value="adult">일반</option><option value="student">만 20세 미만</option><option value="later">만 65세 이상</option>
+    </select></label>
+    <p class="hint">견본은 가상 인물 기준이에요. 내 풀이는 입력한 생일에 맞춰져요.</p>
+    ${example(editionSheets(p.id, today), editionSampleLabel)}
+    <template data-student-samples>${example(editionSheets(p.id, today, true), `학생 가상 인물 예시 · 양력 ${today.y - 12}.4.22 남성, 시간 모름`, 'student')}</template>
+    <template data-later-samples>${example(editionSheets(p.id, today, false, true), `만 65세 이상 가상 인물 예시 · 양력 ${today.y - 68}.4.22 남성, 시간 모름`, 'later')}</template>
     <p class="q-fine">${career ? '운세책의 연간 직장운과 별도로, 이번 절기부터 24개 구간을 봅니다. 점수는 합격이나 승진을 보장하지 않아요.' : 'PDF에는 24개월 풀이와 실전 노트, 준비 일정이 담겨요. 직접 입력은 웹에서만 가능해요.'}</p>`;
 }
 

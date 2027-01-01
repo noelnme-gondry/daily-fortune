@@ -142,7 +142,7 @@ function bookPriceLabels(form) {
 }
 
 // 1명은 기존처럼 출생 정보를 입력하고 결제한다. 2명 이상은 수량만 고르고 바로 결제해 선택권을 받는다.
-export function wireBundlePurchase(form) {
+export function wireBundlePurchase(form, restoredQuantity) {
   const quantity = form.querySelector('#purchase-quantity');
   const person = form.querySelector('[data-purchase-person="a"]');
   const checkout = form.querySelector('[data-bundle-checkout]');
@@ -162,7 +162,33 @@ export function wireBundlePurchase(form) {
   const offer = purchasePrice(product, BUNDLE_DISCOUNT_FROM);
   const showBookPrice = bookPriceLabels(form);
   // 첫 진입에서만 경로의 기본값을 쓴다. 가족 2명 그대로 주문서로 이동해도 견적을 유지한다.
-  let group = history.state?.bookGroup ?? (location.hash === '#family' ? { quantity: 2, closed: false } : null);
+  let group = restoredQuantity > 1 ? { quantity: restoredQuantity, closed: false } :
+    history.state?.bookGroup ?? (location.hash === '#family' ? { quantity: 2, closed: false } : null);
+  const twoPeople = form.querySelector('[data-family-quote]');
+  let personEdited = false;
+  person.addEventListener('input', () => { personEdited = true; });
+  // 같은 문서에서 해시만 바뀌거나 방문 기록을 이동해도 수량을 덮어쓰지 않는다.
+  function openFamilyQuote(event) {
+    event.preventDefault();
+    if (locked || form.hidden || form.inert || submit.disabled) return;
+    const hasDetails = personEdited || person.querySelector('#a-y').value || person.querySelector('#a-name').value;
+    if (quantity.value !== '2' && (hasDetails || quantity.value !== '1') &&
+        !window.confirm('두 사람의 선택권 견적으로 바꿀까요? 한 사람 주문에 입력한 정보는 그대로 두고, 결제 후 두 사람을 등록해요.')) return;
+    if (family) family.open = true;
+    quantity.value = '2';
+    quantity.dispatchEvent(new window.Event('input', { bubbles: true }));
+    quantity.focus({ preventScroll: true });
+    keepQuantityVisible();
+  }
+  twoPeople.addEventListener('click', openFamilyQuote);
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname === location.pathname && url.search === location.search && url.hash === '#family') {
+      openFamilyQuote(event);
+    }
+  });
   const orderState = () => ({ ...yearState(), ...(group && { bookGroup: group }) });
   function rememberGroup() {
     const count = price()?.quantity ?? null;
@@ -210,6 +236,8 @@ export function wireBundlePurchase(form) {
     const credits = quote?.quantity > 1;
     person.hidden = credits;
     checkout.hidden = !credits;
+    twoPeople.disabled = Boolean(locked);
+    twoPeople.hidden = quote?.quantity === 2;
     decrease.disabled = Boolean(locked) || !(quantity.valueAsNumber > 1);
     increase.disabled = Boolean(locked) || quantity.valueAsNumber >= BUNDLE_MAX_QUANTITY;
     total.textContent = quote

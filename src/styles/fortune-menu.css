@@ -12,15 +12,26 @@
   font-weight: 900;
 }
 :root[data-design=B] body[data-questions] .m-top a[data-premium-menu]:hover { background: var(--night); }
-.m-lead { min-width: 0; }
+.m-lead { min-width: 0; container-type: inline-size; }
+:root[data-design=B] body .m-year-entry {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px;
+  min-height: 52px; margin-top: 15px; padding: 10px 4cqi; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--paper); color: var(--ink); font-weight: 650; text-decoration: none;
+  letter-spacing: -.04em; font-size: clamp(14px,4.15cqi,18px); line-height: 1.5; word-break: keep-all;
+}
+.m-year-entry b { color: var(--accent); font-weight: 900; }
+.m-year-entry:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@container (max-width: 326px) {
+  .m-year-entry b { flex-basis: 100%; }
+}
 @media (min-width: 761px) and (max-width: 960px) {
   :root[data-design=B] body .m-home .m-front:has(.m-lead) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   :root[data-design=B] body .m-lead .m-photo { aspect-ratio: 1; }
 }
 @media (max-width: 760px) and (max-height: 780px) {
-  :root[data-design=B] body .m-lead .m-photo { width: 100%; max-height: max(200px, calc(100dvh - 358px)); }
+  :root[data-design=B] body .m-lead .m-photo { width: 100%; max-height: max(173px, calc(100dvh - 420px)); }
 }
-.m-lead .paid-shortcuts { margin-top: 16px; }
+.m-lead .paid-shortcuts { margin-top: 10px; }
 .paid-shortcuts {
   container-type: inline-size; display: grid; grid-template-columns: minmax(0,1.46fr) minmax(0,1fr); gap: 10px;
 }

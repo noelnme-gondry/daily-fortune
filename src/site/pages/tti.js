@@ -1,3 +1,4 @@
+import { bundleYear } from '../../domain/book-edition.js';
 import { bookReadEnd } from '../book-popup.js';
 import { isEnglish, tr } from '../../i18n/runtime.js';
 import { isoDate } from '../../engine/core.js';
@@ -131,6 +132,18 @@ export function animalYear(t, y, ctx) {
   const data = cohortData(t, y, r);
   const birthGuide = ZODIAC_BIRTH_GUIDES[ANIMAL_SLUG[t]];
   const birthYears = y === 2027 ? { horse: [1990, 2002], dragon: [1988, 2000] }[ANIMAL_SLUG[t]] : null;
+  const personal = y <= ctx.today.y;
+  const saleYear = bundleYear(ctx.today);
+  const { price } = fortuneProduct('bundle');
+  const personalOffer = personal ? `<p hidden data-cohort-personal>
+    ${tr('같은 띠라도 생일에 따라 달라요.', 'Your birth date adds detail beyond your sign.')}
+    <a data-ga-cta="zodiac_annual" href="/year/${y}/">${tr(`내 ${y}년 무료로 보기`, `Get my free ${y} reading`)} <span aria-hidden="true">↗</span></a>
+  </p>` : '';
+  const annualLink = personal
+    ? `<a class="btn" href="/year/${y}/">${siteText("내 사주로 ")}${y}${siteText("년 운세 보기")}</a>`
+    : `<a class="btn" href="/year/${y}/">${tr(`${y}년 띠별 비교 무료로 보기`, `Compare the 12 signs for ${y} for free`)}</a>`;
+  const bookLink = !personal && ctx.cfg.paidReadings
+    ? `<a class="sbtn" href="/shop/bundle/">${tr(`${saleYear}년 내 운세책 PDF · ${price}원`, `${saleYear} fortune book in Korean · KRW ${price}`)}</a>` : '';
   const cohortTitle = tr('출생 연도별 점수와 월별 흐름 비교', 'Compare scores and monthly peaks by birth year');
   const cohortTable = `<details open><summary>${cohortTitle}</summary><div class="table-wrap" tabindex="0" role="region" aria-label="${cohortTitle}"><table class="grid-table"><caption>${tr(`${name} · 출생 연도별 비교`, `${name} by birth year`)}</caption><thead><tr><th scope="col">${siteText('출생 연도')}</th><th scope="col">${siteText('간지')}</th><th scope="col">${tr('연간 점수', 'Annual score')}</th><th scope="col">${tr('월별 최고점', 'Highest monthly score')}</th><th scope="col">${tr('월별 최저점', 'Lowest monthly score')}</th></tr></thead><tbody>${cohorts.map(c => {
     const { months } = data.cohorts[c.birthYear];
@@ -153,7 +166,7 @@ export function animalYear(t, y, ctx) {
   page.ld = [article(ctx, page), faqLd(faq)];
   page.body = `<article class="article"><div class="zodiac-hero">${animalIcon(t)}${hero(name, r.summary, tr(`종합 ${r.score}점 · ${r.headline}`, `Overall ${r.score} · ${r.headline}`))}</div>
     <section id="tti-cohort"><h2>${y}${siteText("년 1~12월 운세")}</h2><a class="chip" href="#tti-birth-year"><span data-month-basis>${tr('띠 공통','All birth years')}</span> · ${tr('출생 연도 변경','Change birth year')}</a></section>
-    <section class="box-sec"><p class="hint">${siteText("각 달 15일의 월운 65% + 연간 점수 35%에 출생 연도의 천간 관계를 반영합니다. 월별 점수는 이 사이트의 해석 규칙이며 통계적 예측값이 아닙니다.")}</p><div class="monthly-flow" data-monthly-flow>${ttiMonthCards(data.all)}</div>${monthlyData}<div class="cohort-picker box card"><h3>${tr('출생 연도별 월간 점수 비교', 'Compare scores by birth year')}</h3><p class="hint">${tr('출생 연도는 월간 점수에 같은 폭의 보정을 적용합니다. 출생 연도별 점수가 달라도 가장 높거나 낮은 달은 같을 수 있습니다. 아래에서 내 출생 연도를 고르면 달마다 어떤 내용인지 볼 수 있습니다.', 'The birth-year adjustment applies equally across the months. The highest or lowest months can therefore match even when scores differ. Select your birth year below to read all twelve months.')}</p><label for="tti-birth-year">${siteText("출생 연도")}<select class="input" id="tti-birth-year" data-cohort data-tti="${siteValue(t)}" data-year="${y}"><option value="">${siteValue(r.animal)}${siteText("띠 공통 운세")}</option>${cohorts.map((c) => `<option value="${c.birthYear}">${c.birthYear}${siteText("년생 · ")}${c.pillarText}</option>`).join('')}</select></label><div data-cohort-compare hidden></div><p data-cohort-text aria-live="polite">${siteText("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.")}</p><p class="hint">${siteText("위 총운·분야별 해석은 띠 공통입니다. 띠는 입춘 기준이므로 1월~2월 초 출생은 앞 띠일 수 있습니다. 개인 원국 전체를 반영한 결과는 사주 운세에서 확인하세요.")}</p></div>${cohortTable}</section>
+    <section class="box-sec"><p class="hint">${siteText("각 달 15일의 월운 65% + 연간 점수 35%에 출생 연도의 천간 관계를 반영합니다. 월별 점수는 이 사이트의 해석 규칙이며 통계적 예측값이 아닙니다.")}</p><div class="monthly-flow" data-monthly-flow>${ttiMonthCards(data.all)}</div>${monthlyData}<div class="cohort-picker box card"><h3>${tr('출생 연도별 월간 점수 비교', 'Compare scores by birth year')}</h3><p class="hint">${tr('출생 연도는 월간 점수에 같은 폭의 보정을 적용합니다. 출생 연도별 점수가 달라도 가장 높거나 낮은 달은 같을 수 있습니다. 아래에서 내 출생 연도를 고르면 달마다 어떤 내용인지 볼 수 있습니다.', 'The birth-year adjustment applies equally across the months. The highest or lowest months can therefore match even when scores differ. Select your birth year below to read all twelve months.')}</p><label for="tti-birth-year">${siteText("출생 연도")}<select class="input" id="tti-birth-year" data-cohort data-tti="${siteValue(t)}" data-year="${y}"><option value="">${siteValue(r.animal)}${siteText("띠 공통 운세")}</option>${cohorts.map((c) => `<option value="${c.birthYear}">${c.birthYear}${siteText("년생 · ")}${c.pillarText}</option>`).join('')}</select></label><div data-cohort-compare hidden></div><p data-cohort-text aria-live="polite">${siteText("출생 연도를 선택하면 해당 연생의 해석과 월별 점수만 보여드립니다.")}</p>${personalOffer}<p class="hint">${siteText("위 총운·분야별 해석은 띠 공통입니다. 띠는 입춘 기준이므로 1월~2월 초 출생은 앞 띠일 수 있습니다. 개인 원국 전체를 반영한 결과는 사주 운세에서 확인하세요.")}</p></div>${cohortTable}</section>
     <section class="cats-static">${r.cats.map((c) => `<article class="cat"><div class="cat-top"><h3>${c.name}</h3>${bandChip(c.score)}<div class="track"><i style="width:${c.score}%"></i></div><span class="num">${c.score}</span></div><p>${esc(c.text)}</p></article>`).join('')}</section>
     ${bookReadEnd}
     <p class="hint" data-month-relations>${monthRelationRule()}</p>
@@ -163,7 +176,7 @@ export function animalYear(t, y, ctx) {
     </section>
     ${birthYears ? zodiacBirthEvidence(y, cohorts, data, birthYears) : ''}
     ${birthGuide ? `<p>${birthGuideLink(birthGuide)}</p>` : ''}
-    <p class="cta"><a class="btn" href="${y > ctx.today.y ? '/shop/bundle/' : `/year/${y}/`}">${siteText("내 사주로 ")}${y}${siteText("년 운세 보기")}${y > ctx.today.y ? tr(' · 내 운세책 990원', ' · fortune book KRW 990') : ''}</a></p>
+    <p class="cta zodiac-annual-links">${annualLink}${bookLink}</p>
     ${faqBlock(faq)}
     <nav class="chips" aria-label="${siteText("다른 띠")}">${ANIMAL.map((n, i) => `<a class="chip${i === t ? ' on' : ''}" href="/tti/${y}/${ANIMAL_SLUG[i]}/">${animalIcon(i)}${siteValue(n)}${siteText("띠")}</a>`).join('')}</nav>
     <p class="updated">${siteText("최종 업데이트 ")}${ctx.buildDate} · <a href="/about/">${siteText("계산 방법")}</a></p></article>`;

@@ -1,0 +1,10 @@
+{
+  "baseline": { "visitors": 10000, "first": 20, "approved": 19800, "refunds": 0, "fees": 800, "fulfilment": 2000, "spend": 0 },
+  "variant": { "visitors": 10000, "first": 30, "approved": 29700, "refunds": 0, "fees": 1200, "fulfilment": 3000, "spend": 5000, "peakDailySpend": 1000 },
+  "minExtra": 10,
+  "costLimit": 600,
+  "targetMargin": 200,
+  "dailyCap": 1000,
+  "days": 7,
+  "settled": false
+}

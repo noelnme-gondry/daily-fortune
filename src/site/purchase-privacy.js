@@ -17,6 +17,14 @@ export function purchasePrivacy(inCheckout = false) {
     <section><h3>${tr('이 기기에 저장한 비교', 'Saved date comparisons')}</h3><p>${tr('달력 비교를 홈에 저장하면 분야·비교 날짜·비교 기간 종료일이 이 브라우저에 보관됩니다. 홈에서 지울 수 있습니다.', 'Saving a date comparison stores its category, dates and end date in this browser. You can remove it on the home page.')}</p></section>
     <section><h3>${tr('결제와 주문 기록', 'Payments and orders')}</h3><p>${tr('구매 시 주문번호·상품·금액·승인 거래번호와 운세 파일을 보관하고 다시 읽기와 다운로드에 사용합니다. 카드 정보는 나이스페이가 처리하며 사이트에는 보관하지 않습니다. 구매 통계에는 주문번호를 변환한 분석용 식별자와 상품·수량·금액을 사용합니다.', 'Purchased reports, order numbers, products, amounts and payment transaction IDs are retained for access and downloads. NICEPAY handles card details; this site does not store them. Purchase analytics use a separate identifier derived from the order number, the product, quantity and amount.')}</p></section>
     <section><h3>${tr('쿠키와 구매 보관함', 'Cookies and report access')}</h3><p>${tr('구매 보관함은 임의의 구매자 식별자를 담은 HttpOnly 쿠키(fortune_buyer, 최대 1년)로 구분합니다. 쿠키를 삭제하면 주문 접근이 끊어지지만 서버 주문 기록은 삭제되지 않습니다.', 'The purchase library uses a random buyer identifier in an HttpOnly cookie (fortune_buyer, up to one year). Clearing cookies removes browser access but does not delete server orders.')}</p><p>${tr('문의할 때는 주문번호 끝 8자리만 알려주세요. 다운로드 파일에는 출생 정보가 포함됩니다.', 'Share only the last eight characters of the order number when contacting support. Downloaded reports contain birth details.')}</p></section>
+    <section><h3>${tr('선택 기능과 방문 경로', 'Optional tools and referral channels')}</h3>
+      <p>${tr('저장한 사람의 강화판 비교를 이어 보려면 직접 저장하세요. 이 기기의 인물 목록에 분야와 시각만 추가하고 7일 뒤부터 사용하지 않습니다. 이어보기 지우기나 인물 삭제로 지울 수 있습니다. 달력 파일에는 다음 달 날짜와 무료 도구 주소만 담깁니다.',
+        'You can opt to save a comparison with a saved profile. The category and time stay on this device for up to seven days of use. Remove the shortcut or delete the profile to clear it. Calendar files include only the date and a public link.')}</p>
+      <p>${tr('알려진 유입 경로 분류는 현재 탭에서 최대 7일 동안 사용합니다. 주문서에서 별도로 동의할 때만 그 분류를 주문과 함께 보관해 구매 경로를 집계합니다. 동의하지 않아도 결제할 수 있습니다. 선택 설문은 고른 항목으로만 집계하며 이름이나 생년월일을 보내지 않습니다.',
+        'A known channel label may be used in this tab for up to seven days. Only if you opt in at checkout will it be stored with your order for aggregated reporting. You can pay without opting in. The optional survey records your choice without a name or date of birth.')}</p>
+      <p>${tr('기기 간 PDF 전송이나 가족 초대가 제공되는 경우 코드는 서버 메모리에서 최대 5분간 한 번만 유효합니다. 승인한 한 권만 전달됩니다. 초대받아 직접 등록하면 구매자 보관함에도 이름과 출생 정보가 담긴 운세책이 남습니다.',
+        'Where available, one-time transfer or family invitation codes last up to five minutes in server memory. Only one approved book is delivered. When you accept an invitation, the purchaser also keeps access to the book containing your name and birth details.')}</p>
+    </section>
     ${purchaseTerms()}
   </div>`;
   if (inCheckout) return `<dialog id="purchase-privacy" class="explanation-dialog" aria-labelledby="purchase-privacy-title">

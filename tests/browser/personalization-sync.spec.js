@@ -284,7 +284,10 @@ test('1월 금전운에서 주문 확인까지 해설 범위와 선택을 유지
   await page.locator('[data-purchase-submit]').click();
   const review = page.locator('[data-purchase-review]');
   await expect(review.locator('[data-edition-extra=money]')).toBeVisible();
-  await expect(review.locator('.q-featured small')).toHaveText('단가를 올릴까, 부업을 시작할까?');
+  await expect(review.locator('.q-featured small')).toHaveText([
+    '단가를 올릴까, 부업을 시작할까?', '24개월 비교 · 단가를 말하는 법과 부업 계산표 · 직접 입력은 웹에서만',
+  ]);
+  await expect(review.locator('.q-extra-row:has([data-edition-extra=move])')).toContainText('같은 달의 이동운·금전운 점수는 기본 책과 같아요.');
   await expect(review.locator('[data-edition-extra]:checked')).toHaveCount(0);
   await expect(review.locator('[data-order-price]')).toHaveText('990원');
   const preview = review.locator('[data-preview-options] summary');
@@ -337,4 +340,115 @@ test('신년운세 월별 주문 링크에서 돌아오면 선택한 달과 일�
   await expect(reader.locator('details')).not.toHaveAttribute('open', '');
   await expect(reader.locator('[data-month="6"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(link).toHaveCount(0);
+});
+
+test('1월 구매 여정 · 선택한 달과 같은 분야 해설이 있는 달을 견본까지 잇는다', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({width: 320, height: 780});
+  await prepare({page, context, baseURL}, {date:'2027-01-15', profile: {...first, gender:'F'}});
+  await page.goto('/today/#reading-money');
+  await ready(page);
+  const offer = page.locator('#month-offer');
+  await offer.locator('[data-month="1"]').click();
+  await expect(offer.locator('[data-jump-month]')).toContainText('2월 금전운 해설 미리보기');
+  await offer.locator('[data-jump-month]').click();
+  await expect(offer.locator('[data-month="2"]')).toBeFocused();
+  await offer.locator('[data-month="1"]').click();
+  await expect(offer.locator('[data-compare]')).toContainText('1월과 11월');
+  await offer.locator('[data-compare]').click();
+  await checkout(page);
+  const reader = page.locator('.edition-preview .edition-months');
+  await expect(reader.locator('.sample-pair h4')).toHaveText(['1월 · 65점', '11월 · 84점']);
+  await expect(reader.locator('.sample-original summary')).toHaveText('11월 풀이 전문 읽기');
+  await reader.locator('[data-month="12"]').click();
+  await expect(reader.locator('.sample-pair h4').first()).toContainText('12월');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('1월 구매 여정 · 명시한 같은 탭의 무료 비교만 열고 변경·재방문 때는 다시 확인한다', async ({ page,context,baseURL }) => {
+  await prepare({page,context,baseURL}, {date:'2027-01-15'});
+  const posts = [];
+  page.on('request', request => { if (request.method()==='POST') posts.push(request.url()); });
+  await page.evaluate(() => sessionStorage.setItem('ohaeng:save-device','true'));
+  await page.goto('/today/#reading-money');
+  await ready(page);
+  await page.locator('[data-question-link=money]').first().click();
+  await checkout(page);
+  const early = page.locator('[data-initial-comparison]');
+  await expect(early.locator('table')).toBeVisible();
+  await expect(page.locator('[data-purchase-review]')).toBeHidden();
+  await expect(page.locator('[data-purchase-submit]')).toContainText('주문 내용 확인');
+  expect(posts).toEqual([]);
+  await page.locator('[data-purchase-person=a] summary').click();
+  await page.locator('#a-y').fill('1995');
+  await expect(early).toHaveCount(0);
+  await page.reload();
+  await checkout(page);
+  await expect(early).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem('ohaeng:save-device','false'));
+  await page.goto('/month/#compare');
+  await ready(page);
+  const answer = page.locator('[data-timing-compare] .answer');
+  await page.locator('[data-timing-compare] select').first().selectOption('career');
+  await expect(answer.locator('a')).toHaveText('지원할 때와 평가받을 때, 두 절기 무료 비교 →');
+  await answer.locator('a').click();
+  await checkout(page);
+  await expect(early).toHaveCount(0);
+  expect(posts).toEqual([]);
+});
+
+test('1월 구매 여정 · 연간 한 쪽과 보관함, 내일 견본 안의 목차 링크', async ({page,context,baseURL}) => {
+  await prepare({page,context,baseURL}, {date:'2027-01-15'});
+  await page.goto('/year/2027/');
+  await ready(page);
+  const sample = page.locator('.annual-sample');
+  await sample.locator('summary').click();
+  await expect(sample.locator('a')).toHaveAttribute('href','/shop/bundle/#book-contents');
+  await expect(sample).toContainText('4부 토정비결');
+  await page.evaluate(key => localStorage.setItem(key,'[2027]'), POPUP_KEYS.bought);
+  await page.reload();
+  await sample.locator('summary').click();
+  await expect(sample.locator('a')).toHaveAttribute('href','/shop/orders/');
+  await page.evaluate(key => localStorage.removeItem(key), POPUP_KEYS.bought);
+  await page.goto('/tomorrow/#reading-money');
+  await ready(page);
+  const open = page.locator('[data-dialog=m-book-dialog]');
+  await open.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await open.press('Enter');
+  const link = page.locator('#m-book-dialog a');
+  const area = await page.locator('[data-reading-offer]').first().getAttribute('data-reading-offer');
+  await expect(link).toContainText('990원');
+  await link.press('Enter');
+  await checkout(page);
+  await expect(page.locator('[data-book-field][aria-pressed=true]')).toHaveAttribute('data-book-field','annual-' + area);
+});
+
+test('1월 구매 여정 · 4부 음력 견본과 연령별 이동운 가상 비교표', async ({page,context,baseURL}) => {
+  await page.setViewportSize({width:320,height:800});
+  await prepare({page,context,baseURL}, {date:'2027-01-15', profile:second});
+  await page.goto('/shop/bundle/?tojeongYear=2028');
+  await checkout(page);
+  const lunar = page.locator('[data-lunar-entry]');
+  await expect(lunar).toContainText('3부 연간 운세 · 2027년');
+  await expect(lunar).toContainText('4부 토정비결 · 2028년');
+  await expect(lunar).toContainText('음력 1월');
+  await page.locator('[data-purchase-submit]').click();
+  await page.locator('.lunar-review summary').click();
+  await expect(page.locator('.lunar-review')).toContainText('4부 토정비결 · 2028년');
+  await expect(page.locator('[data-edition-extra]:checked')).toHaveCount(0);
+  await page.goto('/shop/move/');
+  await checkout(page);
+  const picker = page.locator('[data-sample-stage]');
+  await picker.selectOption('later');
+  const exercise = page.locator('[data-exercise]');
+  await exercise.locator('summary').click();
+  await expect(exercise.locator('output')).toContainText('900분 줄어요');
+  await exercise.locator('input').last().fill('10');
+  await expect(exercise.locator('output')).toContainText('450분 줄어요');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await picker.selectOption('student');
+  await expect(exercise.locator('summary')).toContainText('두 길의 시간과 차비');
+  await picker.selectOption('adult');
+  await expect(exercise.locator('summary')).toContainText('생활비와 통근');
 });

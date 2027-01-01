@@ -1,9 +1,9 @@
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
 import { rememberBookArea } from './book-approach.js';
-import { solarMonthLocks } from './month-lock.js';
+import { bindMonthJump, solarMonthLocks } from './month-lock.js';
 import { yearMonths } from '../engine/fortune.js';
-import { bookPreview, lockedLine } from '../domain/book-preview.js';
+import { bookPreview, comparisonMonths, lockedLine } from '../domain/book-preview.js';
 import { esc } from '../site/util.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 
@@ -128,6 +128,12 @@ export function personalizeOffer(offer, chart, year) {
   rememberBookArea(link, () => area, year);
   link.textContent = '운세책 전체 구성 보기 →';
   offer.querySelector('.m-book-copy').append(link);
+  const inside = document.createElement('a');
+  inside.href = link.href;
+  inside.dataset.compare = '';
+  inside.textContent = `${peak.name}이 실린 목차 보기 · 전체 ${price}`;
+  rememberBookArea(inside, () => area, year);
+  offer.querySelector('dialog article').append(inside);
 }
 
 // 오늘의 운세만 마지막 풀이 뒤에 한 달을 펼쳐 둔다. 분야를 바꿔도 같은 연도의 계산을 재사용한다.
@@ -200,20 +206,26 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
       <small>내 운세책 PDF · ${esc(price)} 1회 결제</small>`;
     const panel = offer.querySelector('.three-months');
     const values = months.map(({m,cats}) => ({m,...cats.find(cat => cat.key === selected)}));
+    const compareLabel = month => {
+      const [selectedMonth, other] = comparisonMonths(values, month);
+      link.textContent = `${peak.name} ${selectedMonth.m}월과 ${other.m}월 무료 비교`;
+    };
     const read = month => {
+      compareLabel(month);
       const row = values[month-1];
       const near = values.filter(v => Math.abs(v.m-month) === 1);
       panel.innerHTML = `<section class="is-peak"><h4>${month}월 · ${row.score}점</h4><p data-month-reading>${esc(month === peak.m ? row.text : lockedLine(row.text))}</p>${month === peak.m ? '' : lock(month, selected)}</section>` +
         near.map(v => `<section><h4>${v.m}월 · ${v.score}점</h4><p>${esc(lockedLine(v.text))}</p></section>`).join('');
       const order = panel.querySelector('.month-lock a');
       if (order) rememberBookArea(order, () => selected, year);
+      bindMonthJump(panel, strip);
     };
     const initial = month ?? peak.m;
     const strip = monthStrip(values,initial,read,peak.name+' 월별 점수');
     if (initial !== peak.m) read(initial);
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');
-    link.textContent = peak.name + ' 두 달 무료로 비교하기';
+    compareLabel(initial);
     offer.append(link, contents, back);
     return true;
   }

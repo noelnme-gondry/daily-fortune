@@ -23,7 +23,7 @@ function keepNew(text, seen) {
 }
 
 // 분야마다 가장 높은 달의 풀이는 미리보기에서 약속한 그대로 싣는다. 나머지는 앞에 나온 문장을 뺀다.
-export function editYear(yb, used = new Set(), chart, remaining = yb) {
+export function editYear(yb, used = new Set(), chart, remaining = yb, expanded = []) {
   const seen = new Map(), openings = new Map();
   const student = chart && lifeStage(chart.birth, { y: yb.y, m: 12, d: 31 }) === 'student';
   const activities = new Set();
@@ -53,7 +53,7 @@ export function editYear(yb, used = new Set(), chart, remaining = yb) {
     return { ...cat, text };
   });
   const months = yb.months.map(month => {
-    const [top, low, ...extras] = bookMonthAreas(month, peaks);
+    const [top, low, ...extras] = bookMonthAreas(month, peaks, false, month.m < remaining.months[0].m ? [] : expanded);
     const edit = cat => {
       if (isPeak(month.m, cat.key)) return cat;
       // 지나온 달에는 이미 지난 일정에 맞춘 할 일을 넣지 않는다.
@@ -76,6 +76,22 @@ export function editYear(yb, used = new Set(), chart, remaining = yb) {
     };
     return { ...month, top: edit(top), low: edit(low), extras };
   });
+  // 추가 해설을 활성화해도 기본판의 선별 해설과 날짜에는 영향을 주지 않는다.
+  if (expanded.length) for (const month of months) {
+    month.extras = month.extras.map(cat => {
+      if (isPeak(month.m, cat.key)) return cat;
+      // 추가 해설은 원래 분야의 풀이에서 다른 달과 겹치지 않는 문장을 우선한다.
+      const kept = joinKept(keepNew(cat.text, seen));
+      if (kept) return { ...cat, supplement: true, text: kept };
+      const ref = yb.months[month.m === 1 ? 1 : month.m - 2];
+      const gap = cat.score - ref.cats.find(row => row.key === cat.key).score;
+      const comparison = `${month.m}월 ${cat.name}은 ${ref.m}월과 비교해 ${gap ? Math.abs(gap)+'점 '+(gap > 0 ? '높습니다' : '낮습니다') : '같습니다'}.`;
+      // 이미 등장한 문장만 남았다면 새 과제를 반복하지 않고 한 해에서의 위치를 설명한다.
+      const peak = peaks.find(row => row.key === cat.key);
+      const distance = peak.score === cat.score ? '같은 점수입니다' : (peak.score - cat.score) + '점 차이입니다';
+      return { ...cat, supplement: true, text: comparison + ' ' + '첫 최고점인 ' + peak.m + '월과는 ' + distance + '.' };
+    });
+  }
   return { areas, months };
 }
 

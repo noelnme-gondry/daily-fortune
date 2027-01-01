@@ -1,4 +1,6 @@
-import { bundleYear } from '../domain/book-edition.js';
+import { calculateTojeong, TOJEONG_RANGE } from '../domain/tojeong.js';
+import { monthExcerpts } from '../domain/tojeong-plain.js';
+import { bundleYear, tojeongBookYears } from '../domain/book-edition.js';
 import { chapterQuestions } from './myod-shop.js';
 import { bookSheets } from './reading-presentation.js';
 import { comparisons } from '../domain/book-comparison.js';
@@ -76,8 +78,17 @@ export function bookContents(product, today) {
     const field = T.catName[p.id.slice('annual-'.length)];
     return `<button type="button" class="sbtn" data-book-field="${p.id}" aria-controls="book-samples" aria-pressed="false">${field}</button>`;
   }).join('');
+  const lunar = tojeongBookYears(today).filter(y => y >= TOJEONG_RANGE.min && y <= TOJEONG_RANGE.max).map(y => {
+    const { code } = calculateTojeong(example, y);
+    const [first] = monthExcerpts(code);
+    return `<template data-lunar-sample="${y}"><div class="lunar-entry">
+      <b>3부 연간 운세 · ${year}년</b><br><b>4부 토정비결 · ${y}년</b>
+      <p>가상 인물 예시 · ${sampleBirth(example)} · ${code}괘</p>
+      <strong>음력 1월 · ${esc(first.label)}</strong><p>${esc(first.line)}</p>
+      <small>음력 2~12월 풀이는 운세책 4부에 실려요.</small></div></template>`;
+  }).join('');
   return `<section class="book-contents" id="book-contents" data-book-contents aria-labelledby="book-contents-title">
-    <h2 id="book-contents-title">내 운세책 목차</h2>
+    <h2 id="book-contents-title">내 운세책 목차</h2>${lunar}
     <p class="book-contents-guide">목차를 눌러 내용을 미리 보세요.</p>
     <div class="book-chapters" data-book-chapters inert>${chapterButtons}</div>
     <div class="book-samples" id="book-samples" data-book-samples aria-live="polite" hidden>

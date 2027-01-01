@@ -1,5 +1,6 @@
 import { bundleYear } from '../../domain/book-edition.js';
 import { fortuneProduct } from '../../domain/fortune-products.js';
+import { tojeongAccess } from '../../content/tojeong-access.js';
 import { lifetimeAccess } from '../../content/lifetime-access.js';
 import { bookPromotion } from '../book-promotion.js';
 import { groupedLinks } from '../purpose-navigation.js';
@@ -220,6 +221,7 @@ function yearBookCard(y, ctx) {
 }
 export function nextYearPage(y, ctx) {
   const bookYear = bundleYear(ctx.today);
+  const { price } = fortuneProduct('bundle');
   const previous = y - 1;
   const title = tr(`${y}년 무료 신년운세 · 12띠와 올해·내년 비교`, `Free ${y} New Year Fortune · Compare the 12 Signs`);
   const description = tr(`${y}년 무료 신년운세. 생년월일 입력 없이 12띠 점수와 월별 풀이를 보고, 입춘·설날과 가상 원국의 열두 달 계산 예시를 확인하세요.`, `Explore free ${y} readings for all 12 signs, find the dates of Ipchun and Lunar New Year, and see a worked example covering all 12 months.`);
@@ -244,23 +246,36 @@ export function nextYearPage(y, ctx) {
       ${newYearEvidence(y)}
       <p><a href="/tti/${y}/">${tr(`${y}년 12띠 총운 모아 보기`, `View all ${y} zodiac readings`)}</a></p>
       <p><a href="/manseryeok/${y}/">${tr(`${y}년 절기·음력 달력 보기`, `View the ${y} calendar and solar terms`)}</a></p>
-      ${ctx.cfg.paidReadings ? `<p><a href="/shop/bundle/">${tr(`내 사주로 보는 ${bookYear}년 개인 운세 · 990원`, `Personal ${bookYear} reading · KRW 990`)}</a></p>` : ''}`,
+      ${ctx.cfg.paidReadings ? `<p><a href="/shop/bundle/">${tr(`내 사주로 보는 ${bookYear}년 운세책 PDF · ${price}원`, `Personal ${bookYear} book in Korean · KRW ${price}`)}</a></p>` : ''}`,
   };
 }
 
 export function yearHub(ctx) {
   const ys = ctx.years.filter(y => y <= ctx.today.y).reverse();
   const next = ctx.today.y + 1;
+  const tojeong = tojeongAccess(ctx.cfg.paidReadings);
+  const cards = [
+    [ctx.today.y, tr(`${ctx.today.y}년 내 신년운세`, `My ${ctx.today.y} New Year fortune`),
+      tr('내 생일로 총운과 월별 점수 무료로 보기', 'Free personal outlook and monthly scores by birth date')],
+    [next, tr(`${next}년 무료 신년운세`, `Free ${next} New Year Fortune`),
+      tr('올해와 내년의 12띠 점수 비교', 'Compare each sign’s scores across the two years')],
+    ...ys.filter(y => y < ctx.today.y).map(y => [y, `${y}${siteText("년 운세")}`,
+      `${pillarLabel(yearPillar(y))}${siteText("년 · ")}${animalName(yearPillar(y).b)}${siteText("띠 해")}`]),
+  ];
   return {
     path: '/year/', title: tr('[무료] 신년운세 — 올해 사주 총운과 월별 운세', 'Free annual fortune — this year’s overview and monthly readings'), description: `${siteText('회원가입 없이 무료로 보는 ')}${ys.join(siteText('년·'))}${siteText("년 신년운세. 내 사주와 세운·대운으로 계산한 연간 총운과 분야별 점수, 1~12월 월별 운세를 연도별로 확인하세요. 토정비결과의 차이도 안내합니다.")}`,
     crumbs: [[siteText('신년운세'), '/year/']], section: '/year/',
-    body: `${hero(siteText('무료 신년운세'), siteText('신년운세는 그 해의 간지(세운)가 내 사주 원국과 맺는 관계로 한 해의 흐름을 봅니다. 연도를 골라 총운과 1~12월 월별 운세를 확인하세요.'), FREE_ACCESS.summary)}<div class="cards"><a class="card link-card" href="/year/${next}/"><b>${tr(`${next}년 무료 신년운세`, `Free ${next} New Year Fortune`)}</b><span>${tr('올해와 내년의 12띠 점수 비교', 'Compare each sign’s scores across the two years')}</span></a>${ys.map((y) => `<a class="card link-card" href="/year/${y}/"><b>${y}${siteText("년 운세")}</b><span>${pillarLabel(yearPillar(y))}${siteText("년 · ")}${animalName(yearPillar(y).b)}${siteText("띠 해")}</span></a>`).join('')}</div><p class="note">${siteText("이곳의 신년운세는 사주 방식으로 계산합니다. 144괘로 한 해를 읽으려면 ")}<a href="/tojeong/">${tr('토정비결 · 990원', 'Tojeong · KRW 990')}</a>${siteText("을 이용하세요. ")}<a href="/about/#tojeong">${siteText("두 방식의 차이")}</a>${siteText("도 확인할 수 있습니다.")}</p>`,
+    body: `${hero(siteText('무료 신년운세'), siteText('신년운세는 그 해의 간지(세운)가 내 사주 원국과 맺는 관계로 한 해의 흐름을 봅니다. 연도를 골라 총운과 1~12월 월별 운세를 확인하세요.'), FREE_ACCESS.summary)}
+      <div class="cards">${cards.map(([y, title, detail]) => `<a class="card link-card" href="/year/${y}/"><b>${title}</b><span>${detail}</span></a>`).join('')}</div>
+      <p class="note"><a href="/tojeong/">${tojeong.label}</a> · ${tojeong.scope}
+        <a href="/about/#tojeong">${tr('신년운세와 토정비결의 차이', 'How these two readings differ')}</a></p>`,
   };
 }
 
 export function home(ctx) {
   const o = ctx.today;
   const y = o.y;
+  const tojeong = tojeongAccess(ctx.cfg.paidReadings);
   const cards = [
     [TOOLS.today.path, TOOLS.today.nav, siteText('일진이 내 사주와 만나는 오늘의 7개 분야 점수')],
     [yearTool(y).path, yearTool(y).nav, siteText('올해 총운과 1~12월 월별 운세')],
@@ -270,7 +285,7 @@ export function home(ctx) {
     [TOOLS.tomorrow.path, TOOLS.tomorrow.nav, siteText('내일의 일진으로 미리 보는 하루')],
     [TOOLS.week.path, TOOLS.week.nav, siteText('요일별 점수와 분야별 최고의 요일')],
     [TOOLS.month.path, TOOLS.month.nav, siteText('월운과 날짜별 길일 달력')],
-    ['/tojeong/', tr('토정비결 · 990원', 'Tojeong · KRW 990'), siteText('144괘로 보는 총운과 음력 열두 달의 풀이')],
+    ['/tojeong/', tojeong.label, tojeong.scope],
     [TOOLS.manseryeok.path, TOOLS.manseryeok.nav, siteText('사주팔자 원국과 대운 바로 계산')],
   ];
   const fun = [
@@ -303,7 +318,7 @@ export function home(ctx) {
       ${homeReadingPreview(o)}
       <div class="home-explore">${exploreTools}</div>
     </section>
-    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, an annual reading and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${y + 1}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
+    ${ctx.lang === 'en' ? '<section class="box-sec home-purchases"><div class="sec-head"><h2>Premium fortune reports</h2><a href="/shop/">View all reports</a></div><p>Get your natal chart, life cycles, a ' + bundleYear(o) + ' annual reading and Tojeong in one fortune book for KRW 990. Two-person compatibility is a separate KRW 990 purchase.</p>' + productCards(ctx) + '</section>' : `<section class="box-sec home-purchases" aria-labelledby="home-purchases-title" lang="ko"><div class="sec-head"><h2 id="home-purchases-title">프리미엄 운세</h2><a href="/shop/">상품 전체 보기</a></div><p>타고난 사주·평생의 인생 흐름·${bundleYear(o)}년 신년운세·토정비결을 PDF 한 권으로 받는 내 운세책은 990원입니다. 두 사람의 궁합도 990원에 따로 볼 수 있습니다.</p>${productCards(ctx)}</section>`}
     <section class="home-discovery box-sec" aria-labelledby="home-discovery-title"><h2 id="home-discovery-title">${siteText('재미로 보는 사주')}</h2>${features}<p class="note">${tr('사주는 전통 해석을 참고하는 도구입니다. 점수는 사건의 확률이나 사람의 가치를 뜻하지 않습니다.', 'Saju offers traditional interpretations for reflection. Scores are not event probabilities or a measure of anyone’s worth.')}</p></section>
     <section class="box-sec home-services" aria-labelledby="home-services-title"><div class="sec-head"><h2 id="home-services-title">${tr('지금, 무엇이 궁금한가요?', 'What are you curious about?')}</h2></div><p class="note">${esc(HOME_ACCESS.a)}</p>${groupedLinks(o, '', 'purpose-groups home-purpose-groups', ctx.cfg.paidReadings, ctx.cfg.questions)}<p>${monthCalendarLink(o)}</p></section>
     <nav class="reading-guides" aria-label="${tr('처음 읽는 분을 위한 안내', 'Guides for your first reading')}"><a href="/saju/guide/"><b>${tr('처음 보는 사주, 어디부터 읽을까요?', 'New to saju? Start here.')}</b><span>${tr('일간·오행·대운을 쉬운 말로 알아보세요.', 'Learn about Day Masters, elements and cycles.')}</span></a><a href="/about/"><b>${tr('결과는 어떻게 계산하나요?', 'How is a reading calculated?')}</b><span>${tr('계산 기준과 해석의 범위를 확인하세요.', 'Explore the method and its limits.')}</span></a></nav>

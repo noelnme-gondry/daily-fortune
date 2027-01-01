@@ -6,6 +6,9 @@ import { ANIMAL_SLUG } from '../engine/core.js';
 import { isEnglish, tr } from '../i18n/runtime.js';
 import { animalName } from '../i18n/terms.js';
 import { esc } from '../site/util.js';
+import { shareUrl } from '../site/share-url.js';
+import { wireShare } from './share.js';
+import { track } from './analytics.js';
 
 const hat = slug => `<img alt="" src="/myod/zodiac/${slug}.webp" width="64" height="64">`;
 const signName = i => tr(animalName(i) + '띠', animalName(i));
@@ -32,6 +35,21 @@ function initMatch(root) {
     match.innerHTML = `<b>${signName(a.selectedIndex)} × ${signName(b.selectedIndex)} · ${esc(score.textContent)}${tr('점',' pts')}</b>`;
     if (copy) match.append(copy.content.cloneNode(true));
     else match.insertAdjacentHTML('beforeend', `<p>${relation}${esc(reading.textContent)}</p>`);
+    // 조합이 바뀌면 이전 공개 범위와 공유 이벤트도 함께 교체한다.
+    root.querySelector('.zodiac-share')?.remove();
+    const share = document.createElement('details');
+    share.className = 'zodiac-share';
+    share.innerHTML = `<summary>${tr('이 띠 궁합 공유하기', 'Share this zodiac match')}</summary>
+      <p>${tr('링크를 열면 선택한 두 띠와 궁합 점수, 짧은 풀이가 보여요. 이름, 생일, 구매한 PDF는 공유하지 않아요.',
+        'Anyone with this link can see both signs, the score and a short reading. Names, birth dates and purchased PDFs stay private.')}</p>
+      <button type="button" class="sbtn" data-share="copy">${tr('띠 궁합 링크 복사', 'Copy zodiac link')}</button>
+      <button type="button" class="sbtn" hidden data-share="native">${tr('공유하기', 'Share')}</button>
+      <span class="toast" role="status"></span>`;
+    match.after(share);
+    wireShare(share, {
+      kind: 'zodiac', title: match.querySelector('b').textContent,
+      url: shareUrl(location.origin, { k: 'zodiac', a: a.value, b: b.value }),
+    });
   }
   function restore() {
     const pair = history.state?.zodiacPair;
@@ -45,6 +63,8 @@ function initMatch(root) {
     try { history.replaceState({ ...history.state, zodiacPair: [a.value, b.value] }, ''); }
     catch { /* 브라우저가 기록 갱신을 막아도 현재 조합을 표시한다. */ }
   });
+  // 자동으로 표시한 예시와 뒤로 복원한 조합은 새 결과에 포함하지 않는다.
+  root.addEventListener('change', () => track('zodiac_pair_result'), { once: true });
   root.addEventListener('restore-zodiac-pair', restore);
   restore();
 }
