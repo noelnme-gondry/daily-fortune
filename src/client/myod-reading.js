@@ -229,8 +229,11 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
       bindMonthJump(panel, strip);
     };
     const initial = month ?? peak.m;
-    const strip = monthStrip(values,initial,read,peak.name+' 월별 점수',
-      monthPair(months, year, chart.birth, panel, selected));
+    const pair = monthPair(months, year, chart.birth, panel, selected);
+    offer.classList.toggle('month-letter', Boolean(pair));
+    if (pair) offer.querySelector('.m-month-next').prepend(offer.querySelector('.m-month-heading img'));
+    const title = pair ? year+'년 '+peak.name : peak.name+' 월별 점수';
+    const strip = monthStrip(values, initial, read, title, pair);
     if (initial !== peak.m) read(initial);
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');

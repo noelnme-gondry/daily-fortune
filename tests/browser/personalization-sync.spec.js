@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createSite } from '../../src/site/render.js';
 import { POPUP_KEYS } from '../../src/domain/book-popup.js';
-import { buildChart, day } from '../../src/engine/index.js';
+import { buildChart, day, yearMonths } from '../../src/engine/index.js';
 import { ttiDay } from '../../src/engine/tti.js';
 
 // 여러 페이지를 새로 불러오거나 두 탭의 저장소 동기화를 확인한다.
@@ -403,6 +403,7 @@ test('1월 구매 여정 · 연간 한 쪽과 보관함, 내일 견본 안의 �
   const sample = page.locator('.annual-sample');
   await sample.locator('summary').click();
   await expect(sample.locator('a')).toHaveAttribute('href','/shop/bundle/#book-contents');
+  await expect(sample.locator('a')).toContainText('무료로 보기');
   await expect(sample).toContainText('4부 토정비결');
   await page.evaluate(key => localStorage.setItem(key,'[2027]'), POPUP_KEYS.bought);
   await page.reload();
@@ -475,25 +476,39 @@ test('두 가지 운 · 연간 조합을 열면 점수와 이유를 보고 같�
   await toggle.scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => window.duoEvents.filter(([n]) => n === 'month_pair_view').length)).toBe(1);
   await toggle.press('Enter');
-  await expect(result.getByRole('heading')).toHaveText('11월 · 연애운 86점, 금전운 84점');
-  await expect(chart.locator('.strip-caption')).toContainText('연애운 월별 점수');
-  await expect(chart.locator('output')).toHaveText('11월 · 86점');
-  await expect(result).toContainText('12월이 최고예요. 11월에는 금전운이 그때보다 7점 높아요.');
+  await expect(result.getByRole('heading')).toHaveText('12월보다 금전운이 7점 높아요');
+  await expect(chart.locator('.strip-caption')).toContainText('2027년 두 분야 비교');
+  await expect(chart.locator('output')).toHaveAccessibleName('11월 연애운 86점, 금전운 84점');
+  await expect(panel.locator('.pair-fields b')).toHaveText(['86점','84점']);
+  await expect(result).toContainText('연애운은 12월에 92점으로 가장 높지만, 그달 금전운은 77점이에요.');
+  const lines = chart.locator('svg[aria-hidden=true] polyline');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toHaveAttribute('stroke-dasharray','5 4');
+  const scores = await lines.evaluateAll(paths => paths.map(path =>
+    Array.from(path.points, point => 100 - point.y)));
+  const months = yearMonths(buildChart({...first, gender:'F',time:null}),2027,{areaReadings:true});
+  for (const [i, key] of ['money','love'].entries()) {
+    expect(scores[i]).toEqual(months.map(m => m.cats.find(field => field.key === key).score));
+  }
   await expect(result.locator('[data-duo-order]')).toHaveText(/990원/);
   await chart.locator('[data-step="1"]').press('Enter');
-  await expect(result.getByRole('heading')).toHaveText('12월 · 연애운 92점, 금전운 77점');
-  await expect(chart.locator('[data-month="12"]')).toHaveAttribute('aria-label','12월 92점');
+  await expect(result.getByRole('heading')).toHaveText('함께 보기 좋은 달은 11월');
+  await expect(result).toContainText('선택한 12월과 비교하면 연애운은 6점 낮고 금전운은 7점 높아요.');
+  await expect(chart.locator('[data-step="1"]')).toBeFocused();
+  await expect(panel.locator('.pair-fields b')).toHaveText(['92점','77점']);
+  await expect(chart.locator('[data-month="12"]')).toHaveAttribute('aria-label','12월 연애운 92점, 금전운 77점');
   await expect(result.locator('[data-compare]')).toContainText('12월');
   await toggle.press('Space');
   await expect(result).toHaveCount(0);
   await expect(chart.locator('.strip-caption')).toContainText('2027년 월별 총운');
-  await expect(chart.locator('output')).toHaveText('3월 · 60점');
+  await expect(chart.locator('output')).toHaveAccessibleName('3월 60점');
+  await expect(lines).toHaveCount(0);
   await expect(chart.locator('[data-month="12"]')).toHaveAttribute('aria-label','12월 88점');
   await expect(page.locator('.personal-edition [data-month-scores]')).toBeVisible();
   await toggle.click();
   await panel.getByLabel('첫 번째 운세').selectOption('career');
   await panel.getByLabel('두 번째 운세').selectOption('social');
-  await expect(result).toContainText('두 분야 모두 이달에 최고점');
+  await expect(result).toContainText('두 운이 나란히 최고점');
   await panel.getByLabel('첫 번째 운세').selectOption('love');
   await panel.getByLabel('두 번째 운세').selectOption('money');
   expect(await page.evaluate(() => window.duoEvents.some(([n]) => n === 'reading_detail_open'))).toBe(false);
@@ -531,18 +546,19 @@ test('두 가지 운 · 오늘 결과의 직접 조합은 작은 화면과 큰 �
   await expect(second).toHaveValue('love');
   await expect(second.locator('[value=money]')).toBeDisabled();
   await second.selectOption('study');
-  await expect(result.getByRole('heading')).toContainText(/금전운 \d+점, 학업·문서운 \d+점/);
+  await expect(offer.locator('output')).toHaveAccessibleName(/금전운 \d+점, 학업·문서운 \d+점/);
   await first.selectOption('move');
   await second.selectOption('money');
-  await expect(result.getByRole('heading')).toHaveText('9월 · 이동운 76점, 금전운 83점');
-  await expect(offer.locator('output')).toHaveText('9월 · 76점');
-  await expect(offer.locator('.strip-caption')).toContainText('이동운 월별 점수');
+  await expect(offer.locator('output')).toHaveAccessibleName('9월 이동운 76점, 금전운 83점');
+  await expect(offer.locator('output')).toHaveText('9월');
+  await expect(panel.locator('.pair-fields b')).toHaveText(['76점','83점']);
+  await expect(offer.locator('.strip-caption')).toContainText('2027년 두 분야 비교');
   await expect(offer.locator('#daily-product-title')).toContainText('9월');
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(result.getByRole('heading')).toBeInViewport();
   await page.locator('.m-month-jump').press('Enter');
   await expect(result).toHaveCount(0);
-  await expect(offer.locator('.strip-caption')).toContainText('연애운 월별 점수');
+  await expect(offer.locator('.strip-caption')).toContainText('2027년 연애운');
   await expect(offer).toBeFocused();
   await expect(offer.locator('[data-month-reading]')).toBeInViewport();
   await toggle.press('Enter');
@@ -569,7 +585,7 @@ test('두 가지 운 · 이미 가진 책, 사용자 교체, 미성년과 지난
   await panel.locator('summary').click();
   await panel.getByLabel('첫 번째 운세').selectOption('love');
   await panel.getByLabel('두 번째 운세').selectOption('money');
-  await expect(result.getByRole('heading')).toHaveText('9월 · 연애운 81점, 금전운 83점');
+  await expect(page.locator('#month-offer output')).toHaveAccessibleName('9월 연애운 81점, 금전운 83점');
   await expect(result.getByRole('link')).toHaveAttribute('href','/shop/orders/');
   await expect(result).not.toContainText('990원');
   const other = await page.evaluate(async ({profile, key}) => {

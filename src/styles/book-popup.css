@@ -86,8 +86,8 @@
 @media (min-width:760px) { :root[data-design="B"] .year-book { grid-template-columns:112px minmax(0,1fr) auto; } .year-book img { width:112px; } :root[data-design="B"] .year-book a { grid-column:auto; gap:16px; } }
 
 /* 미리보기에서 첫 문장 뒤를 책으로 잇는 줄 */
-.month-lock, .month-pair-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; margin:12px 0 0; padding:12px 14px; border-radius:12px; background:var(--sunk); font-size:15px; }
-.month-lock a, .month-pair-links a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:800; }
+.month-lock { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; margin:12px 0 0; padding:12px 14px; border-radius:12px; background:var(--sunk); font-size:15px; }
+.month-lock a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:800; }
 
 /* 상품 화면 */
 .book-product-title h1 { text-wrap:balance; }

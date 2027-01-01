@@ -38,7 +38,8 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     import('./edition-preview.js').then(m => {
       if (!marker.isConnected) return;
       const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
-      marker.append(reader);
+      if (reader.querySelector('.month-view')) marker.prepend(reader);
+      else marker.append(reader);
       initCommerceLists();
       if (monthReturn?.expanded) reader.querySelector('[data-month-scores]').open = true;
       if (monthReturn) focusAnnualReturn(out, monthReturn);

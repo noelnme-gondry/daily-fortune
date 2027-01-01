@@ -13,7 +13,7 @@ import { initCommerceLists } from './purchase-analytics.js';
 
 const topics = {
   adult: [
-    ['love', 'money', '데이트 예산을 정해 두고, 그 안에서 둘이 해 보고 싶은 일을 하나씩 골라 보세요.'],
+    ['love', 'money', '데이트 예산을 먼저 정하고, 그 안에서 해 보고 싶은 일을 하나씩 골라 보세요.'],
     ['career', 'social', '같이 일해 보고 싶은 사람에게 작은 제안 하나를 건네 보세요.'],
     ['move', 'money', '마음에 드는 두 집의 월세에 교통비까지 더해 비교해 보세요.'],
   ],
@@ -31,8 +31,12 @@ const topics = {
 
 function explanation({ month, pair, peaks, tied }, months) {
   const top = peaks.map(list => list.includes(month));
-  if (tied.length) return `${tied.join('월, ')}월도 같은 기준에서 동점이에요. 가장 이른 달부터 보여 드려요.`;
-  if (top.every(Boolean)) return '두 분야 모두 이달에 최고점을 찍어요.';
+  if (tied.length) return ['가장 이른 달부터', `${tied.join('월, ')}월도 두 점수를 함께 보면 동점이에요.`];
+  if (top.every(Boolean)) {
+    const next = months[month] || months[month - 2];
+    const scores = pair.map(item => next.cats.find(c => c.key === item.key).score);
+    return ['두 운이 나란히 최고점', `${next.m}월에는 ${esc(pair[0].name)}이 ${scores[0]}점, ${esc(pair[1].name)}이 ${scores[1]}점이에요.`];
+  }
   // 최고점 달이 여럿이면 두 번째 분야까지 가장 높은 달과 비교한다.
   const index = top[0] ? 1 : 0;
   const primary = pair[index], other = pair[1 - index];
@@ -40,14 +44,28 @@ function explanation({ month, pair, peaks, tied }, months) {
     m, score: months[m-1].cats.find(c => c.key === other.key).score,
   })).sort((a,b) => b.score - a.score)[0];
   const gain = other.score - alternative.score;
-  return `${esc(primary.name)}만 보면 ${alternative.m}월이 최고예요. ${month}월에는 ${esc(other.name)}이 그때보다 ${gain}점 높아요.`;
+  const peak = months[alternative.m-1].cats.find(c => c.key === primary.key).score;
+  return [`${alternative.m}월보다 <span>${esc(other.name)}이</span> ${gain}점 높아요`,
+    `${esc(primary.name)}은 ${alternative.m}월에 ${peak}점으로 가장 높지만, 그달 ${esc(other.name)}은 ${alternative.score}점이에요.`];
+}
+
+function compareSelected(month, selected, recommended) {
+  const differences = recommended.map(({ name, score }, i) => {
+    const diff = score - selected[i].score;
+    const label = diff === 0 ? '같' : Math.abs(diff) + '점 ' + (diff > 0 ? '높' : '낮');
+    return esc(name) + '은 ' + label;
+  });
+  return `선택한 ${month}월과 비교하면 ${differences[0]}고 ${differences[1]}아요.`;
 }
 
 function bookLinks(month, name, year, stage) {
   if (inLibrary(year)) return '<a href="/shop/orders/">구매 보관함에서 내 운세책 확인하기 →</a>';
   if (stage === 'student') return '';
-  return `<a href="/shop/bundle/#book-contents" data-compare aria-label="${month}월 ${esc(name)} 무료 견본">${month}월 무료 견본 →</a>
-    <a href="/shop/bundle/#report-start" data-duo-order>운세책 PDF · ${fortuneProduct('bundle').price}원</a>`;
+  return `<img loading="lazy" alt="" width="46" height="69" src="/myod/${year === 2027 ? 'cover' : 'chart'}.webp">
+    <div><strong>내 운세책</strong>
+      <a href="/shop/bundle/#book-contents" data-compare aria-label="${month}월 ${esc(name)} 무료 견본">${month}월 무료 견본 →</a>
+    </div>
+    <a class="btn" href="/shop/bundle/#report-start" data-duo-order>PDF 주문 · ${fortuneProduct('bundle').price}원</a>`;
 }
 
 // 월별 그래프와 본문 자리를 그대로 쓴다. 접으면 비교 전의 월과 읽던 풀이를 복구한다.
@@ -61,11 +79,11 @@ export function monthPair(months, year, birth, reading, area) {
   const [x, y] = picks.find(([a,b]) => a === area || b === area) || picks[0];
   return (strip, paint) => {
     const panel = document.createElement('details');
-    panel.className = 'letter-notes month-duo';
+    panel.className = 'month-duo';
     const options = months[0].cats.map(c => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join('');
-    panel.innerHTML = `<summary></summary><div class="field">
-      <select class="input" aria-label="첫 번째 운세">${options}</select>
-      <select class="input" aria-label="두 번째 운세">${options}</select>
+    panel.innerHTML = `<summary></summary><div class="pair-fields">
+      <div><select aria-label="첫 번째 운세">${options}</select><b></b></div>
+      <div><select aria-label="두 번째 운세">${options}</select><b></b></div>
     </div>`;
     const summary = panel.querySelector('summary');
     const [first, second] = panel.querySelectorAll('select');
@@ -73,18 +91,21 @@ export function monthPair(months, year, birth, reading, area) {
     result.className = 'month-pair-result';
     result.setAttribute('aria-live', 'polite');
     result.setAttribute('aria-atomic', 'true');
-    const header = reading.parentElement?.querySelector('.m-month-heading > div');
-    const originalTitle = header?.innerHTML;
-    let previousMonth, series;
+    const header = reading.parentElement?.querySelector('#daily-product-title');
+    const originalTitle = header?.textContent;
+    const scores = panel.querySelectorAll('.pair-fields b');
+    let previousMonth, series, question;
     let primary = area || x;
     first.value = primary;
     second.value = primary === x ? y : x;
     function sync() {
       if (first.value === second.value) second.value = primary;
       primary = first.value;
-      series = months.map(({ m, cats }) => ({ m, score: cats.find(cat => cat.key === primary).score }));
+      series = months.map(({ m, cats }) => ({
+        m, score: cats.find(cat => cat.key === primary).score, other: cats.find(cat => cat.key === second.value).score,
+      }));
       for (const option of second.options) option.disabled = option.value === primary;
-      summary.textContent = `${first.selectedOptions[0].text}과 ${second.selectedOptions[0].text}이 함께 좋은 달은?`;
+      question = `${first.selectedOptions[0].text}과 ${second.selectedOptions[0].text}이 함께 좋은 달은?`;
     }
     function show(selected) {
       const now = todayKST();
@@ -96,37 +117,45 @@ export function monthPair(months, year, birth, reading, area) {
       }
       const month = selected || match.month;
       const [left, right] = match.pair.map(field => months[month-1].cats.find(cat => cat.key === field.key));
-      const note = month === match.month ? explanation(match, months) :
-        `두 분야를 함께 보면 ${match.month}월을 추천해요. ${match.pair.map(c => esc(c.name)+' '+c.score+'점').join(', ')}이에요.`;
-      const tip = picks.find(([a,b]) => (a === primary && b === second.value) || (b === primary && a === second.value))?.[2];
-      paint(month, series, left.name+' 월별 점수');
-      if (header) header.innerHTML = `<strong>${year}년 · 두 분야 비교</strong><h3 id="daily-product-title">함께 좋은 달은 ${match.month}월이에요</h3>`;
+      const best = month === match.month;
+      const [headline, note] = best ? explanation(match, months) :
+        [`함께 보기 좋은 달은 ${match.month}월`, compareSelected(month, [left, right], match.pair)];
+      const tip = best && picks.find(([a,b]) => (a === primary && b === second.value) || (b === primary && a === second.value))?.[2];
+      paint(month, series, year+'년 두 분야 비교', match.pair);
+      scores[0].textContent = left.score+'점';
+      scores[1].textContent = right.score+'점';
+      if (header) header.textContent = `${year}년 두 분야 추천 월은 ${match.month}월`;
       const links = bookLinks(month, left.name, year, stage);
-      result.innerHTML = `<h3>${month}월 · <span>${esc(left.name)} ${left.score}점,</span> <span>${esc(right.name)} ${right.score}점</span></h3>
-        <p>${note}${tip && month === match.month ? ' ' + esc(tip) : ''}</p>
-        <small class="hint">양력 ${from}~12월 중 두 점수의 낮은 쪽이 가장 높은 달을 추천해요.</small>
+      result.innerHTML = `<h3>${headline}</h3>
+        <p>${note}${tip ? ' ' + esc(tip) : ''}</p>
+        <details class="pair-rule"><summary>추천 기준</summary>
+          <p>양력 ${from}~12월 중 두 점수의 낮은 쪽이 가장 높은 달을 골랐어요. 같으면 나머지 점수가 높은 달, 두 점수 모두 같으면 앞선 달을 먼저 보여 드려요.</p>
+        </details>
         ${links ? '<div class="month-pair-links">'+links+'</div>' : ''}`;
       for (const link of result.querySelectorAll('a[href^="/shop/bundle/"]')) rememberBookArea(link, () => left.key, year, month);
       if (!revealed && !popupPreview(location.search)) {
         revealed = track('month_pair_reveal', { tool: panel.closest('[data-tool]')?.dataset.tool });
       }
       initCommerceLists();
-      const heading = result.querySelector('h3');
-      if (!selected && heading.getBoundingClientRect().bottom > window.innerHeight - 85) {
-        panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (!selected && (strip.getBoundingClientRect().top < 62 ||
+          result.querySelector('h3').getBoundingClientRect().bottom > window.innerHeight - 85)) {
+        strip.scrollIntoView({ block: 'start', behavior: 'instant' });
       }
     }
     sync();
+    summary.textContent = question;
     strip.append(panel);
     panel.addEventListener('toggle', () => {
       if (!panel.isConnected) return;
       if (panel.open) {
+        summary.textContent = '비교 닫기';
         previousMonth = Number(strip.querySelector('[data-month][aria-pressed=true]').dataset.month);
         reading.replaceWith(result);
         show();
       } else if (result.isConnected) {
+        summary.textContent = question;
         result.replaceWith(reading);
-        if (header) header.innerHTML = originalTitle;
+        if (header) header.textContent = originalTitle;
         paint(previousMonth);
         initCommerceLists();
       }
