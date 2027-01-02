@@ -35,6 +35,10 @@
   word-break:keep-all; overflow-wrap:anywhere;
 }
 #result.letter-year .annual-takeaway strong { display:block; color:var(--accent); margin-bottom:4px; font-size:15px; }
+#result.letter-year [data-annual-preview] {
+  display:flex; align-items:center; min-height:44px; width:fit-content;
+  color:var(--accent); font-size:.95em; font-weight:700; text-underline-offset:3px;
+}
 #result.letter-year .personal-edition > [data-period-basis] {
   margin:12px 0 0; border-top:var(--letter-border); padding-top:12px; line-height:1.5;
 }
@@ -93,5 +97,9 @@
   #result.letter-day #reading-summary { gap:8px; padding:16px 12px 8px; }
   #result.letter-day #reading-summary .postmark img { width:40px; height:40px; }
   #result.letter-day .report-text h2 { font-size:22px; margin:8px 0 4px; }
-  #result.letter-day .seven-picks a { min-height:52px; padding:4px 0; }
+  #result.letter-day .seven-picks a { min-height:48px; padding:3px 0; }
+  #result.letter-day .seven-readings:has([data-question-area]) { gap:8px; }
+  #result.letter-day .seven-readings > article:has([data-question-area]):not([hidden]) { padding-top:10px; }
+  #result.letter-day [data-question-link] b { align-self:start; }
+  #result.letter-day [data-question-link] small { font-size:14px; }
 }

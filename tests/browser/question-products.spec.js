@@ -2134,11 +2134,89 @@ const sandboxConfig = () => ({
   unexpected: [],
 });
 
+test.describe('상품 발견과 상세 도달', () => {
+  test.describe.configure({ timeout: 60000 });
+  const events = (page, name) => page.evaluate(name =>
+    window.events.filter(e => e.name === name).map(e => e.params), name);
+  const ready = page => expect(page.locator('[data-fortune-product]')).toHaveAttribute('data-ready', 'true', { timeout:30000 });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.events = [];
+      window.gtag = (op, name, params) => {
+        if (op === 'event') window.events.push({ name, params });
+      };
+    });
+  });
+
+  test('주문서 스크립트를 기다리는 동안에도 상세는 한 번 집계한다', async ({ page, baseURL }) => {
+    let release;
+    const block = new Promise(resolve => { release = resolve; });
+    await page.route('**/src/client/purchase.js*', async route => {
+      await block;
+      return route.continue();
+    });
+    const sandbox = sandboxConfig();
+    try {
+      await openQuestionSite(page, baseURL, '/shop/money/', sandbox);
+      await expect(page.locator('.rd-hero h1')).toBeVisible();
+      await expect(page.locator('#purchase-form')).toHaveAttribute('inert', '');
+      await expect.poll(() => events(page, 'view_item')).toMatchObject([{
+        currency: 'KRW', value: 990, commerce_version: '5',
+        items: [{ item_id:'money', price:990, quantity:1 }],
+      }]);
+      expect(await events(page, 'checkout_ready')).toEqual([]);
+    } finally { release(); }
+    await ready(page);
+    expect(await events(page, 'view_item')).toHaveLength(1);
+    expect(await events(page, 'checkout_ready')).toMatchObject([{items:[{item_id:'money'}]}]);
+    expect(sandbox.unexpected).toEqual([]);
+  });
+
+  test('비활성 탭에서는 열 때까지 기다리고 영어 안내와 검수 주소는 상세에서 제외한다', async ({page,baseURL}) => {
+    const sandbox = sandboxConfig();
+    await page.addInitScript(() => {
+      if (location.pathname === '/shop/love/') Object.defineProperty(document, 'visibilityState', { value:'hidden', configurable:true });
+    });
+    await openQuestionSite(page, baseURL, '/shop/love/', sandbox);
+    await ready(page);
+    expect(await events(page, 'view_item')).toEqual([]);
+    expect(await events(page, 'checkout_ready')).toEqual([]);
+    await page.evaluate(() => {
+      delete document.visibilityState;
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    for (const event of ['view_item','checkout_ready']) expect(await events(page,event)).toHaveLength(1);
+    await page.goto('/en/shop/bundle/');
+    await expect.poll(() => events(page, 'view_bundle')).toHaveLength(1);
+    expect(await events(page, 'view_item')).toEqual([]);
+    await page.goto('/shop/bundle/?popup=show');
+    await ready(page);
+    for (const event of ['view_item','checkout_ready']) expect(await events(page,event)).toEqual([]);
+  });
+
+  test('홈 추천은 실제로 본 강화판별로 한 번씩 노출과 선택을 기록한다', async ({page,baseURL}) => {
+    await openQuestionSite(page,baseURL,'/',sandboxConfig());
+    const shelf = page.locator('.ed-shelf');
+    const guides = async name => (await events(page,name)).filter(e => e.item_list_id === 'home_guides').map(e => e.items[0].item_id);
+    await shelf.locator('#featured-career a').scrollIntoViewIfNeeded();
+    await expect.poll(() => guides('view_item_list')).toEqual(['career']);
+    await shelf.locator('[data-pick-edition=money]').click();
+    const selected = shelf.locator('#featured-money a');
+    await selected.scrollIntoViewIfNeeded();
+    await expect.poll(() => guides('view_item_list')).toEqual(['career','money']);
+    await selected.evaluate(el => el.addEventListener('click', event => event.preventDefault(), {once:true}));
+    await selected.click();
+    expect(await guides('select_item')).toEqual(['money']);
+    expect(await events(page,'view_item')).toEqual([]);
+  });
+});
+
 for (const [width, height] of [[320,568], [390,844], [1169,824], [1440,900]]) {
   test.describe('개인 일간 풀이 ' + width, () => {
     const mobile = width < 600;
     test.use({ viewport: {width,height}, hasTouch: mobile, reducedMotion: 'reduce' });
-    test('총운과 일곱 분야는 제자리에서 바뀌고 무료 미리보기는 같은 대상과 가격으로 열린다', async ({page,baseURL}) => {
+    test('총운과 일곱 분야는 제자리에서 바뀌고 같은 탭의 무료 비교 뒤에 PDF 가격을 확인한다', async ({page,baseURL}) => {
       const sandbox = sandboxConfig();
       await page.addInitScript(() => {
         window.readingEvents = [];
@@ -2197,15 +2275,25 @@ for (const [width, height] of [[320,568], [390,844], [1169,824], [1440,900]]) {
       await expect(rows).toHaveId('reading-love');
       const preview = rows.locator('[data-question-link=love]');
       await expect(preview).toContainText('무료');
-      await expect(rows.locator('[data-question-area]')).toContainText('24개월 PDF 990원');
+      await expect(rows.locator('[data-question-area]')).not.toContainText(/PDF|[0-9]원/);
+      await expect(preview.locator('small')).toHaveText(/만남 · \d+월 \d+점 → \d+월 \d+점/);
       await expect(page.locator('#month-offer')).toHaveAttribute('data-reading-offer','love');
       await preview.press('Enter');
       await expect(page).toHaveURL(baseURL + '/shop/love/#report-start');
       await expect.poll(() => page.evaluate(() => window.readingEvents.filter(e => e.name === 'premium_entry').map(e => e.params.content_group))).toEqual(['/today/|question_love|love']);
       await expect(page.locator('#a-y')).toHaveValue('1993');
       const submit = page.locator('[data-purchase-submit]');
-      // 자동 스크롤을 하는 click/press 전에 실제 도착 위치부터 확인한다.
+      // 저장하지 않은 첫 방문자도 선택한 비교를 주문서 제출 전에 읽을 수 있다.
+      const initial = page.locator('[data-initial-comparison]');
       await expect(page.locator('[data-person-caption]')).toBeInViewport();
+      await expect(initial.locator('table')).toBeInViewport();
+      await expect(initial.locator('td')).toHaveCount(4);
+      await expect(initial).not.toContainText('990원');
+      await expect(page.locator('[data-purchase-review]')).toBeHidden();
+      await expect(submit).toHaveText('24개월 PDF 990원 · 주문 내용 확인');
+      expect(await page.evaluate(() => window.readingEvents.map(e => e.name))).not.toContain('checkout_review');
+      expect(sandbox.unexpected).toEqual([]);
+      await submit.evaluate(el => el.scrollIntoView({ block:'center',behavior:'instant' }));
       await expect(submit).toBeInViewport({ratio:1});
       expect(await submit.evaluate(el => {
         const r = el.getBoundingClientRect();
@@ -3053,7 +3141,8 @@ for (const width of [390, 1280]) {
       await expect(form.locator('[aria-current=step]')).toHaveText('출생 정보');
       await expect(form.locator('.rd-step b')).toHaveText(p.name);
       if (editionIds.includes(id)) {
-        await expect(form.locator('.rd-step small')).toHaveText('미리보기 무료 · 단품 990원');
+        await expect(form.locator('.rd-step small')).toHaveText(id === 'career' ? '두 절기 무료 비교' : '두 달 무료 비교');
+        await expect(form).not.toContainText('990원');
         await expect(form.locator('.rd-step small')).toBeInViewport();
         await expect(detail.locator('.rd-extra')).toContainText('운세책과 함께 사면' + p.name + ' +500원');
       }
@@ -3094,7 +3183,7 @@ for (const width of [390, 1280]) {
       await pay.evaluate(el => el.scrollIntoView({block:'center'}));
       await checkScreen(page, id, 'payment');
       const audit = await page.evaluate(() => window.audit);
-      for (const name of ['select_item', 'view_item', 'checkout_input_start', 'checkout_subject_confirm']) {
+      for (const name of ['select_item', 'view_item', 'checkout_ready', 'checkout_input_start', 'checkout_subject_confirm']) {
         expect(audit.find(e => e.name === name)?.params.items[0].item_id, name).toBe(id);
       }
       expect(JSON.stringify(audit)).not.toMatch(/가상하늘|가상바다|1993|1994|"purchase"|"payment_attempt"/);
@@ -4258,7 +4347,7 @@ test('이동운 입력 스크립트가 끊겨도 주문 없이 입력 화면을 
   await page.setViewportSize({ width: 1280, height: 930 });
   await page.context().route('**/src/client/main.js*', route => route.abort(), { times: 1 });
   const errors = await openQuestionSite(page, baseURL, '/shop/move/#report-start', sandbox);
-  const retry = page.getByRole('button', { name: '주문서 다시 불러오기' });
+  const retry = page.getByRole('button', { name: '비교 화면 다시 불러오기' });
   await expect(retry).toBeInViewport();
   await expect(page.locator('#purchase-form')).toBeHidden();
   await checkScreen(page, 'move', 'offline');

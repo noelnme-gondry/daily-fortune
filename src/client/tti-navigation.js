@@ -26,6 +26,10 @@ function syncPersonalArea() {
   const explicit = choices.find(link => link.hash === location.hash);
   const chosen = explicit || choices.find(link => link.dataset.zodiacArea === nav.dataset.defaultArea);
   if (!chosen) return;
+  // 분야를 고른 뒤에는 같은 버튼 묶음을 해당 해설 다음에 둔다.
+  const anchor = explicit ? document.getElementById(explicit.hash.slice(1))?.closest('.tti-daily-field')
+    : document.querySelector('.tti-story');
+  if (anchor && anchor.nextElementSibling !== nav) anchor.after(nav);
   const key = chosen.dataset.zodiacArea;
   const area = nav.querySelector('[data-reading-target="area"]');
   const overview = nav.querySelector('[data-reading-target="overview"]');
@@ -241,9 +245,11 @@ export function initTtiNavigation() {
     if (location.pathname + location.search !== renderedPage) navigate(location.href, false);
     else restorePair();
   });
-  window.addEventListener('hashchange', () => {
+  const syncHandoff = () => {
     if (location.pathname + location.search !== renderedPage || document.querySelector('[data-tti-warning]')) return;
     syncPersonalArea();
     observePersonalLinks();
-  });
+  };
+  window.addEventListener('hashchange', syncHandoff);
+  document.addEventListener('restore-zodiac-day', syncHandoff);
 }

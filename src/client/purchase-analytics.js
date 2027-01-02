@@ -13,6 +13,28 @@ function orderItems(product, quote) {
     ? [item(fortuneProduct('bundle')), ...extras.map(id => ({ ...item(fortuneProduct(id), 1, EDITION_EXTRA), item_variant: 'book_extra' }))]
     : [item(product, quote.quantity, quote.unit)];
 }
+// 상세 본문 노출과 주문서 준비는 별개다. 새 탭·사전 렌더링 중에는 실제로 연 뒤에만 기록한다.
+const productSteps = new Set();
+export function trackProductStep(page, event) {
+  const id = page.dataset.fortuneProduct;
+  if (!id || !['view_item', 'checkout_ready'].includes(event) || productSteps.has(event) ||
+      popupPreview(location.search)) return;
+  if (document.referrer) {
+    const ref = new URL(document.referrer);
+    if (ref.origin === location.origin && popupPreview(ref.search)) return;
+  }
+  productSteps.add(event);
+  const show = () => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', show);
+    if (page.isConnected && !page.closest('[hidden], [aria-hidden="true"]') &&
+        page.getClientRects().length && window.getComputedStyle(page).visibility === 'visible') {
+      trackCommerceStep(event, id);
+    }
+  };
+  if (document.visibilityState !== 'visible') document.addEventListener('visibilitychange', show);
+  else show();
+}
 // 실제 판매 화면의 상품을 기준으로 기존 상세 주소도 같은 묶음으로 집계한다.
 export function trackShopPage(path = location.pathname) {
   const base = path.replace(/^\/en(?=\/)/, '');
@@ -21,7 +43,9 @@ export function trackShopPage(path = location.pathname) {
   const id = page?.dataset.fortuneProduct || page?.dataset.saleProduct;
   if (!fortuneProduct(id)) return;
   const year = Number(page.dataset.readingYear);
-  return track(`view_${id}`, { commerce_version: '5', ...(year ? { reading_year: year } : {}) });
+  const tracked = track(`view_${id}`, { commerce_version: '5', ...(year ? { reading_year: year } : {}) });
+  trackProductStep(page, 'view_item');
+  return tracked;
 }
 // 미리보기 성공(begin_checkout)과 별도로 1명·선택권 주문 확인을 함께 센다.
 export function trackOrderReview(productId, quantity = 1) {
@@ -31,7 +55,7 @@ export function trackCommerceStep(event, productId, method, quantity = 1, previe
   const product = fortuneProduct(productId);
   const quote = purchasePrice(product, quantity);
   const paymentType = NICEPAY_PAYMENT_METHODS.find(m => m.id === method)?.id;
-  if (quote && ['view_item', 'checkout_input_start', 'checkout_subject_confirm', 'checkout_review', 'begin_checkout', 'payment_attempt', 'add_payment_info'].includes(event)) track(event, {
+  if (quote && ['view_item', 'checkout_ready', 'checkout_input_start', 'checkout_subject_confirm', 'checkout_review', 'begin_checkout', 'payment_attempt', 'add_payment_info'].includes(event)) track(event, {
     commerce_version: '5', currency: product.currency, value: quote.total, items: orderItems(product, quote), ...(paymentType ? { payment_type: paymentType } : {}),
     ...(['checkout_review', 'payment_attempt'].includes(event) && {
       quantity_band: quantity === 1 ? '1' : quantity < BUNDLE_DISCOUNT_FROM ? '2_19' : '20_plus',
@@ -53,7 +77,7 @@ export function trackCheckoutError(productId, stage, errorCode) {
   });
 }
 
-const listIds = ['home_reports', 'shop_catalog', 'reading_footer'];
+const listIds = ['home_reports', 'home_guides', 'shop_catalog', 'reading_footer'];
 const listViews = new Set();
 let stops = [], listening = false;
 function listParams(card) {

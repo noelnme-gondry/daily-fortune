@@ -21,7 +21,7 @@ import { track, trackInputStart } from './analytics.js';
 import { syncTime, fillForm, readForm, check, inputErrorField, wireBirthForm } from './birth-form.js';
 import { renderResultWithPartnerAd, clearResultWithPartnerAd } from './partner-ad.js';
 import { readingNavigation, nextToolsHtml } from '../site/tool-navigation.js';
-import { wireReadingNavigation, syncReadingNavigation } from './reading-navigation.js';
+import { wireReadingNavigation, syncReadingNavigation, recentArea, rememberArea } from './reading-navigation.js';
 import { returnMonth, wireAnnualReturn, dailyMonthReturn, rememberDailyMonth, focusDailyReturn } from './month-visit.js';
 import { esc } from '../site/util.js';
 import { refreshPeriodContext } from './period-context.js';
@@ -106,6 +106,7 @@ export async function mount(root) {
   if (handoff) { originEntry = 'zodiac'; if (document.body.hasAttribute('data-paid-readings')) rememberChannel('zodiac'); }
   trackInputStart(form, mode, originEntry);
   const out = $('#result', root);
+  const dailyComparison = compact && daily && !isEnglish() && document.body.hasAttribute('data-questions');
   const hasComparison = mode === 'month' && !isEnglish() && document.body.hasAttribute('data-questions');
   const wantsComparison = () => hasComparison && location.hash === '#compare';
   if (hasComparison) watchComparison(out);
@@ -129,7 +130,8 @@ export async function mount(root) {
   wireReadingExplorer(out);
   wireReadingPreferences(out);
   let updateMonthOffer;
-  wireReadingNavigation(out, key => {
+  wireReadingNavigation(out, (key, explicit) => {
+    if (explicit && dailyComparison) rememberArea(key, currentInputs?.a);
     if (key !== 'summary' && updateMonthOffer?.(key)) initCommerceLists();
   });
   rankTool?.wireRankReveal(out);
@@ -290,7 +292,9 @@ export async function mount(root) {
     if (pair) html += compatTool.compatMatchesShell(ca, cb);
     stopMatches?.();
     const readingDate = isoDate(res?.date || today);
-    const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key);
+    const resume = dailyComparison && source === 'session_restore' && !handoff && !location.hash &&
+      !offerReturnArea && !returning ? recentArea(a) : undefined;
+    const offerArea = offerReturnArea || (handoff?.overview ? undefined : handoff?.key) || resume;
     updateMonthOffer = null;
     const renderOffer = compact && daily && !isEnglish() ? offer => {
       const edition = bundleYear(today);
@@ -311,7 +315,7 @@ export async function mount(root) {
     }
     if (myodEnabled()) arrangeLetter(out, mode, ca, res, source.endsWith('_restore') && annualReturn);
     if (hasComparison) mountFreeComparison(out, ca, today, comparison, a);
-    if (compact && daily && !isEnglish() && document.body.hasAttribute('data-questions') && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
+    if (dailyComparison && (!handoff?.date || readingDate === isoDate(today) || readingDate === isoDate(addDays(today, 1)))) {
       dailyQuestions(out, ca, today, a);
       initCommerceLists();
     }
@@ -323,7 +327,7 @@ export async function mount(root) {
         area: handoff.key, reading_date: readingDate, tool: mode, entry_point: 'zodiac', handoff_match: true,
       }, readingDate + ':' + handoff.key);
     }
-    syncReadingNavigation(out);
+    syncReadingNavigation(out, resume ? '#reading-' + resume : location.hash);
     currentInputs = { a, b };
     currentChart = ca;
     if (mode === 'rank') rankTool.mountRankLeaders($('.rank-leaders', out), leaderRank);
@@ -346,7 +350,7 @@ export async function mount(root) {
       if (hideNames && anonymous) $('.share-anonymous input', bar).checked = true;
       wireShare(bar, share, anonymous);
     }
-    if (mode === 'today' && !isEnglish() && document.body.hasAttribute('data-questions')) {
+    if (dailyComparison) {
       import('./comparison-save.js').then(m => m.resumeComparison(out, a)).catch(() => {});
     }
     const ev = { tool: mode, calc_origin: source, entry_point: originEntry, reading_date: readingDate };

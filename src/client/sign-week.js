@@ -4,7 +4,10 @@ import { tr } from '../i18n/runtime.js';
 
 export function wireWeek(list, article) {
   const [y,m,d] = list.dataset.start.split('-').map(Number);
-  const initial = article.innerHTML;
+  // 첫날의 링크와 노출 관찰 대상은 그대로 두고, 다른 날의 풀이만 교체한다.
+  const initial = new Map(['.tti-day-intro', '.tti-day-body'].map(selector => [selector, article.querySelector(selector)]));
+  const week = list.closest('.tti-week');
+  if (window.matchMedia('(max-width: 960px)').matches) initial.get('.tti-day-body').before(week);
   const header = list.closest('.tti-content').querySelector('.m-daily');
   const title = header.querySelector('h1');
   const lead = header.querySelector('.lead');
@@ -37,16 +40,20 @@ export function wireWeek(list, article) {
   });
   list.addEventListener('click', event => {
     const index = tabs.indexOf(event.target.closest('button'));
-    if (index === -1 || tabs[index].getAttribute('aria-pressed') === 'true') return;
+    if (index === -1 || tabs[index].getAttribute('aria-pressed') === 'true' ||
+        list.closest('.tti-content').querySelector('[data-tti-warning]')) return;
     const date = addDays({ y,m,d },index);
     const period = index === 1 && !tomorrow ? 'tomorrow' : 'dated';
     title.textContent = index ? today[0].replace(/오늘의|내일의|Today|Tomorrow/i, tr('선택일', 'Selected Date')) : today[0];
     lead.textContent = index ? fmtDate(date)+' · '+tabs[index].querySelector('.num').textContent+tr('점',' pts') : today[1];
-    const html = index ? ttiDailyDetail(+list.dataset.signIndex,date,period)
-      .replaceAll(tr('오늘','Today'),tr('이날','This day')) : initial;
-    article.innerHTML = html;
+    const selected = document.createElement('template');
+    if (index) selected.innerHTML = ttiDailyDetail(+list.dataset.signIndex,date,period)
+      .replaceAll(tr('오늘','Today'),tr('이날','This day'));
+    for (const [selector, original] of initial) {
+      article.querySelector(selector).replaceWith(index ? selected.content.querySelector(selector) : original);
+    }
     lead.classList.toggle('picked-day', index !== 0);
     tabs.forEach((tab,i) => tab.setAttribute('aria-pressed',String(i === index)));
-    list.closest('.tti-content').querySelectorAll('.tti-personal-next').forEach(el=>{ el.hidden = index !== 0; });
+    if (!index) list.dispatchEvent(new window.Event('restore-zodiac-day', { bubbles: true }));
   });
 }

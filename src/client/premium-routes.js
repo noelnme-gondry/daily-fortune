@@ -20,6 +20,9 @@ export function destination(path, paid) {
 }
 
 function placement(link) {
+  if (link.hasAttribute('data-annual-preview')) return 'annual_preview';
+  if (link.closest('[data-resume-comparison]')) return 'saved_comparison';
+  if (link.closest('[data-commerce-list="home_guides"]')) return 'home_guides';
   if (link.closest('.month-pair-result')) return link.hasAttribute('data-compare') ? 'month_pair' : 'month_pair_order';
   const question = link.closest('[data-question-area]');
   if (question) return 'question_' + question.dataset.questionArea;
@@ -50,6 +53,9 @@ function route(link) {
   }
 }
 
+// 공통 탐색과 전체 목록에는 개별 상품 제안을 본 것으로 해석할 수 있는 노출을 보내지 않는다.
+const navigationSlots = new Set(['top', 'bottom', 'menu', 'footer', 'nav', 'crumb']);
+const routeKind = ({ slot, to }) => to === 'shop' || navigationSlots.has(slot) ? 'nav' : 'route';
 const params = ({ from, slot, to, action }) => ({
   content_group: [from, slot, to].join('|'),
   ...(['compare', 'contents'].includes(action) ? { book_action: action } : {}),
@@ -108,7 +114,7 @@ function onClick(event) {
     return;
   }
   const separate = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || event.button === 1;
-  track('premium_route_click', { ...params(entry), link_open: separate ? 'separate' : 'same_tab' });
+  track(`premium_${routeKind(entry)}_click`, { ...params(entry), link_open: separate ? 'separate' : 'same_tab' });
   if (event.defaultPrevented || separate) return;
   save({ ...entry, path: link.pathname, entered: previous().entered === true });
 }
@@ -130,10 +136,11 @@ export function watchPremiumLinks() {
   for (const a of document.querySelectorAll('a[href]')) {
     const entry = route(a);
     if (!entry) continue;
-    const data = params({ ...entry, action: undefined });
+    const data = params(entry);
     const month = !a.closest('.month-pair-result') && a.closest('[data-reading-end]')?.querySelector('[data-month-reading]');
     if (month && !a.hasAttribute('data-all-chapters')) stops.push(observeView(month, 'premium_month_view', seen, data, 'month:' + data.content_group));
-    stops.push(observeView(a, 'premium_route_view', seen, data, data.content_group));
+    const key = entry.action ? data.content_group + ':' + entry.action : data.content_group;
+    stops.push(observeView(a, `premium_${routeKind(entry)}_view`, seen, data, key));
   }
   return stops;
 }

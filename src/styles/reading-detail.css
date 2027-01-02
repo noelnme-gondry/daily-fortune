@@ -118,8 +118,8 @@
 .rd-check .purchase-details { margin: 0; border: 0; }
 .rd-check .purchase-details div { align-items: baseline; gap: 8px; grid-template-columns: 5em 1fr; }
 .rd-check .purchase-details dd { overflow-wrap: anywhere; }
+.rd-check #purchase-form:has([data-initial-comparison]) > h2 { display:none; }
 .rd-check .q-personal { background: #2345d6; color: white; padding: 20px; border-radius: 17px; }
-.q-next .q-offer-price { display: block; clear: both; font-size: 14px; }
 .rd-check .q-personal { container-type: inline-size; word-break: keep-all; overflow-wrap: anywhere; }
 .q-outlook { display: block; font-size: 19px; letter-spacing: -.035em; line-height: 1.42; text-wrap: balance; }
 .q-periods { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }

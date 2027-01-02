@@ -27,6 +27,7 @@ function annualTakeaway(out, summary, report) {
   heading.textContent = best.name + ' · ' + best.score + '점';
   tip.append(heading, sentences.at(-1));
   summary.append(tip);
+  return { tip, area: best.key };
 }
 
 export function arrangeLetter(out, mode, chart, report, monthReturn) {
@@ -48,7 +49,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
   if (!summary?.querySelector('.report-text') || !report?.overall) return;
   if (mode === 'year') {
     out.classList.add('letter-year');
-    annualTakeaway(out, summary, report);
+    const takeaway = annualTakeaway(out, summary, report);
     const marker = document.createElement('section');
     marker.className = 'personal-edition';
     summary.after(marker);
@@ -56,7 +57,7 @@ export function arrangeLetter(out, mode, chart, report, monthReturn) {
     if (basis) marker.append(basis);
     import('./edition-preview.js').then(m => {
       if (!marker.isConnected) return;
-      const reader = m.monthReader(chart, report.year, { marker, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
+      const reader = m.monthReader(chart, report.year, { marker, takeaway, initial: monthReturn?.month, tier: out.closest('[data-annual-tier]')?.dataset.annualTier });
       marker.prepend(reader);
       initCommerceLists();
       if (monthReturn?.expanded) reader.querySelector('[data-month-scores]').open = true;

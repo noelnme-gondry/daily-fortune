@@ -20,7 +20,8 @@ test('모바일 운세책 메뉴에서 상점 진입만 집계하고 상품 이�
   const link = page.locator('.m-bottom [data-premium-menu]');
   await expect(link).toBeVisible();
   await link.scrollIntoViewIfNeeded();
-  await expect.poll(() => hits(page,'premium_route_view')).toContain('/today/|bottom|shop');
+  await expect.poll(() => hits(page,'premium_nav_view')).toContain('/today/|bottom|shop');
+  expect(await hits(page,'premium_route_view')).not.toContain('/today/|bottom|shop');
   await link.click();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/today/|bottom|shop']);
   await page.locator('[data-commerce-item="bundle"] [data-commerce-select]').click();
@@ -101,7 +102,8 @@ test('전체 메뉴에서 궁합을 열면 메뉴와 푸터를 따로 센다', a
   await page.locator('.all-menu-button').click();
   const match = page.locator('.site-menu a[href="/compatibility/"]').first();
   await match.scrollIntoViewIfNeeded();
-  await expect.poll(() => hits(page,'premium_route_view')).toContain('/today/|menu|match');
+  await expect.poll(() => hits(page,'premium_nav_view')).toContain('/today/|menu|match');
+  expect(await hits(page,'premium_route_view')).not.toContain('/today/|menu|match');
   await match.click();
   await expect.poll(() => hits(page,'premium_entry')).toEqual(['/today/|menu|match']);
 });
@@ -137,12 +139,14 @@ test('오늘 마지막 월별 풀이와 상품 버튼을 구분하고 실제 첫
   expect(await page.evaluate(() => window.hits.find(([name]) => name === 'premium_route_click')[1].book_action)).toBe('contents');
   expect(await hits(page, 'premium_preview')).toEqual([]);
   expect(await hits(page, 'premium_month_view')).toEqual([group]);
-  expect((await hits(page, 'premium_route_view')).filter(x => x === group)).toHaveLength(1);
+  await offer.locator(':scope > [data-compare]').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(g => window.hits.filter(([e,p]) => e === 'premium_route_view' && p.content_group === g)
+    .map(([,p]) => p.book_action).sort(), group)).toEqual(['compare','contents']);
   const commerce = await page.evaluate(() => window.hits.filter(([e]) => ['view_item_list', 'select_item'].includes(e)));
   expect(commerce.map(([e,p]) => [e,p.item_list_id,p.reading_area])).toEqual([
     ['view_item_list','reading_footer','money'], ['select_item','reading_footer','money'],
   ]);
-  await expect(offer.locator('.m-month-next')).toContainText('열두 달의 금전운 점수');
+  await expect(offer.locator(':scope > [data-compare] + .m-month-next')).toContainText('열두 달의 금전운 점수');
   await expect(link).toHaveText(/^[0-9]{4}년 운세책 목차 보기 →$/);
   await link.press('Enter');
   await expect(page).toHaveURL('/shop/bundle/#book-contents');

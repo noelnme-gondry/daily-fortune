@@ -88,12 +88,13 @@
 #result.letter-day .daily-intro small{color:var(--ink-2)}
 #result.letter-day .daily-tools{min-width:0;display:grid;align-content:space-between;gap:12px}
 #result.letter-day .seven-picks a{scroll-margin-block:80px}
-#result.letter-day [data-question-area]{display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center;line-height:1.4}
-#result.letter-day [data-question-area] img{grid-column:2;grid-row:1/3;float:none;margin:0;width:56px;height:56px}
-#result.letter-day [data-question-area] p{margin:0;line-height:1.5}
-#result.letter-day [data-question-area] a{grid-column:1/-1;border-top:1px solid var(--line);margin-top:6px;padding:8px 0 0;line-height:1.35}
-#result.letter-day [data-question-area] b{color:var(--ink-2);font-size:14px}
-#result.letter-day [data-question-area] a span{font-size:20px}
+#result.letter-day [data-question-area]{margin:0 0 14px;border-bottom:var(--letter-border)}
+#result.letter-day [data-question-link]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;min-height:44px;padding:0 0 12px;color:var(--ink);font-size:16px;font-weight:700;line-height:1.45;text-decoration:none;word-break:keep-all;overflow-wrap:anywhere}
+#result.letter-day [data-question-link] b{color:var(--accent);font-size:15px;white-space:nowrap}
+#result.letter-day [data-question-link] small{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--ink-2);font-variant-numeric:tabular-nums}
+#result.letter-day [data-question-link]:is(:focus-visible,:hover) b{text-decoration:underline;text-underline-offset:3px}
+#result.letter-day.reading-large [data-question-link]{font-size:19px}
+#result.letter-day.reading-large [data-question-link] :is(small,b){font-size:17px}
 #result.letter-day .daily-reading-body .letter-notes{margin-top:4px}
 #result.letter-day [data-area-status]{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 #result.letter-day .seven-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:7px;padding:0;margin:0;overflow:visible}
@@ -164,9 +165,7 @@
  #result.letter-day #reading-summary .report-head{order:1;border-top:var(--letter-border);padding-top:14px}
  #result.letter-day [data-area-selected] #reading-summary .report-head{display:none}
  #result.letter-day .daily-tools{gap:8px}
- #result.letter-day [data-question-area]{padding:14px;column-gap:8px}
- #result.letter-day [data-question-area] img{width:46px;height:46px}
- #result.letter-day [data-question-area] a{font-size:15px;word-break:keep-all}
+ #result.letter-day [data-question-link]{font-size:15px;column-gap:8px}
  #result.letter-day .daily-cat-head{margin:0}
  #result.letter-day .daily-intro h2{font-size:16px}
  #result.letter-day .letter-date .period-switch a{padding-inline:2px}

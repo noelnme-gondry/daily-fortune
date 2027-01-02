@@ -10,8 +10,9 @@ import { toEngine, sessionLoad, load } from './profile.js';
 import { check, readForm } from './birth-form.js';
 import { monthStrip } from './month-strip.js';
 import { track } from './analytics.js';
-import { comparisonMonths, featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
+import { bookPreview, comparisonMonths, featuredAreas, firstSentence, lockedLine } from '../domain/book-preview.js';
 import { bookBirthError, bundleYear } from '../domain/book-edition.js';
+import { lifeStage } from '../domain/life-stage.js';
 import { bindMonthJump, lunarMonthLock, solarMonthLocks } from './month-lock.js';
 import { fortuneProduct } from '../domain/fortune-products.js';
 import { inLibrary } from './book-popup.js';
@@ -36,7 +37,25 @@ function annualSample(marker, months, peak, year) {
   marker.append(sample);
 }
 
-export function monthReader(chart, year, { area, initial, labelPreview, tier, marker } = {}) {
+// 연간 요약에서 읽은 분야로 연결한다. 총운 최고점과 해당 분야의 최고점은 다른 달일 수 있다.
+function annualPreview({ tip, area }, months, year) {
+  const link = document.createElement('a');
+  link.dataset.annualPreview = '';
+  if (inLibrary(year)) {
+    link.href = '/shop/orders/';
+    link.textContent = '구매 보관함에서 내 운세책 보기 →';
+  } else {
+    const peak = bookPreview(months, area);
+    if (!peak) return;
+    link.href = '/shop/bundle/#book-contents';
+    link.dataset.compare = '';
+    link.textContent = `${peak.m}월 ${peak.name} 풀이 무료로 보기 →`;
+    rememberBookArea(link, () => area, year, peak.m);
+  }
+  tip.append(link);
+}
+
+export function monthReader(chart, year, { area, initial, labelPreview, tier, marker, takeaway } = {}) {
   const months = yearMonths(chart,year,{areaReadings:true});
   const rows = months.map(m => area ? {m:m.m,...m.cats.find(t=>t.key === area)} : m);
   const peak = rows.reduce((a,b) => a.score >= b.score ? a : b);
@@ -49,7 +68,10 @@ export function monthReader(chart, year, { area, initial, labelPreview, tier, ma
     tier !== 'full' && year === bundleYear(todayKST());
   const lock = onSale && solarMonthLocks(months, year);
   const compare = onSale && marker && tier === 'locked';
-  if (compare) annualSample(marker, months, peak, year);
+  if (compare && !bookBirthError(chart.birth) && lifeStage(chart.birth, todayKST()) !== 'student') {
+    annualSample(marker, months, peak, year);
+    if (takeaway) annualPreview(takeaway, months, year);
+  }
   function choose(n) {
     const locked = onSale && n !== peak.m;
     const excerptText = text => esc(labelPreview ? text.replace(/^\d+월 \d+점 · /, '') : text);

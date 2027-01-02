@@ -19,16 +19,20 @@ const price = id => fortuneProduct(id).price.toLocaleString('ko-KR') + '원';
 const link = (id, text, hash = '') => `<a href="${productPath(id,true)}${hash}" data-question-link="${id}">${text}<b>${price(id)}</b></a>`;
 
 export function dailyQuestions(root, chart, today, person) {
+  const stage = lifeStage(chart.birth, today);
   for (const key of editionIds) {
     const article = root.querySelector('#reading-' + key);
     if (!article) continue;
-    const e = lifeStage(chart.birth, today) === 'student' ? studentEdition(key) : editions[key];
-    const { summary } = editionComparison(key,chart,today);
-    const later = lifeStage(chart.birth, today) === 'later', name = text => later ? laterLabel(key, text) : text;
-    article.insertAdjacentHTML('beforeend', `<aside class="q-next" data-question-area="${key}">
-      <img src="/myod/${e.image}.webp" width="64" height="64" alt="">
-      <strong>${name(e.title)}</strong><p>${esc(name(summary))}</p><b class="q-offer-price">24개월 PDF ${price(key)}</b>
-      <a href="${productPath(key,true)}#report-start" data-question-link="${key}">${name(e.pair.join(' · '))} 무료 비교<span aria-hidden="true">→</span></a></aside>`);
+    const e = stage === 'student' ? studentEdition(key) : editions[key];
+    const name = text => stage === 'later' ? laterLabel(key, text) : text;
+    // 실제 무료 표의 첫 행만 보여 준다. 직장운은 달력 월 대신 절기 시작일이 기준이다.
+    const { periods, dates } = editionComparison(key, chart, today);
+    const trend = dates.map((date, i) => date + ' ' + periods[i].scores[0] + '점').join(' → ');
+    article.insertAdjacentHTML('afterbegin', `<aside data-question-area="${key}">
+      <a href="${productPath(key,true)}#report-start" data-question-link="${key}">
+        <span>${esc(name(e.title))}</span><b>무료 비교 <span aria-hidden="true">→</span></b>
+        <small>${esc(name(e.pair[0]))} · ${esc(trend)}</small>
+      </a></aside>`);
     if (person) requestComparison(article.querySelector('[data-question-link]'), key, person);
   }
 }
@@ -129,16 +133,23 @@ export function openRequestedComparison(root, id, person) {
   const submit = form.querySelector('[data-purchase-submit]');
   const original = submit.textContent;
   const hint = form.querySelector('.score-privacy');
+  const steps = form.querySelectorAll('.rd-step li');
+  const showStep = current => steps.forEach((step, i) => {
+    if (i === current) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+  });
   const stop = new AbortController();
   const remove = () => {
     stop.abort();
     panel.remove();
+    showStep(0);
     if (hint) hint.hidden = false;
     submit.textContent = original;
   };
+  showStep(1);
   if (hint) hint.hidden = true;
   submit.before(panel);
-  submit.textContent = price(id) + ' · 주문 내용 확인';
+  submit.textContent = '24개월 PDF ' + price(id) + ' · 주문 내용 확인';
   for (const event of ['input', 'change', 'preview-refresh', 'submit']) form.addEventListener(event, remove, { signal: stop.signal });
   for (const event of ['profile-selected', 'profiles-changed']) document.addEventListener(event, remove, { signal: stop.signal });
   window.addEventListener('pagehide', remove, { signal: stop.signal });
@@ -163,7 +174,7 @@ export function personalSample(root, id, person, target = root.querySelector('[d
   const contents = id === 'career' && !spec.student ? '지원·면접 후보일' : spec.tool;
   target.innerHTML = `<strong class="q-outlook">${esc(summary)}</strong>
     <table class="q-periods">
-      <caption>${years} · ${scope} 비교</caption>
+      <caption>${years} · ${scope} 무료 비교</caption>
       <thead><tr><th scope="col">항목</th>${dates.map(date => `<th scope="col">${date}</th>`).join('')}</tr></thead>
       <tbody>${spec.pair.map((label,i) => `<tr><th scope="row">${esc(name(label))}</th>
         <td><b>${periods[0].scores[i]}점</b></td><td><strong>${periods[1].scores[i]}점</strong></td></tr>`).join('')}

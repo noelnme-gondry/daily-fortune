@@ -134,17 +134,18 @@ export function productPage(id, ctx, year) {
   }).join('');
   const checkout = `<div class="shop-purchase-grid" id="report-start" tabindex="-1"><section>
     ${ctx.cfg.questions ? `<form class="card box" data-purchase-reload method="get" action="#report-start">
-      <p role="status">주문서를 준비하고 있어요. 입력란이 열리지 않으면 연결을 확인하고 다시 불러와 주세요.</p>
-      <button class="sbtn" type="submit">주문서 다시 불러오기</button>
+      <p role="status">${question ? '비교 화면을' : '주문서를'} 준비하고 있어요. 입력란이 열리지 않으면 연결을 확인하고 다시 불러와 주세요.</p>
+      <button class="sbtn" type="submit">${question ? '비교 화면' : '주문서'} 다시 불러오기</button>
     </form>` : ''}
     <form class="pform card" id="purchase-form" novalidate inert${ctx.cfg.questions ? ' hidden' : ''}>
       ${ctx.cfg.questions ? orderHeader(p) : ''}
       <h2>누구의 운세를 볼까요?</h2>${quantityField}${people}${yearField}${bulkCheckout}
       ${bundle && ctx.cfg.questions ? `<p class="hint q-extra-note">다음 단계에서 강화판을 선택할 수 있어요. 한 권에 ${EDITION_EXTRA}원이 추가돼요.</p>` : ''}
-      ${question ? '<p class="hint score-privacy">두 기간의 점수를 이 브라우저에서 무료로 비교해요.</p>' : ''}
-      <button class="btn" type="submit" data-purchase-submit>${question ? '내 풀이 미리보기 · 무료' : p.price + '원 · 주문 내용 확인'}</button>
+      ${question ? '<p class="hint score-privacy">점수는 이 브라우저에서 계산해요. 결제 없이 비교할 수 있어요.</p>' : ''}
+      <button class="btn" type="submit" data-purchase-submit>${question ? '내 점수 무료로 비교하기' : p.price + '원 · 주문 내용 확인'}</button>
     </form>
     <section class="card box purchase-review" data-purchase-review hidden tabindex="-1" aria-labelledby="purchase-title">
+      ${question ? '<div class="q-personal" data-question-preview></div>' : ''}
       ${ctx.cfg.questions ? orderHeader(p, true) : ''}
       <h2 id="purchase-title">${p.name}</h2>
       ${bundle ? '<p class="book-delivery">결제 후 바로 읽을 수 있어요. PDF는 이 브라우저의 구매 보관함에서 다시 받으세요.</p>' : ''}
@@ -155,7 +156,6 @@ export function productPage(id, ctx, year) {
         </p>` : ''}
       <button class="sbtn" type="button" data-purchase-edit>대상 수정</button>
       ${id === 'compatibility' ? '</div>' : ''}
-      ${question ? '<div class="q-personal" data-question-preview></div>' : ''}
       ${bundle && ctx.cfg.questions ? editionOptions() : ''}
       ${ctx.cfg.questions ? receipt(p) : ''}
       <div class="field purchase-method"><label for="purchase-method">결제수단</label><select class="input" id="purchase-method" disabled></select></div>
