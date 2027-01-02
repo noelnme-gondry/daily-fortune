@@ -10,6 +10,7 @@ test('공통 배너는 기존 쿠팡 발급 설정을 사용하고 Adsterra를 �
   assert.match(html, /data-ad-provider="coupang"/);
   assert.match(html, /&quot;id&quot;:1039151/);
   assert.match(html, /&quot;trackingCode&quot;:&quot;AF3219545&quot;/);
+  assert.match(html, /&quot;subId&quot;:&quot;fortuneWeb&quot;/);
   assert.doesNotMatch(html, /adsterra|bauval\.org|ad-frame\//i);
 });
 

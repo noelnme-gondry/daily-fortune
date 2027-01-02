@@ -15,6 +15,7 @@ test('발급된 5개 배너 ID와 추적 코드를 오행에 정확히 연결한
   });
   for (const banner of Object.values(LUCKY_BANNERS)) {
     assert.equal(banner.trackingCode, 'AF3219545');
+    assert.equal(banner.subId, 'fortuneWeb');
     assert.equal(banner.template, 'carousel');
   }
 });
