@@ -1,4 +1,33 @@
 import { track } from './analytics.js';
+import { isEdition } from '../content/editions.js';
+import { pendingProfileChanges, readingVisit, sameProfile, sessionLoad } from './profile.js';
+
+// 직접 고른 분야만 이 탭에서 잠시 기억한다. 저장 인물·점수·출생 정보는 복사하지 않는다.
+const lastArea = 'myod:reading-area';
+function sameReader(person) {
+  if (!person || sessionStorage.getItem('ohaeng:save-device') === 'false' || pendingProfileChanges()) return false;
+  const current = sessionLoad('a');
+  return sameProfile(person, current) && (!person.profileId || person.profileId === current.profileId);
+}
+export function rememberArea(area, person) {
+  try {
+    sessionStorage.removeItem(lastArea);
+    if (!isEdition(area) || !sameReader(person)) return;
+    const visit = readingVisit(true);
+    if (visit) sessionStorage.setItem(lastArea, JSON.stringify({ visit, area, at: Date.now() }));
+  } catch { /* 저장이 차단돼도 분야를 바꿀 수 있다. */ }
+}
+
+export function recentArea(person) {
+  try {
+    const entry = JSON.parse(sessionStorage.getItem(lastArea));
+    if (!entry) return;
+    const age = Date.now() - entry.at;
+    if (age >= 0 && age < 30 * 60000 && isEdition(entry.area) && sameReader(person) &&
+        entry.visit && entry.visit === readingVisit()) return entry.area;
+    sessionStorage.removeItem(lastArea);
+  } catch { /* 기본 분야로 연다. */ }
+}
 
 // 주소에는 분야 이름만 남긴다. 인물 입력은 기존 탭 세션을 통해 이어 쓴다.
 export function syncReadingNavigation(root, hash = location.hash, focus = false) {
@@ -36,12 +65,12 @@ export function syncReadingNavigation(root, hash = location.hash, focus = false)
   }
 }
 export function wireReadingNavigation(root, onSelect) {
-  const navigate = hash => {
+  const navigate = (hash, explicit = false) => {
     // 같은 자리에서 바뀌는 일간 풀이만 선택 위치를 유지한다. 다른 기간과 직접 진입은 본문으로 이동한다.
     const inline = root.querySelector('.seven-picks') && /^#reading-[a-z]+$/.test(hash);
     syncReadingNavigation(root, hash, !inline);
     const active = root.querySelector('.seven-picks [aria-current]');
-    onSelect?.((active?.hash || hash).replace(/^#reading-/, ''));
+    onSelect?.((active?.hash || hash).replace(/^#reading-/, ''), explicit);
   };
   root.addEventListener('click', event => {
     const link = event.target.closest('.area-switch a');
@@ -50,7 +79,7 @@ export function wireReadingNavigation(root, onSelect) {
       event.preventDefault();
       track('reading_area_select', { area: link.hash.split('-').at(-1), tool: root.closest('[data-tool]')?.dataset.tool });
       if (location.hash !== link.hash) window.history.pushState(null, '', link.hash);
-      navigate(link.getAttribute('href'));
+      navigate(link.getAttribute('href'), true);
     }
   });
   window.addEventListener('hashchange', () => navigate(location.hash));

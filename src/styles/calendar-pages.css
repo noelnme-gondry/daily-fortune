@@ -129,6 +129,17 @@
   box-shadow: inset 0 -2px var(--accent);
 }
 :root[data-design=B] #main .tti-content :is(.tti-week-list,.strip-bars) button:hover { background: var(--accent-soft); }
+:root[data-design=B] #main .tti-content .tti-personal-next[inert] { display: none; }
+:root[data-design=B] #main .tti-personal-next {
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+:root[data-design=B] #main .tti-personal-next a {
+  flex: 1 1 auto;
+  min-height: var(--hit-area);
+  font-size: var(--body-size);
+}
+:root[data-design=B] #main .tti-content article .tti-week { order: 0; margin-bottom: var(--space-4); }
 :root[data-design=B] #main .tti-content .tti-day-context { border-inline-start-color: var(--accent); }
 :root[data-design=B] #main .tti-content .tti-daily-field:target { border-top-color: var(--accent); }
 :root[data-design=B] #main .tti-content .tti-daily-field:target h4 { text-decoration: underline; text-underline-offset: 4px; }

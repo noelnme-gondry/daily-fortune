@@ -3,6 +3,7 @@ import { comparisonFor, load, sameProfile, sessionLoad, pendingProfileChanges } 
 import { editions, isEdition } from '../content/editions.js';
 import { productPath } from '../site/product-path.js';
 import { track } from './analytics.js';
+import { initCommerceLists } from './purchase-analytics.js';
 
 async function currentProfile(person) {
   const profile = sessionLoad('a') || await load('a');
@@ -73,4 +74,5 @@ export async function resumeComparison(out, person) {
   };
   item.append(link, '　', clear);
   anchor.before(item);
+  initCommerceLists();
 }

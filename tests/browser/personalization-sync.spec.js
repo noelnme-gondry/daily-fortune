@@ -375,6 +375,8 @@ test('1월 구매 여정 · 명시한 같은 탭의 무료 비교만 열고 변�
   await checkout(page);
   const early = page.locator('[data-initial-comparison]');
   await expect(early.locator('table')).toBeVisible();
+  await expect(page.locator('#purchase-form [aria-current=step]')).toHaveText('점수 비교');
+  await expect(early).not.toContainText(/원\s*·|주문 확인|990원/);
   await expect(page.locator('[data-purchase-review]')).toBeHidden();
   await expect(page.locator('[data-purchase-submit]')).toContainText('주문 내용 확인');
   expect(posts).toEqual([]);
@@ -633,4 +635,55 @@ test('두 가지 운 · 이미 가진 책, 사용자 교체, 미성년과 지난
   await ready(page);
   await expect(page.locator('.personal-edition .month-strip')).toBeVisible();
   await expect(panel).toHaveCount(0);
+});
+
+test('일곱 분야의 무료 비교는 가격 없이 첫 화면에 보이고 같은 탭의 마지막 선택만 이어진다', async ({ page,context,baseURL }) => {
+  await page.setViewportSize({width:360,height:740});
+  await prepare({page,context,baseURL}, { date:'2027-01-02' });
+  await page.evaluate(() => sessionStorage.setItem('ohaeng:save-device','true'));
+  await page.addInitScript(() => {
+    window.areas = [];
+    window.gtag = (op,name,params) => { if (op==='event') window.areas.push({name,params}); };
+  });
+  const open = async url => { await page.goto(url); await ready(page); };
+  await open('/today/');
+  await page.evaluate(() => document.fonts.ready);
+  const picks = page.locator('.seven-picks');
+  const choose = key => picks.locator('[href="#reading-'+key+'"]').click();
+  const actual = page.locator('[data-question-area]:visible a');
+  const selected = page.locator('.seven-picks [aria-current]');
+  const initial = await selected.getAttribute('href');
+  const options = ['career','money','love','study','social','health','move'];
+  for (const key of options) {
+    await choose(key);
+    await expect(actual).toHaveAttribute('data-question-link',key);
+    await expect(actual).toContainText('무료 비교');
+    await expect(actual).not.toHaveText(/PDF|[0-9]원/);
+    expect(await actual.evaluate(a=>{
+      const b=a.getBoundingClientRect();
+      return b.bottom<=document.querySelector('.m-bottom').getBoundingClientRect().top &&
+        a.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    })).toBe(true);
+    await expect.poll(()=>page.evaluate(area=>window.areas.filter(e=>e.name==='premium_route_view' &&
+      e.params.content_group==='/today/|question_'+area+'|'+area).length,key)).toBe(1);
+  }
+  const other = initial === '#reading-money' ? 'love' : 'money';
+  await choose(other);
+  expect(await page.evaluate(()=>window.areas.filter(e=>e.name==='premium_route_view' && e.params.content_group.includes('|bottom|')))).toHaveLength(0);
+  expect(await page.evaluate(()=>Object.keys(JSON.parse(sessionStorage.getItem('myod:reading-area'))).sort())).toEqual(['area','at','visit']);
+  await open('/today/');
+  await expect(selected).toHaveAttribute('href','#reading-'+other);
+  await expect(page.locator('#month-offer')).toHaveAttribute('data-reading-offer',other);
+  await open('/today/#reading-career');
+  await expect(selected).toHaveAttribute('href','#reading-career');
+  await page.evaluate(()=>sessionStorage.setItem('ohaeng:save-device','false'));
+  await open('/today/');
+  await expect(selected).toHaveAttribute('href',initial);
+  await choose(other);
+  expect(await page.evaluate(()=>sessionStorage.getItem('myod:reading-area'))).toBeNull();
+  await page.evaluate(()=>sessionStorage.setItem('ohaeng:save-device','true'));
+  await choose(other);
+  await page.evaluate(async p=>(await import('/src/client/profile.js')).sessionSave('a',p), second);
+  await open('/today/');
+  expect(await page.evaluate(()=>sessionStorage.getItem('myod:reading-area'))).toBeNull();
 });

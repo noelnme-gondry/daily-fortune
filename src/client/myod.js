@@ -174,8 +174,6 @@ export function initMyod() {
   if (week) {
     const article = document.querySelector('.m-daily + article');
     if (article) {
-      const box = week.closest('.tti-week');
-      article.before(box);
       import('./sign-week.js').then(m => m.wireWeek(week,article)).catch(() => {});
     }
   }

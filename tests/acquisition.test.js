@@ -18,9 +18,13 @@ test('열두 띠의 다음 해 비교와 실제 판매 연도를 양쪽 언어�
       assert.ok(action.includes(`href="${prefix}/year/2028/"`));
       assert.match(action, /2028년 띠별 비교 무료|12 signs for 2028 for free/);
       assert.ok(!body.includes('data-cohort-personal'));
-      if (!sale) assert.doesNotMatch(action, /shop|990/);
+      assert.doesNotMatch(action, /shop|990/);
+      assert.ok(body.indexOf(action) < body.indexOf('id="tti-cohort"'));
+      const paid = body.match(/class="cta zodiac-book-link">(.+?)<\/p>/)?.[1];
+      if (!sale) assert.equal(paid, undefined);
       else {
-        const book = action.split(`href="${prefix}/shop/bundle/">`)[1];
+        assert.ok(body.indexOf(paid) > body.indexOf('data-month-relations'));
+        const book = paid.split(`href="${prefix}/shop/bundle/">`)[1];
         assert.ok(book.startsWith(String(sale)), action);
         assert.match(book, /990/);
       }

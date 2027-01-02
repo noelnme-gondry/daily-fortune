@@ -75,6 +75,7 @@ test('저장된 사람의 무료 비교 이어보기는 선택한 뒤에만 나�
   // 브라우저를 다시 연 경우처럼 IndexedDB만 남긴다.
   await page.evaluate(() => sessionStorage.clear());
   await page.goto('/today/');
+  await expect(page.locator('#tool')).toHaveAttribute('data-ready','true',{timeout:30000});
   const item = page.locator('[data-resume-comparison]');
   await expect(item.locator('a')).toHaveAttribute('href','/shop/money/#report-start');
   await expect(page.locator('.seven-readings [data-resume-comparison]')).toHaveCount(0);

@@ -13,13 +13,14 @@ function photo(id) {
 }
 
 export function orderHeader(p, review = false) {
+  const compare = !review && editions[p.id];
   return `<div class="rd-step">
     ${photo(p.id)}
     <div><b>${esc(p.name)}</b>
-      ${!review && editions[p.id] ? `<small>미리보기 무료 · 단품 ${p.price}원</small>` : ''}
-      <ol aria-label="주문 단계">
+      ${compare ? `<small>${p.id === 'career' ? '두 절기' : '두 달'} 무료 비교</small>` : ''}
+      <ol aria-label="${compare ? '비교 단계' : '주문 단계'}">
         <li${review ? '' : ' aria-current="step"'}>출생 정보</li>
-        <li${review ? ' aria-current="step"' : ''}>주문 확인</li>
+        <li${review ? ' aria-current="step"' : ''}>${compare ? '점수 비교' : '주문 확인'}</li>
       </ol>
     </div>
   </div>`;

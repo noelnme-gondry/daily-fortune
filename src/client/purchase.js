@@ -18,7 +18,7 @@ import { linkComparisonOrder, clearPaidComparison, listPeople, profileLabel, ses
   sameProfile, removedProfile, revisedProfile, syncProfileChanges, pendingProfileChanges } from './profile.js';
 import { esc } from '../site/util.js';
 import { NICEPAY_PAYMENT_METHODS } from '../domain/payment-methods.js';
-import { trackOrderReview, trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
+import { trackProductStep, trackOrderReview, trackCommerceStep, trackPurchase, trackCheckoutError } from './purchase-analytics.js';
 import { checkoutPost, UnconfirmedOrder, requestOrderCheck, actionLink, restartNotice,
   needsNewOrder, orderStatus, reviewNotice, receiptHelp, takePreviousItems, appStorageHint } from './checkout-status.js';
 import { prepareWindow, watchQuote } from './checkout-metrics.js';
@@ -238,7 +238,6 @@ async function mountProduct(root) {
   const picker = slot => form.querySelector(`[data-profile-picker="${slot}"]`);
   const panel = slot => form.querySelector(`[data-purchase-person="${slot}"]`);
   const slotName = slot => pair ? (slot === 'a' ? '나' : '상대') : '구매 대상';
-  trackCommerceStep('view_item', id);
   if (pair) root.querySelector('a[href="#reading-sample"]')?.addEventListener('click', () => {
     root.querySelector('[data-product-samples]').open = true;
   });
@@ -804,6 +803,7 @@ async function mountProduct(root) {
     else (confirmed ? review : form).querySelector('[data-extra-jump], [data-edition-extra], [data-method-choice], .purchase-method select:not([hidden])')?.focus();
   }
   update();
+  trackProductStep(root, 'checkout_ready');
   await loadMethods();
   root.dataset.ready = 'true';
 }

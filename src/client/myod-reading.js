@@ -238,7 +238,9 @@ export function showMonthOffer(offer, chart, year, cats, preferred, readingGrid,
     offer.querySelector('ul').after(strip);
     panel.setAttribute('aria-live','polite');
     compareLabel(initial);
-    offer.append(link, contents, back);
+    // 무료 월 비교를 먼저 마친 뒤, 구분선 아래에서 PDF 구성과 가격을 안내한다.
+    offer.querySelector('.m-month-next').before(link);
+    offer.append(contents, back);
     return true;
   }
   if (!update(preferred, restoredMonth)) return null;
